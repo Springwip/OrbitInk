@@ -286,7 +286,9 @@ void BookOrbitCatalogBrowserActivity::onWifiSelectionComplete(const bool connect
   if (!entryLink.sectionId.empty()) {
     const BookOrbitCatalogLink link = std::move(entryLink);
     entryLink = BookOrbitCatalogLink{};
-    if (BookOrbitCatalogRows::isFacetSection(link.sectionId)) {
+    if (link.sectionId == BookOrbitCatalogLink::kSearch) {
+      performSearch(link.title);
+    } else if (BookOrbitCatalogRows::isFacetSection(link.sectionId)) {
       loadFacetEntries(link.sectionId, link.title, 1, PageLoad::Open, /*allowNetwork=*/true);
     } else {
       openBookListing(BookOrbitCatalogClient::sectionBookQuery(link.sectionId), link.title, /*fromFacet=*/false);
@@ -640,6 +642,7 @@ void BookOrbitCatalogBrowserActivity::launchSearch() {
   requestUpdate();
 
   auto keyboard = std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_SEARCH));
+  keyboard->forSearch();
   startChild(std::move(keyboard), [this](const ActivityResult& result) {
     state = BrowserState::BROWSING;
     if (!result.isCancelled) {

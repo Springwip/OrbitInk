@@ -115,9 +115,7 @@ class PngToBmpTest : public ::testing::TestWithParam<Filter> {
 };
 
 TEST_P(PngToBmpTest, ThumbnailCroppedInHeightIgnoresTheRowFilter) {
-  const auto run = [](HalFile& file, Print& out) {
-    return PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(file, out, 32, 32);
-  };
+  const auto run = [](HalFile& file, Print& out) { return PngToBmpConverter::pngFileToCoverBmp(file, out, 32, 32); };
   EXPECT_EQ(convert(GetParam(), run), convert(None, run));
 }
 

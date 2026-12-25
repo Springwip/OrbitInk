@@ -670,10 +670,7 @@ void DictionaryLookupController::renderR3NotFound() {
   renderer.clearScreen();
   const int screenWidth = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
-  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID,
-                       Rect{r3x(104), kTitleTop, screenWidth - kMargin - r3x(104), kTitleHeight}, kTitleBaseline,
-                       tr(STR_DICTIONARY), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawHeader(renderer, tr(STR_DICTIONARY), true);
 
   // The looked-up word as the headword, in the display font when it fits.
   const int width = screenWidth - 2 * kMargin;

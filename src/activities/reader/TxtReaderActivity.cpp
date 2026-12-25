@@ -849,6 +849,7 @@ void TxtReaderActivity::render(RenderLock&&) {
 }
 
 void TxtReaderActivity::renderPage() {
+  const GfxRenderer::PlainText plainText(renderer);
   const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
   const int contentWidth = viewportWidth;
 
@@ -918,6 +919,7 @@ void TxtReaderActivity::renderPage() {
 }
 
 void TxtReaderActivity::renderStatusBar() const {
+  const GfxRenderer::PlainText plainText(renderer);
   if (!statusBarVisible) {
     return;
   }

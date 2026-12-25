@@ -6,6 +6,7 @@
 #include <HalGPIO.h>
 #include <HalScalableFont.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <SdCardFont.h>
 #include <Utf8.h>
 #include <freertos/task.h>
@@ -907,9 +908,6 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
     }
   }
 
-  const uint8_t* bitmap = renderer.getGlyphBitmap(fontData, glyph);
-  if (bitmap == nullptr) return;
-
   // Logical placement of glyph pixel (0, 0) and the logical step for one move
   // along each glyph axis. Rotated text runs glyph x up the screen and glyph
   // y to the right.
@@ -919,6 +917,9 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
   } else {
     frame = {cursorX + left, cursorY - top, 1, 0, 0, 1};
   }
+  if (renderMode == GfxRenderer::BW && renderer.drawContourGlyph(fontData, glyph, frame, pixelState)) return;
+  const uint8_t* bitmap = renderer.getGlyphBitmap(fontData, glyph);
+  if (bitmap == nullptr) return;
   renderer.drawGlyphBitmap(bitmap, width, height, frame, is2Bit, renderMode, pixelState);
 }
 
@@ -1352,6 +1353,7 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
   };
 
   if (letters && font.getData(style)->dynamicGlyphHandler) letters = nullptr;
+  fp4::Pen pen{font.getData(style)->exactSteps};
   uint32_t cp;
   int trackingGaps = 0;
   uint32_t prevCp = 0;
@@ -1415,7 +1417,7 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
                      characterSpacingPixels(trackingGaps, characterSpacing);
         ++trackingGaps;
       }
-      lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
+      lastBaseX += pen.step(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
     }
 
     if (syntheticGlyph::isBlankSpace(cp, hasRealGlyph)) {
@@ -1599,8 +1601,9 @@ void GfxRenderer::drawArc(const int maxRadius, const int cx, const int cy, const
     return;
   }
 
-  const int outerRadiusSq = outerRadius * outerRadius;
-  const int innerRadiusSq = innerRadius * innerRadius;
+  // The arc turns around the middle of the pixel (cx, cy), so its radius ends half a pixel further.
+  const int outerRadiusSq = outerRadius * (outerRadius + 1);
+  const int innerRadiusSq = innerRadius > 0 ? innerRadius * (innerRadius + 1) + 1 : 0;
 
   int xOuter = outerRadius;
   int xInner = innerRadius;
@@ -1630,6 +1633,59 @@ void GfxRenderer::drawArc(const int maxRadius, const int cx, const int cy, const
     }
   }
 };
+
+namespace {
+constexpr uint8_t kTopLeft = 1, kTopRight = 2, kBottomLeft = 4, kBottomRight = 8;
+uint8_t cornerSet(const bool topLeft, const bool topRight, const bool bottomLeft, const bool bottomRight) {
+  return (topLeft ? kTopLeft : 0) | (topRight ? kTopRight : 0) | (bottomLeft ? kBottomLeft : 0) |
+         (bottomRight ? kBottomRight : 0);
+}
+}  // namespace
+
+#if ORBITINK_UI_TONES
+bool GfxRenderer::drawSmoothCorners(const int x, const int y, const int width, const int height, const int radius,
+                                    const int stroke, const uint8_t corners) const {
+  if (_stripActive || !frameBuffer || !toneText_ || !tones_.openContours(panelWidthBytes, panelHeight)) return false;
+  // Each pixel counts its 16 points inside the arc, in eighths of a pixel from the arc's centre:
+  // half a pixel further in a circle with an odd size.
+  const int outer = 8 * radius + (std::min(width, height) == 2 * radius + 1 ? 4 : 0);
+  const int inner = stroke > 0 ? outer - 8 * stroke : 0;
+  const auto plot = [this](const int column, const int row, const uint8_t black) {
+    int px = 0;
+    int py = 0;
+    toPhysical(column, row, &px, &py);
+    if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) return;
+    tones_.contour(px, py, black);
+    uint8_t& byte = frameBuffer[static_cast<uint32_t>(py) * panelWidthBytes + (px >> 3)];
+    const auto bit = static_cast<uint8_t>(0x80 >> (px & 7));
+    if (black >= ToneLayer::kContourBlack) byte &= static_cast<uint8_t>(~bit);
+  };
+  // A filled shape's straight parts leave out one more pixel than an outline's.
+  const int box = stroke > 0 ? radius : radius + 1;
+  for (int j = 0; j < box; ++j) {
+    for (int i = 0; i < box; ++i) {
+      int inside = 0;
+      for (int sample = 0; sample < 16; ++sample) {
+        const int dx = std::max(0, outer - (8 * i + 2 * (sample & 3) + 1));
+        const int dy = std::max(0, outer - (8 * j + 2 * (sample >> 2) + 1));
+        const int distance = dx * dx + dy * dy;
+        if (distance <= outer * outer && distance >= inner * inner) ++inside;
+      }
+      const auto black = static_cast<uint8_t>((inside * 15 + 8) / 16);
+      if (black == 0) continue;
+      const int right = x + width - 1 - i;
+      const int bottom = y + height - 1 - j;
+      if (corners & kTopLeft) plot(x + i, y + j, black);
+      if (corners & kTopRight) plot(right, y + j, black);
+      if (corners & kBottomLeft) plot(x + i, bottom, black);
+      if (corners & kBottomRight) plot(right, bottom, black);
+    }
+  }
+  return true;
+}
+#else
+bool GfxRenderer::drawSmoothCorners(int, int, int, int, int, int, uint8_t) const { return false; }
+#endif
 
 // Border is inside the rectangle, rounded corners
 void GfxRenderer::drawRoundedRect(const int x, const int y, const int width, const int height, const int lineWidth,
@@ -1674,6 +1730,9 @@ void GfxRenderer::drawRoundedRect(const int x, const int y, const int width, con
       fillRect(right - stroke + 1, y + maxRadius, stroke, verticalHeight, state);
     }
   }
+
+  const uint8_t corners = cornerSet(roundTopLeft, roundTopRight, roundBottomLeft, roundBottomRight);
+  if (state && drawSmoothCorners(x, y, width, height, maxRadius, stroke, corners)) return;
 
   if (roundTopLeft) {
     drawArc(maxRadius, x + maxRadius, y + maxRadius, -1, -1, lineWidth, state);
@@ -1743,6 +1802,12 @@ void GfxRenderer::fillRectDither(const int x, const int y, const int width, cons
       fillRectImpl<Color::White>(x, y, width, height);
       break;
     case Color::LightGray:
+      // One pixel high, a pattern reads as dots: a solid rule, grey where the panel has tones.
+      if (height == 1) {
+        fillRectImpl<Color::Black>(x, y, width, height);
+        toneInk(x, y, width, height, kRuleTone);
+        break;
+      }
       fillRectImpl<Color::LightGray>(x, y, width, height);
       break;
     case Color::DarkGray:
@@ -1756,6 +1821,9 @@ void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const 
   if constexpr (C == Color::Clear) return;
   if (width <= 0 || height <= 0) return;
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
+#if ORBITINK_UI_TONES
+  toneReset(x, y, width, height);
+#endif
 
   recordTextBounds(x, y, x + width - 1, y + height - 1);
 
@@ -1980,7 +2048,7 @@ void GfxRenderer::fillArc(const int maxRadius, const int cx, const int cy, const
     return;
   }
 
-  const int radiusSq = maxRadius * maxRadius;
+  const int radiusSq = maxRadius * (maxRadius + 1);  // as drawArc()
 
   // Avoid sqrt by scanning from outer radius inward while y grows.
   int x = maxRadius;
@@ -2031,6 +2099,10 @@ void GfxRenderer::fillRoundedRect(const int x, const int y, const int width, con
     return;
   }
 
+#if ORBITINK_UI_TONES
+  if (color != Color::Clear) toneReset(x, y, width, height, maxRadius);
+#endif
+
   const int horizontalWidth = width - 2 * maxRadius;
   if (horizontalWidth > 0) {
     fillRectDither(x + maxRadius + 1, y, horizontalWidth - 2, height, color);
@@ -2047,6 +2119,9 @@ void GfxRenderer::fillRoundedRect(const int x, const int y, const int width, con
   if (rightFillBottom >= rightFillTop) {
     fillRectDither(x + width - maxRadius - 1, rightFillTop, maxRadius + 1, rightFillBottom - rightFillTop + 1, color);
   }
+
+  const uint8_t corners = cornerSet(roundTopLeft, roundTopRight, roundBottomLeft, roundBottomRight);
+  if (color == Color::Black && drawSmoothCorners(x, y, width, height, maxRadius, 0, corners)) return;
 
   auto fillArcTemplated = [this](int maxRadius, int cx, int cy, int xDir, int yDir, Color color) {
     switch (color) {
@@ -2186,6 +2261,11 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
   if (bitmap.is1Bit() && cropX == 0.0f && cropY == 0.0f) {
     return drawBitmap1Bit(bitmap, x, y, maxWidth, maxHeight);
   }
+#if ORBITINK_UI_TONES
+  if (bitmap.isGreyCover() && renderMode == BW && !monochromeMask && !_stripActive) {
+    return drawGreyCover(bitmap, x, y, maxWidth, maxHeight, cropX, cropY);
+  }
+#endif
 
   float scale = 1.0f;
   bool isScaled = false;
@@ -2494,6 +2574,9 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
 #endif
     return;
   }
+#if ORBITINK_UI_TONES
+  tones_.clear();
+#endif
   display.clearScreen(color);
 }
 
@@ -2607,6 +2690,9 @@ void GfxRenderer::invertRect(const int x, const int y, const int width, const in
   const int lx1 = std::min(getScreenWidth(), x + width);
   const int ly1 = std::min(getScreenHeight(), y + height);
   if (lx0 >= lx1 || ly0 >= ly1) return;
+#if ORBITINK_UI_TONES
+  if (!_stripActive) tones_.invertContours(toneArea(lx0, ly0, lx1 - lx0, ly1 - ly0));
+#endif
 
   int paX, paY, pbX, pbY;
   toPhysical(lx0, ly0, &paX, &paY);
@@ -2643,12 +2729,269 @@ void GfxRenderer::invertRect(const int x, const int y, const int width, const in
   }
 }
 
+#if ORBITINK_UI_TONES
+ToneLayer::Area GfxRenderer::toneArea(const int x, const int y, const int width, const int height) const {
+  if (width <= 0 || height <= 0) return {};
+  int x0, y0, x1, y1;
+  toPhysical(x, y, &x0, &y0);
+  toPhysical(x + width - 1, y + height - 1, &x1, &y1);
+  return {static_cast<int16_t>(std::min(x0, x1)), static_cast<int16_t>(std::min(y0, y1)),
+          static_cast<int16_t>(std::abs(x1 - x0) + 1), static_cast<int16_t>(std::abs(y1 - y0) + 1)};
+}
+
+void GfxRenderer::toneSurface(const int x, const int y, const int width, const int height, const int level,
+                              const int radius) const {
+  if (!_stripActive)
+    tones_.surface(toneArea(x, y, width, height), static_cast<uint8_t>(level), static_cast<uint8_t>(radius));
+}
+
+void GfxRenderer::toneSurface(const int x, const int y, const int width, const int height, ToneLayer::Fade fade,
+                              const int radius) const {
+  if (_stripActive) return;
+  int px, py;
+  if (fade.radial) {
+    // A quarter turn swaps the ellipse's radii.
+    if (orientation == Portrait || orientation == PortraitInverted) std::swap(fade.x1, fade.y1);
+  } else {
+    toPhysical(fade.x1, fade.y1, &px, &py);
+    fade.x1 = static_cast<int16_t>(px);
+    fade.y1 = static_cast<int16_t>(py);
+  }
+  toPhysical(fade.x0, fade.y0, &px, &py);
+  fade.x0 = static_cast<int16_t>(px);
+  fade.y0 = static_cast<int16_t>(py);
+  tones_.surface(toneArea(x, y, width, height), fade, static_cast<uint8_t>(radius));
+}
+
+void GfxRenderer::toneShade(const int x, const int y, const int width, const int height, const int opacity) const {
+  if (!_stripActive) tones_.shade(toneArea(x, y, width, height), static_cast<uint8_t>(opacity));
+}
+
+void GfxRenderer::toneInk(const int x, const int y, const int width, const int height, const int level) const {
+  if (!_stripActive) tones_.ink(toneArea(x, y, width, height), static_cast<uint8_t>(level));
+}
+
+void GfxRenderer::toneGrays(const uint8_t* screen, const uint8_t* lsb) const {
+  constexpr uint8_t kDark = 10, kLight = 5;
+  const bool smooth = tones_.openContours(panelWidthBytes, panelHeight);
+  for (size_t i = 0; i < static_cast<size_t>(panelWidthBytes) * panelHeight; ++i) {
+    // The text's greys are black pixels on the screen.
+    const uint8_t marks = smooth ? frameBuffer[i] & ~screen[i] : 0;
+    frameBuffer[i] = screen[i];
+    for (int bit = 0; marks && bit < 8; ++bit) {
+      const uint8_t mask = 0x80 >> bit;
+      if (!(marks & mask)) continue;
+      const bool dark = lsb[i] & mask;
+      // A light grey stays readable in black and white as paper (ToneLayer::kContourBlack).
+      if (!dark) frameBuffer[i] |= mask;
+      tones_.contour(static_cast<int>(i % panelWidthBytes) * 8 + bit, static_cast<int>(i / panelWidthBytes),
+                     dark ? kDark : kLight);
+    }
+  }
+}
+
+void GfxRenderer::toneReset(const int x, const int y, const int width, const int height, const int radius) const {
+  if (!_stripActive && !tones_.empty() && width > 0 && height > 0) {
+    tones_.reset(toneArea(x, y, width, height), static_cast<uint8_t>(radius));
+  }
+}
+
+ToneLayer::Patch GfxRenderer::saveTones(const int x, const int y, const int width, const int height) const {
+  return tones_.save(toneArea(x, y, width, height));
+}
+
+void GfxRenderer::restoreTones(ToneLayer::Patch& patch) const { tones_.restore(patch); }
+
+ToneLayer::ImageRef GfxRenderer::toneImage(const int x, const int y, const int width, const int height) const {
+  return tones_.imageIn(toneArea(x, y, width, height));
+}
+
+void GfxRenderer::restoreToneImage(const ToneLayer::ImageRef& picture) const {
+  if (!_stripActive) tones_.image(picture);
+}
+
+bool GfxRenderer::drawContourGlyph(const EpdFontData* fontData, const EpdGlyph* glyph, const glyphBitmap::Frame& frame,
+                                   const bool state) const {
+  if (!fontData->coverageBitmapHandler || _stripActive || !frameBuffer) return false;
+  const uint8_t* levels = fontData->coverageBitmapHandler(fontData->glyphMissCtx, glyph);
+  if (!levels) return false;
+  drawLevels(levels, glyph->width, glyph->height, frame, state);
+  return true;
+}
+
+void GfxRenderer::drawIconLevels(const uint8_t* levels, const int x, const int y, const int width, const int height,
+                                 const bool state) const {
+  if (_stripActive || !frameBuffer) return;
+  drawLevels(levels, width, height, {x, y, 1, 0, 0, 1}, state);
+}
+
+void GfxRenderer::drawLevels(const uint8_t* levels, const int width, const int height, const glyphBitmap::Frame& frame,
+                             const bool state) const {
+  const bool smooth = toneText_ && tones_.openContours(panelWidthBytes, panelHeight);
+
+  glyphBitmap::Clip clip{0, 0, width, height};
+  if (textClipActive_) {
+    glyphBitmap::clipToRect(frame, textClipLeft_, textClipTop_, textClipRight_, textClipBottom_, clip);
+  }
+  if (viewportActive_) glyphBitmap::clipToRect(frame, 0, 0, viewportW_, viewportH_, clip);
+  int originX, originY, x1, y1, x2, y2;
+  toPhysical(frame.x, frame.y, &originX, &originY);
+  toPhysical(frame.x + frame.dxX, frame.y + frame.dxY, &x1, &y1);
+  toPhysical(frame.x + frame.dyX, frame.y + frame.dyY, &x2, &y2);
+  const int columnX = x1 - originX, columnY = y1 - originY;
+  const int rowX = x2 - originX, rowY = y2 - originY;
+  const int rowBytes = (width + 1) / 2;
+  for (int row = clip.top; row < clip.bottom; ++row) {
+    const uint8_t* source = levels + row * rowBytes;
+    for (int column = clip.left; column < clip.right; ++column) {
+      const uint8_t pair = source[column >> 1];
+      const uint8_t coverage = (column & 1) ? pair & 0x0F : pair >> 4;
+      if (coverage == 0) continue;
+      const int x = originX + column * columnX + row * rowX;
+      const int y = originY + column * columnY + row * rowY;
+      if (x < 0 || x >= panelWidth || y < 0 || y >= panelHeight) continue;
+      uint8_t& byte = frameBuffer[static_cast<uint32_t>(y) * panelWidthBytes + (x >> 3)];
+      const auto bit = static_cast<uint8_t>(0x80 >> (x & 7));
+      uint8_t black = state ? coverage : static_cast<uint8_t>(15 - coverage);
+      if (smooth) {
+        // Two glyphs that touch add their ink.
+        const uint8_t before = tones_.contourAt(x, y);
+        if (before) black = state ? std::max(before, black) : std::min(before, black);
+        tones_.contour(x, y, black);
+      }
+      if (black >= ToneLayer::kContourBlack) {
+        if (state || smooth) byte &= static_cast<uint8_t>(~bit);
+      } else if (!state) {
+        byte |= bit;
+      }
+    }
+  }
+}
+
+bool GfxRenderer::drawGreyCover(const Bitmap& bitmap, const int x, const int y, const int maxWidth, const int maxHeight,
+                                const float cropX, const float cropY) const {
+  const int cropPixX = static_cast<int>(bitmap.getWidth() * cropX / 2.0f);
+  const int cropPixY = static_cast<int>(bitmap.getHeight() * cropY / 2.0f);
+  const int sourceWidth = bitmap.getWidth() - cropPixX * 2;
+  const int sourceHeight = bitmap.getHeight() - cropPixY * 2;
+  if (sourceWidth <= 0 || sourceHeight <= 0) return false;
+  float scale = 1.0f;
+  if (maxWidth > 0) scale = std::min(scale, static_cast<float>(maxWidth) / sourceWidth);
+  if (maxHeight > 0) scale = std::min(scale, static_cast<float>(maxHeight) / sourceHeight);
+  const int drawnWidth = static_cast<int>(std::floor((sourceWidth - 1) * scale)) + 1;
+  const int drawnHeight = static_cast<int>(std::floor((sourceHeight - 1) * scale)) + 1;
+
+  auto gray = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(bitmap.getWidth()) + bitmap.getRowBytes());
+  Mono1BitDitherer dots(drawnWidth);
+  if (!gray || !dots.isValid()) {
+    LOG_ERR("GFX", "OOM: grey cover rows");
+    return false;
+  }
+  // Without the picture's memory the cover stays in black and white dots.
+  auto picture = std::make_shared<ToneLayer::Image>();
+  const bool wholeOnScreen =
+      x >= 0 && y >= 0 && x + drawnWidth <= getScreenWidth() && y + drawnHeight <= getScreenHeight();
+  if (wholeOnScreen) {
+    picture->area = toneArea(x, y, drawnWidth, drawnHeight);
+    const size_t bytes = static_cast<size_t>(picture->rowBytes()) * picture->area.height;
+#ifdef SIMULATOR
+    picture->levels = makeHeapByteBufferNoThrow(bytes);
+#else
+    picture->levels = makePsramByteBufferNoThrow(bytes);
+#endif
+    if (!picture->levels) LOG_ERR("GFX", "No memory for a grey cover (%u bytes)", static_cast<unsigned>(bytes));
+  }
+
+  const bool inverted = display.isInverted();
+  uint8_t* rowBytes = gray.get() + bitmap.getWidth();
+  int lastY = -1;
+  for (int row = 0; row < cropPixY + sourceHeight; ++row) {
+    if (bitmap.readNextRowGray(gray.get(), rowBytes) != BmpReaderError::Ok) {
+      LOG_ERR("GFX", "Failed to read row %d from grey cover", row);
+      return false;
+    }
+    if (row < cropPixY) continue;
+    const int drawnY = static_cast<int>(std::floor((row - cropPixY) * scale));
+    if (drawnY == lastY) continue;
+    lastY = drawnY;
+    int lastX = -1;
+    for (int column = 0; column < sourceWidth; ++column) {
+      const int drawnX = static_cast<int>(std::floor(column * scale));
+      if (drawnX == lastX) continue;
+      lastX = drawnX;
+      const uint8_t luminance = gray[cropPixX + column];
+      if (dots.processPixel(luminance, drawnX) == 0) drawPixel(x + drawnX, y + drawnY);
+      if (!picture->levels) continue;
+      int panelX, panelY;
+      toPhysical(x + drawnX, y + drawnY, &panelX, &panelY);
+      const uint8_t light = static_cast<uint8_t>((luminance + 8) / 17);
+      picture->put(panelX - picture->area.x, panelY - picture->area.y,
+                   inverted ? light : static_cast<uint8_t>(15 - light));
+    }
+    dots.nextRow();
+  }
+  if (picture->levels) {
+    picture->seal();
+    tones_.image(picture);
+  }
+  preserveImagePolarity(x, y, drawnWidth, drawnHeight);
+  return true;
+}
+
+bool GfxRenderer::displayTones(const HalDisplay::RefreshMode refreshMode, const bool turnOffScreen) const {
+  if (tones_.empty() || !frameBuffer) {
+    shownTones_ = 0;
+    return false;
+  }
+#ifdef SIMULATOR
+  auto image = makeHeapByteBufferNoThrow(static_cast<size_t>(frameBufferSize) * 4);
+#else
+  auto image = makePsramByteBufferNoThrow(static_cast<size_t>(frameBufferSize) * 4);
+#endif
+  if (!image) {
+    LOG_ERR("GFX", "No memory for the screen's greys: black and white frame");
+    shownTones_ = 0;
+    return false;
+  }
+  if (!tones_.compose(frameBuffer, panelWidthBytes, panelHeight, image.get()) ||
+      !display.displayGray16Image(image.get(), refreshMode, turnOffScreen)) {
+    shownTones_ = 0;
+    return false;
+  }
+  // A small change is drawn in black and white first. Greys that were not on the panel yet
+  // need the same image once more; the driver does nothing when it is already exact.
+  const uint32_t signature = tones_.signature();
+  if (signature != shownTones_) display.displayGray16Image(image.get(), HalDisplay::FAST_REFRESH, turnOffScreen);
+  shownTones_ = signature;
+  return true;
+}
+#else
+void GfxRenderer::toneSurface(int, int, int, int, int, int) const {}
+void GfxRenderer::toneSurface(int, int, int, int, ToneLayer::Fade, int) const {}
+void GfxRenderer::toneShade(int, int, int, int, int) const {}
+void GfxRenderer::toneInk(int, int, int, int, int) const {}
+void GfxRenderer::toneGrays(const uint8_t*, const uint8_t*) const {}
+void GfxRenderer::toneReset(int, int, int, int, int) const {}
+ToneLayer::Patch GfxRenderer::saveTones(int, int, int, int) const { return {}; }
+void GfxRenderer::restoreTones(ToneLayer::Patch&) const {}
+ToneLayer::ImageRef GfxRenderer::toneImage(int, int, int, int) const { return nullptr; }
+void GfxRenderer::restoreToneImage(const ToneLayer::ImageRef&) const {}
+bool GfxRenderer::drawGreyCover(const Bitmap&, int, int, int, int, float, float) const { return false; }
+bool GfxRenderer::drawContourGlyph(const EpdFontData*, const EpdGlyph*, const glyphBitmap::Frame&, bool) const {
+  return false;
+}
+void GfxRenderer::drawIconLevels(const uint8_t*, int, int, int, int, bool) const {}
+bool GfxRenderer::displayTones(HalDisplay::RefreshMode, bool) const { return false; }
+#endif
+
 void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, const bool turnOffScreen) const {
+  if (displayTones(refreshMode, turnOffScreen)) return;
   display.displayBuffer(refreshMode, turnOffScreen);
 }
 
 bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx),
                                 void* ctx) const {
+  if (displayTones(refreshMode, false)) return false;  // idleWork did not run
 #ifdef SIMULATOR
   display.displayBuffer(refreshMode);
   idleWork(ctx);
@@ -2659,6 +3002,7 @@ bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void 
 }
 
 void GfxRenderer::displayProgressFrame() const {
+  if (displayTones(HalDisplay::FAST_REFRESH, false)) return;
 #ifdef SIMULATOR
   display.displayBuffer(HalDisplay::FAST_REFRESH);
 #else
@@ -2702,6 +3046,7 @@ void GfxRenderer::writeFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uin
 }
 
 void GfxRenderer::displayBufferAsync(const HalDisplay::RefreshMode refreshMode) const {
+  if (displayTones(refreshMode, false)) return;
   display.displayBufferAsync(refreshMode);
 }
 
@@ -3139,6 +3484,7 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
   int32_t prevAdvanceFP = 0;  // 12.4 fixed-point: prev glyph's advance + next kern for snap
   bool prevScaledSmallCap = false;
   const auto& font = fontIt->second;
+  fp4::Pen pen{font.getData(style)->exactSteps};
   while ((cp = utf8NextCodepoint(reinterpret_cast<const uint8_t**>(&text)))) {
     // RTL vowel marks (niqqud/harakat) are zero-advance overlays in drawText — no width.
     if (utf8IsVariationSelector(cp) || BidiUtils::isTransparentMark(cp)) {
@@ -3168,7 +3514,7 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
                    characterSpacingPixels(trackingGaps, characterSpacing);
         ++trackingGaps;
       }
-      widthPx += fp4::toPixel(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
+      widthPx += pen.step(prevAdvanceFP + kernFP);  // snap 12.4 fixed-point to nearest pixel
     }
 
     if (syntheticGlyph::isBlankSpace(cp, hasRealGlyph)) {
@@ -3225,9 +3571,9 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
       widthPx += characterSpacingPixels(trackingGaps + 1, characterSpacing) -
                  characterSpacingPixels(trackingGaps, characterSpacing);
     }
-    widthPx += fp4::toPixel(prevAdvanceFP + kernFP);
+    widthPx += pen.step(prevAdvanceFP + kernFP);
   } else {
-    widthPx += fp4::toPixel(prevAdvanceFP);  // final glyph's advance
+    widthPx += pen.step(prevAdvanceFP);  // final glyph's advance
   }
   return size.scale(widthPx);
 }

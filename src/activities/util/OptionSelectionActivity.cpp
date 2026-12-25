@@ -101,7 +101,8 @@ void OptionSelectionActivity::loop() {
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows_ : -visibleRows_;
     const int next = MenuPage::applies(renderer)
-                         ? MenuPage::turnPage(MenuPage::makeList(renderer, listSize), topIndex_, delta > 0)
+                         ? MenuPage::turnPage(MenuPage::makeList(renderer, listSize, 0, 0, false, I18N.get(titleId_)),
+                                              topIndex_, delta > 0)
                          : scrollListBy(topIndex_, delta, visibleRows_, listSize);
     if (next != topIndex_) {
       topIndex_ = next;
@@ -152,7 +153,7 @@ void OptionSelectionActivity::optionsScreen(UiApp::ScreenType& screen, void* use
 
 // The full-page menu of the OrbitInk chrome: the same rows as every other list of choices.
 void OptionSelectionActivity::buildPage(UiApp::ScreenType& screen) {
-  const auto list = MenuPage::makeList(renderer, static_cast<int>(options_.size()));
+  const auto list = MenuPage::makeList(renderer, static_cast<int>(options_.size()), 0, 0, false, I18N.get(titleId_));
   topIndex_ =
       initialViewportPending_ ? MenuPage::firstShowing(list, 0, selectedIndex_) : MenuPage::clampFirst(list, topIndex_);
   initialViewportPending_ = false;

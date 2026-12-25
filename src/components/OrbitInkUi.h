@@ -6,13 +6,14 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "components/OrbitInkTokens.h"
 #include "components/themes/BaseTheme.h"
 
 class GfxRenderer;
 
 // The R3 drawing primitives every OrbitInk screen shares (components.md): the status band,
 // rules, outlined cards, progress tracks, buttons, the screen heading and the empty state.
-// Monochrome only: R3's greys become black for text and lines, a dither for surfaces.
+// Drawn in black and white; the Metalio's greys are laid over them (OrbitInkTokens::kTone...).
 namespace OrbitInkUi {
 enum class Align : uint8_t { Start, Center, End };
 
@@ -22,6 +23,8 @@ void drawText(const GfxRenderer& renderer, int fontId, const Rect& box, int base
 // The same with the baseline where R3 puts it for a box of that height (about 0.69 of it).
 void drawTextInBox(const GfxRenderer& renderer, int fontId, const Rect& box, const char* text,
                    Align align = Align::Start, EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool black = true);
+// The baseline that centres a line of `fontId` in the `height` px from `y`.
+int middleBaseline(const GfxRenderer& renderer, int fontId, int y, int height);
 // Up to `maxLines` lines wrapped to the box's width, the last one ellipsized; returns how
 // many lines it drew. `lineStep` is the distance between baselines.
 int drawWrapped(const GfxRenderer& renderer, int fontId, const Rect& box, int firstBaseline, int lineStep,
@@ -39,26 +42,49 @@ int drawArrowLink(const GfxRenderer& renderer, int fontId, const Rect& box, int 
 int arrowLinkWidth(const GfxRenderer& renderer, int fontId, const char* text,
                    EpdFontFamily::Style style = EpdFontFamily::REGULAR);
 
-// A separator: one native pixel, solid black (design system), the same on every screen.
+// A separator: one native pixel, the same on every screen: black, grey on the Metalio.
 void drawRule(const GfxRenderer& renderer, int x, int y, int width);
+// Secondary text, already drawn in `box`: grey on the Metalio, black on the A4.
+void toneQuiet(const GfxRenderer& renderer, const Rect& box);
+// An outline already drawn around `rect`: grey on the Metalio, black on the A4.
+void toneOutline(const GfxRenderer& renderer, const Rect& rect, int radius = 0);
+// A grey surface that fades along `degrees` (90 to the right, 180 down) between two levels in
+// sixteenths, the second reached at `endPercent` of the way. Nothing on the A4.
+void fadeSurface(const GfxRenderer& renderer, const Rect& rect, int degrees, int from, int to, int endPercent = 100,
+                 int radius = 0);
 // An outlined box: 1 px, the button radius, no fill; focus adds the 2 px inset outline.
 void drawCard(const GfxRenderer& renderer, const Rect& rect, bool selected = false);
 // The focus mark (physical buttons): a 2 px outline inset 2 px in `rect`, white on a filled
 // control (`onDark`). Distinct from selection (filled) and from the active destination.
 void drawFocus(const GfxRenderer& renderer, const Rect& rect, bool onDark = false);
 // A progress track: 1 px black outline, white inside, black fill for the known share
-// (inverted with `onDark`). Never grey; omit it when the progress is unknown.
+// (inverted with `onDark`); on the Metalio 4 px of grey, centred in `track`. Omit it when the
+// progress is unknown.
 void drawProgress(const GfxRenderer& renderer, const Rect& track, int permille, bool onDark = false);
 // Primary (solid black, white label in bodyBold) or secondary (1 px outline, small bold label)
 // button, 5/6 px radius; an optional icon, before the label or after it (`trailing`), is
 // centred with it as one group.
 void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool primary, bool selected = false,
                 const freeink::Icon* icon = nullptr, bool trailing = false);
-// Text tabs in equal cells across `bar`: the active one in bold over a 3 px marker, the rule
-// under them all. tabRect() is one cell, for hit tests.
-Rect tabRect(const Rect& bar, int index, int count);
-void drawTabs(const GfxRenderer& renderer, const Rect& bar, const char* const* labels, int count, int active,
-              bool small = false);
+#if ORBITINK_UI_DENSITY_HIGH
+// A button's label and icon alone, centred as one group, for a control that draws its own box.
+void drawButtonFace(const GfxRenderer& renderer, const Rect& rect, const char* label, const freeink::Icon* icon,
+                    bool trailing, bool black, int font);
+#endif
+// Text tabs across `bar`, the active one in bold over its marker, the rule under them all: the
+// space the labels leave is shared between them or, when `packed`, they start at the left.
+// tabRect() is one cell, for hit tests. `pixels` is the label's size on the Metalio, the font on
+// the A4.
+struct Tabs {
+  Rect bar;
+  const char* const* labels;
+  int count;
+  int active;
+  int pixels;
+  bool packed = false;
+};
+Rect tabRect(const GfxRenderer& renderer, const Tabs& tabs, int index);
+void drawTabs(const GfxRenderer& renderer, const Tabs& tabs);
 // The outline of an action this reader or this book cannot take (R3 "disable"): dotted, so it
 // reads as unavailable without a grey. The caller draws the label or icon inside.
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
@@ -95,25 +121,40 @@ struct BookRowRects {
   Rect action;  // the play / download button
   Rect detail;  // the rest of the row, which opens the book's detail
 };
-BookRowRects bookRowRects(const GfxRenderer& renderer, int top);
+BookRowRects bookRowRects(const GfxRenderer& renderer, int top, int height = OrbitInkTokens::kBookRow);
+// On the Metalio a long title and a long author take two lines each and make their row taller;
+// `compact` is the title's smaller size in a list of downloads.
+int bookRowHeight(const GfxRenderer& renderer, const char* title, const char* author, const char* state,
+                  bool compact = false);
 // beta4.json's `cover` role: a 1 px rule on the picture's own edge (`drawn`, see
 // drawnBitmapRect()), never around the slot, so a cover narrower than its slot shows no
 // white band inside its frame. A missing cover's placeholder takes the whole slot.
 void drawCoverFrame(const GfxRenderer& renderer, const Rect& drawn, bool black = true);
-void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover);
+void drawMissingCover(const GfxRenderer& renderer, const Rect& cover, bool onBlack = false);
 // `state` is the percentage or a status word ("Finished"); without an `action` the row ends
 // with a chevron: all of it opens.
-void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, const char* state,
-                 const freeink::Icon* action, bool selectedAction = false, int titleFont = 0);
-// A section line: the label in the book-title role at the left and, optionally, a small bold
-// link with its chevron at the right, in a 34 px box from `top`.
-void drawSectionLine(const GfxRenderer& renderer, int top, const char* label, const char* link = nullptr);
+void drawBookRow(const GfxRenderer& renderer, int top, int height, const char* title, const char* author,
+                 const char* state, const freeink::Icon* action, bool selectedAction = false, bool compact = false);
+// A section line at `baseline`: the label in the section-title role at the left, `pixels` high
+// on the Metalio, and optionally a small bold link with its chevron at the right.
+void drawSectionLine(const GfxRenderer& renderer, int baseline, const char* label, const char* link = nullptr,
+                     int pixels = 37);
 
 // The screen header (beta4.json): the heading role (ChareInk7 Bold 19/24 pt) in the box at
 // y 52, 56 high; an optional back arrow at the left (its 76 x 76 box from (24, 44), the
 // title then from x 104) and up to two actions at the right in 76 x 76 boxes.
 void drawHeader(const GfxRenderer& renderer, const char* title, bool back, const freeink::Icon* action = nullptr,
                 const freeink::Icon* secondAction = nullptr);
+// How much lower the content starts under a title that takes two lines beside its back arrow.
+int headerExtraHeight(const GfxRenderer& renderer, const char* title, int actions = 0);
+// The heading alone, `width` px from `left`, on the header's line: beside a back arrow (`back`)
+// or at the margin, with or without an action at the right.
+void drawTitle(const GfxRenderer& renderer, const char* title, int left, int width, bool back, bool action);
+// Where the back arrow and an action are drawn on that line.
+int headerIconY(bool action);
+// The header of a page whose content follows headerExtraHeight(): a long title keeps its size and
+// takes two lines on both readers.
+void drawBackHeader(const GfxRenderer& renderer, const char* title);
 // The font the heading is set in for `title`: the serif when it carries every character.
 int headingFont(const GfxRenderer& renderer, const char* title, int width);
 // The font of a book's title in a list or under a cover: the 4 Plus's serif when it carries
@@ -125,13 +166,17 @@ void drawHeading(const GfxRenderer& renderer, const char* title, const char* sub
 Rect headingActionRect(const GfxRenderer& renderer);        // rightmost action box
 Rect headingSecondActionRect(const GfxRenderer& renderer);  // the action box left of it
 Rect headingBackRect();
+// The Metalio's scroll rail at the right edge: a grey track of `height` px from `top`, a black
+// thumb `offset` px down it and an arrow towards the rows left to see.
+void drawScrollRail(const GfxRenderer& renderer, int top, int height, int thumb, int offset);
 // Where a header action's icon is drawn in its box: against the margin side.
 void drawHeaderActionIcon(const GfxRenderer& renderer, const Rect& box, const freeink::Icon& icon);
 
-// Where drawEmptyState() puts its primary button for a symbol at `top` (for hit tests).
-Rect emptyStateButtonRect(const GfxRenderer& renderer, int top);
+// Where drawEmptyState() puts its primary button for a symbol at `top` and these texts (for hit
+// tests).
+Rect emptyStateButtonRect(const GfxRenderer& renderer, int top, const char* heading, const char* explanation);
 // The common empty / offline / error template (beta4.json `empty`): symbol, title, at most
-// two lines of explanation, a primary action and an optional secondary one, all from the left
+// four lines of explanation, a primary action and an optional secondary one, all from the left
 // margin. Returns the
 // primary action's rectangle (empty when there is none); `secondaryRect` gets the other.
 Rect drawEmptyState(const GfxRenderer& renderer, int top, const freeink::Icon& icon, const char* heading,

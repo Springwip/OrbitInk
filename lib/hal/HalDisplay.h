@@ -56,6 +56,9 @@ class HalDisplay {
                             bool fromProgmem = false) const;
 
   void displayBuffer(RefreshMode mode = RefreshMode::FAST_REFRESH, bool turnOffScreen = false);
+  // Shows a 16-level image (4 bits per pixel, 0 white to 15 black, high nibble = left pixel)
+  // instead of the framebuffer. False when the panel takes none or the refresh failed.
+  bool displayGray16Image(const uint8_t* levels, RefreshMode mode, bool turnOffScreen = false);
   // Same refresh, with idleWork as in displayGrayBuffer() below.
   bool displayBuffer(RefreshMode mode, void (*idleWork)(void* ctx), void* ctx);
   // A frame of a progress screen whose other content does not change. On the EEGO A4

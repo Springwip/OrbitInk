@@ -74,7 +74,7 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
                           tile.width - 2 * kPad, kBarHeight, fraction);
     tiles.drawTileFooter(tile, space);
     char percent[8];
-    snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(fraction * 100.0f + 0.5f));
+    snprintf(percent, sizeof(percent), "%d\xC2\xA0%%", static_cast<int>(fraction * 100.0f + 0.5f));
     tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + tile.height - ORBITINK_UI_PX(26),
                            percent);
     return;

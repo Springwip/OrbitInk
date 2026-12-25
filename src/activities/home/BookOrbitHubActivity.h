@@ -22,7 +22,7 @@ class BookOrbitHubActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
 
-  static constexpr int MAX_DOWNLOADS = 5;
+  static constexpr int MAX_DOWNLOADS = ORBITINK_UI_DENSITY_HIGH ? 3 : 5;
 
  private:
   enum class Target : uint8_t { Sync, Download, Progress, Positions, Catalog, Menu };
@@ -45,6 +45,26 @@ class BookOrbitHubActivity final : public Activity {
   int linksTop() const;
   int recentTop() const;
   int downloadRowsThatFit() const;
+  Rect readingCover(int top) const;  // the cover of the book being read, in its row
+#if ORBITINK_UI_DENSITY_HIGH
+  // The account's band: its state and last sync, on the lines they need, beside its button.
+  struct AccountText {
+    const freeink::Icon* icon = nullptr;
+    const char* state = "";
+    char detail[80] = "";
+    const char* label = "";
+    const freeink::Icon* labelIcon = nullptr;
+    int buttonWidth = 0;
+    int textWidth = 0;
+    int stateLines = 1;
+    int detailLines = 1;
+  };
+  AccountText accountText() const;
+  Rect accountBand() const;
+  void drawAccount(bool isFocused) const;
+  void drawReading(int top) const;
+  int rowHeight(int index) const;
+#endif
 
   // Why "Recently added" lists no book: no account, no cached listing yet (no sync since
   // the update, or offline), or every listed book already on the card.

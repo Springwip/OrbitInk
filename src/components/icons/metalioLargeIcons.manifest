@@ -1,0 +1,15 @@
+# The Metalio E-Ink 4 Plus empty pages, 48 px.
+# python3 scripts/generate_icons.py --library metalio --levels --manifest src/components/icons/metalioLargeIcons.manifest --sizes 48 --out src/components/icons/metalioLargeIcons.h
+oi_annotations = annotations
+oi_book = book
+oi_bookmark = bookmark
+oi_bookshelf = bookshelf
+oi_catalog = catalog
+oi_dictionary = dictionary
+oi_error = error
+oi_highlight = highlight
+oi_library = library
+oi_search = search
+oi_stats = stats
+oi_warning = warning
+oi_wifi_off = wifi_off

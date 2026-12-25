@@ -104,3 +104,25 @@ TEST(LibraryGroups, EqualKeysKeepTheirOrder) {
   EXPECT_EQ(first[1], 3);
   EXPECT_EQ(first[2], 9);
 }
+
+TEST(LibraryGroups, MissingVolumesTakeTheirPlaceBetweenTheOthers) {
+  // Volumes 1, 3, unnumbered, 6: volumes 2, 4 and 5 are missing.
+  const int numbers[] = {1, 3, -1, 6};
+  const auto read = [](void* context, const uint16_t volume) { return static_cast<const int*>(context)[volume]; };
+  library::MissingVolume missing[4]{};
+  ASSERT_EQ(library::missingVolumes(4, read, const_cast<int*>(numbers), missing, 4), 3);
+  EXPECT_EQ(missing[0].number, 2);
+  EXPECT_EQ(missing[0].row, 1);
+  EXPECT_EQ(missing[1].number, 4);
+  EXPECT_EQ(missing[1].row, 4);
+  EXPECT_EQ(missing[2].number, 5);
+  EXPECT_EQ(missing[2].row, 5);
+  EXPECT_EQ(library::missingVolumes(4, read, const_cast<int*>(numbers), missing, 2), 2);
+}
+
+TEST(LibraryGroups, ACompleteSeriesHasNoMissingVolume) {
+  const int numbers[] = {2, 3, 3, 4};
+  const auto read = [](void* context, const uint16_t volume) { return static_cast<const int*>(context)[volume]; };
+  library::MissingVolume missing[4]{};
+  EXPECT_EQ(library::missingVolumes(4, read, const_cast<int*>(numbers), missing, 4), 0);
+}

@@ -20,7 +20,7 @@ inline void format(char* out, const size_t size, const uint16_t percent) {
   if (percent > 100) {
     snprintf(out, size, "-");
   } else {
-    snprintf(out, size, "%u%%", static_cast<unsigned>(percent));
+    snprintf(out, size, "%u\xC2\xA0%%", static_cast<unsigned>(percent));
   }
 }
 

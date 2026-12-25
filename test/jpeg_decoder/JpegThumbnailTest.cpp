@@ -24,13 +24,13 @@ TEST_P(JpegThumbnailTest, BothCarouselOutputsMatchIndependentDecodes) {
   const auto pairReads = Storage.readCalls("cover");
   FsFile single;
   ASSERT_TRUE(Storage.openFileForWrite("TEST", "single", single));
-  ASSERT_TRUE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, single, 296, 468));
+  ASSERT_TRUE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, single, 296, 468));
   single.close();
   EXPECT_EQ(Storage.readCalls("cover") - pairReads, pairReads);
   EXPECT_EQ(Storage.bytes("center"), Storage.bytes("single"));
   EXPECT_EQ(Storage.bytes("center").size(), 62u + 40u * 468);
   ASSERT_TRUE(Storage.openFileForWrite("TEST", "single", single));
-  ASSERT_TRUE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, single, 200, 390));
+  ASSERT_TRUE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, single, 200, 390));
   single.close();
   EXPECT_EQ(Storage.bytes("side"), Storage.bytes("single"));
   EXPECT_EQ(Storage.bytes("side").size(), 62u + 28u * 390);
@@ -67,7 +67,7 @@ TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
 
   ASSERT_TRUE(Storage.openFileForRead("TEST", "garbage", jpeg));
   ASSERT_TRUE(Storage.openFileForWrite("TEST", "out", out));
-  EXPECT_FALSE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, out, 120, 182));
   EXPECT_TRUE(JpegToBmpConverter::lastFailureWasBadImage());
   jpeg.close();
   out.close();
@@ -75,7 +75,7 @@ TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
   ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
   ASSERT_TRUE(Storage.openFileForWrite("TEST", "out", out));
   Storage.failWritesAt("out", 100);
-  EXPECT_FALSE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, out, 120, 182));
   EXPECT_FALSE(JpegToBmpConverter::lastFailureWasBadImage()) << "a short write is not the image's fault";
   jpeg.close();
   out.close();
@@ -83,7 +83,7 @@ TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
   ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
   ASSERT_TRUE(Storage.openFileForWrite("TEST", "low-memory", out));
   ESP.freeHeap = 1024;
-  EXPECT_FALSE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, out, 120, 182));
   ESP.freeHeap = UINT32_MAX;
   EXPECT_FALSE(JpegToBmpConverter::lastFailureWasBadImage()) << "a lack of memory is not the image's fault";
   jpeg.close();
@@ -91,7 +91,7 @@ TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
 
   ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
   ASSERT_TRUE(Storage.openFileForWrite("TEST", "good", out));
-  EXPECT_TRUE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_TRUE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, out, 120, 182));
   EXPECT_FALSE(JpegToBmpConverter::lastFailureWasBadImage());
   jpeg.close();
   out.close();

@@ -47,7 +47,7 @@ void drawCurrentProgress(const BookOrbitHomePageContext& context, const int x, c
   const float progress = context.model.data.currentBookProgress;
   if (!context.model.hasCurrentBook() || progress < 0.0f) return;
   char percent[8];
-  snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(progress + 0.5f));
+  snprintf(percent, sizeof(percent), "%d\xC2\xA0%%", static_cast<int>(progress + 0.5f));
   const int percentWidth = context.renderer.getTextWidth(SMALL_FONT_ID, percent);
   context.tiles.drawProgressBar(x, centerY - 4, right - x - percentWidth - 8, 8, progress / 100.0f);
   context.renderer.drawText(SMALL_FONT_ID, right - percentWidth, centerY - 11, percent);

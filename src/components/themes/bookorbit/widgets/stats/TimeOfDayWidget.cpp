@@ -57,7 +57,7 @@ void drawMoments(const BookOrbitHomePageContext& context, const Rect& tile, cons
     const int x = tile.x + kPad + static_cast<int>(i) * columnWidth;
     tiles.drawBar(x + 8, base, columnWidth - 16, chartHeight, seconds[i], highest, seconds[i] == highest);
     char percent[8] = "";
-    if (total > 0) snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(seconds[i] * 100ull / total));
+    if (total > 0) snprintf(percent, sizeof(percent), "%d\xC2\xA0%%", static_cast<int>(seconds[i] * 100ull / total));
     const int percentWidth = renderer.getTextWidth(SMALL_FONT_ID, percent);
     if (style.percentAbove && total > 0) {
       const int barTop = base - std::max(3, static_cast<int>(chartHeight * seconds[i] / highest));
@@ -94,7 +94,8 @@ void TimeOfDayWidget::draw(const BookOrbitHomePageContext& context, const BookOr
       const uint64_t total = std::accumulate(seconds.begin(), seconds.end(), uint64_t{0});
       const auto favourite = static_cast<size_t>(std::max_element(seconds.begin(), seconds.end()) - seconds.begin());
       char share[8] = "-";
-      if (total > 0) snprintf(share, sizeof(share), "%d%%", static_cast<int>(seconds[favourite] * 100ull / total));
+      if (total > 0)
+        snprintf(share, sizeof(share), "%d\xC2\xA0%%", static_cast<int>(seconds[favourite] * 100ull / total));
       tiles.drawCell(tile, nullptr, share, nullptr,
                      total > 0 ? I18n::getInstance().get(kMomentNames[favourite]) : tr(STR_HOME_TIME_OF_DAY));
       if (total > 0)

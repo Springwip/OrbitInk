@@ -170,7 +170,8 @@ def load_translations(
                 value = reference
                 if code != "EN":
                     inherited[index].add(key)
-            row.append(value)
+            # The sources keep the straight apostrophe of a keyboard; the screens show the curly one.
+            row.append(re.sub(r"(?<=\w)'(?=\w)", "\u2019", value))
         translations[key] = row
     return languages, names, keys, translations, inherited
 

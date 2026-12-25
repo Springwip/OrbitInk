@@ -158,7 +158,7 @@ void AssetDownloadActivity::progress(size_t received, size_t total) {
       char size[16];
       StringUtils::formatByteSize(total, size, sizeof(size));
       const unsigned percent = unsigned((uint64_t(received) * 100) / total);
-      std::snprintf(progress_, sizeof(progress_), "%u%%  %s / %s", percent, done, size);
+      std::snprintf(progress_, sizeof(progress_), "%u\xC2\xA0%%  %s / %s", percent, done, size);
     } else {
       std::snprintf(progress_, sizeof(progress_), "%s", done);
     }

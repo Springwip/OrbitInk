@@ -16,7 +16,9 @@
 #include "BookOrbitHomeLayout.h"
 #include "BookOrbitHomeText.h"
 #include "RecentBooksStore.h"
+#include "UiFonts.h"
 #include "components/CoverRegionCache.h"
+#include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -177,11 +179,17 @@ void BookOrbitHomeTiles::drawBar(const int x, const int base, const int width, c
                                  const uint32_t value, const uint32_t highest, const bool emphasized) const {
   const int height = std::max(value > 0 ? 3 : 1, static_cast<int>(chartHeight * value / highest));
   if (emphasized) {
-    renderer.fillRect(x, base - height, width, height);
-  } else {
-    renderer.fillRectDither(x, base - height, width, height, Color::DarkGray);
-    renderer.drawRect(x, base - height, width, height);
+    renderer.fillRoundedRect(x, base - height, width, height, 1, true, true, false, false, Color::Black);
+    return;
   }
+#if ORBITINK_UI_DENSITY_HIGH
+  // A solid grey bar, its top corners softened like the emphasized one's.
+  renderer.fillRoundedRect(x, base - height, width, height, 1, true, true, false, false, Color::Black);
+  renderer.toneInk(x, base - height, width, height, OrbitInkTokens::kToneBar);
+#else
+  renderer.fillRectDither(x, base - height, width, height, Color::DarkGray);
+  renderer.drawRect(x, base - height, width, height);
+#endif
 }
 
 void BookOrbitHomeTiles::drawProgressBar(const int x, const int y, const int width, const int height,
@@ -197,20 +205,21 @@ void BookOrbitHomeTiles::drawColumnChart(const Rect& area, const uint32_t* value
                                          const int emphasized, const char* initials, const int maxBarWidth,
                                          const bool labelValues) const {
   const int barWidth = std::min(maxBarWidth, (area.width - (count - 1) * 6) / count);
-  const int gap = count > 1 ? (area.width - count * barWidth) / (count - 1) : 0;
   const int labelHeight = initials != nullptr ? ORBITINK_UI_PX(21) : 0;
   const int valueHeight = labelValues ? ORBITINK_UI_PX(21) : 0;
   const int base = area.y + area.height - labelHeight;
-  const int chartHeight = base - area.y - valueHeight;
+  // The Metalio's bars stop above the rule.
+  const int barBase = base - (ORBITINK_UI_DENSITY_HIGH ? 4 : 0);
+  const int chartHeight = barBase - area.y - valueHeight;
   uint32_t highest = 1;
   for (int i = 0; i < count; i++) highest = std::max(highest, values[i]);
   for (int i = 0; i < count; i++) {
-    const int x = area.x + i * (barWidth + gap);
-    drawBar(x, base, barWidth, chartHeight, values[i], highest, i == emphasized);
+    const int x = area.x + (count > 1 ? i * (area.width - barWidth) / (count - 1) : 0);
+    drawBar(x, barBase, barWidth, chartHeight, values[i], highest, i == emphasized);
     if (labelValues && values[i] > 0) {
       char value[12];
       snprintf(value, sizeof(value), "%lu", static_cast<unsigned long>(values[i]));
-      const int top = base - std::max(3, static_cast<int>(chartHeight * values[i] / highest)) - valueHeight;
+      const int top = barBase - std::max(3, static_cast<int>(chartHeight * values[i] / highest)) - valueHeight;
       renderer.drawText(SMALL_FONT_ID, x + (barWidth - renderer.getTextWidth(SMALL_FONT_ID, value)) / 2, top, value);
     }
     if (initials == nullptr) continue;
@@ -218,7 +227,7 @@ void BookOrbitHomeTiles::drawColumnChart(const Rect& area, const uint32_t* value
     BookOrbitHomeText::copyInitial(initials, i, initial, sizeof(initial));
     renderer.drawText(SMALL_FONT_ID, x + (barWidth - renderer.getTextWidth(SMALL_FONT_ID, initial)) / 2, base, initial);
   }
-  renderer.drawLine(area.x, base, area.x + area.width - 1, base);
+  OrbitInkUi::drawRule(renderer, area.x, base, area.width);
 }
 
 void BookOrbitHomeTiles::drawMetrics(const Rect& tile, const char* const* values, const char* const* labels,
@@ -277,10 +286,5 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
     }
     if (covers != nullptr) covers->noteMissing(fileKey);
   }
-  renderer.fillRect(slot.x, slot.y, slot.width, slot.height, false);
-  renderer.drawRect(slot.x, slot.y, slot.width, slot.height, !onBlack);
-  // The placeholder's book: the small one in a narrow slot (the Metalio's list rows).
-  const freeink::Icon& book = slot.width >= icon_book_open_32.w + 8 ? icon_book_open_32 : icon_book_open_24;
-  if (slot.width >= book.w + 8)
-    drawLucideIcon(renderer, book, slot.x + (slot.width - book.w) / 2, slot.y + (slot.height - book.h) / 2);
+  OrbitInkUi::drawMissingCover(renderer, slot, onBlack);
 }

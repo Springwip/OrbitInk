@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "activities/Activity.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
 enum class InputType { Text, Password, Url };
@@ -30,6 +31,9 @@ class KeyboardEntryActivity : public Activity {
         inputType(inputType),
         minLength(minLength) {}
 
+  // The line above the field, and the word on the button under it (Done otherwise).
+  KeyboardEntryActivity& forSearch();
+
   void onEnter() override;
   void onExit() override;
   void loop() override;
@@ -43,6 +47,8 @@ class KeyboardEntryActivity : public Activity {
   friend struct ScreenCalibrationSmokeTest;
 #endif
   std::string title;
+  const char* fieldLabel = nullptr;
+  const char* submitLabel = nullptr;
   std::string text;
   size_t maxLength;
   InputType inputType;
@@ -55,6 +61,7 @@ class KeyboardEntryActivity : public Activity {
   // Fixed UI font metric, captured before input starts. Querying the renderer
   // during hit testing can wait for an entire e-ink refresh on TTF builds.
   int inputLineHeight = 0;
+  int fieldFont = 0;  // the typed text's
 
   ButtonNavigator buttonNavigator;
 
@@ -154,6 +161,11 @@ class KeyboardEntryActivity : public Activity {
   bool centeredText() const;
   void renderR3Chrome();
   void drawR3OkKey(const freeink::ui::Interaction* interactions, size_t count);
+  void drawR3KeyTones(const freeink::ui::Interaction* drawn, size_t count) const;
+  Rect submitRect() const;
+  const char* submitText() const;
+  // Where the field ends: the render task sets it, the button under it is hit tested in loop().
+  std::atomic<int> fieldBottom{0};
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;

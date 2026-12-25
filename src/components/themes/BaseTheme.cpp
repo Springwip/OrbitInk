@@ -23,6 +23,7 @@
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "components/HeaderDate.h"
+#include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchRegistry.h"
@@ -153,7 +154,7 @@ void BaseTheme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const si
   // std::string: this runs on every progress repaint, including mid-download while
   // the TLS session needs its own tight heap headroom (see HttpDownloader heap notes).
   char percentText[8];
-  snprintf(percentText, sizeof(percentText), "%d%%", percent);
+  snprintf(percentText, sizeof(percentText), "%d\xC2\xA0%%", percent);
   renderer.drawCenteredText(UI_10_FONT_ID, rect.y + rect.height + 15, percentText);
 }
 
@@ -212,8 +213,16 @@ Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message, cons
       UI_12_FONT_ID, message, std::max(0, safe.width - 2 * (marginX + frameThickness)), popupFontFamily);
   const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, visible.c_str(), popupFontFamily);
   const int textHeight = renderer.getLineHeight(UI_12_FONT_ID);
+#if ORBITINK_UI_DENSITY_HIGH
+  // Interface v10: a band across the page.
+  constexpr int kBandHeight = 86;
+  const bool band = OrbitInkUi::chromeApplies() && safe.width < safe.height;
+  const int w = band ? renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin : textWidth + marginX * 2;
+  const int h = band ? kBandHeight : textHeight + marginY * 2;
+#else
   const int w = textWidth + marginX * 2;
   const int h = textHeight + marginY * 2;
+#endif
   const int x = safe.x + (safe.width - w) / 2;
   const int y = std::clamp(safe.y + static_cast<int>(safe.height * metrics.popupTopOffsetRatio),
                            safe.y + frameThickness, safe.y + safe.height - h - frameThickness);
@@ -225,7 +234,9 @@ Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message, cons
   // Only the small popup rectangle is retained, briefly, rather than another
   // framebuffer. Allocation failure skips feedback without damaging the page.
   std::unique_ptr<uint8_t[]> backdrop;
+  ToneLayer::Patch tones;
   if (preserveBackdrop) {
+    tones = renderer.saveTones(backupX, backupY, backupW, backupH);
     const size_t bytes = renderer.getRegionByteSize(backupX, backupY, backupW, backupH);
     if (bytes != 0) backdrop = makeUniqueNoThrow<uint8_t[]>(bytes);
     if (!backdrop || !renderer.copyRegionToBuffer(backupX, backupY, backupW, backupH, backdrop.get(), bytes)) {
@@ -245,12 +256,17 @@ Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message, cons
   }
 
   const int textX = x + (w - textWidth) / 2;
+#if ORBITINK_UI_DENSITY_HIGH
+  const int textY = y + (h - textHeight) / 2 + metrics.popupTextBaselineOffsetY;
+#else
   const int textY = y + marginY + metrics.popupTextBaselineOffsetY;
+#endif
   renderer.drawText(UI_12_FONT_ID, textX, textY, visible.c_str(), metrics.popupTextInverted, popupFontFamily);
   renderer.displayBuffer();
   if (backdrop) {
     renderer.copyBufferToRegion(backupX, backupY, backupW, backupH, backdrop.get(),
                                 renderer.getRegionByteSize(backupX, backupY, backupW, backupH));
+    renderer.restoreTones(tones);
   }
   return Rect{x, y, w, h};
 }

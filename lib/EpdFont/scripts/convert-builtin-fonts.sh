@@ -194,6 +194,13 @@ UI_RENDER_ARGS=(--force-autohint --light-hinting --mono-threshold 6)
 
 UI_FONT_SIZES=(10 12)
 UI_FONT_STYLES=("Regular" "Bold")
+# Interface v10 in native pixels, at fontconvert.py's 150 dpi: 17, 21 and 25 px of Inter Medium
+# and Bold, 29 and 40 px of ChareInk7 Bold. The faces keep the names of their nearest point size.
+UI_PX_17=8.16
+UI_PX_21=10.08
+UI_PX_25=12
+UI_PX_29=13.92
+UI_PX_40=19.2
 # Azerbaijani schwa lies outside the default Latin ranges. Only the UI stack
 # needs this extra coverage; leave the built-in reading fonts unchanged.
 AZERBAIJANI_INTERVALS=(
@@ -237,11 +244,12 @@ ARABIC_INTERVALS=(
 for size in ${UI_FONT_SIZES[@]}; do
   for style in ${UI_FONT_STYLES[@]}; do
     font_name="inter_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
-    font_path="../builtinFonts/source/Inter/Inter-${style}.ttf"
+    font_path="../builtinFonts/source/Inter/Inter-${style/Regular/Medium}.ttf"
+    font_size=$([[ $size == 10 ]] && echo $UI_PX_21 || echo $UI_PX_25)
     hebrew_path="../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-${style}.ttf"
     arabic_path="../builtinFonts/source/NotoSansArabic/NotoSansArabic-${style}.ttf"
     output_path="../builtinFonts/${font_name}.h"
-    python fontconvert.py $font_name $size $font_path $hebrew_path $arabic_path \
+    python fontconvert.py $font_name $font_size $font_path $hebrew_path $arabic_path \
       --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" \
       "${UI_RENDER_ARGS[@]}" > $output_path
     echo "Generated $output_path"
@@ -249,11 +257,11 @@ for size in ${UI_FONT_SIZES[@]}; do
 done
 
 # Small UI Font - Inter Medium
-# At 8 pt (the EEGO A4's small text), hinted Inter Regular stems land on 1 px and read
+# In 17 px (the EEGO A4's small text), hinted Inter Regular stems land on 1 px and read
 # too light at 238 ppi; Inter Medium (same version, same character set) keeps them at a
-# steady 2 px. The face keeps the inter_8_regular name: it is the "regular" small font.
+# steady 2 px. The faces keep the "regular" name: it is their role.
 
-python fontconvert.py inter_8_regular 8 \
+python fontconvert.py inter_8_regular $UI_PX_17 \
   ../builtinFonts/source/Inter/Inter-Medium.ttf \
   ../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-Regular.ttf \
   ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Regular.ttf \
@@ -261,51 +269,35 @@ python fontconvert.py inter_8_regular 8 \
   "${UI_RENDER_ARGS[@]}" > ../builtinFonts/inter_8_regular.h
 
 # Its bold: the labels of buttons and links.
-python fontconvert.py inter_8_bold 8 \
+python fontconvert.py inter_8_bold $UI_PX_17 \
   ../builtinFonts/source/Inter/Inter-Bold.ttf \
   ../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-Bold.ttf \
   ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Bold.ttf \
   --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" \
   "${UI_RENDER_ARGS[@]}" > ../builtinFonts/inter_8_bold.h
 
-# Metalio E-Ink 4 Plus (297 ppi): its own pair of faces, Instrument Sans for the interface
-# and Newsreader for headings, book titles and figures. Both sources are variable fonts:
-# each weight is instanced into a temporary file first. Latin first; Inter follows for the
-# Cyrillic and the few signs Instrument Sans lacks (the default intervals).
+# Metalio E-Ink 4 Plus (297 ppi): its interface is drawn from the outlines of
+# lib/EpdFont/scalableFonts/interface (build-interface-outlines.py). This bitmap face replaces
+# them when they cannot be opened. Inter follows for the Cyrillic and the few signs Instrument
+# Sans lacks, without its kerning: with both, the classes pass the 255 a uint8_t holds.
 instance_dir=$(mktemp -d)
-INSTRUMENT="../builtinFonts/source/InstrumentSans/InstrumentSans-Variable.ttf"
-NEWSREADER="../builtinFonts/source/Newsreader/Newsreader-Variable.ttf"
-instance_font() {  # <source> <output name> <axis=value>...
-  fonttools varLib.instancer "$1" "${@:3}" -o "$instance_dir/$2.ttf" --quiet
-}
-instance_font "$INSTRUMENT" instrument_regular wght=500 wdth=100
-instance_font "$INSTRUMENT" instrument_bold wght=700 wdth=100
-instance_font "$NEWSREADER" newsreader_heading wght=680 opsz=48
-instance_font "$NEWSREADER" newsreader_title wght=700 opsz=28
-instance_font "$NEWSREADER" newsreader_text wght=455 opsz=16
-instance_font "$NEWSREADER" newsreader_digits wght=455 opsz=72
-# Without Inter's kerning: with both, the classes pass the 255 a uint8_t holds.
-for style in Regular Bold; do
-  pyftsubset ../builtinFonts/source/Inter/Inter-${style}.ttf --unicodes="*" --layout-features="" \
-    --output-file="$instance_dir/inter_${style}.ttf"
-done
-for size in 11 13 15; do
-  for style in Regular Bold; do
-    font_name="instrument_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
-    python fontconvert.py $font_name $size "$instance_dir/instrument_$(echo $style | tr '[:upper:]' '[:lower:]').ttf" \
-      "$instance_dir/inter_${style}.ttf" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/${font_name}.h
-  done
-done
+fonttools varLib.instancer ../builtinFonts/source/InstrumentSans/InstrumentSans-Variable.ttf wght=500 wdth=100 \
+  -o "$instance_dir/instrument_regular.ttf" --quiet
+pyftsubset ../builtinFonts/source/Inter/Inter-Regular.ttf --unicodes="*" --layout-features="" \
+  --output-file="$instance_dir/inter_Regular.ttf"
+python fontconvert.py instrument_13_regular 13 "$instance_dir/instrument_regular.ttf" "$instance_dir/inter_Regular.ttf" \
+  "${UI_RENDER_ARGS[@]}" > ../builtinFonts/instrument_13_regular.h
+rm -rf "$instance_dir"
 
 # OrbitInk R3 fonts: Inter Bold with Basic Latin, Latin-1, the French ligatures, the
 # dashes, quotes, bullet and ellipsis (U+2010-2026), the guillemets and the narrow no-break
 # space. Keep in step with
 # lib/EpdFont/DisplayCharset.h.
-#  - display: the screens' titles and big numbers (R3 40 px em), 19 pt on the EEGO A4 and
-#    24 pt in Newsreader on the Metalio (same physical size at 297 ppi). Tabular figures (Inter's tnum),
+#  - display: the screens' titles and big numbers (R3 40 px em), 19 pt on the
+#    EEGO A4. Tabular figures (Inter's tnum),
 #    so a number keeps its width as its digits change.
-#  - title: the beta.4 book-title role (design-system.md), ChareInk7 Bold, 14 pt on the A4,
-#    Newsreader Bold 18 pt on the Metalio; Latin only like the heading, callers fall back to UI_12 bold.
+#  - title: the beta.4 book-title role (design-system.md), ChareInk7 Bold, 14 pt;
+#    Latin only like the heading, callers fall back to UI_12 bold.
 LATIN_TITLE_INTERVALS=(
   --no-default-intervals --additional-intervals 0x20,0x7E --additional-intervals 0xA0,0xFF
   --additional-intervals 0x152,0x153 --additional-intervals 0x2010,0x2026 --additional-intervals 0x2039,0x203A
@@ -313,46 +305,28 @@ LATIN_TITLE_INTERVALS=(
 )
 tabular_inter=$(mktemp --suffix=.ttf)
 python freeze_tabular_figures.py ../builtinFonts/source/Inter/Inter-Bold.ttf "$tabular_inter"
-python fontconvert.py display_19_bold 19 "$tabular_inter" "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
+python fontconvert.py display_19_bold $UI_PX_40 "$tabular_inter" "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
   > ../builtinFonts/display_19_bold.h
 rm -f "$tabular_inter"
-python freeze_tabular_figures.py "$instance_dir/newsreader_heading.ttf" "$instance_dir/newsreader_figures.ttf"
-# ChareInk7 Bold, the A4's serif, supplies the narrow no-break space Newsreader lacks.
 CHAREINK_BOLD="../builtinFonts/source/ChareInk7/ChareInk7-Bold.ttf"
-python fontconvert.py display_24_bold 24 "$instance_dir/newsreader_figures.ttf" "$CHAREINK_BOLD" \
-  "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/display_24_bold.h
-python fontconvert.py title_14_bold 14 "$CHAREINK_BOLD" "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
+python fontconvert.py title_14_bold $UI_PX_29 "$CHAREINK_BOLD" --tracking -0.5 "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
   > ../builtinFonts/title_14_bold.h
-python fontconvert.py title_18_bold 18 "$instance_dir/newsreader_title.ttf" "$CHAREINK_BOLD" \
-  "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/title_18_bold.h
 
 # OrbitInk Home serif (beta.4): ChareInk7 (Charter, OFL), the same Latin range as the
-# display fonts. Bold for headings (19 pt on the A4; Newsreader 26 pt on the Metalio).
-python fontconvert.py serif_19_bold 19 "$CHAREINK_BOLD" "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
+# display fonts. Bold for headings, 19 pt.
+python fontconvert.py serif_19_bold $UI_PX_40 "$CHAREINK_BOLD" --tracking -0.7 "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
   > ../builtinFonts/serif_19_bold.h
-python fontconvert.py serif_26_bold 26 "$instance_dir/newsreader_heading.ttf" "$CHAREINK_BOLD" \
-  "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_26_bold.h
-# Book titles in the Metalio's lists and covers.
-python fontconvert.py serif_14_bold 14 "$instance_dir/newsreader_title.ttf" "$CHAREINK_BOLD" \
-  "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_14_bold.h
-# The synopsis on the Metalio's book sheet: the regular style of that family.
-python fontconvert.py serif_15_regular 15 "$instance_dir/newsreader_text.ttf" \
-  ../builtinFonts/source/ChareInk7/ChareInk7-Regular.ttf "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
-  > ../builtinFonts/serif_15_regular.h
 
 # Big serif day number (Stats and the Agenda sleep screen): digits only, ChareInk7
-# Regular 80 pt on the A4 and Newsreader 112 pt on the Metalio. Keep the size under 128 pt: the font's
+# Regular 80 pt. Keep the size under 128 pt: the font's
 # advanceY is a uint8_t and a larger line height does not fit.
 python fontconvert.py serif_digits_80 80 ../builtinFonts/source/ChareInk7/ChareInk7-Regular.ttf \
   --no-default-intervals --additional-intervals 0x30,0x39 "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_digits_80.h
-python fontconvert.py serif_digits_112 112 "$instance_dir/newsreader_digits.ttf" \
-  --no-default-intervals --additional-intervals 0x30,0x39 "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_digits_112.h
-# The bold of that family on the Metalio: My reading's total, a duration ("5 h 25", "46 min").
-python fontconvert.py serif_digits_44_bold 44 "$instance_dir/newsreader_heading.ttf" \
-  --no-default-intervals --additional-intervals 0x20,0x20 --additional-intervals 0x30,0x39 \
-  --additional-intervals 0x68,0x69 --additional-intervals 0x6D,0x6E "${UI_RENDER_ARGS[@]}" \
-  > ../builtinFonts/serif_digits_44_bold.h
-rm -rf "$instance_dir"
+
+# "No cover" on a missing cover of the EEGO A4: Inter Bold in 11.5 px, Latin letters.
+python fontconvert.py caption_5_bold 5.5 ../builtinFonts/source/Inter/Inter-Bold.ttf \
+  --no-default-intervals --additional-intervals 0x20,0x7E --additional-intervals 0xC0,0xFF "${UI_RENDER_ARGS[@]}" \
+  > ../builtinFonts/caption_5_bold.h
 
 # Shared fixed-size UI symbols, same 1-bit method as the UI text.
 bash ./generate-ui-symbols.sh

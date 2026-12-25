@@ -7,7 +7,7 @@
 class Print;
 
 class PngToBmpConverter {
-  static bool pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight, bool oneBit,
+  static bool pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight, bool cover,
                                          bool crop = true, bool adaptiveContain = false,
                                          ImageToneProfile toneProfile = ImageToneProfile::Legacy);
 
@@ -18,6 +18,7 @@ class PngToBmpConverter {
   static bool lastFailureWasBadImage();
   static bool pngFileToBmpStream(FsFile& pngFile, Print& bmpOut, bool crop = true,
                                  ImageToneProfile toneProfile = ImageToneProfile::Legacy);
-  static bool pngFileTo1BitBmpStreamWithSize(FsFile& pngFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,
-                                             bool adaptiveContain = false);
+  // A cover thumbnail (kCoverBits per pixel).
+  static bool pngFileToCoverBmp(FsFile& pngFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,
+                                bool adaptiveContain = false);
 };

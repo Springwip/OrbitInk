@@ -35,7 +35,7 @@ void BadgeWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
   const BookOrbitHomeSnapshot& snapshot = *context.model.snapshot;
   const float progress = static_cast<float>(snapshot.badgeProgress) / static_cast<float>(snapshot.badgeThreshold);
   char percent[8];
-  snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(std::min(1.0f, progress) * 100.0f));
+  snprintf(percent, sizeof(percent), "%d\xC2\xA0%%", static_cast<int>(std::min(1.0f, progress) * 100.0f));
   if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(award), percent, nullptr, snapshot.badgeName);
 
   tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &HOME_ICON(award));

@@ -66,6 +66,11 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
     props.rowHeight = std::max<int16_t>(props.rowHeight, static_cast<int16_t>(OrbitInkTokens::kRow));
     props.rowGap = 0;
   }
+  if (OrbitInkUi::chromeApplies()) {
+    // The icon, the label and the trailing slot stand where MenuPage::drawRow() puts them.
+    props.textGap = static_cast<int16_t>(OrbitInkTokens::kRowIconGap);
+    props.valueInset = 0;
+  }
   if (OrbitInkUi::chromeApplies() && !props.toggleCheckbox) {
     // OrbitInk switch (components.md): a 44 x 24 track with a 1 px black frame and a filled
     // round knob, inked when on.
@@ -103,7 +108,8 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
     // OrbitInk rows (beta.4 design system, settings-subpage template): body-role labels
     // (Inter Regular) on the 24 px margins, a 1 px black rule between rows, 76 px targets.
     using namespace OrbitInkTokens;
-    tokens.listSeparator = fui::Paint::solid(fui::Color::Black);
+    // Solid black without the grey tones (GfxRenderer::fillRectDither()).
+    tokens.listSeparator = fui::Paint::dither(fui::Color::LightGray);
     // Rows and their rules start on the 24 px margin of the screen, whatever the viewable
     // inset (A4 rounded corners) that the content rect already starts at.
     extern GfxRenderer renderer;

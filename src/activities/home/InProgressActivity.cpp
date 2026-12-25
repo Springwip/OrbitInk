@@ -17,23 +17,23 @@
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookSheetActivity.h"
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/orbitInkIcons.h"
+#include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
-#include "util/LocalTime.h"
 
 namespace {
 using OrbitInkTokens::kBookRow;
 using OrbitInkTokens::kMargin;
-using OrbitInkTokens::r3;
 using OrbitInkTokens::r3Span;
 
 // The two filter tabs, the rows right under them, then a note of two lines above the
@@ -41,26 +41,27 @@ using OrbitInkTokens::r3Span;
 #if ORBITINK_UI_DENSITY_HIGH
 constexpr int kFilterTop = OrbitInkTokens::kTabsTop;
 constexpr int kFilterHeight = 56;
-constexpr int kNoteStep = 31;
-constexpr int kNoteFont = UI_10_FONT_ID;
+constexpr int kNoteHeight = 117, kNoteBase = 54, kNoteStep = 31;
+constexpr int kEmptyTop = 268, kEmptyNoteGap = 48;
 #else
 constexpr int kFilterTop = 113;
 constexpr int kFilterHeight = 51;
-constexpr int kNoteStep = 21;
-constexpr int kNoteFont = SMALL_FONT_ID;
+constexpr int kNoteHeight = 74, kNoteBase = 35, kNoteStep = 20;
+constexpr int kEmptyTop = 190, kEmptyNoteGap = 26;
 #endif
 constexpr int kRowsTop = kFilterTop + kFilterHeight;
 
-Rect filterBar(const GfxRenderer& renderer) {
-  return Rect{kMargin, kFilterTop, renderer.getScreenWidth() - 2 * kMargin, kFilterHeight};
-}
-Rect filterRect(const GfxRenderer& renderer, const bool local) {
-  return OrbitInkUi::tabRect(filterBar(renderer), local ? 1 : 0, 2);
+OrbitInkUi::Tabs filterTabs(const GfxRenderer& renderer, const bool local) {
+  static const char* labels[2];
+  labels[0] = tr(STR_FILTER_ALL);
+  labels[1] = tr(STR_FILTER_ON_READER);
+  return OrbitInkUi::Tabs{Rect{kMargin, kFilterTop, renderer.getScreenWidth() - 2 * kMargin, kFilterHeight}, labels, 2,
+                          local ? 1 : 0, ORBITINK_UI_DENSITY_HIGH ? 30 : UI_12_FONT_ID};
 }
 
-// The note starts this far under the last row; the rows a page holds leave room for it.
-constexpr int kNoteAfterRows = r3(14);
-constexpr int kNoteHeight = 2 * kNoteStep + r3(8);
+bool contains(const Rect& rect, const int x, const int y) {
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+}
 
 void formatPercent(const float progress, char* out, const size_t size) {
   // "42 %" with the no-break space of the shared style (RecentBookProgress::shownPercent).
@@ -83,6 +84,7 @@ void InProgressActivity::load() {
   // kept (RFC-0001: not silently classified).
   const auto& recent = RECENT_BOOKS.getBooks();
   entries.reserve(recent.size() + BookOrbitHomeSnapshot::CONTINUE_COUNT);
+  const Rect cover = OrbitInkUi::bookRowRects(renderer, 0).cover;
   for (const RecentBook& book : recent) {
     if (RecentBooksStore::isMissing(book)) continue;
     if (fromReader && book.path == openBook) continue;
@@ -94,7 +96,7 @@ void InProgressActivity::load() {
     entry.author = book.author;
     entry.progress = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                             : RecentBookProgress::loadPercent(book);
-    entry.thumb = BookSheetActivity::smallCover(renderer, book.path, r3Span(24, 47), r3Span(406, 66));
+    entry.thumb = BookSheetActivity::smallCover(renderer, book.path, cover.width, cover.height);
     entries.push_back(std::move(entry));
   }
   localCount = static_cast<int>(entries.size());
@@ -111,6 +113,17 @@ void InProgressActivity::load() {
   }
   if (!BookOrbitHomeStore::load(*snapshot)) return;
   cacheTime = snapshot->generatedAt;
+  // The sync fetched their covers in the size of Home's rows.
+  auto plan = makeUniqueNoThrow<BookOrbitHomeStore::CoverPlan>();
+  if (!plan) {
+    LOG_ERR("PROG", "Cannot allocate the cover sizes (%u bytes)", static_cast<unsigned>(sizeof(*plan)));
+    return;
+  }
+  BookOrbitHomeCovers::forSync(renderer, SETTINGS.shouldTrackReadingStats(), *plan);
+  const auto* sizes = plan->sizes.data();
+  const auto* fetched = std::find_if(sizes, sizes + plan->count, [](const auto& size) {
+    return size.list == BookOrbitHomeStore::CoverPlan::List::Rows;
+  });
   const int count = std::min<int>(snapshot->continueCount, BookOrbitHomeSnapshot::CONTINUE_COUNT);
   for (int i = 0; i < count; i++) {
     const BookOrbitHomeBook& book = snapshot->continueReading[i];
@@ -124,9 +137,11 @@ void InProgressActivity::load() {
     entry.author = tr(STR_BOOKORBIT);
     entry.remoteId = book.id;
     if (book.progress != BookOrbitHomeBook::NO_PROGRESS) entry.progress = static_cast<float>(book.progress);
-    char cover[64];
-    BookOrbitHomeStore::coverPath(book, r3Span(24, 47), r3Span(406, 66), cover, sizeof(cover));
-    entry.thumb = cover;
+    if (fetched != sizes + plan->count) {
+      char path[64];
+      BookOrbitHomeStore::coverPath(book, fetched->width, fetched->height, path, sizeof(path));
+      entry.thumb = path;
+    }
     entries.push_back(std::move(entry));
   }
 }
@@ -139,8 +154,13 @@ const InProgressActivity::Entry& InProgressActivity::shown(const int index) cons
 
 int InProgressActivity::listTop() const { return kRowsTop; }
 
+int InProgressActivity::rowTop(const int row) const {
+  // The Metalio's rows are 94.5 px apart (interface v10).
+  return listTop() + row * kBookRow - (ORBITINK_UI_DENSITY_HIGH ? row / 2 : 0);
+}
+
 int InProgressActivity::rowsPerPage() const {
-  const int room = OrbitNavBar::top(renderer) - kNoteAfterRows - kNoteHeight - listTop();
+  const int room = OrbitNavBar::top(renderer) - kNoteHeight - listTop();
   return std::max(1, room / kBookRow);
 }
 
@@ -265,14 +285,19 @@ void InProgressActivity::loop() {
       return;
     }
     for (const bool local : {false, true}) {
-      const Rect filter = filterRect(renderer, local);
-      if (x >= filter.x && x < filter.x + filter.width && y >= filter.y && y < filter.y + filter.height) {
+      if (contains(OrbitInkUi::tabRect(renderer, filterTabs(renderer, localOnly), local ? 1 : 0), x, y)) {
         setFilter(local);
         return;
       }
     }
+    if (visible == 0 && contains(OrbitInkUi::emptyStateButtonRect(renderer, kEmptyTop, tr(STR_IN_PROGRESS_NONE),
+                                                                  tr(STR_IN_PROGRESS_NONE_TEXT)),
+                                 x, y)) {
+      activityManager.goToLibraryTab();
+      return;
+    }
     for (int row = 0; row < visible; row++) {
-      const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, listTop() + row * kBookRow);
+      const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, rowTop(row));
       const Rect& action = rects.action;
       if (x >= action.x && x < action.x + action.width && y >= action.y && y < action.y + action.height) {
         activate(first + row, Part::Action);
@@ -302,6 +327,10 @@ void InProgressActivity::loop() {
   // Physical buttons: Up and Down walk each row's detail then its button, and the pages;
   // Left and Right switch the filter; Confirm acts.
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (visible == 0) {
+      activityManager.goToLibraryTab();
+      return;
+    }
     if (focus >= 0) activate(first + focus / 2, focus % 2 == 0 ? Part::Detail : Part::Action);
     return;
   }
@@ -339,24 +368,25 @@ void InProgressActivity::render(RenderLock&&) {
   renderer.clearScreen();
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeader(renderer, tr(STR_IN_PROGRESS), true);
-  const char* filters[] = {tr(STR_FILTER_ALL), tr(STR_FILTER_ON_READER)};
-  OrbitInkUi::drawTabs(renderer, filterBar(renderer), filters, 2, localOnly ? 1 : 0);
+  OrbitInkUi::drawTabs(renderer, filterTabs(renderer, localOnly));
 
   const int perPage = rowsPerPage();
   const int first = page * perPage;
   const int visible = std::max(0, std::min(perPage, shownCount() - first));
+  int footer = rowTop(visible);
   if (shownCount() == 0) {
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
-                         Rect{kMargin, listTop(), renderer.getScreenWidth() - 2 * kMargin, kBookRow},
-                         listTop() + r3(44), tr(STR_IN_PROGRESS_NONE));
+    const Rect button =
+        OrbitInkUi::drawEmptyState(renderer, kEmptyTop, ORBITINK_LARGE_ICON(book), tr(STR_IN_PROGRESS_NONE),
+                                   tr(STR_IN_PROGRESS_NONE_TEXT), tr(STR_IN_PROGRESS_OPEN_BOOKS));
+    footer = button.y + button.height + kEmptyNoteGap;
   }
   for (int row = 0; row < visible; row++) {
     const Entry& entry = shown(first + row);
-    const int top = listTop() + row * kBookRow;
+    const int top = rowTop(row);
     const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, top);
     if (!BookSheetActivity::drawCoverFile(renderer, entry.thumb, rects.cover.x, rects.cover.y, rects.cover.width,
                                           rects.cover.height)) {
-      OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
+      OrbitInkUi::drawMissingCover(renderer, rects.cover);
     }
     char percent[16] = "";
     if (RecentBookProgress::hasPercent(entry.progress)) formatPercent(entry.progress, percent, sizeof(percent));
@@ -367,26 +397,17 @@ void InProgressActivity::render(RenderLock&&) {
       snprintf(author, sizeof(author), "%s", entry.author.c_str());
     }
     const bool actionFocused = focus == 2 * row + 1;
-    OrbitInkUi::drawBookRow(renderer, top, entry.title.c_str(), author, percent,
-                            entry.path.empty() ? &ORBITINK_ICON(download) : &ORBITINK_ICON(play), actionFocused);
+    OrbitInkUi::drawBookRow(renderer, top, kBookRow, entry.title.c_str(), author, percent,
+                            entry.path.empty() ? &ORBITINK_SMALL_ICON(download) : &ORBITINK_SMALL_ICON(play),
+                            actionFocused);
     if (focus == 2 * row) OrbitInkUi::drawFocus(renderer, rects.detail);
   }
 
-  // Where the remote rows come from and how old they are; without a cache, the offline promise.
-  const int footer = listTop() + std::max(1, visible) * kBookRow + kNoteAfterRows;
-  const int width = renderer.getScreenWidth() - 2 * kMargin;
-  char note[128];
-  snprintf(note, sizeof(note), "%s", tr(STR_LOCAL_BOOKS_OFFLINE));
-  if (hasAccount && cacheTime != 0) {
-    const time_t at = static_cast<time_t>(cacheTime) + LocalTime::offsetSecondsAt(static_cast<time_t>(cacheTime));
-    struct tm when = {};
-    gmtime_r(&at, &when);
-    char clock[8];
-    snprintf(clock, sizeof(clock), "%02d:%02d", when.tm_hour, when.tm_min);
-    snprintf(note, sizeof(note), tr(STR_IN_PROGRESS_CACHE_FORMAT), clock);
-  }
-  OrbitInkUi::drawWrapped(renderer, kNoteFont, Rect{kMargin, footer, width, kNoteHeight}, footer + kNoteStep, kNoteStep,
-                          note, 2);
+  // Where the remote rows come from; without a cache, the offline promise.
+  const Rect note{kMargin, footer, renderer.getScreenWidth() - 2 * kMargin, kNoteHeight};
+  OrbitInkUi::drawWrapped(renderer, OrbitInkType::meta(), note, note.y + kNoteBase, kNoteStep,
+                          hasAccount && cacheTime != 0 ? tr(STR_IN_PROGRESS_CACHE) : tr(STR_LOCAL_BOOKS_OFFLINE), 2);
+  OrbitInkUi::drawRule(renderer, note.x, note.y + note.height - OrbitInkTokens::kRule, note.width);
 
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Home);
   renderer.displayBuffer();

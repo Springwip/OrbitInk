@@ -3135,14 +3135,19 @@ void EpubReaderDrawerActivity::render(RenderLock&&) {
         mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, previousLabel, nextLabel);
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
-  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   // Button menus repaint the sample on every navigation step. A grayscale pass
   // here would add a second panel refresh and flash the preview each time.
-  if (shouldRenderReaderDrawerAntiAliasing(previewRendered, draft.textAntiAliasing,
-                                           ReaderUtils::readerForegroundBlack()) &&
-      !sdFontSystem.fontUsesMonochromeRaster(renderer, previewFontId, draft.sdFontFamilyName.data())) {
-    renderPreviewWithAntiAliasing(previewFontId);
+  bool antiAliasing = shouldRenderReaderDrawerAntiAliasing(previewRendered, draft.textAntiAliasing,
+                                                           ReaderUtils::readerForegroundBlack()) &&
+                      !sdFontSystem.fontUsesMonochromeRaster(renderer, previewFontId, draft.sdFontFamilyName.data());
+  if (antiAliasing && r3TextShown && previewReady()) {
+    // A second refresh would lose the page's own greys: the preview's are sent with them.
+    const ReaderSettingsDraft previewSettings = draft;
+    antiAliasing = !ReaderUtils::toneAntiAliased(
+        renderer, [this, &previewSettings, previewFontId] { renderPreviewText(previewSettings, previewFontId); });
   }
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  if (antiAliasing) renderPreviewWithAntiAliasing(previewFontId);
 }
 
 const char* EpubReaderDrawerActivity::paneTitle() const {

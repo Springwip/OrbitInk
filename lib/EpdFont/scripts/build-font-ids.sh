@@ -44,11 +44,12 @@ emit_hash_define BITTER_16_FONT_ID \
 emit_hash_define UI_10_FONT_ID ./inter_10_regular.h ./inter_10_bold.h ./ui_symbols_10.h
 emit_hash_define UI_12_FONT_ID ./inter_12_regular.h ./inter_12_bold.h ./ui_symbols_10.h
 emit_hash_define SMALL_FONT_ID ./inter_8_regular.h
-emit_hash_define DISPLAY_FONT_ID ./display_19_bold.h ./display_24_bold.h
-emit_hash_define TITLE_FONT_ID ./title_14_bold.h ./title_18_bold.h
-emit_hash_define SERIF_FONT_ID ./serif_19_bold.h ./serif_26_bold.h
-emit_hash_define BOOK_TITLE_FONT_ID ./serif_14_bold.h
-emit_hash_define SERIF_DIGITS_FONT_ID ./serif_digits_80.h ./serif_digits_112.h
+emit_hash_define DISPLAY_FONT_ID ./display_19_bold.h
+emit_hash_define TITLE_FONT_ID ./title_14_bold.h
+emit_hash_define SERIF_FONT_ID ./serif_19_bold.h
+emit_hash_define BOOK_TITLE_FONT_ID ./title_14_bold.h ./serif_19_bold.h
+emit_hash_define SERIF_DIGITS_FONT_ID ./serif_digits_80.h
+emit_hash_define CAPTION_FONT_ID ./caption_5_bold.h
 
 echo ""
 echo "// Font ID 0 is reserved as the \"not found\" sentinel."
@@ -57,6 +58,6 @@ for id in \
   LEXENDDECA_10_FONT_ID LEXENDDECA_12_FONT_ID LEXENDDECA_14_FONT_ID LEXENDDECA_16_FONT_ID \
   BITTER_10_FONT_ID BITTER_12_FONT_ID BITTER_14_FONT_ID BITTER_16_FONT_ID \
   UI_10_FONT_ID UI_12_FONT_ID SMALL_FONT_ID DISPLAY_FONT_ID TITLE_FONT_ID \
-  SERIF_FONT_ID BOOK_TITLE_FONT_ID SERIF_DIGITS_FONT_ID; do
+  SERIF_FONT_ID BOOK_TITLE_FONT_ID SERIF_DIGITS_FONT_ID CAPTION_FONT_ID; do
   echo "static_assert(${id} != 0, \"Font ID collision with sentinel\");"
 done

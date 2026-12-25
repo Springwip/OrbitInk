@@ -9,6 +9,7 @@
 
 #include "AppCapabilities.h"
 #include "CrossPointSettings.h"
+#include "UiFonts.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"
@@ -134,22 +135,29 @@ void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
 // in the small role: "Synced at 14:28", the day or the offline state otherwise, or what is
 // missing. It opens the sync history, or BookOrbit to set an account up.
 void drawAccountLine(const BookOrbitHomePageContext& context, const Rect& tile) {
-  using OrbitInkTokens::r3;
   const GfxRenderer& renderer = context.renderer;
   char text[80];
   const freeink::Icon* icon = formatSyncLine(context, text, sizeof(text));
   if (!context.model.hasAccount) snprintf(text, sizeof(text), "%s", tr(STR_HOME_ACCOUNT_NONE));
-  const freeink::Icon& small = icon == &ORBITINK_ICON(success)    ? ORBITINK_SMALL_ICON(success)
+  const freeink::Icon& small = icon == &ORBITINK_ICON(success)    ? ORBITINK_SMALL_ICON(check)
                                : icon == &ORBITINK_ICON(wifi_off) ? ORBITINK_SMALL_ICON(wifi_off)
                                                                   : ORBITINK_SMALL_ICON(info);
-  drawLucideIcon(renderer, small, tile.x, tile.y + (tile.height - small.h) / 2);
-  const int x = tile.x + r3(54) - r3(24);
 #if ORBITINK_UI_DENSITY_HIGH
-  const int baseline = tile.y + (tile.height + renderer.getFontAscenderSize(SMALL_FONT_ID) * 3 / 4) / 2;
+  const int height = tile.height - 10;  // clear of the navigation bar
 #else
-  const int baseline = tile.y + r3(673) - r3(646);
+  const int height = tile.height;
 #endif
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, tile.y, tile.x + tile.width - x, tile.height}, baseline, text);
+  drawLucideIcon(renderer, small, tile.x, tile.y + (height - small.h) / 2 + (ORBITINK_UI_DENSITY_HIGH ? 0 : 3));
+#if ORBITINK_UI_DENSITY_HIGH
+  const int x = tile.x + small.w + 8;
+  const int font = uiFont(UiFace::Sans530, 22);
+  const int baseline = OrbitInkUi::middleBaseline(renderer, font, tile.y, height);
+#else
+  const int x = tile.x + small.w + 8;
+  const int font = SMALL_FONT_ID;
+  const int baseline = tile.y + 29;
+#endif
+  OrbitInkUi::drawText(renderer, font, Rect{x, tile.y, tile.x + tile.width - x, tile.height}, baseline, text);
 }
 
 class BookOrbitWidget final : public BookOrbitHomeWidget {

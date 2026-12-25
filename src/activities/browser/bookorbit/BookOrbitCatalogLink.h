@@ -9,6 +9,9 @@
  * sends a book with `replacePath`, the copy to download over, and the reader reopens it after.
  */
 struct BookOrbitCatalogLink {
+  // The section that is a search of the catalog for `title`.
+  static constexpr char kSearch[] = "search";
+
   int64_t bookId = 0;
   std::string sectionId;
   std::string title;

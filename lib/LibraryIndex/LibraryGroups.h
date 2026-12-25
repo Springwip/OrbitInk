@@ -61,4 +61,31 @@ inline void sortEntriesByKey(const uint16_t count, const char* keys, const size_
   memcpy(length, sortedLength, count * sizeof(uint16_t));
 }
 
+// A volume an open series does not hold: the row it takes among the volumes, and its number.
+struct MissingVolume {
+  uint16_t row;
+  uint16_t number;
+};
+
+// Reads a volume's number in its series; negative when it has no whole number.
+using VolumeReader = int (*)(void* context, uint16_t volume);
+
+// The numbers skipped between the volumes of a series in reading order, at most `capacity`. A
+// first volume other than 1 leaves nothing to say: some series are numbered from further on.
+inline int missingVolumes(const uint16_t volumes, const VolumeReader read, void* context, MissingVolume* out,
+                          const int capacity) {
+  int count = 0;
+  int previous = -1;
+  for (uint16_t volume = 0; volume < volumes; ++volume) {
+    const int number = read(context, volume);
+    if (number < 0) continue;
+    for (int skipped = previous + 1; previous >= 0 && skipped < number && count < capacity; ++skipped) {
+      out[count] = {static_cast<uint16_t>(volume + count), static_cast<uint16_t>(skipped)};
+      ++count;
+    }
+    previous = number;
+  }
+  return count;
+}
+
 }  // namespace library

@@ -112,6 +112,12 @@ void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen)
   einkDisplay.displayBuffer(convertRefreshMode(mode), turnOffScreen);
 }
 
+bool HalDisplay::displayGray16Image(const uint8_t* levels, const RefreshMode mode, const bool turnOffScreen) {
+  trace::Span traceSpan(trace::Phase::Refresh);
+  HalSpiBus::Lock spiLock;
+  return einkDisplay.displayGray16Image(levels, turnOffScreen, mode == RefreshMode::FAST_REFRESH);
+}
+
 void HalDisplay::displayProgressFrame() {
 #if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
   trace::Span traceSpan(trace::Phase::Refresh);
@@ -148,15 +154,15 @@ void HalDisplay::waitRefreshComplete() {
 
 bool HalDisplay::supportsAsyncRefresh() const { return einkDisplay.supportsAsyncRefresh(); }
 
-// The Metalio E-Ink 4 Plus grays stay off until OrbitInk has run on the device: the reader
-// draws in black and white, as before the SDK drove this panel. Set to 1 to try them.
+// The Metalio E-Ink 4 Plus grays: text antialiasing and pictures in the reader. The SDK
+// checked them on a real device, OrbitInk has not yet. Set to 0 for black and white.
 #ifndef ORBITINK_METALIO_GRAYSCALE
-#define ORBITINK_METALIO_GRAYSCALE 0
+#define ORBITINK_METALIO_GRAYSCALE 1
 #endif
 
 HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(GrayscaleMode mode) const {
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS && !ORBITINK_METALIO_GRAYSCALE
-  if (BoardConfig::isMetalioEInk4Plus()) return {};
+#if ORBITINK_DEVICE_METALIO_EINK4PLUS && !ORBITINK_METALIO_GRAYSCALE
+  return {};
 #endif
   return einkDisplay.grayscaleCapabilities(mode);
 }

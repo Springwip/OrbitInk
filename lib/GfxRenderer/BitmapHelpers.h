@@ -14,7 +14,6 @@ struct BmpHeader;
 // Helper functions
 uint8_t quantize(int gray, int x, int y);
 uint8_t quantizeSimple(int gray);
-uint8_t quantize1bit(int gray, int x, int y);
 int adjustPixel(int gray);
 
 struct GrayPlanePixel {
@@ -43,9 +42,10 @@ void createBmpHeader(BmpHeader* bmpHeader, int width, int height, BmpRowOrder ro
 // ("preserve detail in Cover Grid thumbnails"), applied to every 1-bit cover here.
 //     X   7/16
 // 3/16 5/16 1/16
-class Mono1BitDitherer {
+template <int Levels>
+class ErrorDiffusionDitherer {
  public:
-  explicit Mono1BitDitherer(int width) {
+  explicit ErrorDiffusionDitherer(int width) {
     if (width <= 0) return;
     const size_t candidateRowSize = static_cast<size_t>(width) + 2;
     if (candidateRowSize > SIZE_MAX / (2 * sizeof(int16_t))) return;
@@ -59,13 +59,13 @@ class Mono1BitDitherer {
 
   bool isValid() const { return errorRows != nullptr; }
 
-  Mono1BitDitherer(const Mono1BitDitherer& other) = delete;
-  Mono1BitDitherer& operator=(const Mono1BitDitherer& other) = delete;
+  ErrorDiffusionDitherer(const ErrorDiffusionDitherer& other) = delete;
+  ErrorDiffusionDitherer& operator=(const ErrorDiffusionDitherer& other) = delete;
 
   // Pixels must come left to right, one row at a time (x = 0 .. width - 1, then
-  // nextRow()). Returns 0 for black, 1 for white.
+  // nextRow()). Returns 0 for black, Levels - 1 for white.
   uint8_t processPixel(int gray, int x) {
-    if (!isValid()) return adjustPixel(gray) < 128 ? 0 : 1;
+    if (!isValid()) return nearest(adjustPixel(gray));
 
     gray = adjustPixel(gray);
     // Index x + 1: one guard cell on each side keeps the neighbours in bounds.
@@ -73,8 +73,8 @@ class Mono1BitDitherer {
     if (adjusted < 0) adjusted = 0;
     if (adjusted > 255) adjusted = 255;
 
-    const uint8_t quantized = adjusted < 128 ? 0 : 1;
-    const int error = adjusted - (quantized ? 255 : 0);
+    const uint8_t quantized = nearest(adjusted);
+    const int error = adjusted - quantized * 255 / (Levels - 1);
     // Integer split that loses nothing: the remainder goes to the pixel below.
     const int right = error * 7 / 16;
     const int downLeft = error * 3 / 16;
@@ -100,11 +100,33 @@ class Mono1BitDitherer {
   }
 
  private:
+  static uint8_t nearest(int gray) { return static_cast<uint8_t>((gray * (Levels - 1) + 127) / 255); }
+
   size_t rowSize{0};
   std::unique_ptr<int16_t[]> errorRows;
   int16_t* errorRow0 = nullptr;
   int16_t* errorRow1 = nullptr;
 };
+using Mono1BitDitherer = ErrorDiffusionDitherer<2>;
+
+// Bits per pixel of the cover thumbnails (Home, Library, catalogue): black and white dots,
+// or 16 greys on a panel that shows them.
+#ifndef ORBITINK_COVER_BITS
+#if ORBITINK_UI_DENSITY_HIGH && (!defined(ORBITINK_METALIO_GRAYSCALE) || ORBITINK_METALIO_GRAYSCALE)
+#define ORBITINK_COVER_BITS 4
+#else
+#define ORBITINK_COVER_BITS 1
+#endif
+#endif
+inline constexpr int kCoverBits = ORBITINK_COVER_BITS;
+static_assert(kCoverBits == 1 || kCoverBits == 4);
+using CoverDitherer = ErrorDiffusionDitherer<(1 << kCoverBits)>;
+constexpr int coverRowBytes(const int width) { return (width * kCoverBits + 31) / 32 * 4; }
+// Sets pixel x of a cover row cleared to 0: BMP order, the leftmost pixel in the high bits.
+inline void putCoverPixel(uint8_t* row, const int x, const uint8_t level) {
+  const int bit = x * kCoverBits;
+  row[bit / 8] |= static_cast<uint8_t>(level << (8 - kCoverBits - bit % 8));
+}
 
 // Decision boundaries and error-diffusion reference values for a four-tone image.
 struct ImageTonePalette {

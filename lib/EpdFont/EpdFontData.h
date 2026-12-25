@@ -32,6 +32,21 @@ constexpr int toPixel(int32_t fp) { return static_cast<int>((fp + HALF) >> FRAC_
 
 /// Convert a fixed-point value to float (mainly useful for debug logging).
 constexpr float toFloat(int32_t fp) { return fp / static_cast<float>(1 << FRAC_BITS); }
+
+/// The steps between a line's glyphs. A reading face snaps each one, so the
+/// same pair always has the same gap; an `exact` one carries what rounding left to the next, so
+/// a line of the interface keeps its designed width.
+struct Pen {
+  bool exact = false;
+  int32_t rest = 0;
+  int step(const int32_t advance) {
+    if (!exact) return toPixel(advance);
+    const int32_t total = advance + rest;
+    const int pixels = toPixel(total);
+    rest = total - fromPixel(pixels);
+    return pixels;
+  }
+};
 }  // namespace fp4
 
 /// Helpers for positioning Unicode combining marks (U+0300 ff.) over a
@@ -234,11 +249,17 @@ typedef struct EpdFontData {
   // before the next bitmap request. These are null for legacy bitmap fonts.
   const EpdGlyph* (*dynamicGlyphHandler)(void*, uint32_t) = nullptr;
   const uint8_t* (*bitmapHandler)(void*, const EpdGlyph*) = nullptr;
+  // The same glyph in 16 levels (4 bits per pixel, rows on whole bytes, high nibble first), for
+  // an interface drawn in greys; nullptr for every other face.
+  const uint8_t* (*coverageBitmapHandler)(void*, const EpdGlyph*) = nullptr;
   int8_t (*kerningHandler)(void*, uint32_t, uint32_t) = nullptr;
   uint32_t (*ligatureHandler)(void*, uint32_t, uint32_t) = nullptr;
   // Non-owning identity shared by all sizes of one scalable face.
   const void* sizeFamily = nullptr;
   uint8_t pointSize = 0;
+  // An interface face: a line keeps its designed width (fp4::Pen). Never a reading face: its
+  // pages are already laid out glyph by glyph.
+  bool exactSteps = false;
 } EpdFontData;
 
 namespace syntheticGlyph {

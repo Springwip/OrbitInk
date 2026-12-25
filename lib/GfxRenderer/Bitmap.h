@@ -72,6 +72,9 @@ class Bitmap {
   BmpReaderError parseHeaders();
   BmpReaderError readNextRow(uint8_t* data, uint8_t* rowBuffer) const;
   BmpReaderError rewindToData() const;
+  // The next row in file order as unprocessed luminance, one byte per pixel. Sequential like
+  // readNextRow() and instead of it.
+  BmpReaderError readNextRowGray(uint8_t* gray, uint8_t* rowBuffer) const;
   // Unprocessed luminance of display-order row y (0 = top), without changing dither state.
   BmpReaderError readRowGray(int y, uint8_t* gray, uint8_t* rowBuffer) const;
   bool hasNativePalette() const { return nativePalette; }
@@ -86,6 +89,8 @@ class Bitmap {
   int getRowBytes() const { return rowBytes; }
   bool is1Bit() const { return bpp == 1; }
   uint16_t getBpp() const { return bpp; }
+  // A cover thumbnail in 16 greys, as the converters write it (kCoverBits).
+  bool isGreyCover() const { return bpp == 4 && topDown && !dithering; }
   // Frees the read-ahead window. For a Bitmap that outlives the file it reads (Home's
   // cover cache), so the window is not held while nothing is being drawn.
   void releaseRowWindow() const { rowWindow_.release(); }

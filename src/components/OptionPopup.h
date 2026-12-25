@@ -589,7 +589,7 @@ class OptionPopup {
 
   MenuPage::List pageList(const GfxRenderer& renderer) const {
     return MenuPage::makeList(renderer, static_cast<int>(labels().size()), 0,
-                              MenuPage::noteLineCount(renderer, listNote()), confirmationMode);
+                              MenuPage::noteLineCount(renderer, listNote()), confirmationMode, title.c_str());
   }
 
   // The texts a confirmation page shows; `question` and `detail` own what is not borrowed.
@@ -662,7 +662,7 @@ class OptionPopup {
     }
     const auto options = labels();
     MenuPage::drawHeader(renderer, title.c_str());
-    MenuPage::drawNote(renderer, listNote());
+    MenuPage::drawNote(renderer, listNote(), title.c_str());
     for (size_t i = 0; i < pageLayout.options.size(); ++i) {
       const int index = pageLayout.firstOptionIndex + static_cast<int>(i);
       MenuPage::Row row;

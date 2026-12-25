@@ -50,6 +50,7 @@ struct QuickLockBadgeBackdrop {
   size_t size = 0;
   GfxRenderer::Orientation orientation = GfxRenderer::Portrait;
   bool valid = false;
+  ToneLayer::Patch tones;
 
   void save(GfxRenderer& renderer, const int savedX, const int savedY) {
     x = savedX;
@@ -57,11 +58,13 @@ struct QuickLockBadgeBackdrop {
     orientation = renderer.getOrientation();
     size = renderer.getRegionByteSize(x, y, SIZE, SIZE);
     valid = size > 0 && size <= pixels.size() && renderer.copyRegionToBuffer(x, y, SIZE, SIZE, pixels.data(), size);
+    if (valid) tones = renderer.saveTones(x, y, SIZE, SIZE);
   }
 
   bool restore(GfxRenderer& renderer) {
     if (!valid || renderer.getOrientation() != orientation) return false;
     valid = false;
+    renderer.restoreTones(tones);
     return renderer.copyBufferToRegion(x, y, SIZE, SIZE, pixels.data(), size);
   }
 };

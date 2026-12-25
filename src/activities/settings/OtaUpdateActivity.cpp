@@ -4,15 +4,16 @@
 #include <I18n.h>
 #include <WiFi.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "ReleaseNotesActivity.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
-#include "UpdatesR3.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/CompactHeader.h"
 #include "components/TouchActionButtons.h"
@@ -24,6 +25,8 @@
 #include "util/SettingsBackup.h"
 
 namespace {
+constexpr int kCheckingPermille = 520;  // a check has no measure: its bar stays there
+
 // "v0.1.0-beta.1" or "0.1.0-beta.1-eego_a4" read "0.1.0-beta.1".
 void shownVersion(const char* in, char* out, const size_t size) {
   if (in && (in[0] == 'v' || in[0] == 'V')) ++in;
@@ -149,19 +152,122 @@ void OtaUpdateActivity::onExit() {
   }
 }
 
+// The Update page's panel for this state. `buffer` holds a text that is not a translation.
+UpdatesR3::Panel OtaUpdateActivity::panel(char* buffer, const size_t size) const {
+  UpdatesR3::Panel panel;
+  switch (state) {
+    case WAITING_CONFIRMATION:
+      shownVersion(updater.getLatestVersion().c_str(), buffer, size);
+      panel.title = tr(STR_NEW_UPDATE);
+      panel.text = buffer;
+      panel.offer = true;
+      break;
+    case UPDATE_IN_PROGRESS: {
+      const uint64_t total = updater.getTotalSize();
+      const uint64_t done = std::min<uint64_t>(updater.getProcessedSize(), total);
+      panel.title = tr(STR_UPDATING);
+      panel.permille = total > 0 ? static_cast<int>(done * 1000 / total) : 0;
+      // Never 100 before the end.
+      snprintf(buffer, size, tr(STR_MENU_PERCENT_FORMAT), std::min(panel.permille / 10, 99));
+      panel.text = buffer;
+      break;
+    }
+    case NO_UPDATE:
+      panel.title = noFinalRelease ? tr(STR_UPDATE_NO_FINAL_RELEASE) : tr(STR_NO_UPDATE);
+      if (noFinalRelease) panel.text = tr(STR_UPDATE_NO_FINAL_RELEASE_HINT);
+      break;
+    case FAILED:
+      if (installing) {
+        // Say that the running firmware is untouched.
+        snprintf(buffer, size, "%s", tr(STR_UPDATES_R3_NOTHING_INSTALLED));
+        panel.title = I18N.get(failureMessage);
+        panel.text = buffer;
+      } else {
+        panel.title = tr(STR_UPDATES_R3_FAILED);
+        panel.text = tr(STR_UPDATES_R3_FAILED_HINT);
+      }
+      break;
+    case FINISHED:
+    case SHUTTING_DOWN:
+      panel.title = tr(STR_UPDATE_COMPLETE);
+      panel.text = tr(STR_POWER_ON_HINT);
+      break;
+    default:
+      panel.title = tr(STR_CHECKING_UPDATE);
+      panel.permille = kCheckingPermille;
+      break;
+  }
+  return panel;
+}
+
+void OtaUpdateActivity::renderUpdatesPage() {
+  char buffer[96] = "";
+  const UpdatesR3::Panel shown = panel(buffer, sizeof(buffer));
+  if (state == UPDATE_IN_PROGRESS) {
+    // Every 2 % at the most.
+    const int percent = shown.permille / 10;
+    if (percent / 2 == static_cast<int>(lastUpdaterPercentage) / 2) return;
+    lastUpdaterPercentage = percent;
+  }
+  renderer.clearScreen();
+  // Stable or Beta: the retired values (Alpha, SD card) never stay loaded.
+  const char* channel = SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_BETA
+                            ? tr(STR_UPDATE_CHANNEL_BETA)
+                            : tr(STR_UPDATE_CHANNEL_STABLE);
+  const bool rows = state != UPDATE_IN_PROGRESS && state != FINISHED && state != SHUTTING_DOWN;
+  UpdatesR3::draw(renderer, channel, &shown, UpdatesR3::Hit::None, rows);
+  // Progress frames only move the bar: keep the unchanged title from being re-driven (A4).
+  const auto mode = screenTransitionRefresh.modeFor(static_cast<uint8_t>(state));
+  if (state == UPDATE_IN_PROGRESS && mode == HalDisplay::FAST_REFRESH) {
+    renderer.displayProgressFrame();
+  } else {
+    renderer.displayBuffer(mode);
+  }
+}
+
+// The page's rows answer here for what this screen does; the others go back to Settings, whose
+// Update page has them.
+bool OtaUpdateActivity::handleUpdatesPageInput() {
+  if (!UpdatesR3::applies(renderer, mappedInput)) return false;
+  if (state != WAITING_CONFIRMATION && state != FAILED && state != NO_UPDATE) return false;
+  auto action = UpdatesR3::Hit::None;
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTapped(x, y)) {
+    char buffer[96] = "";
+    const UpdatesR3::Panel shown = panel(buffer, sizeof(buffer));
+    action = UpdatesR3::hitTest(renderer, x, y, &shown);
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    action = state == WAITING_CONFIRMATION ? UpdatesR3::Hit::Install : UpdatesR3::Hit::Check;
+  } else if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    action = UpdatesR3::Hit::Back;
+  }
+  switch (action) {
+    case UpdatesR3::Hit::None:
+      break;
+    case UpdatesR3::Hit::Install:
+      runUpdateInstall();
+      break;
+    case UpdatesR3::Hit::Check:
+      installing = false;
+      noFinalRelease = false;
+      onWifiSelectionComplete(hasActiveWifiConnection());
+      break;
+    case UpdatesR3::Hit::Notes:
+      startActivityForResult(
+          std::make_unique<ReleaseNotesActivity>(renderer, mappedInput, ReleaseNotesActivity::Mode::FromSettings),
+          [this](const ActivityResult&) { requestUpdate(); });
+      break;
+    default:
+      finish();
+      break;
+  }
+  return true;
+}
+
 void OtaUpdateActivity::render(RenderLock&&) {
-  if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
-    // R3 11-firmware error: the Updates rows, what failed (nothing was installed) and Retry.
-    renderer.clearScreen();
-    // Stable or Beta: the retired values (Alpha, SD card) never stay loaded.
-    const char* channel = SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_BETA
-                              ? tr(STR_UPDATE_CHANNEL_BETA)
-                              : tr(STR_UPDATE_CHANNEL_STABLE);
-    char error[160];
-    snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),
-             tr(STR_UPDATES_R3_NOTHING_INSTALLED));
-    UpdatesR3::draw(renderer, channel, error);
-    renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+  if (UpdatesR3::applies(renderer, mappedInput)) {
+    renderUpdatesPage();
     return;
   }
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -269,6 +375,7 @@ void OtaUpdateActivity::runUpdateInstall() {
   {
     RenderLock lock(*this);
     failureMessage = StrId::STR_UPDATE_FAILED;
+    installing = true;
     state = UPDATE_IN_PROGRESS;
   }
   if (requestUpdateAndWait() != RequestUpdateResult::Rendered) {
@@ -326,6 +433,7 @@ void OtaUpdateActivity::runUpdateInstall() {
 }
 
 void OtaUpdateActivity::loop() {
+  if (handleUpdatesPageInput()) return;
   if ((state == WAITING_CONFIRMATION || state == FAILED || state == NO_UPDATE) &&
       TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
     finish();
@@ -357,26 +465,6 @@ void OtaUpdateActivity::loop() {
       finish();
     }
 
-    return;
-  }
-
-  if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasScreenTapped(x, y)) {
-      const auto hit = UpdatesR3::hitTest(renderer, x, y, true);
-      if (hit == UpdatesR3::Hit::Retry) {
-        onWifiSelectionComplete(hasActiveWifiConnection());
-      } else if (hit == UpdatesR3::Hit::Back) {
-        finish();
-      }
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      onWifiSelectionComplete(hasActiveWifiConnection());
-      return;
-    }
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) finish();
     return;
   }
 

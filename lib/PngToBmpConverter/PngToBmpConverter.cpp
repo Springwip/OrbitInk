@@ -128,32 +128,37 @@ void writeBmpHeader8bit(Print& bmpOut, const int width, const int height) {
   }
 }
 
-void writeBmpHeader1bit(Print& bmpOut, const int width, const int height) {
-  const int bytesPerRow = (width + 31) / 32 * 4;
+void writeCoverBmpHeader(Print& bmpOut, const int width, const int height) {
+  constexpr int colors = 1 << kCoverBits;
+  constexpr uint32_t headerSize = 54 + colors * 4;
+  const int bytesPerRow = coverRowBytes(width);
   const int imageSize = bytesPerRow * height;
-  const uint32_t fileSize = 62 + imageSize;
+  const uint32_t fileSize = headerSize + imageSize;
 
   bmpOut.write('B');
   bmpOut.write('M');
   write32(bmpOut, fileSize);
   write32(bmpOut, 0);
-  write32(bmpOut, 62);
+  write32(bmpOut, headerSize);
 
   write32(bmpOut, 40);
   write32Signed(bmpOut, width);
   write32Signed(bmpOut, -height);
   write16(bmpOut, 1);
-  write16(bmpOut, 1);
+  write16(bmpOut, kCoverBits);
   write32(bmpOut, 0);
   write32(bmpOut, imageSize);
   write32(bmpOut, 2835);
   write32(bmpOut, 2835);
-  write32(bmpOut, 2);
-  write32(bmpOut, 2);
+  write32(bmpOut, colors);
+  write32(bmpOut, colors);
 
-  uint8_t palette[8] = {0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x00};
-  for (const uint8_t i : palette) {
-    bmpOut.write(i);
+  for (int i = 0; i < colors; i++) {
+    const auto gray = static_cast<uint8_t>(i * 255 / (colors - 1));
+    bmpOut.write(gray);
+    bmpOut.write(gray);
+    bmpOut.write(gray);
+    bmpOut.write(static_cast<uint8_t>(0));
   }
 }
 
@@ -493,7 +498,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 }
 
 bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
-                                                   bool oneBit, bool crop, bool adaptiveContain,
+                                                   bool cover, bool crop, bool adaptiveContain,
                                                    ImageToneProfile toneProfile) {
   gPngToBmpConverterBadImage = false;
   // Verify PNG signature
@@ -692,12 +697,12 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
   // Write BMP header
   int bytesPerRow;
-  if (USE_8BIT_OUTPUT && !oneBit) {
+  if (USE_8BIT_OUTPUT && !cover) {
     writeBmpHeader8bit(bmpOut, outWidth, outHeight);
     bytesPerRow = (outWidth + 3) / 4 * 4;
-  } else if (oneBit) {
-    writeBmpHeader1bit(bmpOut, outWidth, outHeight);
-    bytesPerRow = (outWidth + 31) / 32 * 4;
+  } else if (cover) {
+    writeCoverBmpHeader(bmpOut, outWidth, outHeight);
+    bytesPerRow = coverRowBytes(outWidth);
   } else {
     writeBmpHeader2bit(bmpOut, outWidth, outHeight);
     bytesPerRow = (outWidth * 2 + 31) / 32 * 4;
@@ -717,12 +722,12 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   // Create ditherers (same as JpegToBmpConverter)
   std::unique_ptr<AtkinsonDitherer> atkinsonDitherer;
   std::unique_ptr<FloydSteinbergDitherer> fsDitherer;
-  std::unique_ptr<Mono1BitDitherer> mono1BitDitherer;
+  std::unique_ptr<CoverDitherer> coverDitherer;
 
-  if (oneBit) {
-    mono1BitDitherer = makeUniqueNoThrow<Mono1BitDitherer>(outWidth);
-    if (!mono1BitDitherer || !mono1BitDitherer->isValid()) {
-      LOG_ERR("PNG", "OOM: Mono1BitDitherer or row buffers");
+  if (cover) {
+    coverDitherer = makeUniqueNoThrow<CoverDitherer>(outWidth);
+    if (!coverDitherer || !coverDitherer->isValid()) {
+      LOG_ERR("PNG", "OOM: CoverDitherer or row buffers");
       return false;
     }
   } else if (!USE_8BIT_OUTPUT) {
@@ -780,19 +785,15 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       // Direct output (no scaling)
       memset(rowBuffer, 0, bytesPerRow);
 
-      if (USE_8BIT_OUTPUT && !oneBit) {
+      if (USE_8BIT_OUTPUT && !cover) {
         for (int x = 0; x < outWidth; x++) {
           rowBuffer[x] = adjustPixel(grayRow[x]);
         }
-      } else if (oneBit) {
+      } else if (cover) {
         for (int x = 0; x < outWidth; x++) {
-          const uint8_t bit =
-              mono1BitDitherer ? mono1BitDitherer->processPixel(grayRow[x], x) : quantize1bit(grayRow[x], x, y);
-          const int byteIndex = x / 8;
-          const int bitOffset = 7 - (x % 8);
-          rowBuffer[byteIndex] |= (bit << bitOffset);
+          putCoverPixel(rowBuffer, x, coverDitherer->processPixel(grayRow[x], x));
         }
-        if (mono1BitDitherer) mono1BitDitherer->nextRow();
+        coverDitherer->nextRow();
       } else {
         for (int x = 0; x < outWidth; x++) {
           const uint8_t gray = adjustPixel(grayRow[x]);
@@ -852,21 +853,17 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       while (srcY_fp >= nextOutY_srcStart && currentOutY < outHeight) {
         memset(rowBuffer, 0, bytesPerRow);
 
-        if (USE_8BIT_OUTPUT && !oneBit) {
+        if (USE_8BIT_OUTPUT && !cover) {
           for (int x = 0; x < outWidth; x++) {
             const uint8_t gray = (rowCount[x] > 0) ? (rowAccum[x] / rowCount[x]) : 0;
             rowBuffer[x] = adjustPixel(gray);
           }
-        } else if (oneBit) {
+        } else if (cover) {
           for (int x = 0; x < outWidth; x++) {
             const uint8_t gray = (rowCount[x] > 0) ? (rowAccum[x] / rowCount[x]) : 0;
-            const uint8_t bit =
-                mono1BitDitherer ? mono1BitDitherer->processPixel(gray, x) : quantize1bit(gray, x, currentOutY);
-            const int byteIndex = x / 8;
-            const int bitOffset = 7 - (x % 8);
-            rowBuffer[byteIndex] |= (bit << bitOffset);
+            putCoverPixel(rowBuffer, x, coverDitherer->processPixel(gray, x));
           }
-          if (mono1BitDitherer) mono1BitDitherer->nextRow();
+          coverDitherer->nextRow();
         } else {
           for (int x = 0; x < outWidth; x++) {
             const uint8_t gray = adjustPixel((rowCount[x] > 0) ? (rowAccum[x] / rowCount[x]) : 0);
@@ -920,8 +917,8 @@ bool PngToBmpConverter::pngFileToBmpStream(FsFile& pngFile, Print& bmpOut, bool 
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetWidth, targetHeight, false, crop, false, toneProfile);
 }
 
-bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(FsFile& pngFile, Print& bmpOut, int targetMaxWidth,
-                                                       int targetMaxHeight, bool adaptiveContain) {
+bool PngToBmpConverter::pngFileToCoverBmp(FsFile& pngFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,
+                                          bool adaptiveContain) {
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, adaptiveContain);
 }
 

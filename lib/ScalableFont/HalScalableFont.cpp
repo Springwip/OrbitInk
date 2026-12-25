@@ -27,7 +27,12 @@ constexpr auto Pool = MemoryPool::Psram;
 #endif
 // The eight built-in faces and four streamed ChareInk faces need more than
 // 1 MiB in a warm preview; retain smaller arenas for fragmented PSRAM heaps.
+#if ORBITINK_UI_DENSITY_HIGH
+// The interface's own outlines share the arena (up to ten faces, src/UiFonts.cpp).
+constexpr size_t WorkspaceOptions[] = {2560 * 1024, 1792 * 1024, 1280 * 1024};
+#else
 constexpr size_t WorkspaceOptions[] = {1280 * 1024, 1024 * 1024, 768 * 1024};
+#endif
 // Glyph caches: coverage pixels plus 4-way metric/kerning/pixel tables. The
 // large tier keeps several chapters' worth of glyphs (all styles, body and
 // heading sizes) resident on 8 MiB PSRAM boards; it is chosen only when PSRAM
@@ -234,7 +239,7 @@ struct Runtime {
   }
 
   bool glyphMetrics(freeink::font::FtFont& font, const uint32_t cacheId, const uint32_t glyphOrCodepoint,
-                    const uint8_t points, EpdGlyph& glyph) {
+                    const uint8_t points, EpdGlyph& glyph, const uint32_t size26_6) {
     const uint64_t key = cacheKey(cacheId, glyphOrCodepoint, points);
     auto& entry = cacheEntry(metricEntries, cacheIndex(cacheId, glyphOrCodepoint, points, tier.metricSlots), key);
     if (entry.key == key) {
@@ -244,10 +249,9 @@ struct Runtime {
 
     freeink::font::FtFont::GlyphMetrics metrics;
     allocator.clearFailure();
-    const bool measured =
-        glyphOrCodepoint & GlyphIdMarker
-            ? font.metricsGlyph26_6(glyphOrCodepoint & ~GlyphIdMarker, scalableFontPixelSize26_6(points), metrics)
-            : font.metrics26_6(glyphOrCodepoint, scalableFontPixelSize26_6(points), metrics);
+    const bool measured = glyphOrCodepoint & GlyphIdMarker
+                              ? font.metricsGlyph26_6(glyphOrCodepoint & ~GlyphIdMarker, size26_6, metrics)
+                              : font.metrics26_6(glyphOrCodepoint, size26_6, metrics);
     failedMetricWidth = metrics.width;
     failedMetricHeight = metrics.height;
     if (!measured || metrics.width > UINT8_MAX || metrics.height > UINT8_MAX) return false;
@@ -269,7 +273,7 @@ struct Runtime {
   // Codepoints are the cache key; glyph IDs are resolved only on a miss.
   template <typename GlyphIdFn>
   int8_t kerning(freeink::font::FtFont& font, const uint32_t cacheId, const uint32_t left, const uint32_t right,
-                 const uint8_t points, GlyphIdFn&& glyphId) {
+                 const uint8_t points, GlyphIdFn&& glyphId, const uint32_t size26_6) {
     if (!left || !right) return 0;
     const uint64_t leftKey = cacheKey(cacheId, left, points);
     auto& entry = kerningEntries[(left * 31u + right * 17u + points * 7u + cacheId) % tier.kerningSlots];
@@ -279,7 +283,7 @@ struct Runtime {
     const uint32_t rightGlyph = glyphId(right);
     int8_t value = 0;
     if (leftGlyph && rightGlyph) {
-      const auto measured = font.kerningGlyphs26_6(leftGlyph, rightGlyph, scalableFontPixelSize26_6(points));
+      const auto measured = font.kerningGlyphs26_6(leftGlyph, rightGlyph, size26_6);
       value = int8_t(std::clamp<int32_t>(round26_6To16(measured), -128, 127));
     }
     if (!idlePrewarm || entry.leftKey == 0) entry = {leftKey, right, value};
@@ -287,11 +291,13 @@ struct Runtime {
   }
 
   const uint8_t* packedBitmap(freeink::font::FtFont& font, const uint32_t cacheId, uint32_t glyphOrCodepoint,
-                              uint8_t points, uint8_t width, uint8_t height) {
+                              uint8_t points, uint8_t width, uint8_t height, const uint32_t size26_6,
+                              const bool levels = false) {
     const uint64_t key = cacheKey(cacheId, glyphOrCodepoint, points);
     auto& entry = cacheEntry(pixelEntries, cacheIndex(cacheId, glyphOrCodepoint, points, tier.pixelSlots), key);
     if (entry.key == key) return pixelData + entry.offset;
-    const size_t bytes = (size_t(width) * height + 3) / 4;
+    const size_t levelRow = (size_t(width) + 1) / 2;
+    const size_t bytes = levels ? levelRow * height : (size_t(width) * height + 3) / 4;
     // Speculation must not evict nearer pages or flush the shared arena. Check
     // before rasterization so cache pressure also bounds wasted CPU work.
     if (idlePrewarm && (entry.key != 0 || bytes > pixelFreeEnd - pixelHead)) {
@@ -300,10 +306,9 @@ struct Runtime {
     }
 
     allocator.clearFailure();
-    const auto* bitmap =
-        glyphOrCodepoint & GlyphIdMarker
-            ? font.rasterizeGlyph26_6(glyphOrCodepoint & ~GlyphIdMarker, scalableFontPixelSize26_6(points))
-            : font.rasterize26_6(glyphOrCodepoint, scalableFontPixelSize26_6(points));
+    const auto* bitmap = glyphOrCodepoint & GlyphIdMarker
+                             ? font.rasterizeGlyph26_6(glyphOrCodepoint & ~GlyphIdMarker, size26_6)
+                             : font.rasterize26_6(glyphOrCodepoint, size26_6);
     lastBitmapWidth = bitmap ? bitmap->width : 0;
     lastBitmapHeight = bitmap ? bitmap->height : 0;
     if (!bitmap || bitmap->width != width || bitmap->height != height) return nullptr;
@@ -316,6 +321,11 @@ struct Runtime {
     for (unsigned y = 0; y < bitmap->height; ++y) {
       const uint8_t* row = bitmap->pixels + size_t(y) * bitmap->width;
       for (unsigned x = 0; x < bitmap->width; ++x) {
+        if (levels) {
+          const auto level = static_cast<uint8_t>((row[x] + 8) / 17);
+          dest[y * levelRow + x / 2] |= (x & 1) ? level : static_cast<uint8_t>(level << 4);
+          continue;
+        }
         const unsigned value = row[x] >> 4;
         // Match the default .cpfont converter's 4/8/12 cutoffs so the same
         // outline keeps its stroke weight when installed in either format.
@@ -952,7 +962,7 @@ bool HalScalableFont::inspectFile(const char* path, Info& info, bool* unavailabl
 }
 const EpdFont* HalScalableFont::atSize(uint8_t points) {
   ScalableFontAccess access;
-  if (!font_.ready() || points < MinPointSize || points > MaxPointSize) return nullptr;
+  if (!font_.ready() || !sizes_ || points < MinPointSize || points > MaxPointSize) return nullptr;
   auto& size = sizes_[points - MinPointSize];
   if (!size.owner) {
     size.points = points;
@@ -997,7 +1007,7 @@ const EpdGlyph* HalScalableFont::glyph(void* ctx, uint32_t cp) {
   const auto ligatureGlyph = cp >= 0xfb00 && cp <= 0xfb04 ? s.owner->ligatureGlyphs_[cp - 0xfb00] : 0;
   auto& g = s.glyphs[s.cursor++ % 32];
   if (!runtime().glyphMetrics(s.owner->font_, s.owner->cacheId_, ligatureGlyph ? GlyphIdMarker | ligatureGlyph : cp,
-                              s.points, g)) {
+                              s.points, g, scalableFontPixelSize26_6(s.points))) {
     const auto failure = s.owner->font_.lastGlyphFailure();
     const int error = s.owner->font_.lastGlyphError();
     s.owner->fontDataFailure_ = !s.owner->streamFailureLogged_ && runtime().allocator.lastFailedRequest() == 0 &&
@@ -1029,8 +1039,8 @@ const uint8_t* HalScalableFont::bitmap(void* ctx, const EpdGlyph* g) {
   ScalableFontAccess access;
   auto& s = *static_cast<Size*>(ctx);
   s.owner->fontDataFailure_ = false;
-  const auto* pixels =
-      runtime().packedBitmap(s.owner->font_, s.owner->cacheId_, g->dataOffset, s.points, g->width, g->height);
+  const auto* pixels = runtime().packedBitmap(s.owner->font_, s.owner->cacheId_, g->dataOffset, s.points, g->width,
+                                              g->height, scalableFontPixelSize26_6(s.points));
   // Admission refusal is not a broken font and must not poison error flags.
   if (!pixels && runtime().idlePrewarm) return nullptr;
   if (!pixels && g->width && g->height) {
@@ -1067,7 +1077,8 @@ int8_t HalScalableFont::kerning(void* ctx, uint32_t a, uint32_t b) {
     const auto ligature = cp >= 0xfb00 && cp <= 0xfb04 ? s.owner->ligatureGlyphs_[cp - 0xfb00] : 0;
     return ligature ? ligature : s.owner->font_.glyphId(cp);
   };
-  return runtime().kerning(s.owner->font_, s.owner->cacheId_, a, b, s.points, glyph);
+  return runtime().kerning(s.owner->font_, s.owner->cacheId_, a, b, s.points, glyph,
+                           scalableFontPixelSize26_6(s.points));
 }
 uint32_t HalScalableFont::ligature(void* ctx, uint32_t a, uint32_t b) {
   ScalableFontAccess access;
@@ -1087,4 +1098,110 @@ uint32_t HalScalableFont::ligature(void* ctx, uint32_t a, uint32_t b) {
       codepoint = 0xfb04;
   }
   return codepoint && s.owner->ligatureGlyphs_[codepoint - 0xfb00] ? codepoint : 0;
+}
+
+namespace {
+// EpdGlyph::dataOffset of a glyph drawn by the backup face. Unicode ends below it.
+constexpr uint32_t BackupMarker = 0x40000000u;
+// Key of the 16-level pixels, beside the 2-bit ones of the same glyph and size.
+constexpr uint8_t LevelsKey = 0x80;
+constexpr uint32_t TabularFigures = 0xE030;
+constexpr uint32_t TabularPercent = 0xE03A;
+}  // namespace
+
+bool HalScalableFont::openInterface(const uint8_t* bytes, const size_t size, const int weight,
+                                    HalScalableFont* backup) {
+  ScalableFontAccess access;
+  if (font_.ready() || !bytes || !runtime().begin()) return false;
+  runtime().allocator.clearFailure();
+  freeink::font::FtFont::RenderOptions options;
+  options.hinting = freeink::font::FtFont::HintingMode::None;
+  if (!font_.init(bytes, static_cast<uint32_t>(size), 1, weight) || !font_.setRenderOptions(options)) {
+    LOG_ERR("TTF", "Interface outlines unusable (weight %d, error 0x%X, arena request %u)", weight,
+            unsigned(font_.lastInitError()), unsigned(runtime().allocator.lastFailedRequest()));
+    font_.deinit();
+    return false;
+  }
+  renderOptions_ = options;
+  backup_ = backup;
+  cacheId_ = runtime().nextCacheId++;
+  return true;
+}
+
+const EpdFont* HalScalableFont::atPixels(const PixelStyle& style) {
+  ScalableFontAccess access;
+  if (!font_.ready() || style.pixels == 0 || style.pixels > MaxInterfacePixels) return nullptr;
+  for (const auto& size : pixelSizes_)
+    if (size->style == style) return &size->font;
+  auto size = makeUniqueNoThrow<PixelSize>();
+  freeink::font::FtFont::LineMetrics metrics;
+  if (!size || !font_.lineMetrics26_6(style.pixels * 64u, metrics)) {
+    LOG_ERR("TTF", "Interface size unavailable: %u px", unsigned(style.pixels));
+    return nullptr;
+  }
+  size->owner = this;
+  size->style = style;
+  auto& d = size->data;
+  d.is2Bit = true;
+  d.glyphMissCtx = size.get();
+  d.dynamicGlyphHandler = pixelGlyph;
+  d.bitmapHandler = pixelBitmap;
+  d.coverageBitmapHandler = pixelCoverage;
+  d.exactSteps = true;
+  d.coverageHandler = pixelCovers;
+  d.kerningHandler = pixelKerning;
+  d.ascender = ceil26_6(metrics.ascender26_6);
+  d.descender = floor26_6(metrics.descender26_6);
+  d.advanceY = uint8_t(std::clamp(ceil26_6(metrics.height26_6), 1, 255));
+  pixelSizes_.push_back(std::move(size));
+  return &pixelSizes_.back()->font;
+}
+
+HalScalableFont* HalScalableFont::faceFor(uint32_t& cp, const bool tabular) {
+  if (tabular) {
+    const uint32_t figure = cp >= '0' && cp <= '9' ? TabularFigures + cp - '0' : cp == '%' ? TabularPercent : cp;
+    if (font_.hasGlyph(figure)) cp = figure;
+  }
+  if (font_.hasGlyph(cp)) return this;
+  return backup_ && backup_->font_.hasGlyph(cp) ? backup_ : nullptr;
+}
+
+const EpdGlyph* HalScalableFont::pixelGlyph(void* ctx, uint32_t cp) {
+  ScalableFontAccess access;
+  auto& s = *static_cast<PixelSize*>(ctx);
+  auto* face = s.owner->faceFor(cp, s.style.tabular);
+  if (!face) return nullptr;
+  auto& g = s.glyphs[s.cursor++ % 32];
+  if (!runtime().glyphMetrics(face->font_, face->cacheId_, cp, s.style.pixels, g, s.style.pixels * 64u)) return nullptr;
+  if (g.advanceX) g.advanceX = static_cast<uint16_t>(std::max(0, int(g.advanceX) + s.style.tracking));
+  if (face != s.owner) g.dataOffset |= BackupMarker;
+  return &g;
+}
+
+const uint8_t* HalScalableFont::pixelRaster(PixelSize& size, const EpdGlyph* g, const bool levels) {
+  ScalableFontAccess access;
+  auto* face = (g->dataOffset & BackupMarker) ? size.owner->backup_ : size.owner;
+  const uint8_t key = static_cast<uint8_t>(size.style.pixels | (levels ? LevelsKey : 0));
+  return runtime().packedBitmap(face->font_, face->cacheId_, g->dataOffset & ~BackupMarker, key, g->width, g->height,
+                                size.style.pixels * 64u, levels);
+}
+const uint8_t* HalScalableFont::pixelBitmap(void* ctx, const EpdGlyph* g) {
+  return pixelRaster(*static_cast<PixelSize*>(ctx), g, false);
+}
+const uint8_t* HalScalableFont::pixelCoverage(void* ctx, const EpdGlyph* g) {
+  return pixelRaster(*static_cast<PixelSize*>(ctx), g, true);
+}
+bool HalScalableFont::pixelCovers(void* ctx, uint32_t cp) {
+  ScalableFontAccess access;
+  auto& s = *static_cast<PixelSize*>(ctx);
+  return s.owner->faceFor(cp, s.style.tabular) != nullptr;
+}
+int8_t HalScalableFont::pixelKerning(void* ctx, uint32_t a, uint32_t b) {
+  ScalableFontAccess access;
+  auto& s = *static_cast<PixelSize*>(ctx);
+  auto* face = s.owner->faceFor(a, s.style.tabular);
+  if (!face || face != s.owner->faceFor(b, s.style.tabular)) return 0;
+  return runtime().kerning(
+      face->font_, face->cacheId_, a, b, s.style.pixels, [face](const uint32_t cp) { return face->font_.glyphId(cp); },
+      s.style.pixels * 64u);
 }

@@ -36,12 +36,16 @@
 #include "ImageFolderIndex.h"
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
+#include "activities/home/BookSheetActivity.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
+#include "components/themes/bookorbit/BookOrbitHomeTiles.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
@@ -908,10 +912,76 @@ void SleepActivity::renderDefaultSleepScreen() const {
   monochromeFrame = true;
 }
 
+bool SleepActivity::framesCover() const {
+  return SETTINGS.sleepScreen == CrossPointSettings::COVER &&
+         SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::FIT &&
+         SETTINGS.sleepScreenCoverFilter == CrossPointSettings::NO_FILTER &&
+         OrbitInkUi::brandScreenApplies(mappedInput.hasTouchHardware());
+}
+
+Rect SleepActivity::coverFrame() const {
+#if ORBITINK_UI_DENSITY_HIGH
+  constexpr int kWidth = 440, kHeight = 660, kTop = 245;
+#else
+  constexpr int kWidth = 322, kHeight = 484, kTop = 122;
+#endif
+  return Rect{(renderer.getScreenWidth() - kWidth) / 2, kTop, kWidth, kHeight};
+}
+
+void SleepActivity::drawSleepLabel() const {
+  const Rect cover = coverFrame();
+  const int baseline = cover.y + cover.height + (ORBITINK_UI_DENSITY_HIGH ? 58 : 35);
+  OrbitInkUi::drawText(renderer, OrbitInkType::meta(), Rect{0, baseline - 30, renderer.getScreenWidth(), 40}, baseline,
+                       tr(STR_ASLEEP), OrbitInkUi::Align::Center);
+}
+
+#if ORBITINK_UI_DENSITY_HIGH
+// A soft light over the whole page, the cover in its greys and "Asleep" under it.
+void SleepActivity::renderFramedSleepScreen(const std::string& path) const {
+  renderer.clearScreen();
+  const Rect cover = coverFrame();
+  const int width = renderer.getScreenWidth();
+  const int height = renderer.getScreenHeight();
+  // An ellipse through the corners, in three steps: deep, light at 55 %, white at 85 %.
+  constexpr float kCorner = 1.41421f;
+  ToneLayer::Fade fade;
+  fade.radial = true;
+  fade.x0 = static_cast<int16_t>(width / 2);
+  fade.y0 = static_cast<int16_t>(height / 2);
+  fade.x1 = static_cast<int16_t>(width / 2 * kCorner * 0.85f);
+  fade.y1 = static_cast<int16_t>(height / 2 * kCorner * 0.85f);
+  fade.from = OrbitInkTokens::kSurfaceDeep;
+  fade.via = OrbitInkTokens::kSurfaceLight;
+  fade.viaPercent = 65;
+  renderer.toneSurface(0, 0, width, height, fade);
+  const std::string picture = FsHelpers::hasEpubExtension(path)
+                                  ? BookSheetActivity::smallCover(renderer, path, cover.width, cover.height)
+                                  : SleepCoverAssets::cachedCoverPathFor(path, false, bookCoverToneProfile(renderer));
+  if (!BookSheetActivity::drawCoverFile(renderer, picture, cover.x, cover.y, cover.width, cover.height))
+    OrbitInkUi::drawMissingCover(renderer, cover);
+  drawSleepLabel();
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+}
+#else
+// A book without a cover: its mark and "Asleep". renderBitmapSleepScreen() frames the others.
+void SleepActivity::renderFramedSleepScreen(const std::string&) const {
+  renderer.clearScreen();
+  const auto& mark = ORBITINK_ICON(book);
+  const int middle = renderer.getScreenHeight() / 2 - 20;
+  drawLucideIcon(renderer, mark, (renderer.getScreenWidth() - mark.w) / 2, middle - mark.h / 2);
+  OrbitInkUi::drawText(renderer, OrbitInkType::meta(), Rect{0, middle + 30, renderer.getScreenWidth(), 40}, middle + 49,
+                       tr(STR_ASLEEP), OrbitInkUi::Align::Center);
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  monochromeFrame = true;
+}
+#endif
+
 SleepActivity::BitmapPlacement SleepActivity::prepareSleepBitmap(Bitmap& bitmap) const {
   int x, y;
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
+  const bool framed = framesCover();
+  const Rect frame = framed ? coverFrame() : Rect{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()};
+  const auto pageWidth = frame.width;
+  const auto pageHeight = frame.height;
   float cropX = 0, cropY = 0;
 
   // Average source pixels before dithering on the screen-sized grid: skipping
@@ -954,7 +1024,7 @@ SleepActivity::BitmapPlacement SleepActivity::prepareSleepBitmap(Bitmap& bitmap)
     y = (pageHeight - bitmap.getHeight()) / 2;
   }
 
-  return {x, y, pageWidth, pageHeight, cropX, cropY};
+  return {frame.x + x, frame.y + y, pageWidth, pageHeight, cropX, cropY, framed};
 }
 
 bool SleepActivity::drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& placement) const {
@@ -970,6 +1040,11 @@ bool SleepActivity::drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& place
   const bool success = renderer.drawBitmap(bitmap, placement.x, placement.y, placement.width, placement.height,
                                            placement.cropX, placement.cropY, filtered);
   if (SETTINGS.sleepScreenCoverFilter == CrossPointSettings::INVERTED_BLACK_AND_WHITE) renderer.invertScreen();
+  if (placement.framed && mode == GfxRenderer::BW) {
+    OrbitInkUi::drawCoverFrame(renderer,
+                               drawnBitmapRect(bitmap, placement.x, placement.y, placement.width, placement.height));
+    drawSleepLabel();
+  }
   return success;
 }
 
@@ -1033,6 +1108,9 @@ void SleepActivity::renderCoverSleepScreen() const {
   if (path.empty()) {
     return renderNoCoverSleepScreen();
   }
+#if ORBITINK_UI_DENSITY_HIGH
+  if (framesCover()) return renderFramedSleepScreen(path);
+#endif
 
   const auto toneProfile = bookCoverToneProfile(renderer);
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
@@ -1041,7 +1119,7 @@ void SleepActivity::renderCoverSleepScreen() const {
     coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
   }
   if (coverBmpPath.empty()) {
-    return renderNoCoverSleepScreen();
+    return framesCover() ? renderFramedSleepScreen(path) : renderNoCoverSleepScreen();
   }
 
   FsFile file;

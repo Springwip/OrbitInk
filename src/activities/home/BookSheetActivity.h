@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Icon.h>
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -59,7 +61,7 @@ class BookSheetActivity final : public Activity {
 
  private:
   // The blocks of the scroll flow after the card, each kept whole on one page.
-  enum class Block : uint8_t { Synopsis, Stats, Next, Count };
+  enum class Block : uint8_t { Synopsis, SynopsisLink, Stats, Next, Count };
   // A physical-button stop: a control, or a page without one.
   enum class Stop : uint8_t { Primary, DownloadOnly, Series, FullSynopsis, NextDetail, NextRead, Page };
 
@@ -83,10 +85,19 @@ class BookSheetActivity final : public Activity {
   bool handleNavTap(int x, int y);
   void turnPage(int delta);
   void drawCard() const;
+  int titleFont() const;
+  // The A4's card: the text column beside the cover.
+  int cardRise() const;
+  int columnHeight() const;
+  int columnTop() const;
+  // The Metalio's cover, and a centred link.
+  void drawJacket() const;
+  void drawCentredLink(const Rect& box, const char* label, const freeink::Icon* icon, bool selected) const;
   void drawSynopsis(int top) const;
+  Rect synopsisLinkRect() const;
+  void drawSynopsisLink() const;
   int drawStats(int top) const;
   void drawNext(int top) const;
-  void drawRail(int shownPage, int pageCount) const;
   void renderFullSynopsis();
   int viewBottom() const;
   bool hasPercent() const;
@@ -102,11 +113,13 @@ class BookSheetActivity final : public Activity {
   std::string thumbPath;
   std::string seriesName;
   std::string seriesLine;  // "Dune · Volume 1", the series alone, or empty
-  int16_t titleDrop = 0;   // what a second title line adds above the author (Metalio)
+  int16_t titleDrop = 0;   // what a second title line adds above the author
+  int16_t flowDrop = 0;    // what the rest of the card and the flow come down
   std::string syncLine;    // "Synced · 14:28" from the book's last settled BookOrbit sync, or empty
   std::string nextPath;
   std::string nextTitle;
-  std::string nextVolume;  // "Volume 2"
+  std::string nextVolume;  // "Volume 2 · Author"
+  std::string nextPercent;
   std::string nextThumb;
   float percent = -1.0f;
   bool statsShown = false;

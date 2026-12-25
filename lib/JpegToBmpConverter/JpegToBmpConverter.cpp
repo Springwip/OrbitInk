@@ -87,42 +87,42 @@ void writeBmpHeader8bit(Print& bmpOut, const int width, const int height) {
   }
 }
 
-// Helper function: Write BMP header with 1-bit color depth (black and white)
-static void writeBmpHeader1bit(Print& bmpOut, const int width, const int height) {
+// Helper function: Write the BMP header of a cover thumbnail (kCoverBits per pixel)
+static void writeCoverBmpHeader(Print& bmpOut, const int width, const int height) {
   // Calculate row padding (each row must be multiple of 4 bytes)
-  const int bytesPerRow = (width + 31) / 32 * 4;  // 1 bit per pixel, round up to 4-byte boundary
+  constexpr int colors = 1 << kCoverBits;
+  constexpr uint32_t headerSize = 54 + colors * 4;  // 14 (file header) + 40 (DIB header) + palette
+  const int bytesPerRow = coverRowBytes(width);
   const int imageSize = bytesPerRow * height;
-  const uint32_t fileSize = 62 + imageSize;  // 14 (file header) + 40 (DIB header) + 8 (palette) + image
+  const uint32_t fileSize = headerSize + imageSize;
 
   // BMP File Header (14 bytes)
   bmpOut.write('B');
   bmpOut.write('M');
-  write32(bmpOut, fileSize);  // File size
-  write32(bmpOut, 0);         // Reserved
-  write32(bmpOut, 62);        // Offset to pixel data (14 + 40 + 8)
+  write32(bmpOut, fileSize);    // File size
+  write32(bmpOut, 0);           // Reserved
+  write32(bmpOut, headerSize);  // Offset to pixel data
 
   // DIB Header (BITMAPINFOHEADER - 40 bytes)
   write32(bmpOut, 40);
   write32Signed(bmpOut, width);
   write32Signed(bmpOut, -height);  // Negative height = top-down bitmap
   write16(bmpOut, 1);              // Color planes
-  write16(bmpOut, 1);              // Bits per pixel (1 bit)
+  write16(bmpOut, kCoverBits);     // Bits per pixel
   write32(bmpOut, 0);              // BI_RGB (no compression)
   write32(bmpOut, imageSize);
-  write32(bmpOut, 2835);  // xPixelsPerMeter (72 DPI)
-  write32(bmpOut, 2835);  // yPixelsPerMeter (72 DPI)
-  write32(bmpOut, 2);     // colorsUsed
-  write32(bmpOut, 2);     // colorsImportant
+  write32(bmpOut, 2835);    // xPixelsPerMeter (72 DPI)
+  write32(bmpOut, 2835);    // yPixelsPerMeter (72 DPI)
+  write32(bmpOut, colors);  // colorsUsed
+  write32(bmpOut, colors);  // colorsImportant
 
-  // Color Palette (2 colors x 4 bytes = 8 bytes)
-  // Format: Blue, Green, Red, Reserved (BGRA)
-  // Note: In 1-bit BMP, palette index 0 = black, 1 = white
-  uint8_t palette[8] = {
-      0x00, 0x00, 0x00, 0x00,  // Color 0: Black
-      0xFF, 0xFF, 0xFF, 0x00   // Color 1: White
-  };
-  for (const uint8_t i : palette) {
-    bmpOut.write(i);
+  // Color palette (Blue, Green, Red, Reserved): index 0 = black, the last one = white
+  for (int i = 0; i < colors; i++) {
+    const auto gray = static_cast<uint8_t>(i * 255 / (colors - 1));
+    bmpOut.write(gray);
+    bmpOut.write(gray);
+    bmpOut.write(gray);
+    bmpOut.write(static_cast<uint8_t>(0));
   }
 }
 
@@ -212,7 +212,7 @@ struct BmpConvertCtx {
   int srcHeight;
   int outWidth;
   int outHeight;
-  bool oneBit;
+  bool cover;
   int bytesPerRow;
   bool needsScaling;
   uint32_t scaleX_fp;  // source pixels per output pixel, 16.16 fixed-point
@@ -242,7 +242,7 @@ struct BmpConvertCtx {
 
   std::unique_ptr<AtkinsonDitherer> atkinsonDitherer;
   std::unique_ptr<FloydSteinbergDitherer> fsDitherer;
-  std::unique_ptr<Mono1BitDitherer> mono1BitDitherer;
+  std::unique_ptr<CoverDitherer> coverDitherer;
 
   bool error;
 };
@@ -337,17 +337,15 @@ static bool shouldContainAdaptive(const int srcWidth, const int srcHeight, const
 static void writeOutputRow(BmpConvertCtx* ctx, const uint8_t* srcRow, int outY) {
   memset(ctx->bmpRow, 0, ctx->bytesPerRow);
 
-  if (USE_8BIT_OUTPUT && !ctx->oneBit) {
+  if (USE_8BIT_OUTPUT && !ctx->cover) {
     for (int x = 0; x < ctx->outWidth; x++) {
       ctx->bmpRow[x] = adjustPixel(srcRow[x]);
     }
-  } else if (ctx->oneBit) {
+  } else if (ctx->cover) {
     for (int x = 0; x < ctx->outWidth; x++) {
-      const uint8_t bit =
-          ctx->mono1BitDitherer ? ctx->mono1BitDitherer->processPixel(srcRow[x], x) : quantize1bit(srcRow[x], x, outY);
-      ctx->bmpRow[x / 8] |= (bit << (7 - (x % 8)));
+      putCoverPixel(ctx->bmpRow, x, ctx->coverDitherer->processPixel(srcRow[x], x));
     }
-    if (ctx->mono1BitDitherer) ctx->mono1BitDitherer->nextRow();
+    ctx->coverDitherer->nextRow();
   } else {
     for (int x = 0; x < ctx->outWidth; x++) {
       const uint8_t gray = adjustPixel(srcRow[x]);
@@ -445,19 +443,17 @@ static void finishSmoothUpscale(BmpConvertCtx* ctx) {
 static void flushScaledRow(BmpConvertCtx* ctx) {
   memset(ctx->bmpRow, 0, ctx->bytesPerRow);
 
-  if (USE_8BIT_OUTPUT && !ctx->oneBit) {
+  if (USE_8BIT_OUTPUT && !ctx->cover) {
     for (int x = 0; x < ctx->outWidth; x++) {
       const uint8_t gray = (ctx->rowCount[x] > 0) ? (ctx->rowAccum[x] / ctx->rowCount[x]) : 0;
       ctx->bmpRow[x] = adjustPixel(gray);
     }
-  } else if (ctx->oneBit) {
+  } else if (ctx->cover) {
     for (int x = 0; x < ctx->outWidth; x++) {
       const uint8_t gray = (ctx->rowCount[x] > 0) ? (ctx->rowAccum[x] / ctx->rowCount[x]) : 0;
-      const uint8_t bit = ctx->mono1BitDitherer ? ctx->mono1BitDitherer->processPixel(gray, x)
-                                                : quantize1bit(gray, x, ctx->currentOutY);
-      ctx->bmpRow[x / 8] |= (bit << (7 - (x % 8)));
+      putCoverPixel(ctx->bmpRow, x, ctx->coverDitherer->processPixel(gray, x));
     }
-    if (ctx->mono1BitDitherer) ctx->mono1BitDitherer->nextRow();
+    ctx->coverDitherer->nextRow();
   } else {
     for (int x = 0; x < ctx->outWidth; x++) {
       const uint8_t gray = adjustPixel((ctx->rowCount[x] > 0) ? (ctx->rowAccum[x] / ctx->rowCount[x]) : 0);
@@ -603,7 +599,7 @@ static bool isProgressiveJpeg(FsFile& file) {
 }
 
 bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, int targetWidth, int targetHeight,
-                      int effectiveSrcW, int effectiveSrcH, bool progressive, bool oneBit, bool crop,
+                      int effectiveSrcW, int effectiveSrcH, bool progressive, bool cover, bool crop,
                       bool adaptiveContain, ImageToneProfile toneProfile, bool primary) {
   // Calculate output dimensions. Crop mode behaves like CSS object-fit: cover:
   // scale to fill the requested box, then sample a centered source crop before dithering.
@@ -621,12 +617,12 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
 
   // Write BMP header with output dimensions
   int bytesPerRow;
-  if (USE_8BIT_OUTPUT && !oneBit) {
+  if (USE_8BIT_OUTPUT && !cover) {
     writeBmpHeader8bit(bmpOut, outWidth, outHeight);
     bytesPerRow = (outWidth + 3) / 4 * 4;
-  } else if (oneBit) {
-    writeBmpHeader1bit(bmpOut, outWidth, outHeight);
-    bytesPerRow = (outWidth + 31) / 32 * 4;
+  } else if (cover) {
+    writeCoverBmpHeader(bmpOut, outWidth, outHeight);
+    bytesPerRow = coverRowBytes(outWidth);
   } else {
     writeBmpHeader2bit(bmpOut, outWidth, outHeight);
     bytesPerRow = (outWidth * 2 + 31) / 32 * 4;
@@ -637,7 +633,7 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
   ctx.srcHeight = effectiveSrcH;
   ctx.outWidth = outWidth;
   ctx.outHeight = outHeight;
-  ctx.oneBit = oneBit;
+  ctx.cover = cover;
   ctx.bytesPerRow = bytesPerRow;
   ctx.needsScaling = needsScaling;
   ctx.scaleX_fp = geometry.scaleX_fp;
@@ -703,10 +699,10 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
     ctx.nextOutY_srcStart = geometry.srcYOffset_fp + geometry.scaleY_fp;
   }
 
-  if (oneBit) {
-    ctx.mono1BitDitherer = makeUniqueNoThrow<Mono1BitDitherer>(outWidth);
-    if (!ctx.mono1BitDitherer || !ctx.mono1BitDitherer->isValid()) {
-      LOG_ERR("JPG", "OOM: Mono1BitDitherer");
+  if (cover) {
+    ctx.coverDitherer = makeUniqueNoThrow<CoverDitherer>(outWidth);
+    if (!ctx.coverDitherer || !ctx.coverDitherer->isValid()) {
+      LOG_ERR("JPG", "OOM: CoverDitherer");
       return false;
     }
   } else if (!USE_8BIT_OUTPUT) {
@@ -838,7 +834,7 @@ ProgressiveThumb decodeProgressiveThumb(FsFile& jpegFile, Print& bmpOut, const i
 
 // Internal implementation with configurable target size and bit depth
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
-                                                     bool oneBit, bool crop, bool adaptiveContain,
+                                                     bool cover, bool crop, bool adaptiveContain,
                                                      ImageToneProfile toneProfile, const JpegThumbnailTarget* second) {
   gJpegToBmpConverterBadImage = false;
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
@@ -851,7 +847,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
   const bool progressive = isProgressiveJpeg(jpegFile);
   // 1-bit thumbnails (Home, Library) of a progressive cover: decoded at a reduced scale
   // when PSRAM allows it, else JPEGDEC's 1/8 below.
-  if (oneBit && progressive) {
+  if (cover && progressive) {
     switch (decodeProgressiveThumb(jpegFile, bmpOut, targetWidth, targetHeight, crop, adaptiveContain, second)) {
       case ProgressiveThumb::Done:
         return true;
@@ -900,7 +896,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
   Arena scratch;
   BmpConvertCtx ctx{};
   if (!initializeOutput(ctx, scratch, bmpOut, targetWidth, targetHeight, effectiveSrcW, effectiveSrcH, progressive,
-                        oneBit, crop, adaptiveContain, toneProfile, true))
+                        cover, crop, adaptiveContain, toneProfile, true))
     return false;
 
   // Only paired thumbnails need the extra scaler and dither state. Keep it off the C3 stack.
@@ -958,8 +954,8 @@ bool JpegToBmpConverter::jpegFileToBmpStream(FsFile& jpegFile, Print& bmpOut, bo
 }
 
 // Convert to 1-bit BMP (black and white only, no grays) for fast home screen rendering
-bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(FsFile& jpegFile, Print& bmpOut, int targetMaxWidth,
-                                                         int targetMaxHeight, bool adaptiveContain) {
+bool JpegToBmpConverter::jpegFileToCoverBmp(FsFile& jpegFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,
+                                            bool adaptiveContain) {
   return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, adaptiveContain);
 }
 

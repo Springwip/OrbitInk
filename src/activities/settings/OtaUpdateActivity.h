@@ -1,6 +1,7 @@
 #pragma once
 
 #include "I18nKeys.h"
+#include "UpdatesR3.h"
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
 #include "network/OtaUpdater.h"
@@ -30,11 +31,15 @@ class OtaUpdateActivity : public Activity {
   StrId failureMessage = StrId::STR_UPDATE_FAILED;
   // NO_UPDATE because Stable found no final release at all (only pre-releases are published).
   bool noFinalRelease = false;
+  bool installing = false;  // FAILED came from the install, not from the check
   OtaUpdater updater;
   ProgressFramePacer progressPacer;  // install task only
 
   void onWifiSelectionComplete(bool success);
   void runUpdateInstall();
+  UpdatesR3::Panel panel(char* buffer, size_t size) const;
+  void renderUpdatesPage();
+  bool handleUpdatesPageInput();
 
  public:
   explicit OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

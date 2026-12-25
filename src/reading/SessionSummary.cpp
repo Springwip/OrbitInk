@@ -20,9 +20,9 @@ void formatPercent(const int16_t value, char* out, const size_t size) {
   if (value < 0) {
     snprintf(out, size, "-");
   } else if (value < 100 && value % 10 != 0) {
-    snprintf(out, size, "%d.%d%%", value / 10, value % 10);
+    snprintf(out, size, "%d.%d\xC2\xA0%%", value / 10, value % 10);
   } else {
-    snprintf(out, size, "%d%%", (value + 5) / 10);
+    snprintf(out, size, "%d\xC2\xA0%%", (value + 5) / 10);
   }
 }
 

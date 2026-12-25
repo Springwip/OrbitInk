@@ -48,6 +48,7 @@ struct SeriesPlace {
   uint32_t position = UINT32_MAX;
   std::string nextPath;
   std::string nextTitle;
+  std::string nextAuthor;
   uint32_t nextPosition = UINT32_MAX;
 };
 bool findSeriesPlace(const std::string& currentBookPath, SeriesPlace& out);
@@ -55,5 +56,7 @@ bool findSeriesPlace(const std::string& currentBookPath, SeriesPlace& out);
 // "2" or "2,5" ("2.5" in English) from the index's sortable position bits; false when the
 // position is unknown or out of range.
 bool formatSeriesPosition(uint32_t bits, char* out, size_t size);
+// The position as a number, -1 when it is unknown or not whole.
+int wholeSeriesPosition(uint32_t bits);
 
 }  // namespace NextBookFinder

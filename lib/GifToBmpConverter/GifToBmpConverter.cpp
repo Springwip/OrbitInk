@@ -32,8 +32,8 @@ inline bool write32(Print& out, const uint32_t value) {
 
 inline bool write32Signed(Print& out, const int32_t value) { return write32(out, static_cast<uint32_t>(value)); }
 
-bool writeBmpHeader(Print& bmpOut, const int width, const int height, const bool oneBit) {
-  const int bitsPerPixel = oneBit ? 1 : 2;
+bool writeBmpHeader(Print& bmpOut, const int width, const int height, const bool cover) {
+  const int bitsPerPixel = cover ? kCoverBits : 2;
   const int colors = 1 << bitsPerPixel;
   const int bytesPerRow = (width * bitsPerPixel + 31) / 32 * 4;
   const int imageSize = bytesPerRow * height;
@@ -49,7 +49,7 @@ bool writeBmpHeader(Print& bmpOut, const int width, const int height, const bool
   }
 
   for (int i = 0; i < colors; ++i) {
-    const auto gray = static_cast<uint8_t>(i * (oneBit ? 255 : 85));
+    const auto gray = static_cast<uint8_t>(i * 255 / (colors - 1));
     if (!writeByte(bmpOut, gray) || !writeByte(bmpOut, gray) || !writeByte(bmpOut, gray) || !writeByte(bmpOut, 0))
       return false;
   }
@@ -63,7 +63,7 @@ struct GifBmpContext {
   GifCommon::ImageLayout layout;
   int dstWidth{0};
   int dstHeight{0};
-  bool oneBit{false};
+  bool cover{false};
   bool needsScaling{false};
   uint32_t scaleX_fp{1u << 16};
   uint32_t scaleY_fp{1u << 16};
@@ -80,7 +80,7 @@ struct GifBmpContext {
   std::unique_ptr<uint32_t[]> rowAccum;
   std::unique_ptr<uint32_t[]> rowCount;
   std::unique_ptr<AtkinsonDitherer> atkinsonDitherer;
-  std::unique_ptr<Mono1BitDitherer> mono1BitDitherer;
+  std::unique_ptr<CoverDitherer> coverDitherer;
   bool success{true};
   bool writeFailed{false};  // success went false on a short write, not on the image
   uint32_t lastYieldMs{0};
@@ -128,14 +128,11 @@ void updateGrayPalette(const GIFDRAW* pDraw, GifBmpContext& ctx) {
 void emitOutputRow(const uint8_t* row, GifBmpContext& ctx) {
   memset(ctx.rowBuffer.get(), 0, static_cast<size_t>(ctx.bytesPerRow));
 
-  if (ctx.oneBit) {
+  if (ctx.cover) {
     for (int x = 0; x < ctx.dstWidth; ++x) {
-      const uint8_t bit = ctx.mono1BitDitherer->processPixel(row[x], x);
-      const int byteIndex = x / 8;
-      const int bitOffset = 7 - (x % 8);
-      ctx.rowBuffer[byteIndex] |= (bit << bitOffset);
+      putCoverPixel(ctx.rowBuffer.get(), x, ctx.coverDitherer->processPixel(row[x], x));
     }
-    ctx.mono1BitDitherer->nextRow();
+    ctx.coverDitherer->nextRow();
   } else {
     for (int x = 0; x < ctx.dstWidth; ++x) {
       const uint8_t gray = adjustPixel(row[x]);
@@ -257,9 +254,9 @@ bool gGifToBmpConverterBadImage = false;
 }  // namespace
 
 bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOut, int targetWidth, int targetHeight,
-                                                   bool oneBit, bool crop, ImageToneProfile toneProfile,
+                                                   bool cover, bool crop, ImageToneProfile toneProfile,
                                                    bool adaptiveContain) {
-  LOG_DBG("GIF", "Converting GIF to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
+  LOG_DBG("GIF", "Converting GIF to %s BMP (target: %dx%d)", cover ? "cover" : "2-bit", targetWidth, targetHeight);
   gGifToBmpConverterBadImage = false;
 
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
@@ -300,7 +297,7 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   ctx.bmpOut = &bmpOut;
   ctx.srcWidth = info.canvasWidth;
   ctx.srcHeight = info.canvasHeight;
-  ctx.oneBit = oneBit;
+  ctx.cover = cover;
 
   if (crop && adaptiveContain) {
     const int64_t sourceAspect = static_cast<int64_t>(ctx.srcWidth) * targetHeight;
@@ -318,7 +315,7 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   ctx.scaleY_fp = (static_cast<uint32_t>(ctx.layout.sourceHeight) << 16) / ctx.dstHeight;
   ctx.needsScaling = ctx.layout.sourceWidth != ctx.dstWidth || ctx.layout.sourceHeight != ctx.dstHeight;
   ctx.nextOutYSrcStart = ctx.scaleY_fp;
-  const uint32_t bitsPerPixel = oneBit ? 1 : 2;
+  const uint32_t bitsPerPixel = cover ? kCoverBits : 2;
   const uint32_t rowBytes = ((static_cast<uint32_t>(ctx.dstWidth) * bitsPerPixel + 31) / 32) * 4;
   const uint32_t headerBytes = 54 + (1u << bitsPerPixel) * 4;
   if (static_cast<uint64_t>(rowBytes) * ctx.dstHeight + headerBytes > GifCommon::MAX_BMP_BYTES) {
@@ -327,7 +324,7 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   }
 
   ctx.bytesPerRow = rowBytes;
-  if (!writeBmpHeader(bmpOut, ctx.dstWidth, ctx.dstHeight, oneBit)) {
+  if (!writeBmpHeader(bmpOut, ctx.dstWidth, ctx.dstHeight, cover)) {
     LOG_ERR("GIF", "Failed to write BMP header");
     return false;
   }
@@ -353,10 +350,10 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
     memset(ctx.rowCount.get(), 0, static_cast<size_t>(ctx.dstWidth) * sizeof(uint32_t));
   }
 
-  if (oneBit) {
-    ctx.mono1BitDitherer = makeUniqueNoThrow<Mono1BitDitherer>(ctx.dstWidth);
-    if (!ctx.mono1BitDitherer || !ctx.mono1BitDitherer->isValid()) {
-      LOG_ERR("GIF", "OOM: Mono1BitDitherer");
+  if (cover) {
+    ctx.coverDitherer = makeUniqueNoThrow<CoverDitherer>(ctx.dstWidth);
+    if (!ctx.coverDitherer || !ctx.coverDitherer->isValid()) {
+      LOG_ERR("GIF", "OOM: CoverDitherer");
       return false;
     }
   } else {
@@ -410,8 +407,8 @@ bool GifToBmpConverter::gifFileToBmpStream(FsFile& gifFile, Print& bmpOut, bool 
   return gifFileToBmpStreamInternal(gifFile, bmpOut, targetWidth, targetHeight, false, crop, toneProfile);
 }
 
-bool GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(FsFile& gifFile, Print& bmpOut, int targetMaxWidth,
-                                                       int targetMaxHeight, bool adaptiveContain) {
+bool GifToBmpConverter::gifFileToCoverBmp(FsFile& gifFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,
+                                          bool adaptiveContain) {
   return gifFileToBmpStreamInternal(gifFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true,
                                     ImageToneProfile::Legacy, adaptiveContain);
 }

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "MappedInputManager.h"
+#include "UpdatesR3.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -127,6 +128,32 @@ void FirmwareRollbackActivity::loop() {
 
 void FirmwareRollbackActivity::render(RenderLock&&) {
   if (state == State::Confirming) return;  // the dialog is on top
+  if (UpdatesR3::applies(renderer, mappedInput)) {
+    // The Update page, with where this stands in place of its rows.
+    UpdatesR3::Panel panel;
+    switch (state) {
+      case State::Checking:
+        panel.title = tr(STR_FIRMWARE_ROLLBACK);
+        panel.text = tr(STR_FIRMWARE_ROLLBACK_CHECKING);
+        break;
+      case State::Switching:
+        panel.title = tr(STR_FIRMWARE_ROLLBACK);
+        panel.text = tr(STR_RESTARTING_HINT);
+        break;
+      case State::Unavailable:
+        panel.title = tr(STR_FIRMWARE_ROLLBACK_NONE);
+        panel.text = tr(STR_FIRMWARE_ROLLBACK_NONE_HINT);
+        break;
+      default:
+        panel.title = tr(STR_FIRMWARE_ROLLBACK_FAILED);
+        panel.text = firmware_flash::resultName(result);
+        break;
+    }
+    renderer.clearScreen();
+    UpdatesR3::draw(renderer, "", &panel, UpdatesR3::Hit::None, false);
+    renderer.displayBuffer();
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();

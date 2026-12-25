@@ -406,6 +406,7 @@ ToastRect computeToastRect(const GfxRenderer& renderer, const char* msg) {
 }
 
 void drawToastBuffer(const GfxRenderer& renderer, const char* msg) {
+  const GfxRenderer::PlainText plainText(renderer);
   constexpr int toastPadX = 20;
   constexpr int toastPadY = 12;
   const bool toastBackgroundBlack = ReaderUtils::readerForegroundBlack();
@@ -8076,6 +8077,7 @@ void EpubReaderActivity::prepareCurrentSectionForRelayout(const bool preserveSta
 bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fontId, const int orientedMarginTop,
                                         const int orientedMarginRight, const int orientedMarginBottom,
                                         const int orientedMarginLeft, const bool updatePanel) {
+  const GfxRenderer::PlainText plainText(renderer);
   const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
 #if ORBITINK_READER_PRERENDER
   // A page turn may land on the page drawn during the previous page's gray refresh
@@ -9015,6 +9017,7 @@ void EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
 }
 
 void EpubReaderActivity::renderStatusBar() const {
+  const GfxRenderer::PlainText plainText(renderer);
   if (!statusBarVisible) {
     return;
   }

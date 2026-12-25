@@ -186,7 +186,7 @@ void EpubReaderBookmarkListActivity::provideRow(void* user, const uint16_t index
   auto* self = static_cast<EpubReaderBookmarkListActivity*>(user);
   if (index >= self->bookmarks.size()) return;
   const Bookmark& bookmark = self->bookmarks[index];
-  snprintf(self->rowProgress, sizeof(self->rowProgress), "%d%%",
+  snprintf(self->rowProgress, sizeof(self->rowProgress), "%d\xC2\xA0%%",
            static_cast<int>(std::lround(bookmark.progress * 100.0)));
   item.label = bookmark.snippet[0] != '\0'
                    ? bookmark.snippet
@@ -306,9 +306,9 @@ void EpubReaderBookmarkListActivity::renderR3() {
       const Bookmark& bookmark = bookmarks[topIndex + slot];
       const int percent = static_cast<int>(std::lround(bookmark.progress * 100.0));
       if (bookmark.snippet[0] != '\0') {
-        snprintf(subtitle, sizeof(subtitle), "%d%% \xC2\xB7 %s", percent, bookmark.snippet);
+        snprintf(subtitle, sizeof(subtitle), "%d\xC2\xA0%% \xC2\xB7 %s", percent, bookmark.snippet);
       } else {
-        snprintf(subtitle, sizeof(subtitle), "%d%%", percent);
+        snprintf(subtitle, sizeof(subtitle), "%d\xC2\xA0%%", percent);
       }
       AnnotationsR3::drawRow(renderer, slot, ORBITINK_ICON(bookmark),
                              bookmark.chapterTitle[0] != '\0' ? bookmark.chapterTitle : tr(STR_UNKNOWN_CHAPTER),

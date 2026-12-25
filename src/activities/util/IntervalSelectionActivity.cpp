@@ -112,7 +112,7 @@ void IntervalSelectionActivity::formatValue(char* const buf, const size_t len) c
   } else if (maxBoundaryLabelId != StrId::STR_NONE_OPT && value == maxValue) {
     snprintf(buf, len, "%s", I18N.get(maxBoundaryLabelId));
   } else if (showPercentValue) {
-    snprintf(buf, len, "%d%%", value);
+    snprintf(buf, len, "%d\xC2\xA0%%", value);
   } else if (valueFormatId == StrId::STR_SECONDS_VALUE_FORMAT) {
     formatCompactSeconds(value, buf, len);
   } else if (valueFormatId != StrId::STR_NONE_OPT) {
@@ -128,7 +128,7 @@ void IntervalSelectionActivity::formatEndpoint(const int endpoint, char* const b
   } else if (valueFormatter) {
     valueFormatter(endpoint, buf, len);
   } else if (showPercentValue) {
-    snprintf(buf, len, "%d%%", endpoint);
+    snprintf(buf, len, "%d\xC2\xA0%%", endpoint);
   } else {
     snprintf(buf, len, "%d", endpoint);
   }

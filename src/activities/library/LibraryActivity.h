@@ -3,6 +3,7 @@
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <LibraryBuilder.h>
+#include <LibraryGroups.h>
 #include <LibraryIndexFile.h>
 
 #include <atomic>
@@ -108,6 +109,9 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   std::string pendingSeries;  // showSeriesOnEnter()
   uint16_t seriesFirst = 0;
   uint16_t seriesLength = 0;
+  // Volumes the open series lacks, each shown on its own row.
+  library::MissingVolume missingVolumes[8]{};
+  int missingCount = 0;
   std::string seriesTitle;
   int seriesReturnSelection = 0;
   int seriesReturnTop = 0;
@@ -224,6 +228,10 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   void activateRow(int row);
   void openSeries(int row);
   void closeSeries();
+  void findMissingVolumes();
+  // The number of the missing volume a row stands for; 0 for a book.
+  int missingVolume(int row) const;
+  void searchMissingVolume();
   void openStatusPicker();
   int gridTop() const;
   void volumeLabel(int row, std::string& out);
@@ -258,10 +266,27 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   // An open series: the first volume, in reading order, not finished (-1 when all are).
   int seriesContinueRow();
   // Whether a row's book has a reading position (Resume) or has never been opened (Start).
-  Rect listCoverRect(int rowTop) const;
+  Rect listCoverRect(int rowTop, int rowHeight) const;
+  // The texts of a row of the list, or of an open series.
+  struct ListRow {
+    int x = 0;
+    int width = 0;
+    int right = 0;
+    int height = 0;
+    int titleFont = 0;
+    int titleLines = 1;
+    int subtitleFont = 0;
+    int subtitleLines = 0;
+    int stateWidth = 0;
+    int textGap = 0;  // between the title and the line under it
+  };
+  ListRow listRow(int top, int spare, bool stack, const char* title, const char* subtitle, const char* state) const;
+  void drawListRow(const ListRow& row, const Rect& box, const char* title, const char* subtitle,
+                   const char* state) const;
+  int seriesTitleFont() const;
+  int seriesTitleLines() const;
 #if ORBITINK_UI_DENSITY_HIGH
-  void drawVolumeRow(const Rect& row, const Rect& cover, const char* title, const char* subtitle,
-                     const char* state) const;
+  void drawShelf(int top, int coverHeight) const;
 #endif
   // Opens a row's book directly, without its detail (Resume).
   void resumeRow(int row);

@@ -13,12 +13,13 @@
 #include "UpdatesR3.h"
 #include "activities/ActivityManager.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "fontIds.h"
-#include "network/WifiUtils.h"
 #include "util/ButtonNavigator.h"
 
 namespace {
@@ -41,10 +42,9 @@ constexpr int kRowCount = 14;
 constexpr int kSectionCount = 3;
 // The A4's own px with tabs, the Metalio's with the list.
 constexpr int kFirstSectionTop = kTabbed ? 124 : 164;
-constexpr int kSectionHeight = 50;  // a group label's box, down to its first row
-constexpr int kSectionGap = 10;     // a group's last row to the next label
+constexpr int kSectionTenths = 496;  // a group label's box, down to its first row (tenths of a px)
+constexpr int kSectionGap = 10;      // a group's last row to the next label
 constexpr int kRowStep = kTabbed ? 74 : 80;
-Rect tabBar(const GfxRenderer& renderer) { return Rect{kMargin, 107, renderer.getScreenWidth() - 2 * kMargin, 57}; }
 constexpr int kTabRowsTop = 164;  // the first row under the tabs
 // Every setting sits in one of 14 categories (RFC-0001 settings hierarchy, no catch-all).
 enum Row : int {
@@ -71,6 +71,13 @@ constexpr StrId kSectionTitle[kSectionCount] = {StrId::STR_SETTINGS_SECTION_READ
 // "Expérience de lecture" is a group label; its tab says "Lecture".
 constexpr StrId kTabTitle[kSectionCount] = {StrId::STR_SETTINGS_R3_READING, StrId::STR_SETTINGS_SECTION_CONNECTIONS,
                                             StrId::STR_CAT_SYSTEM};
+
+OrbitInkUi::Tabs groupTabs(const GfxRenderer& renderer, const int active) {
+  static const char* labels[kSectionCount];
+  for (int i = 0; i < kSectionCount; i++) labels[i] = I18N.get(kTabTitle[i]);
+  return OrbitInkUi::Tabs{Rect{kMargin, 107, renderer.getScreenWidth() - 2 * kMargin, 57}, labels, kSectionCount,
+                          active, SMALL_FONT_ID};
+}
 
 struct RowSpec {
   const freeink::Icon* icon;
@@ -107,14 +114,16 @@ int sectionOf(const int row) {
 int refSectionTop(const int section) {
   int top = kFirstSectionTop;
   for (int s = 0; s < section; s++) {
-    top += kSectionHeight + (kSectionFirstRow[s + 1] - kSectionFirstRow[s]) * kRowStep + kSectionGap;
+    top += (kSectionFirstRow[s + 1] - kSectionFirstRow[s]) * kRowStep + kSectionGap;
   }
-  return top;
+  return top + (section * kSectionTenths + 5) / 10;
 }
 int refRowTop(const int row) {
   const int section = sectionOf(row);
   if (kTabbed) return kTabRowsTop + (row - kSectionFirstRow[section]) * kRowStep;
-  return refSectionTop(section) + kSectionHeight + (row - kSectionFirstRow[section]) * kRowStep;
+  // The label's rounded end: its top is rounded too, so the parts never drift apart.
+  const int labels = ((section + 1) * kSectionTenths + 5) / 10 - (section * kSectionTenths + 5) / 10;
+  return refSectionTop(section) + labels + (row - kSectionFirstRow[section]) * kRowStep;
 }
 
 // Native content-space edges (rounded per edge, so neighbouring rows share their rule).
@@ -207,12 +216,6 @@ int tabForRow(const int row) {
   }
 }
 
-// The value a row shows at its right: the Wi-Fi state and the interface language.
-const char* rowValue(const int row) {
-  if (row == RowWifi) return hasActiveStationWifiConnection() ? tr(STR_SETTINGS_ROOT_CONNECTED) : nullptr;
-  if (row == RowLanguage) return I18N.getLanguageName(I18N.getLanguage());
-  return nullptr;
-}
 }  // namespace
 
 int SettingsActivity::r3RowForTab(const int tab) {
@@ -399,6 +402,21 @@ int SettingsActivity::r3NextScroll(const int scroll, const bool forward) const {
   return std::clamp(best, 0, maxScroll(renderer));
 }
 
+#if ORBITINK_UI_DENSITY_HIGH
+static void drawGroupTitle(const GfxRenderer& renderer, const Rect& box, const char* title) {
+  // Spaced capitals over a grey that fades to the right.
+  constexpr int kInset = 11, kFadeEnd = 82;
+  const int font = OrbitInkType::groupLabel();
+  char capitals[80];
+  BookOrbitHomeText::copyUppercase(title, capitals, sizeof(capitals));
+  OrbitInkUi::fadeSurface(renderer, box, 95, kSurfaceLight, 0, kFadeEnd);
+  OrbitInkUi::drawText(renderer, font, Rect{box.x + kInset, box.y, box.width - 2 * kInset, box.height},
+                       OrbitInkUi::middleBaseline(renderer, font, box.y, box.height), capitals);
+}
+#else
+static void drawGroupTitle(const GfxRenderer&, const Rect&, const char*) {}  // the A4 has tabs
+#endif
+
 void SettingsActivity::renderR3Root() {
   renderer.clearScreen();
   const int width = renderer.getScreenWidth();
@@ -411,20 +429,16 @@ void SettingsActivity::renderR3Root() {
   const int top = viewTop();
   const int bottom = viewBottom(renderer);
   if (kTabbed) {
-    const char* labels[kSectionCount];
-    for (int i = 0; i < kSectionCount; i++) labels[i] = I18N.get(kTabTitle[i]);
-    OrbitInkUi::drawTabs(renderer, tabBar(renderer), labels, kSectionCount, scroll, true);
+    OrbitInkUi::drawTabs(renderer, groupTabs(renderer, scroll));
   }
   for (int section = 0; !kTabbed && section < kSectionCount; section++) {
-    // The group role (small bold capitals) in its box, over a rule.
     const int labelTop = sectionTop(renderer, section) - scroll;
     // A label is drawn only with its first row, never alone at the foot of the list.
     if (labelTop < top || !rowVisible(renderer, kSectionFirstRow[section], scroll)) continue;
-    const Rect box{kMargin, labelTop, right - kMargin, kSectionHeight};
-    OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, box, labelTop + (kSectionHeight * 69 + 50) / 100,
-                         I18N.get(kSectionTitle[section]), 1, Align::Start, EpdFontFamily::BOLD);
-    OrbitInkUi::drawRule(renderer, kMargin, rowTop(renderer, kSectionFirstRow[section]) - scroll - kRule,
-                         right - kMargin);
+    const int firstRow = rowTop(renderer, kSectionFirstRow[section]) - scroll;
+    const Rect box{kMargin, labelTop, right - kMargin, firstRow - labelTop};
+    drawGroupTitle(renderer, box, I18N.get(kSectionTitle[section]));
+    OrbitInkUi::drawRule(renderer, kMargin, firstRow - kRule, right - kMargin);
   }
   const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
   for (int row = 0; row < kRowCount; row++) {
@@ -433,40 +447,31 @@ void SettingsActivity::renderR3Root() {
     const RowSpec& spec = rowSpec(row);
     const auto centred = [&](const freeink::Icon& icon) { return band.y + (band.height - icon.h) / 2; };
     drawLucideIcon(renderer, *spec.icon, kMargin, centred(*spec.icon));
-    // The body role; its baseline at 62 % of the row.
-    const int baseline = band.y + (band.height * 62 + 50) / 100;
-    const char* value = rowValue(row);
     // Right-hand positions follow the viewport's right edge (a wide calibration narrows it).
-    const auto fromRight = [&](const int reference) { return width - (r3(552) - r3(reference)) - kMarginShift; };
-    int textRight = fromRight(493);
-    if (value && value[0]) {
-      const int valueWidth = std::min(r3(160), renderer.getTextWidth(SMALL_FONT_ID, value));
-      const int valueRight = fromRight(505) - r3(12);
-      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{valueRight - valueWidth, band.y, valueWidth, band.height},
-                           baseline, value, Align::End);
-      textRight = std::min(textRight, valueRight - valueWidth - r3(12));
-    }
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3x(63), band.y, textRight - r3x(63), band.height}, baseline,
+    const int chevronX = right - chevron.w;
+#if ORBITINK_UI_DENSITY_HIGH
+    constexpr int kLabelX = 93;
+    const int font = OrbitInkType::rowLabel();
+    const int baseline = OrbitInkUi::middleBaseline(renderer, font, band.y, band.height);
+#else
+    constexpr int kLabelX = 63, kLabelBase = 46;
+    constexpr int font = UI_12_FONT_ID;
+    const int baseline = band.y + kLabelBase;
+#endif
+    OrbitInkUi::drawText(renderer, font, Rect{kLabelX, band.y, chevronX - kGap - kLabelX, band.height}, baseline,
                          I18N.get(spec.title), Align::Start, EpdFontFamily::BOLD);
-    drawLucideIcon(renderer, chevron, fromRight(505), centred(chevron));
-    // Every row closes with the same 1 px black rule (no lighter or thicker divider).
-    renderer.fillRect(kMargin, band.y + band.height - kRule, width - 2 * kMargin, kRule);
+    drawLucideIcon(renderer, chevron, chevronX, centred(chevron));
+    OrbitInkUi::drawRule(renderer, kMargin, band.y + band.height - kRule, width - 2 * kMargin);
     if (row == r3RootFocus && r3FocusVisible) OrbitInkUi::drawFocus(renderer, band);
   }
-  // The scroll rail (responsive-layouts.md): 2 px at x 535, a black thumb proportional to
-  // the visible share, at least 24/30 px; only when the list scrolls.
+  // The scroll rail: a grey track, a black thumb for the visible share and an arrow towards the
+  // rows left to see; only when the list scrolls.
   const int most = maxScroll(renderer);
   if (!kTabbed && most > 0) {
-    const int trackHeight = bottom - top;
-    const int content = trackHeight + most;
-    const int thumb = std::max(r3(24), trackHeight * trackHeight / content);
-    const int thumbTop = top + (trackHeight - thumb) * scroll / most;
-    // Inside the viewable area: a wide screen calibration hides a border at the edge.
-    int insets[4]{};
-    renderer.getOrientedViewableTRBL(&insets[0], &insets[1], &insets[2], &insets[3]);
-    const int railWidth = r3Span(535, 2);
-    const int x = std::min(r3(535), width - insets[1] - r3(8) - railWidth);
-    renderer.fillRect(x, thumbTop, railWidth, thumb);
+    const int view = OrbitNavBar::top(renderer) - top;
+    const int height = view - 12;
+    const int thumb = std::max(r3(24), height * view / (contentBottom(renderer) + 12 - top));
+    OrbitInkUi::drawScrollRail(renderer, top, height, thumb, (height - thumb) * scroll / most);
   }
   // The main navigation is always there, also when Settings opened over another screen (the
   // quick menu, the reader): Back still returns to that screen.
@@ -505,7 +510,7 @@ bool SettingsActivity::handleR3RootInput() {
     r3FocusVisible = false;
     if (handleR3NavTap(x, y)) return true;
     for (int tab = 0; kTabbed && tab < kSectionCount; tab++) {
-      if (!inside(OrbitInkUi::tabRect(tabBar(renderer), tab, kSectionCount), x, y)) continue;
+      if (!inside(OrbitInkUi::tabRect(renderer, groupTabs(renderer, r3RootScroll), tab), x, y)) continue;
       if (tab != r3RootScroll) {
         r3RootScroll = tab;
         r3RootFocus = kSectionFirstRow[tab];
@@ -639,7 +644,7 @@ bool SettingsActivity::handleR3UpdatesInput() {
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
     r3FocusVisible = false;
-    if (!handleR3NavTap(x, y)) openR3UpdatesEntry(UpdatesR3::hitTest(renderer, x, y, false));
+    if (!handleR3NavTap(x, y)) openR3UpdatesEntry(UpdatesR3::hitTest(renderer, x, y));
     return true;
   }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {

@@ -49,6 +49,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
   int lastBaseWidth = 0;
   int lastBaseTop = 0;
   int32_t prevAdvanceFP = 0;
+  fp4::Pen pen{getData(style)->exactSteps};
   uint32_t cp;
   uint32_t prevCp = 0;
   while ((cp = utf8NextCodepoint(reinterpret_cast<const uint8_t**>(&string)))) {
@@ -64,7 +65,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
     const bool hasRealGlyph = findGlyphData(cp, style).glyph != nullptr;
 
     if (!isCombining && syntheticGlyph::isBlankSpace(cp, hasRealGlyph)) {
-      lastBaseX += fp4::toPixel(prevAdvanceFP);
+      lastBaseX += pen.step(prevAdvanceFP);
       prevCp = cp;
       prevAdvanceFP = getSpaceAdvanceX(cp, style);
       lastBaseLeft = 0;
@@ -83,7 +84,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 
       if (prevCp != 0) {
         const auto kernFP = getKerning(prevCp, cp, style);
-        lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);
+        lastBaseX += pen.step(prevAdvanceFP + kernFP);
       }
 
       minX = std::min(minX, lastBaseX + glyphLeft);
@@ -108,7 +109,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 
       if (prevCp != 0) {
         const auto kernFP = getKerning(prevCp, cp, style);
-        lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);
+        lastBaseX += pen.step(prevAdvanceFP + kernFP);
       }
 
       minX = std::min(minX, lastBaseX + glyphLeft);
@@ -133,7 +134,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 
       if (prevCp != 0) {
         const auto kernFP = getKerning(prevCp, cp, style);
-        lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);
+        lastBaseX += pen.step(prevAdvanceFP + kernFP);
       }
 
       minX = std::min(minX, lastBaseX + glyphLeft);
@@ -151,7 +152,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
     const EpdGlyph* glyph = getGlyph(cp, style);
     if (!glyph) {
       if (!isCombining) {
-        lastBaseX += fp4::toPixel(prevAdvanceFP);
+        lastBaseX += pen.step(prevAdvanceFP);
         prevCp = 0;
         prevAdvanceFP = 0;
         lastBaseLeft = 0;
@@ -166,7 +167,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 
     if (!isCombining && prevCp != 0) {
       const auto kernFP = getKerning(prevCp, cp, style);
-      lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);
+      lastBaseX += pen.step(prevAdvanceFP + kernFP);
     }
 
     const int glyphBaseX = isCombining ? combiningMark::anchorOver(anchor, lastBaseX, lastBaseLeft, lastBaseWidth,

@@ -428,6 +428,14 @@ BmpReaderError Bitmap::readNextRow(uint8_t* data, uint8_t* rowBuffer) const {
   return BmpReaderError::Ok;
 }
 
+BmpReaderError Bitmap::readNextRowGray(uint8_t* gray, uint8_t* rowBuffer) const {
+  if (sourceRowsRead >= height || !readSequentialRow(rowBuffer)) return BmpReaderError::ShortReadRow;
+  ++sourceRowsRead;
+  ++outputRowsRead;
+  for (int x = 0; x < width; ++x) gray[x] = pixelLuminance(rowBuffer, x);
+  return BmpReaderError::Ok;
+}
+
 BmpReaderError Bitmap::readRowGray(const int y, uint8_t* gray, uint8_t* rowBuffer) const {
   if (y < 0 || y >= height) return BmpReaderError::BadDimensions;
   rowWindow_.invalidate();  // the seek below moves the file; drop the window first

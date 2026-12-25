@@ -245,7 +245,8 @@ void releaseReaderSdFontCachesBeforeCoverDecode(const GfxRenderer* renderer, con
 // JPEG covers at a reduced scale with the SDK decoder. The revision is in the name,
 // so an older thumbnail is never drawn again; removeSupersededThumb() deletes it once its
 // successor is written.
-constexpr char kThumbRevision[] = "_v5.bmp";
+// "g": the 16-grey thumbnails of a panel that shows them (kCoverBits).
+constexpr const char* kThumbRevision = ORBITINK_COVER_BITS == 1 ? "_v5.bmp" : "_v5g.bmp";
 constexpr const char* kSupersededThumbRevisions[] = {"_v4.bmp", "_v3.bmp", "_v2.bmp"};
 
 std::string getThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
@@ -1644,8 +1645,8 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     int THUMB_TARGET_WIDTH = width;
     int THUMB_TARGET_HEIGHT = height;
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail JPG decode");
-    const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
-                                                                             THUMB_TARGET_HEIGHT, adaptiveContain);
+    const bool success = JpegToBmpConverter::jpegFileToCoverBmp(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
+                                                                THUMB_TARGET_HEIGHT, adaptiveContain);
     // Explicitly close() files before leaving the converter path.
     coverJpg.close();
     thumbBmp.close();
@@ -1679,8 +1680,8 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     int THUMB_TARGET_WIDTH = width;
     int THUMB_TARGET_HEIGHT = height;
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail PNG decode");
-    const bool success = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(coverPng, thumbBmp, THUMB_TARGET_WIDTH,
-                                                                           THUMB_TARGET_HEIGHT, adaptiveContain);
+    const bool success = PngToBmpConverter::pngFileToCoverBmp(coverPng, thumbBmp, THUMB_TARGET_WIDTH,
+                                                              THUMB_TARGET_HEIGHT, adaptiveContain);
     // Explicitly close() files before leaving the converter path.
     coverPng.close();
     thumbBmp.close();
@@ -1700,8 +1701,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     bool badImage = false;
     const bool success = generateGifBmp(
         *this, coverImageHref, thumbPath, [width, height, adaptiveContain, &badImage](FsFile& gif, Print& bmp) {
-          const bool converted =
-              GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, width, height, adaptiveContain);
+          const bool converted = GifToBmpConverter::gifFileToCoverBmp(gif, bmp, width, height, adaptiveContain);
           badImage = !converted && GifToBmpConverter::lastFailureWasBadImage();
           return converted;
         });

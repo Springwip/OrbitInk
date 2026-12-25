@@ -362,7 +362,7 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
   drawStatCell(renderer, x + thirdW, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_TIME_LBL));
 
   if (progressPercent >= 0.0f) {
-    snprintf(buf, sizeof(buf), "%d%%", static_cast<int>(progressPercent + 0.5f));
+    snprintf(buf, sizeof(buf), "%d\xC2\xA0%%", static_cast<int>(progressPercent + 0.5f));
   } else {
     snprintf(buf, sizeof(buf), "-");
   }

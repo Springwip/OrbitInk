@@ -1,13 +1,17 @@
 #include "BookOrbitHomeLayout.h"
 
+#include <DisplayCharset.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
+#include <I18n.h>
 
 #include <algorithm>
 
 #include "AppCapabilities.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
+#include "fontIds.h"
 
 namespace BookOrbitHomeLayout {
 namespace {
@@ -26,8 +30,8 @@ int shelfCoverWidth(const Rect& tile, const int count) {
 }
 }  // namespace
 
-Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, const bool hasBook,
-          const int otherRows) {
+Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, const bool hasBook, const int otherRows,
+          [[maybe_unused]] const char* title, [[maybe_unused]] const char* author) {
   Grid out;
   // OrbitInk chrome: the page's title sits on the shared heading line (as Library and
   // Settings), so the tiles start under it.
@@ -54,8 +58,25 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     out.columnGap = OrbitInkTokens::kGap;
     out.contentWidth = renderer.getScreenWidth() - 2 * out.left;
     out.focusList = renderer.getScreenHeight() >= r3(kFocusTallScreen);
+#if ORBITINK_UI_DENSITY_HIGH
+    const FocusCopy copy = focusCopy(renderer, title, author);
+    out.focusLong = copy.longTitle;
+    const int heroTop = kFocusHeroTop;
+    const int heroHeight = hasBook ? copy.cardHeight() : bottom - heroTop;
+    const int shelfTop = heroTop + heroHeight;
+    const int accountTop = renderer.getScreenHeight() - kNavBarHeight - kFocusAccountHeight;
+    // A shorter canvas (a screen calibration taller than the default) leaves the other books
+    // out rather than run into the sync line.
+    const bool shelf =
+        hasBook && otherRows > 0 && shelfTop + kFocusShelfLabel + kFocusShelfRow + kFocusBandHeight <= accountTop;
+    const int shelfHeight = shelf ? kFocusShelfLabel + kFocusShelfRow : 0;
+    const int bandTop = hasBook ? shelfTop + shelfHeight : 0;
+    const int bandHeight = hasBook ? kFocusBandHeight : 0;
+    const int accountHeight = hasBook ? kFocusAccountHeight : 0;
+    const int accountWidth = kFocusAccountWidth;
+#else
     const int heroTop = r3(kFocusHeroTop);
-    const int shelfTop = r3(kFocusShelfTop);
+    const int shelfTop = r3(kFocusShelfTop) + (hasBook ? (focusTitleLines(renderer, title) - 1) * kFocusTitleStep : 0);
     // A shorter canvas (a screen calibration taller than the default) lists fewer rows rather
     // than run into the sync line.
     const int accountHeight = hasBook ? r3(kFocusAccountHeight) : 0;
@@ -69,10 +90,12 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     const int bandTop = hasBook ? shelfTop + shelfHeight + r3(kFocusBandGap) : 0;
     const int bandHeight = hasBook ? r3(kFocusBandHeight) : 0;
     const int heroHeight = hasBook ? shelfTop - heroTop : bottom - heroTop;
+    const int accountWidth = r3(kFocusAccountWidth);
+#endif
     const int slots[4][4] = {{out.left, heroTop, out.contentWidth, heroHeight},
                              {out.left, bandTop, out.contentWidth, bandHeight},
                              {out.left, shelfTop, out.contentWidth, shelfHeight},
-                             {out.left, accountHeight > 0 ? accountTop : 0, r3(kFocusAccountWidth), accountHeight}};
+                             {out.left, accountHeight > 0 ? accountTop : 0, accountWidth, accountHeight}};
     for (int slot = 0; slot < 4; slot++) {
       for (int i = 0; i < 4; i++) out.editorialSlots[slot][i] = slots[slot][i];
     }
@@ -150,39 +173,82 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
   return out;
 }
 
-Rect focusCoverRect(const Rect& hero) {
-  using OrbitInkTokens::r3;
-  using OrbitInkTokens::r3Span;
+Rect focusCoverRect(const Rect& hero, const bool longTitle) {
 #if ORBITINK_UI_DENSITY_HIGH
-  // 199 x 299 native px against the right margin, the text at its left.
-  return Rect{hero.x + hero.width - 199, hero.y + 215 - r3(kFocusHeroTop), 199, 299};
+  // Against the right margin, centred on the card's text.
+  const int width = longTitle ? 152 : 199;
+  const int height = longTitle ? 228 : 299;
+  const int middle = hero.y + hero.height / 2 + (longTitle ? 0 : 2);
+  return Rect{hero.x + hero.width - width, middle - height / 2, width, height};
 #else
-  // 139 x 208 at (24, 146), as tall as the text and its buttons beside it.
-  return Rect{hero.x, hero.y + r3(146) - r3(kFocusHeroTop), r3Span(24, 139), r3Span(146, 208)};
+  // Centred on the text and its buttons beside it, from 27 px under the card's top.
+  constexpr int kWidth = 117, kHeight = 175, kTextTop = 27;
+  (void)longTitle;
+  return Rect{hero.x, hero.y + (kTextTop + hero.height - kHeight + 1) / 2, kWidth, kHeight};
 #endif
 }
+
+int focusTitleLines(const GfxRenderer& renderer, const char* title) {
+  if (!title || !title[0]) return 1;
+  const int font = display_charset::fits(title) ? TITLE_FONT_ID : UI_12_FONT_ID;
+  const int width = renderer.getScreenWidth() - OrbitInkTokens::kMargin - ORBITINK_UI_PX(154);
+  return std::clamp(static_cast<int>(renderer.wrappedText(font, title, width, 2, EpdFontFamily::BOLD).size()), 1, 2);
+}
+
+#if ORBITINK_UI_DENSITY_HIGH
+int FocusCopy::cardHeight() const {
+  const int padding = longTitle ? 46 : 78;
+  return std::clamp(height() + padding, kFocusHeroMinHeight, kFocusHeroMaxHeight);
+}
+
+FocusCopy focusCopy(const GfxRenderer& renderer, const char* title, const char* author) {
+  constexpr int kColumn = 600;
+  FocusCopy copy;
+  copy.width = kColumn - 199 - 23;
+  copy.titlePixels = I18N.getLanguage() == Language::EN ? 49 : 57;
+  copy.titleFont = uiFont(UiFace::Title670, copy.titlePixels, -33);
+  copy.authorFont = renderer.filenameFontId(OrbitInkType::meta());
+  if (title && title[0]) {
+    copy.titleLines = static_cast<int>(renderer.wrappedText(copy.titleFont, title, copy.width, 3).size());
+    if (copy.titleLines > 2) {
+      copy.longTitle = true;
+      copy.width = kColumn - 152 - 21;
+      copy.titlePixels = 43;
+      copy.titleFont = uiFont(UiFace::Title670, copy.titlePixels, -33);
+      copy.titleLines = static_cast<int>(renderer.wrappedText(copy.titleFont, title, copy.width, 4).size());
+    }
+  }
+  copy.titleLines = std::max(1, copy.titleLines);
+  if (author && author[0]) {
+    copy.authorLines = static_cast<int>(renderer.wrappedText(copy.authorFont, author, copy.width, 2).size());
+    // Four lines of title leave the author one.
+    if (copy.titleLines > 3) copy.authorLines = std::min(copy.authorLines, 1);
+  }
+  return copy;
+}
+#endif
 
 int focusShelfCount(const bool list) { return list ? kFocusTallRows : kFocusRows; }
 
 Rect focusShelfItemRect(const Rect& shelf, const int index, const bool) {
+#if ORBITINK_UI_DENSITY_HIGH
+  constexpr int kColumnGap = 20;
+  const int width = (shelf.width - kColumnGap) / kFocusShelfColumns;
+  return Rect{shelf.x + index % kFocusShelfColumns * (width + kColumnGap), shelf.y + kFocusShelfLabel, width,
+              kFocusShelfRow};
+#else
   using OrbitInkTokens::r3;
-  using OrbitInkTokens::r3Span;
-  const int gap = (ORBITINK_UI_DENSITY_HIGH ? 38 : OrbitInkTokens::kGap) * (kFocusShelfColumns - 1);
-  const int width = (shelf.width - gap) / kFocusShelfColumns;
-  return Rect{shelf.x + index % kFocusShelfColumns * (width + gap),
-              shelf.y + r3(kFocusShelfLabel) + index / kFocusShelfColumns * r3(kFocusShelfRow), width,
-              r3(kFocusShelfRow)};
+  return Rect{shelf.x, shelf.y + r3(kFocusShelfLabel) + index * r3(kFocusShelfRow), shelf.width, r3(kFocusShelfRow)};
+#endif
 }
 
 Rect focusShelfCoverRect(const Rect& shelf, const int index, const bool list) {
-  using OrbitInkTokens::r3;
-  using OrbitInkTokens::r3Span;
   const Rect item = focusShelfItemRect(shelf, index, list);
 #if ORBITINK_UI_DENSITY_HIGH
-  return Rect{item.x, item.y + (item.height - 92) / 2, 61, 92};
+  return Rect{item.x, item.y, 61, 92};
 #else
   // OrbitInkUi::bookRowRects()'s cover.
-  return Rect{item.x, item.y + r3(396) - r3(392), r3Span(24, 47), r3Span(406, 66)};
+  return Rect{item.x, item.y + 6, 42, 63};
 #endif
 }
 

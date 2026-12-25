@@ -48,6 +48,7 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
   if (coverCache && cached.valid && cached.rect.x == rect.x && cached.rect.y == rect.y &&
       cached.rect.width == rect.width && cached.rect.height == rect.height &&
       renderer.copyBufferToRegion(rect.x, rect.y, rect.width, rect.height, &coverCache[cached.offset], cached.bytes)) {
+    renderer.restoreToneImage(cached.greys);
     return true;
   }
   cached.valid = false;
@@ -83,6 +84,7 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
       cached.rect = rect;
       cached.valid = renderer.copyRegionToBuffer(rect.x, rect.y, rect.width, rect.height, &coverCache[cached.offset],
                                                  cached.bytes);
+      cached.greys = renderer.toneImage(rect.x, rect.y, rect.width, rect.height);
     }
   }
   return true;  // The cover slot is painted, including fallback art.

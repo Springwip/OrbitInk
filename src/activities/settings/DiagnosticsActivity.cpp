@@ -711,9 +711,7 @@ void DiagnosticsActivity::renderR3() {
   const auto& h = s.hardware;
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
-  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
-                       kTitleBaseline, tr(STR_DIAGNOSTICS), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawHeader(renderer, tr(STR_DIAGNOSTICS), true);
 
   // The summary card: the device summary, a sync failure, or what the last action did.
   const bool failed = r3SyncFailed();
@@ -831,7 +829,7 @@ bool DiagnosticsActivity::handleR3Input() {
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
-    if (inside(Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) {
+    if (inside(OrbitInkUi::headingBackRect(), x, y)) {
       finishAfterBackPress();
     } else if (inside(summaryRect(renderer), x, y)) {
       openDetails();

@@ -53,13 +53,13 @@ TEST(SessionSummaryTest, PercentInTenthsIsClamped) {
 TEST(SessionSummaryTest, FormatsWholePercentsAndTenthsUnderTen) {
   char text[12];
   SessionSummary::formatPercent(410, text, sizeof(text));
-  EXPECT_STREQ(text, "41%");
+  EXPECT_STREQ(text, "41\xC2\xA0%");
   SessionSummary::formatPercent(45, text, sizeof(text));
-  EXPECT_STREQ(text, "4.5%");
+  EXPECT_STREQ(text, "4.5\xC2\xA0%");
   SessionSummary::formatPercent(40, text, sizeof(text));
-  EXPECT_STREQ(text, "4%");
+  EXPECT_STREQ(text, "4\xC2\xA0%");
   SessionSummary::formatPercent(1000, text, sizeof(text));
-  EXPECT_STREQ(text, "100%");
+  EXPECT_STREQ(text, "100\xC2\xA0%");
   SessionSummary::formatPercent(-1, text, sizeof(text));
   EXPECT_STREQ(text, "-");
 }

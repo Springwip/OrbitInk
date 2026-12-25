@@ -26,11 +26,11 @@
 #include "activities/home/RecentBookProgress.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/orbitInkIcons.h"
-#include "components/icons/orbitInkSmallIcons.h"
+#include "components/themes/bookorbit/BookOrbitHomeTiles.h"
 #include "fontIds.h"
 #include "reading/BookOrbitSyncMarkerFile.h"
 #include "reading/BookReadingStats.h"
@@ -49,13 +49,17 @@ using OrbitInkUi::Align;
 // cover [24,119,117,176] sits beside a text column 374 wide; the Metalio (native px, interface
 // v10) centres a large cover over its text and gives the button its label's width.
 constexpr int kSummaryLines = 4;
+constexpr StrId kSeriesVolume =
+    ORBITINK_UI_DENSITY_HIGH ? StrId::STR_SHEET_SERIES_VOLUME_FORMAT : StrId::STR_SHEET_SERIES_VOLUME_INLINE;
 #if ORBITINK_UI_DENSITY_HIGH
 constexpr int kCoverTop = 132;
 constexpr int kCoverW = 203;
 constexpr int kCoverH = 305;
-constexpr int kTitleFirstBaseline = 500;
+constexpr int kTitleFirstBaseline = 494;
 constexpr int kTitleLine = 54;
 constexpr int kAuthorBaseline = 544;  // from here down, one title line; a second one moves it all
+constexpr int kStateBaseline = 586;   // where the book is, in the series' place
+constexpr int kNoSeriesRise = 33;     // that line is shorter than the series link
 constexpr int kSeriesTop = 562;
 constexpr int kSeriesHeight = 64;
 constexpr int kProgressBaseline = 668;
@@ -63,69 +67,84 @@ constexpr int kTrackTop = 683;
 constexpr int kPrimaryTop = 702;
 constexpr int kPrimaryHeight = 76;
 constexpr int kCardEnd = 796;
-constexpr int kDownloadOnlyTop = 788;
+constexpr int kDownloadOnlyTop = 790;
 constexpr int kDownloadOnlyHeight = 64;
 constexpr int kRemoteEnd = 872;
-constexpr int kSummaryStep = 41;
-constexpr int kSummaryFirstBaseline = 88;
-constexpr int kSummaryLinkTop = 235;
+constexpr int kSummaryStep = 42;
+constexpr int kSummaryFirstBaseline = 86;
+constexpr int kSummaryAfter = 26;  // under the last line
+constexpr int kSummaryLinkOffset = -2;
 constexpr int kSummaryLinkHeight = 64;
-constexpr int kSummaryLinkBaseline = 41;
-constexpr int kSummaryCutHeight = 325;
-constexpr int kSectionOffset = 12;  // from a block's rule to its section line
+constexpr int kSummaryLinkRoom = 86;
+constexpr int kNoSummaryHeight = 115;
+constexpr int kSectionBase = 37;  // from a block's rule to its section line
+constexpr int kStatsBase = kSectionBase;
 constexpr int kStatsHeight = 300;
+constexpr int kStatsFoot = 0;  // in the figures' own room
+constexpr int kNextBase = 41;
+constexpr int kNextRowOffset = 65;
+constexpr int kNextRow = 97;
 #else
 constexpr int kButtonHeight = 59;
 constexpr int kSeriesHeight = 36;
 constexpr int kCoverX = 24;
 constexpr int kCoverY = 119;
+constexpr int kNoActionRise = 6;  // a page without "..." sits this much higher
 constexpr int kCoverW = 117;
 constexpr int kCoverH = 176;
 constexpr int kColumnX = 154;
 constexpr int kColumnW = 374;
-constexpr int kTitleBoxTop = 119;
-constexpr int kTitleBaselineRef = 143;
-constexpr int kAuthorTop = 183;  // under two title lines
-constexpr int kSeriesTop = 204;
-constexpr int kStateTop = 236;
-constexpr int kPrimaryTop = 308;
+// The column's lines, each from the one above; the whole is centred on the cover.
+constexpr int kTitleAscent = 24;
 constexpr int kTitleLineStep = 32;
-constexpr int kDownloadOnlyTop = kPrimaryTop + 66;
-constexpr int kCardBottom = kPrimaryTop + 63;
-constexpr int kSyncLineBottom = kPrimaryTop + 85;
-constexpr int kRemoteBottom = kPrimaryTop + 129;
-constexpr int kSummaryStep = 27;
-constexpr int kSummaryFirstBaseline = 61;
-constexpr int kSummaryLinkTop = 147;
+constexpr int kAuthorStep = 32;
+constexpr int kSeriesStep = 36;
+constexpr int kStateStep = 36;
+constexpr int kStateStepAlone = 27;  // without a series
+constexpr int kProgressStep = 27;
+constexpr int kTrackStep = 12;
+constexpr int kPrimaryTop = 308;
+constexpr int kDownloadOnlyTop = 380;
+constexpr int kCardGap = 64;  // from a button's top to the synopsis
+constexpr int kSummaryStep = 34;
+constexpr int kSummaryFirstBaseline = 73;
+constexpr int kSummaryAfter = 10;
+constexpr int kSummaryLinkOffset = 0;
 constexpr int kSummaryLinkHeight = 34;
-constexpr int kSummaryLinkBaseline = 23;
-constexpr int kSummaryCutHeight = 183;
-constexpr int kSectionOffset = 4;
-constexpr int kStatsHeight = 92;
+constexpr int kSummaryLinkRoom = 42;
+constexpr int kNoSummaryHeight = 92;
+constexpr int kSectionBase = 31;
+constexpr int kStatsBase = 37;
+constexpr int kStatsHeight = 103;
+constexpr int kStatsFoot = 28;  // the last sync, under the figures
+constexpr int kNextBase = 39;
+constexpr int kNextRowOffset = 58;
+constexpr int kNextRow = kBookRow;
 #endif
-constexpr int kNextRowOffset = ORBITINK_UI_DENSITY_HIGH ? 62 : 40;
-constexpr int kNextHeight = kNextRowOffset + kBookRow + r3(4);  // section line, book row, gap
+constexpr int kNextHeight = kNextRowOffset + kNextRow;  // section line, book row
 // The full text: its lines, then its paragraphs' gaps; an empty line counts as a line.
 #if ORBITINK_UI_DENSITY_HIGH
 constexpr int kFullTitleBaseline = 200;
-constexpr int kFullFirstBaseline = 245;
-constexpr int kFullStep = 41;
+constexpr int kFullFirstBaseline = 243;
+constexpr int kFullStep = 83;  // in halves
 constexpr int kFullGap = 10;
 constexpr int kFullLines = 21;
 #else
-constexpr int kFullTitleBaseline = 137;
-constexpr int kFullFirstBaseline = 170;
-constexpr int kFullStep = 36;
-constexpr int kFullGap = 22;
+constexpr int kFullTitleBaseline = 136;
+constexpr int kFullFirstBaseline = 171;
+constexpr int kFullStep = 72;
+constexpr int kFullGap = 21;
 constexpr int kFullLines = 15;
 #endif
 
 // The synopsis: the book face on the Metalio when it has every character of the text.
 int synopsisFont(const std::string& text) {
 #if ORBITINK_UI_DENSITY_HIGH
-  if (display_charset::fits(text.c_str())) return BOOK_TITLE_FONT_ID;
-#endif
+  return display_charset::fits(text.c_str()) ? OrbitInkType::synopsis() : UI_12_FONT_ID;
+#else
+  (void)text;
   return UI_12_FONT_ID;
+#endif
 }
 
 bool inside(const int x, const int y, const Rect& r) {
@@ -154,7 +173,7 @@ BookSheetActivity::BookSheetActivity(GfxRenderer& renderer, MappedInputManager& 
     if (dot != std::string::npos && volume.find_first_not_of('0', dot + 1) == std::string::npos) volume.resize(dot);
     if (!volume.empty() && volume.size() < 12) {
       char line[192];
-      snprintf(line, sizeof(line), tr(STR_SHEET_SERIES_VOLUME_FORMAT), book.series.c_str(), volume.c_str());
+      snprintf(line, sizeof(line), I18n::getInstance().get(kSeriesVolume), book.series.c_str(), volume.c_str());
       seriesLine = line;
     } else {
       seriesLine = std::move(book.series);
@@ -171,9 +190,9 @@ void BookSheetActivity::coverSize(int& width, int& height) {
 // below "Download without opening" too.
 int BookSheetActivity::cardBottom() const {
 #if ORBITINK_UI_DENSITY_HIGH
-  return (remote ? kRemoteEnd : kCardEnd) + titleDrop;
+  return (remote ? kRemoteEnd : kCardEnd) + flowDrop;
 #else
-  return remote ? kRemoteBottom : syncLine.empty() ? kCardBottom : kSyncLineBottom;
+  return (remote ? downloadOnlyRect().y : primaryRect().y) + kCardGap;
 #endif
 }
 
@@ -190,7 +209,8 @@ Rect BookSheetActivity::seriesRect() const {
 #if ORBITINK_UI_DENSITY_HIGH
   return Rect{kMargin, kSeriesTop + titleDrop, renderer.getScreenWidth() - 2 * kMargin, kSeriesHeight};
 #else
-  return Rect{kColumnX, kSeriesTop, kColumnW, kSeriesHeight};
+  return Rect{kColumnX, columnTop() + kTitleAscent + titleDrop + kAuthorStep + kSeriesStep - 24, kColumnW,
+              kSeriesHeight};
 #endif
 }
 
@@ -205,19 +225,21 @@ const char* BookSheetActivity::primaryLabel() const {
 
 Rect BookSheetActivity::primaryRect() const {
 #if ORBITINK_UI_DENSITY_HIGH
-  const int width = std::clamp(renderer.getTextWidth(UI_12_FONT_ID, primaryLabel(), EpdFontFamily::BOLD) + 102, 232,
-                               renderer.getScreenWidth() - 2 * kMargin);
-  return Rect{(renderer.getScreenWidth() - width) / 2, kPrimaryTop + titleDrop, width, kPrimaryHeight};
+  constexpr int kInset = 24, kIconGap = 12;
+  const int width =
+      std::min(renderer.getTextWidth(OrbitInkType::action(), primaryLabel()) + 2 * (kInset + 1) + kIconGap + kSmallIcon,
+               renderer.getScreenWidth() - 2 * kMargin);
+  return Rect{(renderer.getScreenWidth() - width) / 2, kPrimaryTop + flowDrop, width, kPrimaryHeight};
 #else
-  return Rect{24, kPrimaryTop, 504, kButtonHeight};
+  return Rect{24, kPrimaryTop + flowDrop, 504, kButtonHeight};
 #endif
 }
 
 Rect BookSheetActivity::downloadOnlyRect() const {
 #if ORBITINK_UI_DENSITY_HIGH
-  return Rect{kMargin, kDownloadOnlyTop + titleDrop, renderer.getScreenWidth() - 2 * kMargin, kDownloadOnlyHeight};
+  return Rect{kMargin, kDownloadOnlyTop + flowDrop, renderer.getScreenWidth() - 2 * kMargin, kDownloadOnlyHeight};
 #else
-  return Rect{24, kDownloadOnlyTop, 504, kButtonHeight};
+  return Rect{24, kDownloadOnlyTop + flowDrop, 504, kButtonHeight};
 #endif
 }
 
@@ -283,6 +305,7 @@ void BookSheetActivity::load() {
   nextTitle.clear();
   nextVolume.clear();
   nextThumb.clear();
+  nextPercent.clear();
   thumbPath.clear();
   percent = -1.0f;
   statsShown = false;
@@ -374,7 +397,7 @@ void BookSheetActivity::load() {
   if (indexed && !place.series.empty()) {
     seriesName = place.series;
     if (NextBookFinder::formatSeriesPosition(place.position, number, sizeof(number))) {
-      snprintf(line, sizeof(line), tr(STR_SHEET_SERIES_VOLUME_FORMAT), place.series.c_str(), number);
+      snprintf(line, sizeof(line), I18n::getInstance().get(kSeriesVolume), place.series.c_str(), number);
       seriesLine = line;
     } else {
       seriesLine = place.series;
@@ -386,7 +409,12 @@ void BookSheetActivity::load() {
         snprintf(line, sizeof(line), tr(STR_LIBRARY_VOLUME_FORMAT), number);
         nextVolume = line;
       }
-      const Rect thumb = OrbitInkUi::bookRowRects(renderer, 0).cover;
+      if (!place.nextAuthor.empty()) nextVolume += (nextVolume.empty() ? "" : " \xC2\xB7 ") + place.nextAuthor;
+      RecentBook next;
+      next.path = nextPath;
+      const float nextProgress = RecentBookProgress::loadCachedEpubPercent(next);
+      if (RecentBookProgress::hasPercent(nextProgress)) nextPercent = RecentBookProgress::formatPercent(nextProgress);
+      const Rect thumb = OrbitInkUi::bookRowRects(renderer, 0, kNextRow).cover;
       nextThumb = smallCover(renderer, nextPath, thumb.width, thumb.height);
     }
   } else if (!epubSeries.empty()) {
@@ -398,7 +426,7 @@ void BookSheetActivity::load() {
       const auto dot = epubVolume.find('.');
       if (dot != std::string::npos && epubVolume.find_first_not_of('0', dot + 1) == std::string::npos)
         epubVolume.resize(dot);
-      snprintf(line, sizeof(line), tr(STR_SHEET_SERIES_VOLUME_FORMAT), epubSeries.c_str(), epubVolume.c_str());
+      snprintf(line, sizeof(line), I18n::getInstance().get(kSeriesVolume), epubSeries.c_str(), epubVolume.c_str());
       seriesLine = line;
     } else {
       seriesLine = epubSeries;
@@ -423,18 +451,26 @@ void BookSheetActivity::measureSummary() {
 // the next volume, each block whole on a page ("snap to complete row/paragraph").
 void BookSheetActivity::layout() {
 #if ORBITINK_UI_DENSITY_HIGH
-  const int titleFont = display_charset::fits(title.c_str()) ? SERIF_FONT_ID : UI_12_FONT_ID;
-  titleDrop =
-      renderer.wrappedText(titleFont, title.c_str(), renderer.getScreenWidth() - 2 * kMargin, 2, EpdFontFamily::BOLD)
-                  .size() > 1
-          ? kTitleLine
-          : 0;
+  titleDrop = renderer.wrappedText(titleFont(), title.c_str(), renderer.getScreenWidth() - 2 * kMargin, 2).size() > 1
+                  ? kTitleLine
+                  : 0;
+  flowDrop = titleDrop - (seriesLine.empty() ? kNoSeriesRise : 0);
+#else
+  titleDrop = renderer.wrappedText(titleFont(), title.c_str(), kColumnW, 2, EpdFontFamily::BOLD).size() > 1
+                  ? kTitleLineStep
+                  : 0;
+  // A column taller than the cover pushes the rest down.
+  flowDrop = static_cast<int16_t>(std::max(0, columnHeight() - kCoverH) - cardRise());
 #endif
+  // What each block shows, and the room it takes before the next one.
+  const int text = kSummaryFirstBaseline + (std::max(1, summaryLines) - 1) * kSummaryStep;
   const int heights[] = {
-      summaryCut ? kSummaryCutHeight : kSummaryFirstBaseline + (std::max(1, summaryLines) - 1) * kSummaryStep + r3(18),
-      statsShown ? kRule + kStatsHeight : 0,
+      summary.empty() ? kNoSummaryHeight : text + kSummaryAfter,
+      summaryCut ? kSummaryLinkHeight : 0,
+      statsShown ? kRule + kStatsHeight + (kStatsFoot && !syncLine.empty() ? kStatsFoot : 0) : 0,
       nextPath.empty() ? 0 : kNextHeight,
   };
+  const int rooms[] = {heights[0], summaryCut ? kSummaryLinkRoom : 0, heights[2], heights[3]};
   const int bottom = viewBottom();
   int current = 0;
   int y = cardBottom();
@@ -447,7 +483,7 @@ void BookSheetActivity::layout() {
     }
     blockPage[i] = static_cast<int8_t>(current);
     blockTop[i] = static_cast<int16_t>(y);
-    y += heights[i];
+    y += rooms[i];
   }
   pages = current + 1;
 
@@ -465,7 +501,7 @@ void BookSheetActivity::layout() {
       if (remote) add(Stop::DownloadOnly, 0);
       if (!seriesName.empty()) add(Stop::Series, 0);
     }
-    if (summaryCut && blockPage[static_cast<int>(Block::Synopsis)] == p) add(Stop::FullSynopsis, p);
+    if (blockPage[static_cast<int>(Block::SynopsisLink)] == p) add(Stop::FullSynopsis, p);
     if (blockPage[static_cast<int>(Block::Next)] == p) {
       add(Stop::NextDetail, p);
       add(Stop::NextRead, p);
@@ -650,17 +686,14 @@ void BookSheetActivity::loop() {
         return;
       }
     }
-    const int synopsis = static_cast<int>(Block::Synopsis);
-    if (summaryCut && blockPage[synopsis] == page &&
-        inside(x, y,
-               Rect{kMargin, blockTop[synopsis] + kSummaryLinkTop, renderer.getScreenWidth() - 2 * kMargin,
-                    kSummaryLinkHeight})) {
+    if (blockPage[static_cast<int>(Block::SynopsisLink)] == page && inside(x, y, synopsisLinkRect())) {
       openFullSynopsis();
       return;
     }
     const int next = static_cast<int>(Block::Next);
     if (blockPage[next] == page) {
-      const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, blockTop[next] + kNextRowOffset);
+      const OrbitInkUi::BookRowRects rects =
+          OrbitInkUi::bookRowRects(renderer, blockTop[next] + kNextRowOffset, kNextRow);
       if (inside(x, y, rects.action)) {
         act(Stop::NextRead);
         return;
@@ -760,157 +793,179 @@ void BookSheetActivity::formatState(char* out, const size_t size) const {
 }
 
 #if ORBITINK_UI_DENSITY_HIGH
+// The title role is Latin only: a title it cannot set falls back to the interface face.
+int BookSheetActivity::titleFont() const {
+  return display_charset::fits(title.c_str()) ? uiFont(UiFace::Title660, 52, -28)
+                                              : renderer.filenameFontId(OrbitInkType::strong());
+}
+
+// The cover over a soft light, with its shadow.
+void BookSheetActivity::drawJacket() const {
+  constexpr int kLightInset = 21, kLightHeight = 315, kLightMiddle = 77;  // percent of its height
+  constexpr int kLightRadiusX = 345, kLightRadiusY = 261, kLightVia = 68;
+  constexpr int kShadowX = 6, kShadowY = 7;
+  const int screenWidth = renderer.getScreenWidth();
+  const Rect light{kLightInset, kCoverTop, screenWidth - 2 * kLightInset, kLightHeight};
+  ToneLayer::Fade fade;
+  fade.radial = true;
+  fade.x0 = static_cast<int16_t>(light.x + light.width / 2);
+  fade.y0 = static_cast<int16_t>(light.y + light.height * kLightMiddle / 100);
+  fade.x1 = kLightRadiusX;
+  fade.y1 = kLightRadiusY;
+  fade.from = kSurfaceDeep;
+  fade.via = kSurfaceLight;
+  fade.viaPercent = kLightVia;
+  renderer.toneSurface(light.x, light.y, light.width, light.height, fade, kSurfaceRadius);
+  const Rect cover{(screenWidth - kCoverW) / 2, kCoverTop, kCoverW, kCoverH};
+  renderer.toneSurface(cover.x + kShadowX, cover.y + kShadowY, cover.width, cover.height, kSurfaceDeep);
+  if (!drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height))
+    OrbitInkUi::drawMissingCover(renderer, cover);
+}
+
+// A text link with its icon, centred as one group in `box`.
+void BookSheetActivity::drawCentredLink(const Rect& box, const char* label, const freeink::Icon* icon,
+                                        const bool selected) const {
+  const int font = renderer.filenameFontId(OrbitInkType::link());
+  const int iconRoom = icon ? kLinkGap + icon->w : 0;
+  const int width = std::min(box.width - iconRoom, renderer.getTextWidth(font, label));
+  const int left = box.x + (box.width - width - iconRoom) / 2;
+  OrbitInkUi::drawText(renderer, font, Rect{left, box.y, width, box.height},
+                       OrbitInkUi::middleBaseline(renderer, font, box.y, box.height), label);
+  if (icon) drawLucideIcon(renderer, *icon, left + width + kLinkGap, box.y + (box.height - icon->h) / 2);
+  if (selected) OrbitInkUi::drawFocus(renderer, box);
+}
+
 void BookSheetActivity::drawCard() const {
   const int width = renderer.getScreenWidth() - 2 * kMargin;
-  const Rect cover{(renderer.getScreenWidth() - kCoverW) / 2, kCoverTop, kCoverW, kCoverH};
-  if (!drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height)) {
-    OrbitInkUi::drawCoverPlaceholderFrame(renderer, cover);
-    OrbitInkUi::drawWrapped(
-        renderer, UI_12_FONT_ID, Rect{cover.x + r3(10), cover.y, cover.width - r3(20), cover.height},
-        cover.y + cover.height / 2 - r3(20), r3(27), title.c_str(), 3, Align::Center, EpdFontFamily::BOLD);
-  }
-  // The heading role is Latin only: a title it cannot set falls back to UI_12.
-  const int titleFont = display_charset::fits(title.c_str()) ? SERIF_FONT_ID : UI_12_FONT_ID;
-  OrbitInkUi::drawWrapped(renderer, titleFont, Rect{kMargin, kTitleFirstBaseline - 45, width, 2 * kTitleLine},
-                          kTitleFirstBaseline, kTitleLine, title.c_str(), 2, Align::Center, EpdFontFamily::BOLD);
-  const auto line = [this](const int baseline) { return baseline + titleDrop; };
-  if (!author.empty())
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{kMargin, line(kAuthorBaseline - 24), width, 31},
-                         line(kAuthorBaseline), author.c_str(), Align::Center);
-  const Rect series = seriesRect();
-  const int seriesBaseline = series.y + 41;
+  drawJacket();
+  OrbitInkUi::drawWrapped(renderer, titleFont(), Rect{kMargin, kTitleFirstBaseline - 45, width, 2 * kTitleLine},
+                          kTitleFirstBaseline, kTitleLine, title.c_str(), 2, Align::Center);
+  const int metaFont = renderer.filenameFontId(OrbitInkType::meta());
+  const auto metaLine = [&](const int baseline, const char* text) {
+    OrbitInkUi::drawText(renderer, metaFont, Rect{kMargin, baseline - 24, width, 31}, baseline, text, Align::Center);
+  };
+  if (!author.empty()) metaLine(kAuthorBaseline + titleDrop, author.c_str());
   if (!seriesLine.empty()) {
     // Without a link for a BookOrbit book (the series' screen is the Library's).
-    const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
-    const int chevronRoom = seriesName.empty() ? 0 : r3(6) + chevron.w;
-    const int textWidth =
-        std::min(width - chevronRoom, renderer.getTextWidth(UI_10_FONT_ID, seriesLine.c_str(), EpdFontFamily::BOLD));
-    const int left = kMargin + (width - textWidth - chevronRoom) / 2;
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{left, series.y, textWidth, series.height}, seriesBaseline,
-                         seriesLine.c_str(), Align::Start, EpdFontFamily::BOLD);
-    if (!seriesName.empty())
-      drawLucideIcon(renderer, chevron, left + textWidth + r3(6), series.y + (series.height - chevron.h) / 2);
-    if (focused(Stop::Series)) OrbitInkUi::drawFocus(renderer, series);
+    drawCentredLink(seriesRect(), seriesLine.c_str(), seriesName.empty() ? nullptr : &ORBITINK_LINK_ICON(chevron_right),
+                    focused(Stop::Series));
   } else {
-    // Where the book is, in the series' place; beside its figures otherwise.
     char state[96];
     formatState(state, sizeof(state));
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, series, seriesBaseline, state, Align::Center);
+    metaLine(kStateBaseline + titleDrop, state);
   }
-  if (hasPercent() || completed || abandoned) {
-    const float shown = completed ? 100.0f : std::max(0.0f, percent);
-    const Rect box{kMargin, line(kProgressBaseline - 24), width, 31};
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, box, line(kProgressBaseline),
-                         !remote && abandoned ? tr(STR_BOOK_ABANDONED) : tr(STR_HUB_PROGRESS));
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, box, line(kProgressBaseline),
-                         RecentBookProgress::formatPercent(shown).c_str(), Align::End, EpdFontFamily::BOLD);
-    OrbitInkUi::drawProgress(renderer, Rect{kMargin, line(kTrackTop), width, r3(7)},
-                             static_cast<int>(shown * 10.0f + 0.5f));
-  }
+  // "0 %" for a book not opened yet.
+  const float shown = completed ? 100.0f : std::max(0.0f, percent);
+  const int baseline = kProgressBaseline + flowDrop;
+  const Rect box{kMargin, baseline - 24, width, 31};
+  OrbitInkUi::drawText(renderer, uiFont(UiFace::Sans530, 26), box, baseline,
+                       !remote && abandoned && !completed ? tr(STR_BOOK_ABANDONED) : tr(STR_HUB_PROGRESS));
+  OrbitInkUi::drawText(renderer, OrbitInkType::metaStrong(), box, baseline,
+                       RecentBookProgress::formatPercent(shown).c_str(), Align::End);
+  OrbitInkUi::drawProgress(renderer, Rect{kMargin, kTrackTop + flowDrop, width, kTrack},
+                           static_cast<int>(shown * 10.0f + 0.5f));
   OrbitInkUi::drawButton(renderer, primaryRect(), primaryLabel(), true, focused(Stop::Primary),
-                         remote ? &ORBITINK_ICON(download) : &ORBITINK_SMALL_ICON(arrow_right), true);
-  if (remote) {
-    // A link under the button: the download without the reading.
-    const Rect box = downloadOnlyRect();
-    const char* label = tr(STR_SHEET_DOWNLOAD_ONLY);
-    const freeink::Icon& icon = ORBITINK_ICON(download);
-    const int textWidth = renderer.getTextWidth(UI_10_FONT_ID, label, EpdFontFamily::BOLD);
-    const int left = kMargin + (width - textWidth - r3(8) - icon.w) / 2;
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{left, box.y, textWidth, box.height}, box.y + 41, label,
-                         Align::Start, EpdFontFamily::BOLD);
-    drawLucideIcon(renderer, icon, left + textWidth + r3(8), box.y + (box.height - icon.h) / 2);
-    if (focused(Stop::DownloadOnly)) OrbitInkUi::drawFocus(renderer, box);
-  }
+                         remote ? &ORBITINK_SMALL_ICON(download) : &ORBITINK_SMALL_ICON(arrow_right), true);
+  // A link under the button: the download without the reading.
+  if (remote)
+    drawCentredLink(downloadOnlyRect(), tr(STR_SHEET_DOWNLOAD_ONLY), &ORBITINK_LINK_ICON(download),
+                    focused(Stop::DownloadOnly));
 }
 #else
+// The book-title role is Latin only: a title it cannot set falls back to UI_12.
+int BookSheetActivity::titleFont() const {
+  return display_charset::fits(title.c_str()) ? TITLE_FONT_ID : renderer.filenameFontId(UI_12_FONT_ID);
+}
+
+int BookSheetActivity::cardRise() const { return origin == Origin::Catalog ? kNoActionRise : 0; }
+
+int BookSheetActivity::columnHeight() const {
+  return kTitleAscent + titleDrop + kAuthorStep + (seriesLine.empty() ? kStateStepAlone : kSeriesStep + kStateStep) +
+         kProgressStep + kTrackStep + kTrack;
+}
+
+int BookSheetActivity::columnTop() const { return kCoverY - cardRise() + std::max(0, kCoverH - columnHeight()) / 2; }
+
 void BookSheetActivity::drawCard() const {
   // The cover, framed on its own edge; its title in a frame when there is no picture.
-  const Rect cover{kCoverX, kCoverY, kCoverW, kCoverH};
-  if (!drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height)) {
-    OrbitInkUi::drawCoverPlaceholderFrame(renderer, cover);
-    OrbitInkUi::drawWrapped(
-        renderer, UI_12_FONT_ID, Rect{cover.x + r3(10), cover.y, cover.width - r3(20), cover.height},
-        cover.y + cover.height / 2 - r3(20), r3(27), title.c_str(), 3, Align::Center, EpdFontFamily::BOLD);
-  }
+  const Rect cover{kCoverX, kCoverY - cardRise(), kCoverW, kCoverH};
+  if (!drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height))
+    OrbitInkUi::drawMissingCover(renderer, cover);
 
-  // The text: the title (book-title role, 2 lines), the author under it, the series
-  // link, where the book is and its progress, the last three at fixed places.
-  // The book-title role is Latin only: a title it cannot set falls back to UI_12.
-  const bool serif = display_charset::fits(title.c_str());
-  const int titleLines = OrbitInkUi::drawWrapped(
-      renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID, Rect{kColumnX, kTitleBoxTop, kColumnW, 2 * kTitleLineStep},
-      kTitleBaselineRef, kTitleLineStep, title.c_str(), 2, Align::Start, EpdFontFamily::BOLD);
-  if (!author.empty()) {
-    const int top = titleLines > 1 ? kAuthorTop : kAuthorTop - kTitleLineStep;
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kColumnX, top, kColumnW, 24}, top + 17, author.c_str());
-  }
+  // The text: the title on two lines at most, the author, the series link, where the book is
+  // and its progress.
+  int baseline = columnTop() + kTitleAscent;
+  OrbitInkUi::drawWrapped(renderer, titleFont(), Rect{kColumnX, cover.y, kColumnW, 2 * kTitleLineStep}, baseline,
+                          kTitleLineStep, title.c_str(), 2, Align::Start, EpdFontFamily::BOLD);
+  baseline += titleDrop;
+  const auto small = [&](const int step, const char* text) {
+    baseline += step;
+    OrbitInkUi::drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID), Rect{kColumnX, baseline - 17, kColumnW, 24},
+                         baseline, text);
+  };
+  small(kAuthorStep, author.c_str());
   if (!seriesLine.empty()) {
     // Without a link for a BookOrbit book (the series' screen is the Library's).
+    baseline += kSeriesStep;
     const Rect line = seriesRect();
-    const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
-    const int room = line.width - (seriesName.empty() ? 0 : r3(6) + chevron.w);
-    const int width = std::min(room, renderer.getTextWidth(SMALL_FONT_ID, seriesLine.c_str(), EpdFontFamily::BOLD));
-    const int left = line.x;
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{left, line.y, width, line.height}, kSeriesTop + 23,
-                         seriesLine.c_str(), Align::Start, EpdFontFamily::BOLD);
-    if (!seriesName.empty()) drawLucideIcon(renderer, chevron, left + width + r3(6), kSeriesTop + 17 - chevron.h / 2);
+    if (seriesName.empty())
+      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, baseline, seriesLine.c_str(), Align::Start,
+                           EpdFontFamily::BOLD);
+    else
+      OrbitInkUi::drawArrowLink(renderer, SMALL_FONT_ID, line, baseline, seriesLine.c_str(), Align::Start,
+                                EpdFontFamily::BOLD);
     if (focused(Stop::Series)) OrbitInkUi::drawFocus(renderer, line);
   }
   char available[96];
   formatState(available, sizeof(available));
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kColumnX, kStateTop, kColumnW, 24}, kStateTop + 17, available);
-  if (!remote && (completed || abandoned)) {
-    // A finished or abandoned book shows its status, not a progress bar.
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kColumnX, kStateTop + 27, kColumnW, 32}, kStateTop + 51,
-                         completed ? tr(STR_COMPLETE) : tr(STR_BOOK_ABANDONED), Align::Start, EpdFontFamily::BOLD);
-  } else if (hasPercent()) {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kColumnX, kStateTop + 26, 280, 24}, kStateTop + 43,
-                         tr(STR_HUB_PROGRESS));
-    const std::string label = RecentBookProgress::formatPercent(percent);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kColumnX, kStateTop + 26, kColumnW, 24}, kStateTop + 43,
-                         label.c_str(), Align::End, EpdFontFamily::BOLD);
-    OrbitInkUi::drawProgress(renderer, Rect{kColumnX, kStateTop + 52, kColumnW, 7},
-                             static_cast<int>(percent * 10.0f + 0.5f));
-  }
+  small(seriesLine.empty() ? kStateStepAlone : kStateStep, available);
+  // "0 %" for a book not opened yet.
+  const float shown = completed ? 100.0f : std::max(0.0f, percent);
+  small(kProgressStep, !remote && abandoned && !completed ? tr(STR_BOOK_ABANDONED) : tr(STR_HUB_PROGRESS));
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kColumnX, baseline - 17, kColumnW, 24}, baseline,
+                       RecentBookProgress::formatPercent(shown).c_str(), Align::End, EpdFontFamily::BOLD);
+  OrbitInkUi::drawProgress(renderer, Rect{kColumnX, baseline + kTrackStep, kColumnW, kTrack},
+                           static_cast<int>(shown * 10.0f + 0.5f));
 
-  if (remote) {
-    // Not on the card: download and read, or download only.
-    OrbitInkUi::drawButton(renderer, primaryRect(), primaryLabel(), true, focused(Stop::Primary),
-                           &ORBITINK_ICON(download), true);
+  // Start, resume or read again; for a book not on the card, download and read or download only.
+  OrbitInkUi::drawButton(renderer, primaryRect(), primaryLabel(), true, focused(Stop::Primary),
+                         remote ? &ORBITINK_SMALL_ICON(download) : &ORBITINK_SMALL_ICON(arrow_right), true);
+  if (remote)
     OrbitInkUi::drawButton(renderer, downloadOnlyRect(), tr(STR_SHEET_DOWNLOAD_ONLY), false,
                            focused(Stop::DownloadOnly));
-    return;
-  }
-  // Start, resume or read again: one primary action.
-  OrbitInkUi::drawButton(renderer, primaryRect(), primaryLabel(), true, focused(Stop::Primary),
-                         &ORBITINK_SMALL_ICON(arrow_right), true);
-  if (!syncLine.empty()) {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{24, kCardBottom, 504, 24}, kCardBottom + 17, syncLine.c_str(),
-                         Align::Center);
-  }
 }
 #endif
 
 void BookSheetActivity::drawSynopsis(const int top) const {
   const int width = renderer.getScreenWidth() - 2 * kMargin;
 #if ORBITINK_UI_DENSITY_HIGH
+  if (summary.empty()) {
+    constexpr int kTextBase = 52, kNoticeHeight = 85;
+    OrbitInkUi::drawText(renderer, OrbitInkType::body(), Rect{kMargin, top, width, kNoticeHeight}, top + kTextBase,
+                         tr(STR_SHEET_NO_SUMMARY));
+    OrbitInkUi::drawRule(renderer, kMargin, top + kNoticeHeight - kRule, width);
+    return;
+  }
   OrbitInkUi::drawRule(renderer, kMargin, top, width);
 #endif
-  OrbitInkUi::drawSectionLine(renderer, top + kSectionOffset, tr(STR_SHEET_SYNOPSIS));
+  OrbitInkUi::drawSectionLine(renderer, top + kSectionBase, tr(STR_SHEET_SYNOPSIS));
   const std::string flat = summary.empty() ? std::string(tr(STR_SHEET_NO_SUMMARY)) : synopsis_text::flat(summary);
   OrbitInkUi::drawWrapped(renderer, synopsisFont(flat),
                           Rect{kMargin, top + kSummaryFirstBaseline - r3(22), width, kSummaryLines * kSummaryStep},
                           top + kSummaryFirstBaseline, kSummaryStep, flat.c_str(), kSummaryLines);
-  if (summaryCut) {
-    const Rect link{kMargin, top + kSummaryLinkTop, width, kSummaryLinkHeight};
-    const char* label = tr(STR_SHEET_FULL_SYNOPSIS);
-    const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
-    const int baseline = link.y + kSummaryLinkBaseline;
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, link, baseline, label, Align::Start, EpdFontFamily::BOLD);
-    drawLucideIcon(renderer, chevron, link.x + renderer.getTextWidth(SMALL_FONT_ID, label, EpdFontFamily::BOLD) + r3(6),
-                   baseline - r3(6) - chevron.h / 2);
-    if (focused(Stop::FullSynopsis)) OrbitInkUi::drawFocus(renderer, link);
-  }
+}
+
+Rect BookSheetActivity::synopsisLinkRect() const {
+  return Rect{kMargin, blockTop[static_cast<int>(Block::SynopsisLink)] + kSummaryLinkOffset,
+              renderer.getScreenWidth() - 2 * kMargin, kSummaryLinkHeight};
+}
+
+void BookSheetActivity::drawSynopsisLink() const {
+  const Rect link = synopsisLinkRect();
+  const int font = OrbitInkType::link();
+  OrbitInkUi::drawArrowLink(renderer, font, link, OrbitInkUi::middleBaseline(renderer, font, link.y, link.height),
+                            tr(STR_SHEET_FULL_SYNOPSIS), Align::Start, EpdFontFamily::BOLD);
+  if (focused(Stop::FullSynopsis)) OrbitInkUi::drawFocus(renderer, link);
 }
 
 // "Reading": the time read, the time left and the start, separated by thin vertical rules.
@@ -918,7 +973,7 @@ int BookSheetActivity::drawStats(const int top) const {
   const int screenWidth = renderer.getScreenWidth();
   const int width = screenWidth - 2 * kMargin;
   OrbitInkUi::drawRule(renderer, kMargin, top, width);
-  OrbitInkUi::drawSectionLine(renderer, top + kSectionOffset, tr(STR_SHEET_READING_TIME));
+  OrbitInkUi::drawSectionLine(renderer, top + kStatsBase, tr(STR_SHEET_READING_TIME));
   char reading[24] = "\xE2\x80\x94";
   if (readingSeconds > 0) OrbitInkFormat::durationSeconds(readingSeconds, reading, sizeof(reading));
   char left[32] = "\xE2\x80\x94";
@@ -938,31 +993,39 @@ int BookSheetActivity::drawStats(const int top) const {
   const int body = top + kRule;
 #if ORBITINK_UI_DENSITY_HIGH
   // Two columns of large figures over their labels, then where the book is and its last sync.
-  const int half = (width - 26) / 2;
+  constexpr int kColumn = 355, kColumnInset = 27, kFirst = 57, kStep = 102, kValueBase = 34, kLabelBase = 75;
+  constexpr int kColumnRule = 83, kFootBase = 277;
   for (int i = 0; i < 3; i++) {
-    const int x = kMargin + (i % 2 ? width - half + 27 : 0);
-    const int y = body + 57 + i / 2 * 102;
-    const int font = display_charset::fits(values[i]) ? TITLE_FONT_ID : UI_12_FONT_ID;
-    OrbitInkUi::drawText(renderer, font, Rect{x, y, half - 27, 47}, y + 36, values[i], Align::Start,
-                         EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{x, y + 52, half - 27, 31}, y + 76, labels[i]);
-    if (i % 2) renderer.fillRect(kMargin + width - half, y, 1, 83);
+    const bool second = i % 2 != 0;
+    const int x = second ? kColumn + kColumnInset : kMargin;
+    const int y = body + kFirst + i / 2 * kStep;
+    const int w = (second ? kMargin + width : kColumn) - x;
+    const int font = display_charset::fits(values[i]) ? OrbitInkType::figure() : OrbitInkType::strong();
+    OrbitInkUi::drawText(renderer, font, Rect{x, y, w, 47}, y + kValueBase, values[i]);
+    OrbitInkUi::drawText(renderer, OrbitInkType::meta(), Rect{x, y + 52, w, 31}, y + kLabelBase, labels[i]);
+    if (second) renderer.fillRect(kColumn, y, 1, kColumnRule);
   }
   char state[96];
   formatState(state, sizeof(state));
   std::string foot = state;
   if (!syncLine.empty()) foot += " \xC2\xB7 " + syncLine;
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, body + 254, width, 30}, body + 277, foot.c_str());
+  OrbitInkUi::drawText(renderer, OrbitInkType::note(), Rect{kMargin, body + 254, width, 30}, body + kFootBase,
+                       foot.c_str());
 #else
-  const int column = width / 3;
+  constexpr int kLabelBase = 68, kValueBase = 94, kColumnTop = 52, kColumnRule = 50, kColumnGap = 14;
+  const int column = (width + 10) / 3;
   for (int i = 0; i < 3; i++) {
-    const int x = kMargin + i * column + (i == 0 ? 0 : r3(14));
-    const int w = column - (i == 0 ? r3(14) : r3(28));
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, body + r3(38), w, r3(24)}, body + r3(55), labels[i]);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, body + r3(60), w, r3(30)}, body + r3(83), values[i],
+    const int ruleX = kMargin + i * column;
+    const int x = ruleX + (i == 0 ? 0 : kColumnGap);
+    const int w = column - (i == 0 ? kColumnGap : 2 * kColumnGap) + (i == 2 ? kColumnGap : 0);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, body + kLabelBase - 17, w, 24}, body + kLabelBase, labels[i]);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, body + kValueBase - 23, w, 30}, body + kValueBase, values[i],
                          Align::Start, EpdFontFamily::BOLD);
-    if (i > 0) renderer.fillRect(kMargin + i * column, body + r3(40), 1, r3(46));
+    if (i > 0) renderer.fillRect(ruleX, body + kColumnTop, 1, kColumnRule);
   }
+  if (!syncLine.empty())
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, body + kStatsHeight, width, kStatsFoot},
+                         body + kStatsHeight + 17, syncLine.c_str());
 #endif
   return body + kStatsHeight;
 }
@@ -970,55 +1033,46 @@ int BookSheetActivity::drawStats(const int top) const {
 // "In the series": the section line with the way to all its volumes, then the next one as a
 // book row.
 void BookSheetActivity::drawNext(const int top) const {
-  OrbitInkUi::drawSectionLine(renderer, top + kSectionOffset, tr(STR_SHEET_IN_SERIES), tr(STR_SHEET_ALL_VOLUMES));
+#if ORBITINK_UI_DENSITY_HIGH
+  OrbitInkUi::drawRule(renderer, kMargin, top, renderer.getScreenWidth() - 2 * kMargin);
+#endif
+  OrbitInkUi::drawSectionLine(renderer, top + kNextBase, tr(STR_SHEET_IN_SERIES), tr(STR_SHEET_ALL_VOLUMES));
   const int rowTop = top + kNextRowOffset;
-  const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, rowTop);
+  const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, rowTop, kNextRow);
   if (!drawCoverFile(renderer, nextThumb, rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height)) {
-    OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
-    const auto& icon = ORBITINK_SMALL_ICON(bookmark);
-    drawLucideIcon(renderer, icon, rects.cover.x + (rects.cover.width - icon.w) / 2,
-                   rects.cover.y + (rects.cover.height - icon.h) / 2);
+    OrbitInkUi::drawMissingCover(renderer, rects.cover);
   }
-  OrbitInkUi::drawBookRow(renderer, rowTop, nextTitle.c_str(), nextVolume.c_str(), nullptr, &ORBITINK_ICON(play),
-                          focused(Stop::NextRead));
+  OrbitInkUi::drawBookRow(renderer, rowTop, kNextRow, nextTitle.c_str(), nextVolume.c_str(), nextPercent.c_str(),
+                          &ORBITINK_SMALL_ICON(play), focused(Stop::NextRead));
   if (focused(Stop::NextDetail)) OrbitInkUi::drawFocus(renderer, rects.detail);
 }
 
 // The scroll rail (as in Settings): 2 px at x 535, a thumb for the shown page.
-void BookSheetActivity::drawRail(const int shownPage, const int pageCount) const {
-  if (pageCount <= 1) return;
-  const int top = kContentTop;
-  const int trackHeight = viewBottom() - top;
-  const int thumb = std::max(r3(24), trackHeight / pageCount);
-  const int thumbTop = top + (trackHeight - thumb) * shownPage / (pageCount - 1);
-  int insets[4]{};
-  renderer.getOrientedViewableTRBL(&insets[0], &insets[1], &insets[2], &insets[3]);
-  const int railWidth = r3Span(535, 2);
-  const int x = std::min(r3(535), renderer.getScreenWidth() - insets[1] - r3(8) - railWidth);
-  renderer.fillRect(x, thumbTop, railWidth, thumb);
-}
-
 void BookSheetActivity::renderFullSynopsis() {
   OrbitInkUi::drawHeader(renderer, tr(STR_SHEET_SYNOPSIS), true);
   const int width = renderer.getScreenWidth() - 2 * kMargin;
-  const bool serif = display_charset::fits(title.c_str());
-  OrbitInkUi::drawText(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID,
-                       Rect{kMargin, kFullTitleBaseline - r3(24), width, r3(35)}, kFullTitleBaseline, title.c_str(),
-                       Align::Start, EpdFontFamily::BOLD);
+#if ORBITINK_UI_DENSITY_HIGH
+  const int heading = display_charset::fits(title.c_str()) ? uiFont(UiFace::Title660, 46, -20)
+                                                           : renderer.filenameFontId(OrbitInkType::strong());
+#else
+  const int heading = display_charset::fits(title.c_str()) ? TITLE_FONT_ID : renderer.filenameFontId(UI_12_FONT_ID);
+#endif
+  OrbitInkUi::drawText(renderer, heading, Rect{kMargin, kFullTitleBaseline - r3(24), width, r3(35)}, kFullTitleBaseline,
+                       title.c_str(), Align::Start, EpdFontFamily::BOLD);
   const int first = synopsisPage * kFullLines;
   const int count = std::min(kFullLines, static_cast<int>(synopsisLines.size()) - first);
   const int font = synopsisFont(summary);
-  int baseline = kFullFirstBaseline;
+  int halves = 2 * kFullFirstBaseline;
   for (int i = 0; i < count; i++) {
     const std::string& text = synopsisLines[first + i];
     if (text.empty()) {
-      if (i > 0) baseline += kFullGap;
+      if (i > 0) halves += 2 * kFullGap;
       continue;
     }
-    OrbitInkUi::drawText(renderer, font, Rect{kMargin, baseline - r3(22), width, kFullStep}, baseline, text.c_str());
-    baseline += kFullStep;
+    const int baseline = halves / 2;
+    OrbitInkUi::drawText(renderer, font, Rect{kMargin, baseline - r3(22), width, r3(30)}, baseline, text.c_str());
+    halves += kFullStep;
   }
-  drawRail(synopsisPage, (static_cast<int>(synopsisLines.size()) + kFullLines - 1) / kFullLines);
 }
 
 void BookSheetActivity::render(RenderLock&&) {
@@ -1029,12 +1083,14 @@ void BookSheetActivity::render(RenderLock&&) {
   } else {
 #if ORBITINK_UI_DENSITY_HIGH
     // The book's title is the page's: only the way back and "…" above the cover.
-    const freeink::Icon& chevron = icon_oi_chevron_left_26;
-    drawLucideIcon(renderer, chevron, kMargin, 94 - chevron.h / 2);
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{kMargin + r3(26), 62, r3(200), 64}, 103, tr(STR_BACK),
-                         Align::Start, EpdFontFamily::BOLD);
+    constexpr int kBackMiddle = 94, kBackTextX = 75, kMoreX = 591;
+    const freeink::Icon& chevron = ORBITINK_LINK_ICON(chevron_left);
+    drawLucideIcon(renderer, chevron, kMargin, kBackMiddle - chevron.h / 2);
+    const int font = OrbitInkType::link();
+    OrbitInkUi::drawText(renderer, font, Rect{kBackTextX, kBackMiddle - 32, r3(200), 64},
+                         OrbitInkUi::middleBaseline(renderer, font, kBackMiddle - 32, 64), tr(STR_BACK));
     if (origin != Origin::Catalog)
-      OrbitInkUi::drawHeaderActionIcon(renderer, OrbitInkUi::headingActionRect(renderer), ORBITINK_ICON(more));
+      drawLucideIcon(renderer, ORBITINK_ICON(more), kMoreX, kBackMiddle - ORBITINK_ICON(more).h / 2);
 #else
     OrbitInkUi::drawHeader(renderer, tr(STR_SHEET_TITLE), true,
                            origin != Origin::Catalog ? &ORBITINK_ICON(more) : nullptr);
@@ -1044,13 +1100,11 @@ void BookSheetActivity::render(RenderLock&&) {
     const int stats = static_cast<int>(Block::Stats);
     const int next = static_cast<int>(Block::Next);
     if (blockPage[synopsis] == page) drawSynopsis(blockTop[synopsis]);
+    if (blockPage[static_cast<int>(Block::SynopsisLink)] == page) drawSynopsisLink();
     if (blockPage[stats] == page) drawStats(blockTop[stats]);
     if (blockPage[next] == page) drawNext(blockTop[next]);
-    drawRail(page, pages);
   }
-  OrbitNavBar::Destination tab = OrbitNavBar::Destination::Home;
-  if (origin == Origin::Library) tab = OrbitNavBar::Destination::Library;
-  if (origin == Origin::Catalog) tab = OrbitNavBar::Destination::Catalog;
-  OrbitNavBar::draw(renderer, tab);
+  OrbitNavBar::draw(renderer,
+                    origin == Origin::Catalog ? OrbitNavBar::Destination::Catalog : OrbitNavBar::Destination::Library);
   renderer.displayBuffer();
 }

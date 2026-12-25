@@ -4,7 +4,6 @@
 
 #include "components/MenuPage.h"
 #include "components/OrbitInkTokens.h"
-#include "components/icons/orbitInkIcons.h"
 
 namespace {
 bool isBookAction(const FileBrowserAction action) {
@@ -134,8 +133,8 @@ void FileBrowserActionActivity::onEnter() {
     setResult(FileBrowserActionResult{static_cast<int>(items[index].action)});
     finish();
   });
-  // What the actions are about, in the small line under the page's title.
-  optionPopup.setPageText({}, title);
+  // What the actions are about, in the small line under the page's title; "Book actions" says it.
+  optionPopup.setPageText({}, bookMenu ? std::string() : title);
   optionPopup.setIcons(std::move(icons));
   optionPopup.setRowValues(std::move(values));
   // A book's actions have no current choice: opened by a long press, no row is highlighted.

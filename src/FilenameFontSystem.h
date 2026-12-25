@@ -32,6 +32,10 @@ class FilenameFontSystem {
   void invalidate() { dirty_.store(true, std::memory_order_release); }
   void invalidateForPath(const char* path);
   uint32_t fingerprint() const;
+#if ORBITINK_UI_DENSITY_HIGH
+  // Gives an interface face registered at an exact pixel size (uiFont()) the same characters.
+  void extendInterfaceFont(GfxRenderer& renderer, int fontId, int pixels);
+#endif
 
  private:
   std::atomic<bool> dirty_{true};

@@ -69,10 +69,7 @@ void drawTitle(const GfxRenderer& renderer, const char* title, const bool showDa
     const int x0 = header.x < r3(48) ? 0 : header.x;
     const int right = x0 == 0 ? renderer.getScreenWidth() : pageWidth;
     const int width = right - x0 - 2 * kMargin - (showDate ? headerDateReservedWidth(renderer) : 0);
-    const int font = OrbitInkUi::headingFont(renderer, title, width);
-    OrbitInkUi::drawText(renderer, font, Rect{x0 + kMargin, kTitleTop, width, kTitleHeight}, kTitleBaseline, title,
-                         OrbitInkUi::Align::Start,
-                         font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
+    OrbitInkUi::drawTitle(renderer, title, x0 + kMargin, width, false, showDate);
     if (showDate) drawHeaderDateAtBaseline(renderer, pageWidth, kTitleBaseline);
     return;
   }

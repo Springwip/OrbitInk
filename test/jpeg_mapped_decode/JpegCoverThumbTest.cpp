@@ -94,7 +94,7 @@ class JpegCoverThumbTest : public testing::Test {
     FsFile jpeg, bmp;
     if (!Storage.openFileForRead("TEST", "progressive.jpg", jpeg) || !Storage.openFileForWrite("TEST", out, bmp))
       return false;
-    const bool ok = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, w, h, false);
+    const bool ok = JpegToBmpConverter::jpegFileToCoverBmp(jpeg, bmp, w, h, false);
     bmp.close();
     jpeg.close();
     return ok;

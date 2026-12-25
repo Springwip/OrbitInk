@@ -4,6 +4,7 @@
 #include <FreeInkUICore.h>
 #include <HalStorage.h>
 #include <Memory.h>
+#include <ToneLayer.h>
 
 #include <array>
 #include <string>
@@ -27,6 +28,7 @@ class HomeCoverCache {
     size_t offset = 0;
     size_t bytes = 0;
     bool valid = false;
+    ToneLayer::ImageRef greys;  // the cover in 16 levels, on the panels that show them
   };
   HeapByteBuffer coverCache;
   std::array<CachedCover, MAX_COVERS> cachedCovers{};

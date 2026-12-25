@@ -9,14 +9,15 @@
 #define BITTER_12_FONT_ID (313087974)
 #define BITTER_14_FONT_ID (-76463891)
 #define BITTER_16_FONT_ID (-864319200)
-#define UI_10_FONT_ID (219014595)
-#define UI_12_FONT_ID (1073124561)
-#define SMALL_FONT_ID (-995923120)
-#define DISPLAY_FONT_ID (1238924529)
-#define TITLE_FONT_ID (192689284)
-#define SERIF_FONT_ID (-1381338360)
-#define BOOK_TITLE_FONT_ID (-543440474)
-#define SERIF_DIGITS_FONT_ID (659587952)
+#define UI_10_FONT_ID (-168058401)
+#define UI_12_FONT_ID (-837538261)
+#define SMALL_FONT_ID (67085632)
+#define DISPLAY_FONT_ID (-1997317107)
+#define TITLE_FONT_ID (-96271766)
+#define SERIF_FONT_ID (-568992255)
+#define BOOK_TITLE_FONT_ID (1482219627)
+#define SERIF_DIGITS_FONT_ID (-931656069)
+#define CAPTION_FONT_ID (186061932)
 
 // Font ID 0 is reserved as the "not found" sentinel.
 // Guard against any hash accidentally producing 0.
@@ -36,3 +37,4 @@ static_assert(TITLE_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(SERIF_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(BOOK_TITLE_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(SERIF_DIGITS_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(CAPTION_FONT_ID != 0, "Font ID collision with sentinel");

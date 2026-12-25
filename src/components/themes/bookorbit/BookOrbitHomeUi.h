@@ -125,6 +125,8 @@ class BookOrbitHomeUi final {
   BookOrbitHomeLayout::Grid editorialLayout;  // the compact Home's (Layout::Essentials)
   BookOrbitHomeLayout::Grid focusLayout;      // the book-first Home's (Layout::Focus)
   const BookOrbitHomeLayout::Grid& gridFor(int page) const;
+  // The book-first Home's, around the current book's title and author.
+  BookOrbitHomeLayout::Grid focusGrid(int otherRows) const;
   BookOrbitHomeStops stops;
   // The pages as saved, read in begin(), and what each page shows: the saved pages or
   // today's screens.

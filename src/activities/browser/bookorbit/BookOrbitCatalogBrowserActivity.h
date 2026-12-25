@@ -255,6 +255,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // The R3 root's targets in focus order (search, more, books, back, then the navigation,
   // which buttons do not visit); returns how many it wrote.
   int r3Targets(R3Target* out, int max) const;
+  const char* errorHeading() const;
+  const char* errorExplanation() const;
   int r3FocusableCount() const;
   void renderR3Root();
   void handleR3RootInput(bool backRequested);

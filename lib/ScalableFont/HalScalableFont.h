@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 #include "FontLoadError.h"
 #include "ScalableFontSizing.h"
@@ -88,6 +90,19 @@ class HalScalableFont {
   bool copyFamilyName(char* name, size_t capacity);
   const EpdFont* atSize(uint8_t points);
 
+  // An interface face (Metalio E-Ink 4 Plus): outlines from flash at one weight of their weight
+  // axis, sized in whole pixels with letter-spacing, unhinted, with 16-level contours. `backup`
+  // supplies the characters it lacks and must outlive it.
+  struct PixelStyle {
+    uint8_t pixels = 0;    // em size, up to MaxInterfacePixels
+    int8_t tracking = 0;   // letter-spacing, in sixteenths of a pixel
+    bool tabular = false;  // equal-width figures and percent sign (U+E030-E03A in the outlines)
+    bool operator==(const PixelStyle&) const = default;
+  };
+  static constexpr uint8_t MaxInterfacePixels = 127;
+  bool openInterface(const uint8_t* bytes, size_t size, int weight, HalScalableFont* backup);
+  const EpdFont* atPixels(const PixelStyle& style);
+
  private:
   struct Size {
     HalScalableFont* owner = nullptr;
@@ -98,6 +113,22 @@ class HalScalableFont {
     EpdGlyph glyphs[32]{};
     uint8_t cursor = 0;
   };
+  struct PixelSize {
+    HalScalableFont* owner = nullptr;
+    PixelStyle style;
+    EpdFontData data{};
+    EpdFont font{&data};
+    EpdGlyph glyphs[32]{};
+    uint8_t cursor = 0;
+  };
+  static const EpdGlyph* pixelGlyph(void* ctx, uint32_t cp);
+  static const uint8_t* pixelBitmap(void* ctx, const EpdGlyph* glyph);
+  static const uint8_t* pixelCoverage(void* ctx, const EpdGlyph* glyph);
+  static bool pixelCovers(void* ctx, uint32_t cp);
+  static int8_t pixelKerning(void* ctx, uint32_t left, uint32_t right);
+  static const uint8_t* pixelRaster(PixelSize& size, const EpdGlyph* glyph, bool levels);
+  // The face that draws `cp`, this one first; cp becomes the tabular figure when asked.
+  HalScalableFont* faceFor(uint32_t& cp, bool tabular);
   static const EpdGlyph* glyph(void* ctx, uint32_t cp);
   static const uint8_t* bitmap(void* ctx, const EpdGlyph* glyph);
   static bool covers(void* ctx, uint32_t cp);
@@ -128,6 +159,8 @@ class HalScalableFont {
   HeapByteBuffer bytes_;
   HeapByteBuffer sizesStorage_;
   Size* sizes_ = nullptr;
+  std::vector<std::unique_ptr<PixelSize>> pixelSizes_;
+  HalScalableFont* backup_ = nullptr;
   char streamPath_[128] = {};
   HalFile streamFile_;
   HeapByteBuffer streamBuffer_;

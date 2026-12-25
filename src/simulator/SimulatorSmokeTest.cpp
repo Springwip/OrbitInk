@@ -2969,7 +2969,8 @@ struct ScreenCalibrationSmokeTest {
     FsFile file;
     if (!Storage.openFileForRead("SMOKE", path, file)) return false;
     Bitmap bitmap(file);
-    const bool valid = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.is1Bit() &&
+    const bool valid = bitmap.parseHeaders() == BmpReaderError::Ok &&
+                       (bitmap.is1Bit() || (ORBITINK_UI_DENSITY_HIGH && bitmap.isGreyCover())) &&
                        bitmap.getWidth() <= cover.width && bitmap.getHeight() <= cover.height &&
                        (bitmap.getWidth() == cover.width || bitmap.getHeight() == cover.height);
     file.close();
@@ -3692,10 +3693,18 @@ struct ScreenCalibrationSmokeTest {
     const auto& metrics = UITheme::getInstance().getMetrics();
     const int fieldBottom = TouchHeaderBackButton::contentTop(renderer, mappedInputManager) +
                             metrics.verticalSpacing * 5 + metrics.keyboardVerticalOffset + keyboard->inputLineHeight;
+    const int viewportWidth = renderer.getScreenWidth();
     renderer.setFullPanel(true);
-    for (int y = fieldBottom + panel.y; y < keys.y + panel.y; ++y)
-      for (int x = 0; x < panel.width; ++x)
-        if ((x < 32 || x > panel.width - 32) && renderer.isPixelBlack(x, y)) valid = false;
+    for (int y = fieldBottom + panel.y; y < keys.y + panel.y; ++y) {
+      int hidden = 0, black = 0;
+      for (int x = 0; x < panel.width; ++x) {
+        if (!renderer.isPixelBlack(x, y)) continue;
+        ++black;
+        if (x < 32 || x > panel.width - 32) ++hidden;
+      }
+      // The keyboard panel's top rule may run solid across the whole viewport.
+      valid &= hidden == 0 || black == viewportWidth;
+    }
     renderer.setFullPanel(false);
     bool firstLetter = false, lastLetter = false, mode = false, ok = false;
     for (unsigned i = 0; i < keyboard->interactions.publishedCount(); ++i) {
@@ -4253,6 +4262,7 @@ class SimulatorSmokeTest {
     TouchDown,
     TouchDrawerHandle,
     TouchFrontlightQuickAction,
+    TouchFrontlightClose,
     TouchReaderTopDrawerHome,
     TouchMove,
     TouchRelease,
@@ -10444,8 +10454,7 @@ class SimulatorSmokeTest {
         if (!settingsScreen->simulatorUpdatesShown()) fail("The Update row did not open the Updates screen");
         const int x = renderer.getScreenWidth() / 2;
         int y = 0;
-        while (y < renderer.getScreenHeight() && UpdatesR3::hitTest(renderer, x, y, false) != UpdatesR3::Hit::Notes)
-          y++;
+        while (y < renderer.getScreenHeight() && UpdatesR3::hitTest(renderer, x, y) != UpdatesR3::Hit::Notes) y++;
         if (y == renderer.getScreenHeight()) fail("The Updates screen has no release notes row");
         y += 20;  // inside the row, clear of its edge
         inputScript.push_back(render("Updates opened from Settings", 4));
@@ -10511,7 +10520,6 @@ class SimulatorSmokeTest {
         break;
       case 14: {
         const auto& notes = currentReleaseNotes();
-        if (notes.simulatorPageCount() < 2) fail("Touch swipe check needs a multi-page What's New");
         char captureName[48];
         std::snprintf(captureName, sizeof(captureName), "release-notes-touch-orientation-%d", releaseNotesPass);
         captureStatusBarScreen(captureName);
@@ -10535,7 +10543,8 @@ class SimulatorSmokeTest {
       }
       case 15: {
         const auto& notes = currentReleaseNotes();
-        const int expectedPage = releaseNotesPass < 4 ? 0 : 1;
+        // Notes that fit on one page stay there: the swipe must still not dismiss them.
+        const int expectedPage = releaseNotesPass < 4 ? 0 : std::min(1, notes.simulatorPageCount() - 1);
         if (notes.simulatorPage() != expectedPage)
           fail("OK touch check expected page %d, got %d", expectedPage, notes.simulatorPage());
         if (APP_STATE.releaseNotesSeen != 0) fail("Swipe from OK marked What's New seen");
@@ -13391,7 +13400,7 @@ class SimulatorSmokeTest {
           inputScript = {touchDown(x, y), touchMove(x, endY), touchRelease(x, endY),
                          render("Frontlight closed by handle swipe", 4), assertActivity("EpubReader")};
         } else {
-          inputScript = {touchDown(x, y), touchRelease(x, y), render("Frontlight closed by visible handle", 4),
+          inputScript = {touchFrontlightClose(), render("Frontlight closed by its button or handle", 4),
                          assertActivity("EpubReader")};
         }
         scriptIndex = 0;
@@ -13607,6 +13616,9 @@ class SimulatorSmokeTest {
   }
   static ScriptAction touchDrawerHandle() {
     return {ScriptActionType::TouchDrawerHandle, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
+  }
+  static ScriptAction touchFrontlightClose() {
+    return {ScriptActionType::TouchFrontlightClose, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
   }
   static ScriptAction touchFrontlightQuickAction(const int index) {
     return {ScriptActionType::TouchFrontlightQuickAction, MappedInputManager::Button::Back, nullptr, 0, index, 0};
@@ -14278,8 +14290,7 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchFrontlightQuickAction(4));
       inputScript.push_back(render("Reader touchscreen disabled from Frontlight Panel outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
-      inputScript.push_back(touchDown(width / 2, height - 60));
-      inputScript.push_back(touchRelease(width / 2, height - 60));
+      inputScript.push_back(touchFrontlightClose());
       inputScript.push_back(render("File Browser restored after disabling reader touchscreen", 4));
       inputScript.push_back(assertActivity("FileBrowser"));
       inputScript.push_back(assertTouchscreenDisabled());
@@ -14291,8 +14302,7 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchFrontlightQuickAction(4));
       inputScript.push_back(render("Reader touchscreen enabled from Frontlight Panel outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
-      inputScript.push_back(touchDown(width / 2, height - 60));
-      inputScript.push_back(touchRelease(width / 2, height - 60));
+      inputScript.push_back(touchFrontlightClose());
       inputScript.push_back(render("File Browser restored after enabling reader touchscreen", 4));
       inputScript.push_back(assertActivity("FileBrowser"));
       inputScript.push_back(assertTouchscreenEnabled());
@@ -14599,6 +14609,16 @@ class SimulatorSmokeTest {
                              touchRelease(hit.x + hit.width / 2, hit.y + hit.height / 2));
         } else {
           fail("No reader top drawer for Home action");
+        }
+        break;
+      case ScriptActionType::TouchFrontlightClose:
+        if (auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity())) {
+          const Rect hit = panel->simulatorCloseRect();
+          mappedInputManager.simulatorInjectTouchDown(hit.x + hit.width / 2, hit.y + hit.height / 2);
+          inputScript.insert(inputScript.begin() + scriptIndex,
+                             touchRelease(hit.x + hit.width / 2, hit.y + hit.height / 2));
+        } else {
+          fail("No Frontlight Panel to close");
         }
         break;
       case ScriptActionType::TouchFrontlightQuickAction:

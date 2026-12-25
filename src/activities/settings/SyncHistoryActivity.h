@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "activities/Activity.h"
+#include "components/MenuPage.h"
 #include "util/ButtonNavigator.h"
 
 // Settings > System > Diagnostics > Sync History: the last BookOrbit and KOReader sync
@@ -33,12 +34,16 @@ class SyncHistoryActivity final : public Activity {
   int count = 0;
   int topIndex = 0;
   int visibleRows = 1;
+  int listBottom = 0;
+  int previousTop = 0;  // the page before this one: rows differ in height
   char labelBuffer[96]{};
   char subtitleBuffer[96]{};
 
   void load();
   void formatDetail(const SyncLogEntry& entry, bool withResult);
   void renderPage();
+  void describe(const SyncLogEntry& entry, MenuPage::Row& row);
+  int pageRows(int first, int room);
   static void screen(UiApp::ScreenType& screen, void* user);
   static void provideRow(void* user, uint16_t index, freeink::ui::ListItem& item);
 };

@@ -27,6 +27,7 @@
 #include "components/MenuPage.h"
 #include "components/OptionPopup.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
 #include "components/UiAppHelpers.h"
@@ -35,25 +36,22 @@
 #include "util/ButtonNavigator.h"
 
 namespace {
-using OrbitInkTokens::kMargin;
-using OrbitInkTokens::r3;
-using OrbitInkTokens::r3Span;
+using namespace OrbitInkTokens;
 using EntryType = BookOrbitCatalogEntry::Type;
 
 // The section line, the first book row and the rows' step, as the two mockups place them.
 #if ORBITINK_UI_DENSITY_HIGH
-constexpr int kSectionTop = 188, kSectionBase = 220, kRowsTop = 243, kRowStep = 89, kRowText = 93, kRowTitleBase = 280,
-              kRowAuthorBase = 315, kStateTop = 188;
+constexpr int kSectionTop = 188, kSectionBase = 217, kRowsTop = 243;
 #else
-constexpr int kSectionTop = 126, kSectionBase = 150, kRowsTop = 165, kRowStep = 77, kRowText = 63, kRowTitleBase = 197,
-              kRowAuthorBase = 227, kStateTop = 142;
+constexpr int kSectionTop = 126, kSectionBase = 149, kRowsTop = 165;
 #endif
+constexpr int kStateTop = OrbitInkTokens::kEmptyTop;
 constexpr int kMaxRootRows = 24;
 
 int contentWidth(const GfxRenderer& renderer) { return renderer.getScreenWidth() - 2 * kMargin; }
 
 Rect recentRowRect(const GfxRenderer& renderer, const int k) {
-  return Rect{kMargin, kRowsTop + k * kRowStep, contentWidth(renderer), kRowStep};
+  return Rect{kMargin, kRowsTop + k * MenuPage::detailRowHeight(), contentWidth(renderer), MenuPage::detailRowHeight()};
 }
 // The shared book row's cover size, so the BookOrbit tab draws the files fetched here.
 int shelfCoverWidth() { return r3Span(24, 47); }
@@ -61,22 +59,36 @@ int shelfCoverHeight() { return r3Span(406, 66); }
 
 // How many book rows fit above the navigation (six on the A4, nine on the 4 Plus).
 int recentRowsThatFit(const GfxRenderer& renderer, const int books) {
-  return std::clamp((OrbitNavBar::top(renderer) - kRowsTop) / kRowStep, 0, books);
+  return std::clamp((OrbitNavBar::top(renderer) - kRowsTop) / MenuPage::detailRowHeight(), 0, books);
 }
 
-// The running download, under the heading: its title, the book, the bar, the figure, Cancel.
-struct DownloadRects {
-  int titleBase;
-  int bookBase;
-  Rect bar;
-  int percentBase;
-  Rect cancel;
-};
-DownloadRects downloadRects(const GfxRenderer& renderer) {
-  const int width = contentWidth(renderer);
-  return DownloadRects{r3(134), r3(174), Rect{kMargin, r3(191), width, r3(6)}, r3(226),
-                       Rect{kMargin, r3(244), width, r3Span(244, 59)}};
+// The running download, under the heading: its title, the book, the figure and Cancel; the A4 has
+// a bar over the figure, the 4 Plus a grey band like its BookOrbit tab.
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kBandTop = 164;
+constexpr int kBandInset = 18;
+constexpr int kBandColumn = 414;  // the book and the figure, from the band's left
+constexpr int kBandStateBase = 65, kBandStateStep = 41;
+Rect downloadBand(const GfxRenderer& renderer) { return Rect{kMargin, kBandTop, contentWidth(renderer), 252}; }
+Rect downloadCancelRect(const GfxRenderer& renderer) {
+  const Rect band = downloadBand(renderer);
+  return Rect{band.x, band.y + 164, kBandColumn, 72};
 }
+// A stopped download: a shorter band, with the book over Retry in its right column.
+constexpr int kErrorBandHeight = 208;
+Rect downloadRetryRect(const GfxRenderer& renderer) {
+  constexpr int width = 184;
+  const Rect band = downloadBand(renderer);
+  return Rect{band.x + band.width - kBandInset - width, band.y + 119, width, 69};
+}
+#else
+constexpr int kDownloadTitleBase = 136, kDownloadBookBase = 174, kDownloadBar = 192, kDownloadFigureBase = 227;
+Rect downloadCancelRect(const GfxRenderer& renderer) { return Rect{kMargin, 244, contentWidth(renderer), 59}; }
+Rect downloadRetryRect(const GfxRenderer& renderer) {
+  return OrbitInkUi::emptyStateButtonRect(renderer, kStateTop, tr(STR_CATALOG_DOWNLOAD_STOPPED),
+                                          tr(STR_CATALOG_DOWNLOAD_STOPPED_HINT));
+}
+#endif
 
 bool contains(const Rect& rect, const int x, const int y) {
   return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
@@ -217,6 +229,16 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
   return false;
 }
 
+const char* BookOrbitCatalogBrowserActivity::errorHeading() const {
+  return BOOKORBIT_STORE.hasCredentials() ? tr(STR_BOOKORBIT_OFFLINE) : tr(STR_BOOKORBIT_NOT_SET_UP);
+}
+
+const char* BookOrbitCatalogBrowserActivity::errorExplanation() const {
+  if (!BOOKORBIT_STORE.hasCredentials()) return tr(STR_BOOKORBIT_SETUP_EXPLAIN);
+  // A bad reply keeps its own explanation, which says what to check.
+  return BookOrbitCatalogClient::lastFetchBadResponse ? errorMessage.c_str() : tr(STR_BOOKORBIT_OFFLINE_HINT);
+}
+
 int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) const {
   int n = 0;
   const auto add = [&](const Rect& rect, const R3Action action, const int value) {
@@ -224,7 +246,7 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
   };
   if (state == BrowserState::ERROR) {
     add(OrbitInkUi::headingActionRect(renderer), R3Action::Search, 0);
-    add(OrbitInkUi::emptyStateButtonRect(renderer, kStateTop), R3Action::Retry, 0);
+    add(OrbitInkUi::emptyStateButtonRect(renderer, kStateTop, errorHeading(), errorExplanation()), R3Action::Retry, 0);
   } else {
     add(OrbitInkUi::headingSecondActionRect(renderer), R3Action::Search, 0);
     add(OrbitInkUi::headingActionRect(renderer), R3Action::More, 0);
@@ -245,7 +267,6 @@ int BookOrbitCatalogBrowserActivity::r3FocusableCount() const {
 }
 
 void BookOrbitCatalogBrowserActivity::renderR3Root() {
-  using namespace OrbitInkTokens;
   // "...": its page covers the root and pushes the frame itself.
   if (listOptions && listOptions->processRender(renderer, mappedInput)) return;
   R3Target targets[R3_TARGETS_MAX];
@@ -261,49 +282,34 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
     OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true, &ORBITINK_ICON(more), &ORBITINK_ICON(search));
   }
 
-  if (state == BrowserState::ERROR && !BOOKORBIT_STORE.hasCredentials()) {
-    // No account yet: say so and open the BookOrbit settings, rather than an offline retry.
-    OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(catalog), tr(STR_BOOKORBIT_NOT_SET_UP),
-                               tr(STR_BOOKORBIT_SETUP_EXPLAIN), tr(STR_BOOKORBIT_SET_UP_ACCOUNT));
-  } else if (state == BrowserState::ERROR) {
-    // The failure, with a retry. A bad reply
-    // keeps its own explanation, which says what to check.
-    const char* explanation =
-        BookOrbitCatalogClient::lastFetchBadResponse ? errorMessage.c_str() : tr(STR_BOOKORBIT_OFFLINE_HINT);
-    OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(wifi_off), tr(STR_BOOKORBIT_OFFLINE),
-                               explanation, tr(STR_RETRY));
+  if (state == BrowserState::ERROR) {
+    // No account yet opens the BookOrbit settings, any other failure offers a retry.
+    const bool account = BOOKORBIT_STORE.hasCredentials();
+    OrbitInkUi::drawEmptyState(renderer, kStateTop,
+                               account ? ORBITINK_LARGE_ICON(wifi_off) : ORBITINK_LARGE_ICON(catalog), errorHeading(),
+                               errorExplanation(), account ? tr(STR_RETRY) : tr(STR_BOOKORBIT_SET_UP_ACCOUNT));
   } else if (recentShelf.empty()) {
     OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(catalog), tr(STR_CATALOG_NO_BOOK),
                                tr(STR_CATALOG_NO_BOOK_HINT), nullptr);
   } else {
     const int right = kMargin + contentWidth(renderer);
-    OrbitInkUi::drawText(renderer, TITLE_FONT_ID, Rect{kMargin, kSectionTop, right - kMargin, kRowsTop - kSectionTop},
+#if ORBITINK_UI_DENSITY_HIGH
+    const int sectionFont = OrbitInkType::dialogTitle();
+#else
+    constexpr int sectionFont = TITLE_FONT_ID;
+#endif
+    OrbitInkUi::drawText(renderer, sectionFont, Rect{kMargin, kSectionTop, right - kMargin, kRowsTop - kSectionTop},
                          kSectionBase, tr(STR_HOME_RECENTLY_ADDED), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-    const auto& mark = ORBITINK_ICON(book);
-    const auto& chevron = ORBITINK_SMALL_ICON(chevron_right);
-    const int metaFont = MenuPage::valueFont();
     for (int i = 0; i < count; i++) {
       if (targets[i].action != R3Action::RecentBook) continue;
       const auto& book = recentShelf[targets[i].value];
-      const Rect& row = targets[i].rect;
-      const int dy = row.y - kRowsTop;
-      drawLucideIcon(renderer, mark, row.x, row.y + (row.height - mark.h) / 2);
-      drawLucideIcon(renderer, chevron, right - chevron.w, row.y + (row.height - chevron.h) / 2);
-      const char* place =
-          recentPaths[targets[i].value].empty() ? tr(STR_CATALOG_TO_DOWNLOAD) : tr(STR_CATALOG_ON_READER);
-      const int placeWidth = renderer.getTextWidth(metaFont, place);
-      const int placeX = right - chevron.w - r3(10) - placeWidth;
-      const int lineHeight = renderer.getLineHeight(metaFont);
-      OrbitInkUi::drawText(renderer, metaFont, Rect{placeX, row.y, placeWidth + 2, row.height},
-                           row.y + (row.height - lineHeight) / 2 + renderer.getFontAscenderSize(metaFont), place);
-      const int textWidth = placeX - r3(12) - kRowText;
-      OrbitInkUi::drawText(renderer, renderer.filenameFontId(UI_12_FONT_ID),
-                           Rect{kRowText, row.y, textWidth, row.height}, kRowTitleBase + dy, book.title.c_str(),
-                           OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-      if (!book.author.empty())
-        OrbitInkUi::drawText(renderer, renderer.filenameFontId(metaFont), Rect{kRowText, row.y, textWidth, row.height},
-                             kRowAuthorBase + dy, book.author.c_str());
-      renderer.fillRect(row.x, row.y + row.height - 1, row.width, 1, true);
+      MenuPage::Row row;
+      row.label = book.title.c_str();
+      row.detail = book.author.c_str();
+      row.value = recentPaths[targets[i].value].empty() ? tr(STR_CATALOG_TO_DOWNLOAD) : tr(STR_CATALOG_ON_READER);
+      row.icon = &ORBITINK_ICON(book);
+      row.strongValue = false;
+      MenuPage::drawRow(renderer, targets[i].rect, row);
     }
   }
 
@@ -495,34 +501,54 @@ void BookOrbitCatalogBrowserActivity::applyRootMenuChoice(const int choice) {
 }
 
 void BookOrbitCatalogBrowserActivity::renderR3Download() {
-  const DownloadRects at = downloadRects(renderer);
-  const int width = at.bar.width;
-  const int left = at.bar.x;
+  const Rect cancel = downloadCancelRect(renderer);
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true);
-  OrbitInkUi::drawText(renderer, TITLE_FONT_ID, Rect{left, at.titleBase - r3(28), width, r3(38)}, at.titleBase,
-                       tr(STR_CATALOG_DOWNLOADING), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-  const int metaFont = MenuPage::valueFont();
-  OrbitInkUi::drawText(renderer, renderer.filenameFontId(metaFont), Rect{left, at.bookBase - r3(20), width, r3(28)},
-                       at.bookBase, statusMessage.c_str());
   char figure[64] = "";
+  int permille = 0;
   if (downloadTotal > 0) {
-    const int permille = static_cast<int>(std::min<uint64_t>(uint64_t{downloadProgress} * 1000 / downloadTotal, 1000));
-    OrbitInkUi::drawProgress(renderer, at.bar, permille);
+    permille = static_cast<int>(std::min<uint64_t>(uint64_t{downloadProgress} * 1000 / downloadTotal, 1000));
     snprintf(figure, sizeof(figure), tr(STR_MENU_PERCENT_FORMAT), permille / 10);
   }
+#if ORBITINK_UI_DENSITY_HIGH
+  const Rect band = downloadBand(renderer);
+  const freeink::Icon& icon = ORBITINK_ICON(download);
+  const int stateX = band.x + kBandInset + icon.w + 13;
+  const int columnX = band.x + kBandColumn;
+  const int note = OrbitInkType::note();
+  const Rect column{columnX, band.y, band.x + band.width - kBandInset - columnX, band.height};
+  OrbitInkUi::fadeSurface(renderer, band, 105, kSurface, 0, 88, kButtonRadius);
+  drawLucideIcon(renderer, icon, band.x + kBandInset, band.y + 48);
+  OrbitInkUi::drawWrapped(renderer, OrbitInkType::sectionTitle(),
+                          Rect{stateX, band.y, columnX - 14 - stateX, 2 * kBandStateStep}, band.y + kBandStateBase,
+                          kBandStateStep, tr(STR_CATALOG_DOWNLOADING), 2);
+  OrbitInkUi::drawWrapped(renderer, renderer.filenameFontId(note), column, band.y + 75, 28, statusMessage.c_str(), 2);
+  OrbitInkUi::drawText(renderer, note, column, band.y + 147, figure);
+  if (!batchLabel.empty()) OrbitInkUi::drawText(renderer, note, column, band.y + 175, batchLabel.c_str());
+  OrbitInkUi::drawArrowLink(
+      renderer, OrbitInkType::link(), Rect{band.x + kBandInset, cancel.y, cancel.width - kBandInset, cancel.height},
+      OrbitInkUi::middleBaseline(renderer, OrbitInkType::link(), cancel.y, cancel.height), tr(STR_CANCEL));
+#else
+  const int width = contentWidth(renderer);
+  const Rect line{kMargin, kDownloadTitleBase, width, 28};
+  OrbitInkUi::drawText(renderer, TITLE_FONT_ID, line, kDownloadTitleBase, tr(STR_CATALOG_DOWNLOADING),
+                       OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID), line, kDownloadBookBase,
+                       statusMessage.c_str());
+  if (downloadTotal > 0) OrbitInkUi::drawProgress(renderer, Rect{kMargin, kDownloadBar, width, kTrack}, permille);
   // "Book 3 of 12" while Download missing books runs, at the figure's right.
-  const Rect line{left, at.percentBase - r3(20), width, r3(28)};
-  OrbitInkUi::drawText(renderer, metaFont, line, at.percentBase, figure);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadFigureBase, figure);
   if (!batchLabel.empty())
-    OrbitInkUi::drawText(renderer, metaFont, line, at.percentBase, batchLabel.c_str(), OrbitInkUi::Align::End);
-  OrbitInkUi::drawButton(renderer, at.cancel, tr(STR_CANCEL), false);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadFigureBase, batchLabel.c_str(),
+                         OrbitInkUi::Align::End);
+  OrbitInkUi::drawButton(renderer, cancel, tr(STR_CANCEL), false);
+#endif
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
   renderer.displayBuffer();
 }
 
 bool BookOrbitCatalogBrowserActivity::r3DownloadTapped(const int x, const int y) {
-  if (contains(downloadRects(renderer).cancel, x, y) || contains(OrbitInkUi::headingBackRect(), x, y)) return true;
+  if (contains(downloadCancelRect(renderer), x, y) || contains(OrbitInkUi::headingBackRect(), x, y)) return true;
   for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
     const auto destination = static_cast<OrbitNavBar::Destination>(i);
     if (destination == OrbitNavBar::Destination::Catalog || !contains(OrbitNavBar::cell(renderer, i), x, y)) continue;
@@ -540,8 +566,30 @@ bool BookOrbitCatalogBrowserActivity::r3DownloadTapped(const int x, const int y)
 void BookOrbitCatalogBrowserActivity::renderR3DownloadError() {
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true);
+#if ORBITINK_UI_DENSITY_HIGH
+  Rect band = downloadBand(renderer);
+  band.height = kErrorBandHeight;
+  const freeink::Icon& icon = ORBITINK_ICON(warning);
+  const Rect retry = downloadRetryRect(renderer);
+  const int left = band.x + kBandInset;
+  const int stateX = left + icon.w + 13;
+  const int note = OrbitInkType::note();
+  OrbitInkUi::fadeSurface(renderer, band, 105, kSurface, 0, 88, kButtonRadius);
+  drawLucideIcon(renderer, icon, left, band.y + 48);
+  OrbitInkUi::drawWrapped(renderer, OrbitInkType::sectionTitle(),
+                          Rect{stateX, band.y, retry.x - 14 - stateX, 2 * kBandStateStep}, band.y + kBandStateBase,
+                          kBandStateStep, tr(STR_CATALOG_DOWNLOAD_STOPPED), 2);
+  OrbitInkUi::drawText(renderer, renderer.filenameFontId(note), Rect{retry.x, band.y, retry.width, band.height},
+                       band.y + 75, downloadTitle.c_str());
+  OrbitInkUi::drawWrapped(renderer, note, Rect{left, band.y, retry.x - 14 - left, band.height}, band.y + 151, 28,
+                          tr(STR_CATALOG_DOWNLOAD_STOPPED_HINT), 2);
+  renderer.fillRoundedRect(retry.x, retry.y, retry.width, retry.height, kButtonRadius, Color::Black);
+  OrbitInkUi::drawButtonFace(renderer, retry, tr(STR_RETRY), &ORBITINK_SMALL_ICON(download), true, false,
+                             uiFont(UiFace::Sans700, 24));
+#else
   OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(error), tr(STR_CATALOG_DOWNLOAD_STOPPED),
                              tr(STR_CATALOG_DOWNLOAD_STOPPED_HINT), tr(STR_RETRY));
+#endif
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
   renderer.displayBuffer();
 }
@@ -551,7 +599,7 @@ bool BookOrbitCatalogBrowserActivity::handleR3DownloadError() {
   int x = 0;
   int y = 0;
   if (!retry && mappedInput.wasScreenTapped(x, y)) {
-    retry = contains(OrbitInkUi::emptyStateButtonRect(renderer, kStateTop), x, y);
+    retry = contains(downloadRetryRect(renderer), x, y);
     for (int i = 0; !retry && i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
       if (!contains(OrbitNavBar::cell(renderer, i), x, y)) continue;
       retryBookId = 0;

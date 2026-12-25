@@ -872,6 +872,32 @@ def patch_env(env: str) -> None:
             "}\n", 1)):
         changed.append("heap_caps_calloc")
 
+    # 18. 16-level images (HalDisplay::displayGray16Image): the interface greys of the
+    #     Metalio E-Ink 4 Plus. The panel shows every level evenly, which a real one does not.
+    if patch(src / "HalDisplay.h", "displayGray16Image", lambda t: t.replace(
+            "  void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);\n",
+            "  void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);\n"
+            "  bool displayGray16Image(const uint8_t *levels, RefreshMode mode,\n"
+            "                          bool turnOffScreen = false);\n", 1)):
+        changed.append("HalDisplay::displayGray16Image")
+    patch(src / "HalDisplay.cpp", "displayGray16Image", lambda t: t.replace(
+        "void HalDisplay::waitRefreshComplete() {}\n",
+        "bool HalDisplay::displayGray16Image(const uint8_t *levels, RefreshMode, bool) {\n"
+        "  if (!levels)\n    return false;\n"
+        "  snapshotBwBase(getFrameBuffer());\n"
+        "  for (int y = 0; y < DISPLAY_HEIGHT; y++) {\n"
+        "    for (int x = 0; x < DISPLAY_WIDTH; x++) {\n"
+        "      const uint8_t pair = levels[y * (DISPLAY_WIDTH / 2) + x / 2];\n"
+        "      const uint8_t ink = (x & 1) ? (pair & 0x0F) : (pair >> 4);\n"
+        "      const uint8_t level = inverted ? ink : 15 - ink;\n"
+        "      pixelBuf[y * DISPLAY_WIDTH + x] = argbGray(level * 17);\n"
+        "    }\n"
+        "  }\n"
+        "  pendingPresent.store(true);\n"
+        "  return true;\n"
+        "}\n\n"
+        "void HalDisplay::waitRefreshComplete() {}\n", 1))
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:

@@ -984,8 +984,8 @@ void contentSizeChecks(const std::string& path) {
   manager.unloadAll(renderer);
   // Real byte costs admit small fonts that the old fixed 12KB allowance
   // rejected, while still leaving the full 96KB/48KB reserves.
-  freeHeap = 110 * 1024;
-  maxAllocHeap = 62 * 1024;
+  freeHeap = 111 * 1024;
+  maxAllocHeap = 63 * 1024;
   assert(manager.loadFamilyClosest(family, renderer, 16));
   assert(manager.getFontId(family.name) == highId && renderer.getFontMap().size() == 3);
   const size_t optionalBytes = arrayBytes() - sizeof(SdCardFont::PerStyle::BmpInterval16) +

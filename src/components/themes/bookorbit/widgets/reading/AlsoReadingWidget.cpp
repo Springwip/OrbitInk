@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "AppCapabilities.h"
+#include "UiFonts.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"
@@ -192,58 +193,71 @@ void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rec
 // then one book row each (OrbitInkUi::drawBookRow), with a play button that resumes a book on
 // the card, one the server lists included (download for one only on the server).
 Rect focusLinkRect(const BookOrbitHomePageContext& context, const Rect& tile) {
+#if ORBITINK_UI_DENSITY_HIGH
+  (void)context;
+  return Rect{tile.x + tile.width / 2, tile.y + 20, tile.width / 2, 72};
+#else
   using OrbitInkTokens::r3;
-  const int x = context.renderer.getScreenWidth() - (r3(552) - r3(352)) - OrbitInkTokens::kMarginShift;
+  const int x = context.renderer.getScreenWidth() - (r3(552) - r3(352));
   return Rect{x, tile.y, tile.x + tile.width - x, r3(BookOrbitHomeLayout::kFocusShelfLabel)};
+#endif
 }
 
 // One other book: its button, and the rest of its place, which opens its detail.
 OrbitInkUi::BookRowRects focusItemRects(const GfxRenderer& renderer, const Rect& item) {
 #if ORBITINK_UI_DENSITY_HIGH
-  constexpr int width = 60;
-  const int x = item.x + item.width - width;
-  return {Rect{}, Rect{x, item.y, width, item.height}, Rect{item.x, item.y, item.width - width, item.height}};
+  constexpr int kButton = 68;
+  const int x = item.x + item.width - kButton;
+  return {Rect{}, Rect{x, item.y, kButton, 92}, Rect{item.x, item.y, item.width - kButton, item.height}};
 #else
-  return OrbitInkUi::bookRowRects(renderer, item.y);
+  return OrbitInkUi::bookRowRects(renderer, item.y, item.height);
 #endif
 }
 
 #if ORBITINK_UI_DENSITY_HIGH
-// The Metalio's half-width place: beside the cover, the title over two lines, the author and
-// the percentage; the icon alone at the right.
+// The Metalio's half-width place: beside the cover, the title, the author and the percentage;
+// the play icon alone at the right.
 void drawFocusCell(const GfxRenderer& renderer, const Rect& item, const Rect& cover, const char* title,
                    const char* author, const char* percent, const freeink::Icon& action) {
-  using OrbitInkTokens::r3;
-  const Rect button = focusItemRects(renderer, item).action;
-  drawLucideIcon(renderer, action, button.x + (button.width - action.w) / 2, button.y + (button.height - action.h) / 2);
-  const int x = cover.x + cover.width + r3(7);
-  const int width = button.x - x;
-  const int titleFont = OrbitInkUi::bookTitleFont(renderer, title, UI_10_FONT_ID);
-  const int smallFont = renderer.filenameFontId(SMALL_FONT_ID);
   constexpr int kTitleStep = 27;
-  constexpr int kAuthorStep = 32;
-  constexpr int kPercentStep = 31;
-  // The block is centred on the cover, whatever the title's lines.
-  const int lines =
-      std::clamp(static_cast<int>(renderer.wrappedText(titleFont, title, width, 2, EpdFontFamily::BOLD).size()), 1, 2);
-  const int height = lines * kTitleStep + kAuthorStep + kPercentStep;
-  const int top = cover.y + (cover.height - height) / 2;
-  int baseline = top + 22;
-  OrbitInkUi::drawWrapped(renderer, titleFont, Rect{x, top, width, 2 * kTitleStep}, baseline, kTitleStep, title, 2,
-                          OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-  baseline += (lines - 1) * kTitleStep + kAuthorStep;
-  OrbitInkUi::drawText(renderer, smallFont, Rect{x, baseline - 22, width, 28}, baseline, author);
-  baseline += kPercentStep;
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, baseline - 22, width, 28}, baseline, percent,
-                       OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  constexpr int kAuthorStep = 25;
+  constexpr int kFixed = 5 + 7 + 28;  // the gaps and the percentage's line
+  const Rect button = focusItemRects(renderer, item).action;
+  drawLucideIcon(renderer, action, button.x + 17, button.y + (button.height - action.h) / 2);
+  const int x = cover.x + cover.width + 9;
+  const int width = button.x - 5 - x;
+  const int titleFont = renderer.filenameFontId(uiFont(UiFace::Title700, 26));
+  const int authorFont = renderer.filenameFontId(uiFont(UiFace::Sans500, 21));
+  const auto lines = [&](const int font, const char* text) {
+    return text[0] ? static_cast<int>(renderer.wrappedText(font, text, width, 2).size()) : 0;
+  };
+  const int titles = std::max(1, lines(titleFont, title));
+  const int authors = lines(authorFont, author);
+  // The block is centred on the cover, whatever its lines.
+  const int top = cover.y + (cover.height - titles * kTitleStep - authors * kAuthorStep - kFixed) / 2;
+  int baseline = top + 19;
+  OrbitInkUi::drawWrapped(renderer, titleFont, Rect{x, top, width, titles * kTitleStep}, baseline, kTitleStep, title,
+                          titles);
+  baseline += (titles - 1) * kTitleStep + 32;
+  const Rect authorBox{x, baseline - 21, width, authors * kAuthorStep + 4};
+  OrbitInkUi::drawWrapped(renderer, authorFont, authorBox, baseline, kAuthorStep, author, authors);
+  OrbitInkUi::toneQuiet(renderer, authorBox);
+  baseline += (authors - 1) * kAuthorStep + 33;
+  OrbitInkUi::drawText(renderer, uiFont(UiFace::Sans700, 23), Rect{x, baseline - 23, width, 30}, baseline, percent);
 }
 #endif
 
+#if ORBITINK_UI_DENSITY_HIGH
+#define FOCUS_ICON(name) ORBITINK_ICON(name)
+#else
+#define FOCUS_ICON(name) ORBITINK_SMALL_ICON(name)
+#endif
+
 void drawAlsoReadingFocus(const BookOrbitHomePageContext& context, const Rect& tile, const bool list) {
-  using OrbitInkTokens::r3;
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeModel& model = context.model;
-  OrbitInkUi::drawSectionLine(renderer, tile.y + r3(3), tr(STR_HOME_ALSO_READING), tr(STR_HOME_SEE_ALL));
+  constexpr int kHeadingBaseline = ORBITINK_UI_DENSITY_HIGH ? 62 : 29;
+  OrbitInkUi::drawSectionLine(renderer, tile.y + kHeadingBaseline, tr(STR_HOME_ALSO_READING), tr(STR_HOME_SEE_ALL));
   const int shown = std::min(model.rowCount, BookOrbitHomeLayout::focusShelfCount(list));
   for (int i = 0; i < shown; i++) {
     const Rect item = BookOrbitHomeLayout::focusShelfItemRect(tile, i, list);
@@ -252,12 +266,12 @@ void drawAlsoReadingFocus(const BookOrbitHomePageContext& context, const Rect& t
     drawBookRowCover(context, book, BookOrbitHomeLayout::focusShelfCoverRect(tile, i, list));
     char percent[8] = "";
     if (book.progress >= 0.0f) formatPercent(book.progress, percent, sizeof(percent));
-    const freeink::Icon& action = book.opensFromCard() ? ORBITINK_ICON(play) : ORBITINK_ICON(download);
+    const freeink::Icon& action = book.opensFromCard() ? FOCUS_ICON(play) : FOCUS_ICON(download);
 #if ORBITINK_UI_DENSITY_HIGH
     drawFocusCell(renderer, item, BookOrbitHomeLayout::focusShelfCoverRect(tile, i, list), rowTitle(book),
                   book.author(), percent, action);
 #else
-    OrbitInkUi::drawBookRow(renderer, item.y, rowTitle(book), book.author(), percent, &action);
+    OrbitInkUi::drawBookRow(renderer, item.y, item.height, rowTitle(book), book.author(), percent, &action);
 #endif
   }
 }

@@ -15,6 +15,7 @@
 #include "BookOrbitHomeText.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "UiFonts.h"
 #include "activities/home/StatisticsActivity.h"
 #include "components/CoverRegionCache.h"
 #include "components/OrbitInkTokens.h"
@@ -95,7 +96,7 @@ void BookOrbitHomeUi::layOut() {
   showRing = !mappedInput.hasTouch();
   layout = BookOrbitHomeLayout::grid(renderer);
   editorialLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials, model.hasCurrentBook());
-  focusLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, model.hasCurrentBook());
+  focusLayout = focusGrid(BookOrbitHomeLayout::kFocusTallRows);
 
   const BookOrbitHomeSnapshot* serverSnapshot = model.snapshot.get();
   BookOrbitHomePages::DefaultInputs inputs;
@@ -112,8 +113,7 @@ void BookOrbitHomeUi::layOut() {
   }
   // The book-first Home lists as many other books as there are (the server's included,
   // read just above), up to what the screen holds; absent rows collapse.
-  focusLayout =
-      BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, model.hasCurrentBook(), model.rowCount);
+  focusLayout = focusGrid(model.rowCount);
 
   buildStops();
   repaintRequested = true;
@@ -167,6 +167,13 @@ bool BookOrbitHomeUi::templateShown(const BookOrbitHomePages::Template origin) c
       break;
   }
   return true;
+}
+
+BookOrbitHomeLayout::Grid BookOrbitHomeUi::focusGrid(const int otherRows) const {
+  const RecentBook* book = model.hasCurrentBook() ? &model.data.books->front() : nullptr;
+  return BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, book != nullptr, otherRows,
+                                   book ? BookOrbitHomeText::bookTitle(*book) : nullptr,
+                                   book ? book->author.c_str() : nullptr);
 }
 
 const BookOrbitHomeLayout::Grid& BookOrbitHomeUi::gridFor(const int page) const {
@@ -349,8 +356,13 @@ void BookOrbitHomeUi::drawNavBar() const { OrbitNavBar::draw(renderer, OrbitNavB
 
 Rect BookOrbitHomeUi::focusDotsRect() const {
   using OrbitInkTokens::r3;
+#if ORBITINK_UI_DENSITY_HIGH
+  const int height = BookOrbitHomeLayout::kFocusAccountHeight;
+  const int left = OrbitInkTokens::kMargin + BookOrbitHomeLayout::kFocusAccountWidth;
+#else
   const int height = r3(BookOrbitHomeLayout::kFocusAccountHeight);
   const int left = OrbitInkTokens::kMargin + r3(BookOrbitHomeLayout::kFocusAccountWidth);
+#endif
   return Rect{left, OrbitNavBar::top(renderer) - height, renderer.getScreenWidth() - left, height};
 }
 
@@ -359,14 +371,32 @@ void BookOrbitHomeUi::drawPageDots(const int y, const bool atRight) const {
   if (pageCount < 2) return;
   const BookOrbitHomeTiles tiles(renderer);
 #if ORBITINK_UI_DENSITY_HIGH
-  constexpr int kRadius = 4;
+  constexpr int kRadius = 3;
   constexpr int kPitch = 46;
 #else
   constexpr int kRadius = ORBITINK_UI_PX(4);
   constexpr int kPitch = ORBITINK_UI_PX(18);
 #endif
+#if !ORBITINK_UI_DENSITY_HIGH
+  if (atRight) {
+    // Two 8 px dots, the last one 11 px from the margin.
+    constexpr int kSize = 8, kStep = 31, kEnd = 11;
+    int left = renderer.getScreenWidth() - OrbitInkTokens::kMargin - kEnd - kSize - (pageCount - 1) * kStep;
+    for (int i = 0; i < pageCount; i++, left += kStep) {
+      if (i == stops.currentPageIndex()) {
+        renderer.fillRoundedRect(left, y - kSize / 2, kSize, kSize, kSize / 2, Color::Black);
+      } else {
+        renderer.drawRoundedRect(left, y - kSize / 2, kSize, kSize, 1, kSize / 2, true);
+      }
+    }
+    return;
+  }
+#endif
   const int span = (pageCount - 1) * kPitch;
-  int x = atRight ? renderer.getScreenWidth() - OrbitInkTokens::kMargin - span - 2 * kRadius
+  // The Metalio's last dot is in the middle of its 46 px target against the margin.
+  constexpr int kInset = ORBITINK_UI_DENSITY_HIGH ? 19 : 0;
+  int x = atRight ? renderer.getScreenWidth() - OrbitInkTokens::kMargin - kInset - span - 2 * kRadius -
+                        (ORBITINK_UI_DENSITY_HIGH ? 1 : 0)
                   : (renderer.getScreenWidth() - span) / 2 - kRadius;
   for (int i = 0; i < pageCount; i++, x += kPitch)
     tiles.drawDot(x, y - kRadius, kRadius, i == stops.currentPageIndex());
@@ -385,7 +415,7 @@ void BookOrbitHomeUi::drawNavigation(const int page) const {
     // Not in R2, which shows one page: the custom pages stay, and these dots say so.
     if (gridFor(page).focus) {
       const Rect strip = focusDotsRect();
-      drawPageDots(strip.y + strip.height / 2, true);
+      drawPageDots(strip.y + strip.height / 2 - (ORBITINK_UI_DENSITY_HIGH ? 10 : 0), true);
     } else {
       drawPageDots(OrbitNavBar::top(renderer) - OrbitInkTokens::r3(10), false);
     }
@@ -457,18 +487,25 @@ void BookOrbitHomeUi::paintPage(const int page) {
     OrbitInkUi::drawStatusBand(renderer);
 #if ORBITINK_UI_DENSITY_HIGH
     // The Metalio: the firmware's name, the day before the "…".
-    OrbitInkUi::drawHeading(renderer, "OrbitInk", nullptr, &ORBITINK_ICON(more));
+    const int nameFont = uiFont(UiFace::Title690, 57, -40);
+    OrbitInkUi::drawText(renderer, nameFont, Rect{OrbitInkTokens::kMargin, 60, 400, 80}, 118, "OrbitInk");
+    const freeink::Icon& more = ORBITINK_ICON(more);
+    const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - 10 - more.w;
+    drawLucideIcon(renderer, more, moreX, 87);
     if (model.hasToday) {
       char date[24];
       BookOrbitHomeText::formatShortDate(model.today.date, date, sizeof(date));
-      const int right = OrbitInkUi::headingActionRect(renderer).x + OrbitInkTokens::r3(26);
-      const int width = renderer.getTextWidth(SMALL_FONT_ID, date);
-      OrbitInkUi::drawText(renderer, SMALL_FONT_ID,
-                           Rect{right - width, OrbitInkTokens::kTitleTop, width, OrbitInkTokens::kTitleHeight}, 113,
-                           date);
+      const Rect box{moreX - 23 - 200, 88, 200, 32};
+      OrbitInkUi::drawText(renderer, uiFont(UiFace::Sans530, 23), box, 111, date, OrbitInkUi::Align::End);
+      OrbitInkUi::toneQuiet(renderer, box);
     }
 #else
-    OrbitInkUi::drawHeading(renderer, tr(STR_HOME), nullptr, &ORBITINK_ICON(more));
+    // The title and the "…", 3 px higher than on the other pages.
+    const freeink::Icon& more = ORBITINK_ICON(more);
+    const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - 5 - more.w;
+    OrbitInkUi::drawTitle(renderer, tr(STR_HOME), OrbitInkTokens::kMargin, moreX - 10 - OrbitInkTokens::kMargin, true,
+                          false);
+    drawLucideIcon(renderer, more, moreX, OrbitInkUi::headerIconY(false));
 #endif
   } else if (editorial) {
     drawEditorialHeading();

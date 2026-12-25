@@ -659,7 +659,7 @@ bool EpubReaderClippingListActivity::handleR3Input() {
   }
   if (mappedInput.wasScreenTapped(x, y)) {
     r3ButtonFocus = false;
-    switch (AnnotationsR3::hitTest(renderer, x, y, listed, total == 0, row)) {
+    switch (AnnotationsR3::hitTest(renderer, x, y, listed, total == 0, row, AnnotationsR3::Tab::Clippings)) {
       case AnnotationsR3::Hit::Back: {
         ActivityResult result;
         result.isCancelled = true;

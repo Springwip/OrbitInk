@@ -47,7 +47,7 @@ int DictionaryDefinitionActivity::r3BodyBottom() const { return r3HistoryRect().
 
 int DictionaryDefinitionActivity::r3HeadwordBaseline() const { return r3(kHeadwordBaseline); }
 
-Rect DictionaryDefinitionActivity::r3BackRect() const { return Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}; }
+Rect DictionaryDefinitionActivity::r3BackRect() const { return OrbitInkUi::headingBackRect(); }
 
 Rect DictionaryDefinitionActivity::r3HistoryRect() const {
   const int top = renderer.getScreenHeight() - (r3(768) - r3(kButtonsTop));
@@ -59,25 +59,14 @@ Rect DictionaryDefinitionActivity::r3SourceRect() const {
   return Rect{history.x + history.width + kGap, history.y, history.width, history.height};
 }
 
-Rect DictionaryDefinitionActivity::r3ClippingRect() const {
-  return Rect{kHeaderActionX, kHeaderActionY, kAction, kAction};
-}
+Rect DictionaryDefinitionActivity::r3ClippingRect() const { return OrbitInkUi::headingActionRect(renderer); }
 
 void DictionaryDefinitionActivity::drawR3Chrome() const {
   const int screenWidth = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
 
-  // Header: back arrow (43, 72) and title (104, 52). A lookup that can become a clipping
-  // keeps that action as the heading's right-hand icon.
-  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  const int titleRight = hasClippingRequest_ ? kHeaderActionX : screenWidth - kMargin;
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, titleRight - r3x(104), kTitleHeight},
-                       kTitleBaseline, tr(STR_DICTIONARY), Align::Start, EpdFontFamily::BOLD);
-  if (hasClippingRequest_) {
-    const Rect clip = r3ClippingRect();
-    drawLucideIcon(renderer, ORBITINK_ICON(highlight), clip.x + (clip.width - kIcon) / 2,
-                   clip.y + (clip.height - kIcon) / 2);
-  }
+  // A lookup that can become a clipping keeps that action at the heading's right.
+  OrbitInkUi::drawHeader(renderer, tr(STR_DICTIONARY), true, hasClippingRequest_ ? &ORBITINK_ICON(highlight) : nullptr);
 
   // Source line: the dictionary's name, and the page when the entry has more than one.
   char pageInfo[16] = {};

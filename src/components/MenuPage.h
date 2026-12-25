@@ -40,9 +40,13 @@ struct List {
 
 int rowHeight();
 int detailRowHeight();
+// The same row, taller when its detail needs a second line.
+int detailRowHeight(const GfxRenderer& renderer, const Row& row);
 int contentTop();
-// `noteLines` small lines under the title, `footer` for a row of buttons at the foot.
-List makeList(const GfxRenderer& renderer, int count, uint32_t groups = 0, int noteLines = 0, bool footer = false);
+// `title`: the page's, whose second line pushes the rows down. `noteLines` small lines under it, `footer` for a row of
+// buttons at the foot.
+List makeList(const GfxRenderer& renderer, int count, uint32_t groups = 0, int noteLines = 0, bool footer = false,
+              const char* title = nullptr);
 // How many rows fit from `first` (one at least when there is any).
 int visibleRows(const List& list, int first);
 // Row `row` on a page starting at `first`; its group label is above this rectangle.
@@ -57,7 +61,7 @@ int clampFirst(const List& list, int first);
 void drawHeader(const GfxRenderer& renderer, const char* title);
 // Small text lines under the title: what the list is about or what a choice needs.
 int noteLineCount(const GfxRenderer& renderer, const std::string& note);
-void drawNote(const GfxRenderer& renderer, const std::string& note);
+void drawNote(const GfxRenderer& renderer, const std::string& note, const char* title);
 void drawGroup(const GfxRenderer& renderer, const Rect& row, const char* label);
 void drawRow(const GfxRenderer& renderer, const Rect& rect, const Row& row, bool focused = false);
 // The font small values are set in: the row values, the figures between step buttons.

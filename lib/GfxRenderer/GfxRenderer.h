@@ -27,10 +27,20 @@ class SdCardFont;
 
 #include "../ScreenCalibration/ScreenInsets.h"
 #include "Bitmap.h"
+#include "ToneLayer.h"
 
 namespace glyphBitmap {
 struct Frame;
 }
+
+// The interface's 16-level greys (ToneLayer.h): the Metalio E-Ink 4 Plus style only.
+#ifndef ORBITINK_UI_TONES
+#if ORBITINK_UI_DENSITY_HIGH && (!defined(ORBITINK_METALIO_GRAYSCALE) || ORBITINK_METALIO_GRAYSCALE)
+#define ORBITINK_UI_TONES 1
+#else
+#define ORBITINK_UI_TONES 0
+#endif
+#endif
 
 // Single-pass gray-plane rendering needs two whole planes, which only PSRAM
 // boards retain; C3 builds compile the pair target out entirely.
@@ -144,6 +154,21 @@ class GfxRenderer {
   mutable uint8_t* grayPairMsb_ = nullptr;
   mutable bool grayPairTainted_ = false;
 #endif
+  mutable bool toneText_ = true;  // smooth interface text, where the panel has 16 levels
+#if ORBITINK_UI_TONES
+  mutable ToneLayer tones_;
+  mutable uint32_t shownTones_ = 0;  // signature of the greys on the panel, 0 for none
+  ToneLayer::Area toneArea(int x, int y, int width, int height) const;
+#endif
+  void drawLevels(const uint8_t* levels, int width, int height, const glyphBitmap::Frame& frame, bool state) const;
+  // The corners of a black rounded rectangle in 16 levels, `stroke` px thick or filled (0); false
+  // without the greys: the caller then draws them in black and white. `corners`: cornerSet().
+  bool drawSmoothCorners(int x, int y, int width, int height, int radius, int stroke, uint8_t corners) const;
+  // A 16-grey cover: black and white dots in the framebuffer, its levels in the tones.
+  bool drawGreyCover(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight, float cropX, float cropY) const;
+  // Shows the framebuffer with the screen's greys; false when it has none or they cannot be
+  // shown: the caller then sends the black and white frame.
+  bool displayTones(HalDisplay::RefreshMode refreshMode, bool turnOffScreen) const;
   mutable uint64_t textCullGeneration_ = 0;
   mutable uint32_t textBoundsLookupFailures_ = 0;
   mutable int* textBounds_ = nullptr;  // two physical row bounds, owned by the line render
@@ -374,6 +399,14 @@ class GfxRenderer {
   bool hasBlackPixels(int x, int y, int width, int height) const;
   void drawPixel(int x, int y, bool state = true) const;
   // Unscaled glyphs share one clipped, orientation-aware rasterizer.
+  // A glyph of an interface face with 16-level contours: thresholded into the framebuffer, its
+  // contours into the tones. False when the face has none.
+  bool drawContourGlyph(const EpdFontData* fontData, const EpdGlyph* glyph, const glyphBitmap::Frame& frame,
+                        bool state) const;
+  // The same for a drawing in 16 levels, 4 bits per pixel on whole-byte rows (0 paper, 15 ink).
+  void drawIconLevels(const uint8_t* levels, int x, int y, int width, int height, bool state) const;
+  // Set in an icon's opticalCenterY: its levels follow its 1-bit rows (generate_icons.py --levels).
+  static constexpr int kLevelIcon = 0x4000;
   void drawGlyphBitmap(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& frame, bool twoBit,
                        RenderMode mode, bool state) const;
   void drawLine(int x1, int y1, int x2, int y2, bool state = true) const;
@@ -387,6 +420,47 @@ class GfxRenderer {
   void maskRoundedRectOutsideCorners(int x, int y, int width, int height, int radius, Color color = Color::White) const;
   void fillRect(int x, int y, int width, int height, bool state = true) const;
   void fillRectDither(int x, int y, int width, int height, Color color) const;
+  // Greys of an interface screen on a panel with 16 levels (ORBITINK_UI_TONES); nothing
+  // elsewhere, where the black and white frame is the whole screen. Levels go from 0 (white)
+  // to 15 (black); a surface's are in sixteenths of a level (ToneLayer::kFull each).
+  // Paper: the area's white pixels, under what is drawn before or after. clearScreen() forgets it.
+  void toneSurface(int x, int y, int width, int height, int level, int radius = 0) const;
+  void toneSurface(int x, int y, int width, int height, ToneLayer::Fade fade, int radius = 0) const;
+  // Paper made darker by `opacity` / 255 of black: a shadow.
+  void toneShade(int x, int y, int width, int height, int opacity) const;
+  // The tone of a rule, for the lists that ask for one through fillRectDither().
+  static constexpr int kRuleTone = 4;
+  // Ink: the area's black pixels.
+  void toneInk(int x, int y, int width, int height, int level) const;
+  // The framebuffer holds the MSB plane of an antialiased text: puts `screen` back, with that
+  // text's two greys as smooth text.
+  void toneGrays(const uint8_t* screen, const uint8_t* lsb) const;
+  // Plain interface text while it lives: a page the reader sends in black and white with its
+  // own antialiasing pass.
+  class PlainText {
+   public:
+    explicit PlainText(const GfxRenderer& renderer) : renderer(renderer), before(renderer.toneText_) {
+      renderer.toneText_ = false;
+    }
+    ~PlainText() { renderer.toneText_ = before; }
+    PlainText(const PlainText&) = delete;
+    PlainText& operator=(const PlainText&) = delete;
+
+   private:
+    const GfxRenderer& renderer;
+    const bool before;
+  };
+  // The greys and smooth text of an area about to be drawn over for a moment, and back: goes with
+  // copyRegionToBuffer() and copyBufferToRegion(). Nothing else is drawn in between.
+  ToneLayer::Patch saveTones(int x, int y, int width, int height) const;
+  void restoreTones(ToneLayer::Patch& patch) const;
+  // White paper and black ink again. fillRect() and fillRoundedRect() do it themselves: a box
+  // painted over a grey area hides it.
+  void toneReset(int x, int y, int width, int height, int radius = 0) const;
+  // The 16-level picture last drawn inside an area (a cover), and the same drawn again where it
+  // was: for the caches that keep a cover's framebuffer pixels. Null without greys.
+  ToneLayer::ImageRef toneImage(int x, int y, int width, int height) const;
+  void restoreToneImage(const ToneLayer::ImageRef& picture) const;
   // Light grey under what is already drawn: sets the LightGray pattern's black pixels and
   // leaves every other pixel as it is, so text and icons drawn before stay whole.
   void shadeRect(int x, int y, int width, int height) const;

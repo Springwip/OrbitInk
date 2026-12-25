@@ -40,32 +40,35 @@ constexpr int kTitleRowTop = ORBITINK_UI_PX(27);  // the page title, under the s
 
 // The book-first Home (Layout::Focus), in R3 reference px (OrbitInkTokens::r3): the date, the
 // current book's card, the other books, two reading figures, and the sync line with the page
-// dots just above the navigation bar. The card always keeps room for a two-line title, so
-// nothing under it moves from one book to the next.
-constexpr int kFocusHeroTop = 113;  // the date line, then the card from 142
+// dots just above the navigation bar. A two-line title moves what is under it down.
 #if ORBITINK_UI_DENSITY_HIGH
-// The Metalio: a large cover at the right of the text, then the other books two by two.
-constexpr int kFocusShelfTop = 488;   // "Other readings"
-constexpr int kFocusShelfLabel = 58;  // its heading, above the first row
+// The Metalio (interface v10), in its own pixels: a large cover at the right of the text, the
+// other books two by two, then the reading strip.
+constexpr int kFocusHeroTop = 150;
+constexpr int kFocusHeroMinHeight = 414;
+constexpr int kFocusHeroMaxHeight = 484;
+constexpr int kFocusShelfLabel = 113;  // the heading, above the first row
 constexpr int kFocusShelfColumns = 2;
-constexpr int kFocusShelfRow = 94;
-constexpr int kFocusBandGap = 28;        // from the last row to "My reading"
-constexpr int kFocusBandHeight = 124;    // its heading and the two figures
-constexpr int kFocusAccountHeight = 65;  // the sync line and the page dots, on the navigation bar
+constexpr int kFocusShelfRow = 109;      // up to the band
+constexpr int kFocusBandHeight = 192;    // its heading and the strip
+constexpr int kFocusAccountHeight = 62;  // the sync line and the page dots, on the navigation bar
 constexpr int kFocusTallRows = 2;        // other books: one line of two
 #else
-constexpr int kFocusShelfTop = 355;      // "Other readings"
-constexpr int kFocusShelfLabel = 37;     // its heading, above the first row
+constexpr int kFocusHeroTop = 113;       // the date line, then the card
+constexpr int kFocusTextLeft = 154;      // beside the cover
+constexpr int kFocusTitleStep = 32;      // each title line past the first moves the rest down
+constexpr int kFocusShelfTop = 326;      // "Other readings", under a one-line title
+constexpr int kFocusShelfLabel = 39;     // its heading, above the first row
 constexpr int kFocusAccountHeight = 42;  // the sync line and the page dots, on the navigation bar
 constexpr int kFocusTallRows = 4;        // other books on a tall screen
 constexpr int kFocusShelfColumns = 1;
-constexpr int kFocusShelfRow = 75;    // OrbitInkTokens::kBookRow
-constexpr int kFocusBandGap = 5;      // from the last row to "My reading" (547)
-constexpr int kFocusBandHeight = 84;  // its heading and the two figures (631)
+constexpr int kFocusShelfRow = 75;
+constexpr int kFocusBandGap = 0;
+constexpr int kFocusBandHeight = 90;  // "My reading" and its two figures
 #endif
-constexpr int kFocusAccountWidth = 390;  // the page dots take the rest
-constexpr int kFocusRows = 2;            // other books on the A4
-constexpr int kFocusTallScreen = 900;    // from this height (R3 px) the screen is tall
+constexpr int kFocusAccountWidth = ORBITINK_UI_DENSITY_HIGH ? 505 : 390;  // the page dots take the rest
+constexpr int kFocusRows = 2;                                             // other books on the A4
+constexpr int kFocusTallScreen = 900;                                     // from this height (R3 px) the screen is tall
 // The recent books the Home reads: the current one and the most rows any page lists.
 constexpr int kHomeBooks = 1 + (kFocusTallRows > kMaxBooks - 1 ? kFocusTallRows : kMaxBooks - 1);
 
@@ -86,20 +89,52 @@ struct Grid {
   // (row 0), the band of figures (row 2), the other books (row 3) and the account (row 5).
   bool focus = false;
   bool focusList = false;  // the other books as rows of a list instead of columns
+  bool focusLong = false;  // a long title: smaller, beside a smaller cover (Metalio)
 };
+
+// How many lines the current book's title takes on the EEGO A4's Home (one or two).
+int focusTitleLines(const GfxRenderer& renderer, const char* title);
+
+#if ORBITINK_UI_DENSITY_HIGH
+// How the current book's title and author are set on the Metalio's Home, which decides the
+// height of the card and the size of its cover.
+struct FocusCopy {
+  int titleFont = 0;
+  int titlePixels = 0;
+  int titleLines = 1;
+  int authorFont = 0;
+  int authorLines = 0;
+  int width = 0;
+  bool longTitle = false;
+  int titleOffset() const { return 38 + (titlePixels * 718 + 700) / 1000; }  // the first baseline
+  int titleStep() const { return (titlePixels * 101 + 50) / 100; }
+  int authorOffset() const {
+    return titleOffset() + (titleLines - 1) * titleStep() + (titlePixels * 292 + 500) / 1000 + 32;
+  }
+  static constexpr int kAuthorStep = 31;
+  int percentOffset() const { return authorOffset() + (authorLines - 1) * kAuthorStep + 50; }
+  int trackOffset() const { return percentOffset() + 14; }
+  int buttonOffset() const { return trackOffset() + 19; }
+  int height() const { return buttonOffset() + 76; }
+  int cardHeight() const;
+};
+FocusCopy focusCopy(const GfxRenderer& renderer, const char* title, const char* author);
+#endif
 
 // The grid a page of this layout lays its tiles on. The compact Home's slots depend on
 // whether there is a book to resume (R3 01-home and 01-home-empty).
 // The current book's cover on the book-first Home (beta4.json `current-cover`).
-Rect focusCoverRect(const Rect& hero);
+Rect focusCoverRect(const Rect& hero, bool longTitle = false);
 // The index-th of the other books on the book-first Home: an 80 px book row, and its cover.
 Rect focusShelfItemRect(const Rect& shelf, int index, bool list);
 Rect focusShelfCoverRect(const Rect& shelf, int index, bool list);
 int focusShelfCount(bool list);
 
-// `otherRows`: the other books the book-first Home lists (at most focusShelfCount()).
+// `otherRows`: the other books the book-first Home lists (at most focusShelfCount()). `title`
+// and `author` are the current book's: on the Metalio they set the card's height.
 Grid grid(const GfxRenderer& renderer, BookOrbitHomePages::Layout layout = BookOrbitHomePages::Layout::Home,
-          bool hasBook = true, int otherRows = kFocusTallRows);
+          bool hasBook = true, int otherRows = kFocusTallRows, const char* title = nullptr,
+          const char* author = nullptr);
 
 // The main navigation bar along the bottom of the Home (OrbitNavBar): its height.
 constexpr int kNavBarHeight = OrbitInkTokens::kNavHeight;

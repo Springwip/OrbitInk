@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "AppCapabilities.h"
+#include "UiFonts.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -56,11 +57,9 @@ void drawWeekCard(const BookOrbitHomePageContext& context, const Rect& card) {
 // The book-first Home's reading figures, from 547: the section line and its "Details" link,
 // then the calendar week's reading time and the finished books, a thin rule between them.
 void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
-  using OrbitInkTokens::r3;
-  using OrbitInkTokens::r3Span;
   const GfxRenderer& renderer = context.renderer;
-  const auto at = [&band](const int reference) { return band.y + r3(reference) - r3(547); };
-  OrbitInkUi::drawSectionLine(renderer, at(547), tr(STR_HOME_READING_STATS), tr(STR_HOME_DETAILS));
+  constexpr int kHeadingBaseline = ORBITINK_UI_DENSITY_HIGH ? 62 : 28;
+  OrbitInkUi::drawSectionLine(renderer, band.y + kHeadingBaseline, tr(STR_HOME_READING_STATS), tr(STR_HOME_DETAILS));
   uint32_t weekTotal = 0;
   for (const uint16_t minutes : context.model.reading.calendarWeekMinutes) weekTotal += minutes;
   const GlobalReadingStats* stats = context.model.data.stats;
@@ -74,33 +73,36 @@ void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
                           I18N.isSingular(finished) ? tr(STR_HOME_FINISHED_BOOK) : tr(STR_HOME_FINISHED_BOOKS)};
   const int half = band.width / 2;
 #if ORBITINK_UI_DENSITY_HIGH
-  // The Metalio: the two figures in the number role inside the card's ends, the week's days
-  // between them, the captions under the figures.
+  // The Metalio: the two figures at the ends of a grey strip, the week's days between them, the
+  // captions under the figures.
   constexpr int kInset = 19;
   constexpr int kSide = 190;
-  const int valueBaseline = at(547) + 104;
+  const Rect strip{band.x, band.y + 92, band.width, 100};
+  OrbitInkUi::fadeSurface(renderer, strip, 108, OrbitInkTokens::kSurface, OrbitInkTokens::kSurfaceLight, 100,
+                          OrbitInkTokens::kSurfaceRadius);
+  const int valueBaseline = strip.y + 45;
   for (int i = 0; i < 2; i++) {
-    const int x = i == 0 ? band.x + kInset : band.x + band.width - kInset - kSide;
+    const int x = i == 0 ? strip.x + kInset : strip.x + strip.width - kInset - kSide;
     const auto align = i == 0 ? OrbitInkUi::Align::Start : OrbitInkUi::Align::End;
-    OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{x, valueBaseline - 36, kSide, 44}, valueBaseline, values[i],
-                         align, EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, valueBaseline + 10, kSide, 28}, valueBaseline + 32, labels[i],
-                         align);
+    OrbitInkUi::drawText(renderer, uiFont(UiFace::Title700, 41, -30), Rect{x, strip.y, kSide, 50}, valueBaseline,
+                         values[i], align);
+    OrbitInkUi::drawText(renderer, uiFont(UiFace::Sans500, 22, 0, true), Rect{x, strip.y + 56, kSide, 32}, strip.y + 79,
+                         labels[i], align);
   }
   std::array<uint32_t, 7> days{};
   for (size_t day = 0; day < days.size(); day++) days[day] = context.model.reading.calendarWeekMinutes[day];
   const int today = StatsPeriod::highlightedDay(context.model.hasToday, context.model.dayOfWeek());
-  context.tiles.drawColumnChart(Rect{band.x + half - 76, valueBaseline - 24, 152, 50}, days.data(), 7, today, nullptr,
-                                17);
+  context.tiles.drawColumnChart(Rect{band.x + half - 76, strip.y + 28, 152, 46}, days.data(), 7, today, nullptr, 17);
 #else
+  constexpr int kSecond = 272;
   for (int i = 0; i < 2; i++) {
-    const int x = band.x + i * (half + r3(14));
-    const int width = half - r3(14);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, at(581), width, r3Span(581, 28)}, at(603), values[i],
+    const int x = band.x + (i == 0 ? 0 : kSecond);
+    const int width = half - 14;
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, band.y + 39, width, 28}, band.y + 61, values[i],
                          OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, at(609), width, r3Span(609, 22)}, at(626), labels[i]);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, band.y + 68, width, 22}, band.y + 85, labels[i]);
   }
-  renderer.fillRect(band.x + half, at(583), OrbitInkTokens::kRule, r3Span(583, 46));
+  renderer.fillRect(band.x + kSecond - 14, band.y + 39, OrbitInkTokens::kRule, 50);
 #endif
 }
 

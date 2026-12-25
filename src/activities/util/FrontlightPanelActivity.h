@@ -73,6 +73,7 @@ class FrontlightPanelActivity final : public Activity {
   int r3LowerShift() const;
   Rect r3DoneRect() const;
   Rect r3StatsButtonRect() const;
+  bool showsR3Stats() const;
   void drawR3Action(const Rect& rect, const freeink::Icon& icon, const char* label, bool active);
   void drawR3Battery(int y);
   void buildR3Panel(UiApp::ScreenType& screen);
@@ -120,6 +121,8 @@ class FrontlightPanelActivity final : public Activity {
 #ifdef SIMULATOR
   freeink::ui::Rect simulatorQuickActionRect(int index) const;
   freeink::ui::Rect simulatorHandleRect() const { return drawerHandleRect; }
+  // What a tap closes the panel with: "Done" on the portrait page, the handle of the drawer.
+  Rect simulatorCloseRect() const;
   bool simulatorShowsChapterLine() const { return showChapterLine; }
   bool simulatorShowsReaderDetails() const { return context.showReaderDetails; }
   Rect simulatorHomeButtonRect() const { return homeButtonRect(); }

@@ -16,7 +16,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 parser = argparse.ArgumentParser(description="Generate a header file from a font to be used with epdiy.")
 parser.add_argument("name", action="store", help="name of the font.")
-parser.add_argument("size", type=int, help="font size to use.")
+parser.add_argument("size", type=float, help="font size to use.")
 parser.add_argument("fontstack", action="store", nargs='+', help="list of font files, ordered by descending priority.")
 parser.add_argument("--2bit", dest="is2Bit", action="store_true", help="generate 2-bit greyscale bitmap instead of 1-bit black and white.")
 parser.add_argument("--additional-intervals", dest="additional_intervals", action="append", help="Additional code point intervals to export as min,max. This argument can be repeated.")
@@ -28,6 +28,7 @@ parser.add_argument("--pnum", dest="pnum", action="store_true", help="Use propor
 parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="Use darker 2-bit anti-aliasing thresholds for reader fonts.")
 parser.add_argument("--light-hinting", dest="light_hinting", action="store_true", help="Hint vertically only (FreeType light target). Combined with --force-autohint, stems and the x-height snap to the pixel grid while the horizontal shapes and spacing stay as designed. Used for the 1-bit UI fonts.")
 parser.add_argument("--mono-threshold", dest="mono_threshold", type=int, default=2, help="1-bit only: a pixel is black when its 4-bit coverage (0-15) is at least this value. Default 2 (about 12%%, the historical cutoff). The UI fonts use 6 (40%%), which keeps hinted stems at their true width.")
+parser.add_argument("--tracking", type=float, default=0, help="Letter-spacing added to every advance, in pixels (negative: tighter).")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
 args = parser.parse_args()
 
@@ -38,7 +39,7 @@ GlyphProps = namedtuple("GlyphProps", ["width", "height", "advance_x", "left", "
 
 font_stack = [freetype.Face(f) for f in args.fontstack]
 is2Bit = args.is2Bit
-size = args.size
+size = int(args.size) if args.size == int(args.size) else args.size
 font_name = args.name
 aa_thresholds = (3, 6, 10) if args.darken_aa else (4, 8, 12)
 load_flags = freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_BITMAP
@@ -333,7 +334,7 @@ for i_start, i_end in unvalidated_intervals:
         intervals.append((start, i_end))
 
 for face in font_stack:
-    face.set_char_size(size << 6, size << 6, 150, 150)
+    face.set_char_size(round(size * 64), round(size * 64), 150, 150)
 
 total_size = 0
 all_glyphs = []
@@ -468,7 +469,7 @@ for i_start, i_end in intervals:
             height = bitmap.rows,
             # We use linearHoriAdvance (16.16 fixed-point, unhinted) instead of
             # advance.x (26.6 fixed-point, grid-fitted to whole pixels by hinter)
-            advance_x = fp4_from_ft16_16(face.glyph.linearHoriAdvance),
+            advance_x = max(0, fp4_from_ft16_16(face.glyph.linearHoriAdvance) + (round(args.tracking * 16) if face.glyph.linearHoriAdvance else 0)),
             left = face.glyph.bitmap_left,
             top = face.glyph.bitmap_top,
             data_length = len(packed),

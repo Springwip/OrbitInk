@@ -46,7 +46,7 @@ UI_CALL = re.compile(
     r"[^;]*?\"([^\"]*[A-Za-z][^\"]*)\""
 )
 # Literals that are not words to translate: units, abbreviations, symbols.
-UI_LITERAL_ALLOWED = {"UTC"}
+UI_LITERAL_ALLOWED = {"UTC", "OrbitInk"}
 UI_SKIP_DIRS = ("src/simulator/",)
 FR_PLAIN_SPACE = re.compile(r" [:;!?]")
 

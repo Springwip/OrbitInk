@@ -21,6 +21,7 @@ BookOrbitHomeTile slotTile(const BookOrbitHomeLayout::Grid& grid, const BookOrbi
   tile.editorial = grid.editorial;
   tile.focus = grid.focus;
   tile.focusList = grid.focusList;
+  tile.focusLong = grid.focusLong;
   if (page.widgets[slot] == BookOrbitHomePages::Widget::Shelf) tile.shelf = &shelfSource(config, page.shelves[slot]);
   return tile;
 }

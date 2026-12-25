@@ -37,6 +37,7 @@ struct BookOrbitHomeTile {
   // the other books (a list on a tall screen) and the account line.
   bool focus = false;
   bool focusList = false;
+  bool focusLong = false;  // a long title beside a smaller cover (Metalio)
 
   BookOrbitHomeSize size() const {
     if (columns >= 4) return rows >= 2 ? BookOrbitHomeSize::S4x2 : BookOrbitHomeSize::S4x1;

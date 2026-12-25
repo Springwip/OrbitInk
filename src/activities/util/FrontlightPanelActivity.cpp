@@ -22,6 +22,7 @@
 #include "components/HeaderDate.h"
 #include "components/MenuPage.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/ReaderBookSummary.h"
 #include "components/TouchHeaderBackButton.h"
@@ -65,19 +66,19 @@ uint8_t percentFromPermille(const int16_t permille) {
 // an open book: the light's label and switch, its slider between two step buttons, the same
 // for the warmth, the actions two by two, the battery and Done.
 #if ORBITINK_UI_DENSITY_HIGH
-constexpr int kR3LightTop = 163, kR3KickerBase = 201, kR3Label = 249, kR3WarmthLabel = 402, kR3Switch = 210,
+constexpr int kR3LightTop = 164, kR3KickerBase = 201, kR3Label = 249, kR3WarmthLabel = 402, kR3Switch = 210,
               kR3SwitchWidth = 148, kR3SwitchHeight = 58, kR3Inset = 58, kR3Slider = 272, kR3Button = 78,
-              kR3Warmth = 153, kR3LightEnd = 370, kR3Actions = 386, kR3ActionStep = 80, kR3ActionWidth = 290,
+              kR3Warmth = 153, kR3LightEnd = 372, kR3Actions = 386, kR3ActionStep = 80, kR3ActionWidth = 290,
               kR3Battery = 552, kR3BatteryHeight = 70, kR3Done = 646, kR3DoneHeight = 76, kR3DoneWidth = 162,
-              kR3BookLine = 30, kR3BookSaving = 0;
+              kR3BookLine = 30, kR3BookSaving = 0, kR3TrackGap = 27;
 #else
 constexpr int kR3LightTop = 113, kR3KickerBase = 0, kR3Label = 158, kR3WarmthLabel = 302, kR3Switch = 113,
               kR3SwitchWidth = 107, kR3SwitchHeight = 72, kR3Inset = 24, kR3Slider = 192, kR3Button = 72,
               kR3Warmth = 122, kR3LightEnd = 291, kR3Actions = 304, kR3ActionStep = 80, kR3ActionWidth = 248,
               kR3Battery = 469, kR3BatteryHeight = 74, kR3Done = 556, kR3DoneHeight = 59, kR3DoneWidth = 504,
-              kR3BookLine = 26, kR3BookSaving = 22;
+              kR3BookLine = 26, kR3BookSaving = 22, kR3TrackGap = 27;
 #endif
-constexpr int kR3Foot = 8;
+constexpr int kR3Foot = 8, kR3ActionHeight = 72;
 
 fui::Rect toUi(const Rect& rect) {
   return fui::Rect{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y), static_cast<int16_t>(rect.width),
@@ -434,10 +435,11 @@ Rect FrontlightPanelActivity::r3DoneRect() const {
   return Rect{OrbitInkTokens::kMargin, y, width, kR3DoneHeight};
 }
 
-Rect FrontlightPanelActivity::r3StatsButtonRect() const {
-  return context.activeReaderBook ? OrbitInkUi::headingSecondActionRect(renderer)
-                                  : OrbitInkUi::headingActionRect(renderer);
+bool FrontlightPanelActivity::showsR3Stats() const {
+  return context.activeReaderBook && context.showReadingStatsAction;
 }
+
+Rect FrontlightPanelActivity::r3StatsButtonRect() const { return OrbitInkUi::headingSecondActionRect(renderer); }
 
 Rect FrontlightPanelActivity::homeButtonRect() const {
   if (r3Applies()) return OrbitInkUi::headingActionRect(renderer);
@@ -452,11 +454,7 @@ int FrontlightPanelActivity::computePanelBottom() {
   const int16_t lh = uiTarget.lineHeight(tokens.bodyText.font);
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput);
   showChapterLine = showsBookProgress() && !context.bookDetails.chapter.empty();
-  if (r3Applies()) {
-    const Rect done = r3DoneRect();
-    return std::min(renderer.getScreenHeight(),
-                    done.y + done.height + kR3Foot + DrawerHandle::bandHeight(frontlightSheetProps()));
-  }
+  if (r3Applies()) return renderer.getScreenHeight();
   if (context.showReaderDetails) {
     const int16_t titleLh = uiTarget.lineHeight(tokens.titleText.font);
     y += tokens.spaceLg * 2;
@@ -556,6 +554,16 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   const auto safe = screen.device().safeRect();
   const fui::Rect sheetRect{safe.x, safe.y, safe.width,
                             static_cast<int16_t>(std::max(0, std::min<int>(panelBottom, safe.bottom()) - safe.y))};
+  if (r3Applies()) {
+    // A page of its own; an upward swipe from under Done still closes it.
+    const Rect done = r3DoneRect();
+    const int foot = done.y + done.height + kR3Foot;
+    renderer.clearScreen();
+    drawerHandleRect = toUi(Rect{0, foot, renderer.getScreenWidth(), renderer.getScreenHeight() - foot});
+    setUiContentMargin(screen, renderer, fui::Insets{static_cast<int16_t>(OrbitInkTokens::kTitleTop), 0, 0, 0});
+    buildR3Panel(screen);
+    return;
+  }
   fui::sheet(screen.frame(), sheetRect, sheet);
   // Body spans from below the header to the sheet's content edge. The grabber
   // owns the remaining band at the bottom of this top-anchored drawer.
@@ -566,11 +574,6 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
       screen, renderer,
       fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput) + bookSummaryHeight()),
                   0, bottomInset, 0});
-
-  if (r3Applies()) {
-    buildR3Panel(screen);
-    return;
-  }
 
   const fui::Rect actionBar = screen.takeBottom(ACTION_BAR_HEIGHT);
 #ifdef SIMULATOR
@@ -679,14 +682,19 @@ void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
   const int width = renderer.getScreenWidth();
   const int shift = r3BookShift();
   screen.frame().hit(toUi(OrbitInkUi::headingBackRect()), ACTION_DISMISS, 0, fui::InputTouch);
-  if (context.showReadingStatsAction) screen.frame().hit(toUi(r3StatsButtonRect()), ACTION_QUICK, 0);
+  if (showsR3Stats()) screen.frame().hit(toUi(r3StatsButtonRect()), ACTION_QUICK, 0);
 
   char percent[16];
   char line[64];
+#if ORBITINK_UI_DENSITY_HIGH
+  const int labelFont = uiFont(UiFace::Sans700, 30, 0, true);
+#else
+  constexpr int labelFont = UI_12_FONT_ID;
+#endif
   const auto label = [&](const int baseline, const char* name, const uint8_t value) {
     BookOrbitHomeText::formatPercent(value, percent, sizeof(percent));
     snprintf(line, sizeof(line), "%s · %s", name, percent);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
+    OrbitInkUi::drawText(renderer, labelFont,
                          Rect{kR3Inset, baseline - r3(24), width - 2 * kR3Inset - kR3SwitchWidth - r3(8), r3(32)},
                          baseline, line, Align::Start, EpdFontFamily::BOLD);
   };
@@ -694,23 +702,32 @@ void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
   const bool on = Frontlight.isOn();
   const Rect lightSwitch{width - kR3Inset - kR3SwitchWidth, kR3Switch + shift, kR3SwitchWidth, kR3SwitchHeight};
 #if ORBITINK_UI_DENSITY_HIGH
-  // The lighting group in its card, under its small title.
-  OrbitInkUi::drawCard(renderer, Rect{kMargin, kR3LightTop + shift, width - 2 * kMargin,
-                                      kR3LightEnd - kR3LightTop + r3LowerShift() - shift});
+  // The lighting group on its grey, under its small title.
+  OrbitInkUi::fadeSurface(
+      renderer,
+      Rect{kMargin, kR3LightTop + shift, width - 2 * kMargin, kR3LightEnd - kR3LightTop + r3LowerShift() - shift}, 120,
+      kSurfaceLight, kSurface, 100, kSurfaceRadius);
   char kicker[40];
   BookOrbitHomeText::copyUppercase(tr(STR_FRONTLIGHT_KICKER), kicker, sizeof(kicker));
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kR3Inset, kR3LightTop + shift, r3(300), r3(40)},
+  OrbitInkUi::drawText(renderer, OrbitInkType::kicker(), Rect{kR3Inset, kR3LightTop + shift, r3(300), r3(40)},
                        kR3KickerBase + shift, kicker);
   label(kR3Label + shift, tr(STR_BRIGHTNESS), brightness);
 #else
   label(kR3Label + shift, tr(STR_FRONTLIGHT), brightness);
 #endif
-  OrbitInkUi::drawButton(renderer, lightSwitch, on ? tr(STR_LIGHT_STATE_ON) : tr(STR_LIGHT_STATE_OFF), false, false,
-                         &ORBITINK_ICON(light));
-  if (on) {
-    // A solid switch with the small label: the primary button's font is too wide here.
-    renderer.invertRect(lightSwitch.x + 1, lightSwitch.y + 1, lightSwitch.width - 2, lightSwitch.height - 2);
-  }
+  const char* state = on ? tr(STR_LIGHT_STATE_ON) : tr(STR_LIGHT_STATE_OFF);
+#if ORBITINK_UI_DENSITY_HIGH
+  // Black and twice as thick when on.
+  renderer.drawRoundedRect(lightSwitch.x, lightSwitch.y, lightSwitch.width, lightSwitch.height, on ? 2 : 1,
+                           kOutlineRadius, true);
+  if (!on) OrbitInkUi::toneOutline(renderer, lightSwitch, kOutlineRadius);
+  OrbitInkUi::drawButtonFace(renderer, lightSwitch, state, &ORBITINK_SMALL_ICON(light), false, true,
+                             OrbitInkType::actionOutline());
+#else
+  OrbitInkUi::drawButton(renderer, lightSwitch, state, false, false, &ORBITINK_SMALL_ICON(light));
+  // A solid switch with the small label: the primary button's font is too wide here.
+  if (on) renderer.invertRect(lightSwitch.x + 1, lightSwitch.y + 1, lightSwitch.width - 2, lightSwitch.height - 2);
+#endif
   screen.frame().hit(toUi(lightSwitch), ACTION_TOGGLE, 0, fui::InputTouch);
   addR3Slider(screen, kR3Slider + shift, brightness, ACTION_BRIGHTNESS, ACTION_BRIGHTNESS_STEP);
   if (Frontlight.hasColorTemperature()) {
@@ -725,7 +742,7 @@ void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
 #endif
 #ifdef SIMULATOR
   simulatorContentBottom = kR3LightEnd + lower;
-  simulatorActionBarTop = context.showReadingStatsAction ? 0 : actionsTop;
+  simulatorActionBarTop = showsR3Stats() ? 0 : actionsTop;
 #endif
 
   // The quick actions two by two; a mode that is on shows as a solid button.
@@ -735,10 +752,18 @@ void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
     const freeink::Icon& icon;
     bool active;
   };
-  const Item sync{1, StrId::STR_SYNC_AND_TRANSFER, ORBITINK_ICON(sync), false};
-  const Item night{2, StrId::STR_NIGHT_MODE, ORBITINK_ICON(display), SETTINGS.screenInverted != 0};
-  const Item settings{3, StrId::STR_SETTINGS_TITLE, ORBITINK_ICON(controls), false};
-  const Item touch{4, StrId::STR_TOUCH_LOCK, ORBITINK_ICON(touch), SETTINGS.disableReaderTouchscreen != 0};
+#if ORBITINK_UI_DENSITY_HIGH
+  const freeink::Icon& nightIcon = ORBITINK_STATUS_ICON(night);
+#define QUICK_ICON(name) ORBITINK_STATUS_ICON(name)
+#else
+  const freeink::Icon& nightIcon = ORBITINK_SMALL_ICON(display);
+#define QUICK_ICON(name) ORBITINK_SMALL_ICON(name)
+#endif
+  const Item sync{1, StrId::STR_SYNC_AND_TRANSFER, QUICK_ICON(sync), false};
+  const Item night{2, StrId::STR_NIGHT_MODE, nightIcon, SETTINGS.screenInverted != 0};
+  const Item settings{3, StrId::STR_SETTINGS_TITLE, QUICK_ICON(controls), false};
+  const Item touch{4, StrId::STR_TOUCH_LOCK, QUICK_ICON(touch), SETTINGS.disableReaderTouchscreen != 0};
+#undef QUICK_ICON
 #if ORBITINK_UI_DENSITY_HIGH
   const Item items[] = {night, touch, sync, settings};
 #else
@@ -747,7 +772,7 @@ void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
   for (int slot = 0; slot < 4; slot++) {
     const Item& item = items[slot];
     const int x = slot % 2 == 0 ? kMargin : width - kMargin - kR3ActionWidth;
-    const Rect rect{x, actionsTop + slot / 2 * kR3ActionStep, kR3ActionWidth, r3Span(0, 72)};
+    const Rect rect{x, actionsTop + slot / 2 * kR3ActionStep, kR3ActionWidth, kR3ActionHeight};
     drawR3Action(rect, item.icon, I18N.get(item.label), item.active);
     screen.frame().hit(toUi(rect), ACTION_QUICK, item.action);
   }
@@ -762,21 +787,26 @@ void FrontlightPanelActivity::drawR3Action(const Rect& rect, const freeink::Icon
                                            const bool active) {
 #if ORBITINK_UI_DENSITY_HIGH
   using namespace OrbitInkTokens;
-  drawLucideIcon(renderer, icon, rect.x + 4, rect.y + (rect.height - icon.h) / 2);
-  const int textX = rect.x + icon.w + r3(12);
-  const int room = rect.x + rect.width - textX;
-  const int font = MenuPage::valueFont();
-  const int ascender = renderer.getFontAscenderSize(font);
-  const int step = renderer.getLineHeight(font) * 9 / 10;
-  const bool two = renderer.getTextWidth(font, label, EpdFontFamily::BOLD) > room;
-  const int first = rect.y + (rect.height + ascender * 3 / 4 - (two ? step : 0)) / 2;
-  OrbitInkUi::drawWrapped(renderer, font, Rect{textX, rect.y, room, rect.height}, first, step, label, 2,
-                          OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  constexpr int kIconInset = 4, kTextInset = 41, kStep = 29;
+  drawLucideIcon(renderer, icon, rect.x + kIconInset, rect.y + (rect.height - icon.h) / 2);
+  const int textX = rect.x + kTextInset;
+  const int room = rect.x + rect.width - textX - (active ? 28 : 0);
+  const int font = uiFont(UiFace::Sans650, 26);
+  const bool two = renderer.getTextWidth(font, label) > room;
+  const int first = OrbitInkUi::middleBaseline(renderer, font, rect.y, rect.height) - (two ? kStep / 2 : 0);
+  OrbitInkUi::drawWrapped(renderer, font, Rect{textX, rect.y, room, rect.height}, first, kStep, label, 2);
+  if (active) {
+    // A mode that is on: a check mark at the row's end.
+    const int x = rect.x + rect.width - 16;
+    const int y = rect.y + rect.height / 2;
+    renderer.drawLine(x - 8, y + 2, x - 2, y + 8, 2, true);
+    renderer.drawLine(x - 2, y + 8, x + 8, y - 2, 2, true);
+  }
   OrbitInkUi::drawRule(renderer, rect.x, rect.y + rect.height - 1, rect.width);
 #else
   OrbitInkUi::drawButton(renderer, rect, label, false, false, &icon);
-#endif
   if (active) renderer.invertRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2);
+#endif
 }
 
 void FrontlightPanelActivity::drawR3Battery(const int y) {
@@ -791,23 +821,27 @@ void FrontlightPanelActivity::drawR3Battery(const int y) {
   if (percent <= 100) BookOrbitHomeText::formatPercent(static_cast<uint8_t>(percent), figure, sizeof(figure));
   char state[64];
   snprintf(state, sizeof(state), "%s · %s", figure, gpio.isUsbConnected() ? tr(STR_ON_CHARGE) : tr(STR_ON_BATTERY));
-  OrbitInkUi::drawBattery(renderer, kMargin, y + (height - kIcon) / 2, kIcon, percent);
-  const int textX = r3x(63);
-  const int middle = y + (height + renderer.getFontAscenderSize(UI_12_FONT_ID) * 3 / 4) / 2;
 #if ORBITINK_UI_DENSITY_HIGH
+  constexpr int kTextX = 81;
+  OrbitInkUi::drawBattery(renderer, kMargin, y + (height - kSmallIcon) / 2, kSmallIcon, percent);
+  const int font = OrbitInkType::body();
+  const int middle = OrbitInkUi::middleBaseline(renderer, font, y, height);
   OrbitInkUi::drawRule(renderer, kMargin, y, width);
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, y, width / 2, height}, middle, tr(STR_BATTERY));
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin + width / 2, y, width / 2, height}, middle,
-                       gpio.isUsbConnected() ? state : figure, Align::End, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, font, Rect{kTextX, y, width / 2, height}, middle, tr(STR_BATTERY));
+  OrbitInkUi::drawText(renderer, OrbitInkType::strong(), Rect{kMargin + width / 2, y, width / 2, height}, middle,
+                       gpio.isUsbConnected() ? state : figure, Align::End);
 #else
+  constexpr int kTextX = 63;
+  OrbitInkUi::drawBattery(renderer, kMargin, y + (height - kIcon) / 2, kIcon, percent);
+  const int middle = y + (height + renderer.getFontAscenderSize(UI_12_FONT_ID) * 3 / 4) / 2;
   const bool oneLine = showsBookProgress();
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, y, width / 2, height}, oneLine ? middle : y + 34,
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kTextX, y, width / 2, height}, oneLine ? middle : y + 34,
                        tr(STR_BATTERY), Align::Start, EpdFontFamily::BOLD);
   if (oneLine) {
     OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin + width / 2, y, width / 2, height}, middle, state,
                          Align::End);
   } else {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{textX, y, right - textX, height}, y + 59, state);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kTextX, y, right - kTextX, height}, y + 59, state);
   }
 #endif
   OrbitInkUi::drawRule(renderer, kMargin, y + height - 1, width);
@@ -821,35 +855,48 @@ void FrontlightPanelActivity::addR3Slider(UiApp::ScreenType& screen, const int y
   const int middle = y + size / 2;
   const Rect minus{kR3Inset, y, size, size};
   const Rect plus{renderer.getScreenWidth() - kR3Inset - size, y, size, size};
-  const int sign = r3(16);
-  const int stroke = r3(2);
   for (const Rect& button : {minus, plus}) {
+#if ORBITINK_UI_DENSITY_HIGH
+    const int font = OrbitInkType::strong();
+    renderer.fillRect(button.x, button.y, button.width, button.height, false);
+    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, kFrame, kOutlineRadius, true);
+    OrbitInkUi::toneOutline(renderer, button, kOutlineRadius);
+    const int baseline = OrbitInkUi::middleBaseline(renderer, font, button.y, button.height);
+#else
+    constexpr int font = UI_12_FONT_ID;
     OrbitInkUi::drawCard(renderer, button);
-    renderer.fillRect(button.x + (size - sign) / 2, middle - stroke / 2, sign, stroke);
+    const int baseline = middle + 9;
+#endif
+    // U+2212, as wide as the plus.
+    OrbitInkUi::drawText(renderer, font, button, baseline, button.x == minus.x ? "−" : "+", OrbitInkUi::Align::Center,
+                         EpdFontFamily::BOLD);
   }
-  renderer.fillRect(plus.x + (size - stroke) / 2, middle - sign / 2, stroke, sign);
   screen.frame().hit(toUi(minus), stepAction, -1, fui::InputTouch);
   screen.frame().hit(toUi(plus), stepAction, +1, fui::InputTouch);
 
-  const int left = minus.x + size + r3(27);
-  const Rect track{left, middle - kTrack / 2, plus.x - r3(27) - left, kTrack};
+  const int left = minus.x + size + kR3TrackGap;
+#if ORBITINK_UI_DENSITY_HIGH
+  constexpr int kSliderTrack = kTrack, kKnobWidth = 16, kKnobHeight = 27;
+#else
+  constexpr int kSliderTrack = 7, kKnobWidth = 17, kKnobHeight = 25;
+#endif
+  const Rect track{left, middle - kSliderTrack / 2, plus.x - kR3TrackGap - left, kSliderTrack};
   OrbitInkUi::drawProgress(renderer, track, value * 10);
-  const int knobWidth = r3(15);
-  const int knobHeight = r3(24);
-  const int knobX = left + (track.width - knobWidth) * value / 100;
-  renderer.fillRect(knobX, middle - knobHeight / 2, knobWidth, knobHeight, false);
-  renderer.drawRect(knobX, middle - knobHeight / 2, knobWidth, knobHeight, 2, true);
+  // The knob is centred on the value, up to half of it past the track's ends.
+  const int knobX = left + track.width * value / 100 - kKnobWidth / 2;
+  const int knobY = middle - kKnobHeight / 2;
+  renderer.fillRect(knobX, knobY, kKnobWidth, kKnobHeight, false);
+  renderer.drawRect(knobX, knobY, kKnobWidth, kKnobHeight, 2, true);
   screen.frame().hit(toUi(Rect{track.x, y, track.width, size}), sliderAction, 0, fui::InputTouch | fui::InputDrag);
 }
 
 void FrontlightPanelActivity::drawHeader() {
   if (r3Applies()) {
     OrbitInkUi::drawStatusBand(renderer);
-    // My reading stays one touch away: left of Home over a book, alone elsewhere.
-    const freeink::Icon* stats = context.showReadingStatsAction ? &ORBITINK_ICON(stats) : nullptr;
+    // Over a book, Home and its statistics stay one touch away.
     OrbitInkUi::drawHeader(renderer, tr(STR_QUICK_SETTINGS), true,
-                           context.activeReaderBook ? &ORBITINK_ICON(home) : stats,
-                           context.activeReaderBook ? stats : nullptr);
+                           context.activeReaderBook ? &ORBITINK_ICON(home) : nullptr,
+                           showsR3Stats() ? &ORBITINK_ICON(stats) : nullptr);
     return;
   }
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
@@ -989,6 +1036,11 @@ void FrontlightPanelActivity::render(RenderLock&&) {
 }
 
 #ifdef SIMULATOR
+Rect FrontlightPanelActivity::simulatorCloseRect() const {
+  if (r3Applies()) return r3DoneRect();
+  return Rect{drawerHandleRect.x, drawerHandleRect.y, drawerHandleRect.width, drawerHandleRect.height};
+}
+
 freeink::ui::Rect FrontlightPanelActivity::simulatorQuickActionRect(const int index) const {
   freeink::ui::Interaction hit;
   for (int y = simulatorActionBarTop; y < renderer.getScreenHeight(); y += 4) {

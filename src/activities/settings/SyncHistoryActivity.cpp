@@ -136,8 +136,18 @@ void SyncHistoryActivity::loop() {
     return;
   }
   const int rows = std::max(count, 1);
-  const auto scroll = [this, rows](int delta) {
-    const int next = scrollListBy(topIndex, delta, visibleRows, rows);
+  const bool page = MenuPage::applies(renderer);
+  if (page && count > 0 &&
+      mappedInput.wasTapInRect(OrbitInkTokens::kMargin, MenuPage::contentTop(),
+                               renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin,
+                               listBottom - MenuPage::contentTop())) {
+    activityManager.goToBookOrbitHub();
+    return;
+  }
+  const auto scroll = [this, rows, page](int delta) {
+    const int next = !page       ? scrollListBy(topIndex, delta, visibleRows, rows)
+                     : delta < 0 ? previousTop
+                                 : (topIndex + visibleRows < rows ? topIndex + visibleRows : topIndex);
     if (next != topIndex) {
       topIndex = next;
       requestUpdate();
@@ -180,7 +190,8 @@ void SyncHistoryActivity::formatDetail(const SyncLogEntry& entry, const bool wit
     used = std::min<size_t>(
         used + snprintf(subtitleBuffer + used, sizeof(subtitleBuffer) - used, " \xC2\xB7 %s", resultLabel(entry)),
         sizeof(subtitleBuffer) - 1);
-  if (entry.http > 0) snprintf(subtitleBuffer + used, sizeof(subtitleBuffer) - used, " \xC2\xB7 HTTP %d", entry.http);
+  if (withResult && entry.http > 0)
+    snprintf(subtitleBuffer + used, sizeof(subtitleBuffer) - used, " \xC2\xB7 HTTP %d", entry.http);
 }
 
 void SyncHistoryActivity::provideRow(void* user, uint16_t index, fui::ListItem& item) {
@@ -194,7 +205,7 @@ void SyncHistoryActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
   snprintf(self.labelBuffer, sizeof(self.labelBuffer), "%s%s %s", I18N.get(routeLabel(entry)), tr(STR_LABEL_COLON),
            resultLabel(entry));
   item.label = self.labelBuffer;
-  self.formatDetail(entry, false);
+  self.formatDetail(entry, true);
   item.subtitle = self.subtitleBuffer;
 }
 
@@ -247,40 +258,63 @@ void SyncHistoryActivity::render(RenderLock&&) {
 }
 
 // Interface v10: an icon and a state for the outcome, the request, then when it ran and, when
-// it failed, why.
+// it failed, why. A row opens the BookOrbit page, where the sync runs.
+void SyncHistoryActivity::describe(const SyncLogEntry& entry, MenuPage::Row& row) {
+  const ResultKind kind = resultKind(entry);
+  formatDetail(entry, kind != ResultKind::Done);
+  row.label = I18N.get(routeLabel(entry));
+  row.detail = subtitleBuffer;
+  row.value = kind == ResultKind::Done    ? tr(STR_SYNC_HIST_DONE)
+              : kind == ResultKind::Error ? tr(STR_SYNC_HIST_ERROR)
+                                          : nullptr;
+  const bool bookProgress = strncmp(entry.route, "/syncs/progress", 15) == 0;
+  row.icon = kind == ResultKind::Done    ? (bookProgress ? &ORBITINK_ICON(sync) : &ORBITINK_ICON(check))
+             : kind == ResultKind::Error ? &ORBITINK_ICON(warning)
+                                         : &ORBITINK_ICON(info);
+  row.strongValue = false;
+}
+
+// The whole rows that fit in `room` from `first`.
+int SyncHistoryActivity::pageRows(const int first, int room) {
+  int rows = 0;
+  while (first + rows < count) {
+    MenuPage::Row row;
+    describe(entries[first + rows], row);
+    room -= MenuPage::detailRowHeight(renderer, row);
+    if (room < 0) break;
+    ++rows;
+  }
+  return std::max(1, rows);
+}
+
 void SyncHistoryActivity::renderPage() {
   MenuPage::drawHeader(renderer, tr(STR_SYNC_HISTORY_TITLE));
   const int width = renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin;
-  const int height = MenuPage::detailRowHeight();
   const int top = MenuPage::contentTop();
-  const int rows = std::max(count, 1);
-  visibleRows = std::max(1, (renderer.getScreenHeight() - OrbitInkTokens::r3(8) - top) / height);
-  topIndex = scrollListBy(topIndex, 0, visibleRows, rows);
+  const int room = renderer.getScreenHeight() - OrbitInkTokens::r3(8) - top;
+  topIndex = std::clamp(topIndex, 0, std::max(0, count - 1));
+  visibleRows = pageRows(topIndex, room);
+  previousTop = topIndex;
+  while (previousTop > 0 && pageRows(previousTop - 1, room) > topIndex - previousTop) --previousTop;
   if (count == 0) {
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{OrbitInkTokens::kMargin, top, width, height},
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{OrbitInkTokens::kMargin, top, width, 77},
                          top + OrbitInkTokens::r3(34), tr(STR_SYNC_HIST_EMPTY));
   }
+  int y = top;
   for (int i = topIndex; i < std::min(count, topIndex + visibleRows); i++) {
-    const SyncLogEntry& entry = entries[i];
-    const ResultKind kind = resultKind(entry);
-    formatDetail(entry, kind != ResultKind::Done);
     MenuPage::Row row;
-    row.label = I18N.get(routeLabel(entry));
-    row.detail = subtitleBuffer;
-    row.value = kind == ResultKind::Done    ? tr(STR_SYNC_HIST_DONE)
-                : kind == ResultKind::Error ? tr(STR_SYNC_HIST_ERROR)
-                                            : nullptr;
-    row.icon = kind == ResultKind::Done    ? &ORBITINK_ICON(check)
-               : kind == ResultKind::Error ? &ORBITINK_ICON(warning)
-                                           : &ORBITINK_ICON(info);
-    row.strongValue = false;
-    row.chevron = false;
-    MenuPage::drawRow(renderer, Rect{OrbitInkTokens::kMargin, top + (i - topIndex) * height, width, height}, row);
+    describe(entries[i], row);
+    const int height = MenuPage::detailRowHeight(renderer, row);
+    MenuPage::drawRow(renderer, Rect{OrbitInkTokens::kMargin, y, width, height}, row);
+    y += height;
   }
-  MenuPage::List list;
-  list.count = rows;
-  list.top = top;
-  list.bottom = top + visibleRows * MenuPage::rowHeight();
-  MenuPage::drawRail(renderer, list, topIndex);
+  listBottom = y;
+  if (visibleRows < count) {
+    MenuPage::List list;
+    list.count = count;
+    list.top = top;
+    list.bottom = top + visibleRows * MenuPage::rowHeight();
+    MenuPage::drawRail(renderer, list, topIndex);
+  }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }

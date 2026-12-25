@@ -55,10 +55,16 @@ class SleepActivity final : public Activity {
   struct BitmapPlacement {
     int x, y, width, height;
     float cropX, cropY;
+    bool framed;  // on the page, with its edge and "Asleep"
   };
   BitmapPlacement prepareSleepBitmap(Bitmap& bitmap) const;
   bool drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& placement) const;
   bool renderBitmapSleepScreen(Bitmap& bitmap) const;
+  // The book cover fitted to the screen: framed on the page over "Asleep" (interface v10).
+  bool framesCover() const;
+  Rect coverFrame() const;
+  void drawSleepLabel() const;
+  void renderFramedSleepScreen(const std::string& path) const;
   void renderLastScreenSleepScreen() const;
   void renderBlankSleepScreen() const;
   void renderOverlaySleepScreen(Bitmap* cover = nullptr) const;

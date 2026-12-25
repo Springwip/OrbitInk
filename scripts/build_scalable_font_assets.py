@@ -21,7 +21,32 @@ def deflate(data):
     compressor = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
     return compressor.compress(data) + compressor.flush()
 
+def embed(lines, name, data):
+    packed = deflate(data)
+    assert zlib.decompress(packed, -15) == data
+    lines.append(f'static constexpr uint32_t {name}Bytes = {len(data)}u;')
+    lines.append(f'static constexpr uint32_t {name}Hash = 0x{fnv1a32(data):08x}u;')
+    lines.append(f'alignas(4) static const uint8_t {name}Deflate[] = {{')
+    lines.extend(','.join(f'0x{b:02x}' for b in packed[i:i+24])+',' for i in range(0,len(packed),24))
+    lines.append('};')
+
+
+def write(output, lines):
+    content = '\n'.join(lines) + '\n'
+    if not output.exists() or output.read_text() != content:
+        output.write_text(content)
+
+
+def generate_interface(root):
+    """The Metalio E-Ink 4 Plus interface outlines, linked by src/UiFonts.cpp only."""
+    lines = ['#pragma once', '#include <cstdint>']
+    for face in sorted((root / 'lib/EpdFont/scalableFonts/interface').glob('*.ttf')):
+        embed(lines, f'interface_{face.stem}', face.read_bytes())
+    write(root / 'lib/ScalableFont/InterfaceAssets.generated.h', lines)
+
+
 def generate(root):
+    generate_interface(root)
     source = root / 'lib/EpdFont/scalableFonts'
     output = root / 'lib/ScalableFont/ScalableAssets.generated.h'
     lines = ['#pragma once', '#include <cstdint>']
@@ -37,16 +62,9 @@ def generate(root):
         if on_sd:
             continue
         name = Path(filename).stem
-        packed = deflate(data)
-        assert zlib.decompress(packed, -15) == data
-        lines.append(f'static constexpr uint32_t {name}Bytes = {len(data)}u;')
-        lines.append(f'static constexpr uint32_t {name}Hash = 0x{fnv1a32(data):08x}u;')
-        lines.append(f'alignas(4) static const uint8_t {name}Deflate[] = {{')
-        lines.extend(','.join(f'0x{b:02x}' for b in packed[i:i+24])+',' for i in range(0,len(packed),24))
-        lines.append('};')
+        embed(lines, name, data)
     lines.append(f'static constexpr uint32_t OutlineFingerprint = 0x{identity.hexdigest()[:8]}u;')
-    content='\n'.join(lines)+'\n'
-    if not output.exists() or output.read_text()!=content: output.write_text(content)
+    write(output, lines)
 
 try:
     Import('env')

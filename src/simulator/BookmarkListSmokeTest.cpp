@@ -106,7 +106,7 @@ struct BookmarkListSmokeTest {
           list.topIndex = followListSelection(list.selectedIndex, 0, list.visibleRows, COUNT);
           freeink::ui::ListItem row;
           list.provideRow(&list, COUNT - 1, row);
-          require(row.actionValue == COUNT - 1 && std::strcmp(row.value, "100%") == 0 &&
+          require(row.actionValue == COUNT - 1 && std::strcmp(row.value, "100\xC2\xA0%") == 0 &&
                       std::strcmp(row.subtitle, "Chapter title") == 0,
                   "last row lost its absolute index or label");
         }

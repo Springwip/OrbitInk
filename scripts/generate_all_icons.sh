@@ -16,9 +16,14 @@ gen --library lucide --manifest $ICONS/frontlightHeaderIcons.manifest --sizes 28
 gen --library lucide --manifest $ICONS/keyboardIcons.manifest --sizes 28 --out $ICONS/keyboardIcons.h
 gen --library lucide --manifest $ICONS/libraryIcons.manifest --sizes 32 --out $ICONS/libraryIcons.h
 gen --library lucide --manifest $ICONS/listIcons.manifest --sizes 24,32 --out $ICONS/listIcons.h
-gen --library orbitink --manifest $ICONS/orbitInkIcons.manifest --sizes 26,32 --out $ICONS/orbitInkIcons.h
-gen --library orbitink --manifest $ICONS/orbitInkLargeIcons.manifest --sizes 48,60 --out $ICONS/orbitInkLargeIcons.h
-gen --library orbitink --manifest $ICONS/orbitInkSmallIcons.manifest --sizes 20,25 --out $ICONS/orbitInkSmallIcons.h
+gen --library orbitink --manifest $ICONS/orbitInkCoverIcons.manifest --sizes 14 --out $ICONS/orbitInkCoverIcons.h
+gen --library orbitink --manifest $ICONS/orbitInkIcons.manifest --sizes 27 --out $ICONS/orbitInkIcons.h
+gen --library orbitink --manifest $ICONS/orbitInkLargeIcons.manifest --sizes 38 --out $ICONS/orbitInkLargeIcons.h
+gen --library orbitink --manifest $ICONS/orbitInkSmallIcons.manifest --sizes 23 --out $ICONS/orbitInkSmallIcons.h
+gen --library metalio --levels --manifest $ICONS/metalioIcons.manifest --sizes 23,27,34 --out $ICONS/metalioIcons.h
+gen --library metalio --levels --manifest $ICONS/metalioBarIcons.manifest --sizes 25,32 --out $ICONS/metalioBarIcons.h
+gen --library metalio --levels --manifest $ICONS/metalioLargeIcons.manifest --sizes 48 --out $ICONS/metalioLargeIcons.h
+gen --library metalio --levels --manifest $ICONS/metalioCoverIcons.manifest --sizes 146,66,50,33,19,15 --out $ICONS/metalioCoverIcons.h
 gen --library tabler --manifest $ICONS/readingStatsIcons.manifest --sizes 24,32 --stroke-width 1.25 --out $ICONS/readingStatsIcons.h
 gen --library lucide --manifest $ICONS/selectionIcons.manifest --sizes 24 --stroke-width 2.5 --out $ICONS/selectionIcons.h
 gen --library tabler --manifest $ICONS/syncIcons.manifest --sizes 32 --out $ICONS/syncIcons.h

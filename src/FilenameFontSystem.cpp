@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "CrossPointSettings.h"
+#include "UiFonts.h"
 #include "fontIds.h"
 
 FilenameFontSystem filenameFontSystem;
@@ -193,6 +194,17 @@ void FilenameFontSystem::release(GfxRenderer& renderer) {
   invalidate();
 }
 
+#if ORBITINK_UI_DENSITY_HIGH
+void FilenameFontSystem::extendInterfaceFont(GfxRenderer& renderer, const int fontId, const int pixels) {
+  constexpr int kComposite = 0x40000000;  // the companion ID of a uiFont() one
+  if (!regular_ || renderer.filenameFontId(fontId) != fontId) return;
+  const HalScalableFont::PixelStyle style{static_cast<uint8_t>(pixels), 0, false};
+  if (!renderer.setFilenameFallback(fontId, fontId ^ kComposite, regular_->atPixels(style),
+                                    bold_ ? bold_->atPixels(style) : nullptr))
+    LOG_ERR("FNFONT", "Interface face %08x keeps its own characters", static_cast<unsigned>(fontId));
+}
+#endif
+
 bool FilenameFontSystem::ensureLoaded(GfxRenderer& renderer) {
   ScalableFontAccess access;
   const char* wanted = SETTINGS.filenameFallbackFont;
@@ -254,6 +266,9 @@ bool FilenameFontSystem::ensureLoaded(GfxRenderer& renderer) {
       return false;
     }
   }
+#if ORBITINK_UI_DENSITY_HIGH
+  forEachUiFont([&renderer, this](const int id, const int pixels) { extendInterfaceFont(renderer, id, pixels); });
+#endif
   LOG_INF("FNFONT", "Loaded filename fallback %s (%s)", wanted, bold_ ? "regular/bold" : "regular");
   return true;
 }

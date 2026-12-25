@@ -46,6 +46,7 @@ class InProgressActivity final : public Activity, private BookActionFlow::Host {
   const Entry& shown(int index) const;
   int rowsPerPage() const;
   int listTop() const;
+  int rowTop(int row) const;
   void activate(int index, Part part);
   void setFilter(bool local);
   // BookActionFlow::Host: "More" on a book's detail.

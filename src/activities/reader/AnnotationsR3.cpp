@@ -1,6 +1,5 @@
 #include "AnnotationsR3.h"
 
-#include <DisplayCharset.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
 
@@ -28,7 +27,6 @@ constexpr int kSegmentWidth = 248;
 constexpr int kFirstRowTop = 218;
 constexpr int kRowStep = 104;
 constexpr int kButtonTop = 668;  // Return to book: 100 reference px above the bottom edge
-constexpr int kEmptyTop = 262;
 
 // The reader's Sommaire: tabs 112-164 under the title, rows from 176, chapter rows of 46,
 // and the reading position in the last 64 px.
@@ -125,15 +123,10 @@ bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput)
 void drawFrame(const GfxRenderer& renderer, const Tab active, const bool withReturnButton) {
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
-  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
   if (context.active) {
-    // The book's title in the heading serif (the display font for a non-Latin title), the
-    // three tabs with a bold underlined current one, and the reading position at the foot.
+    // The book's title, the three tabs and the reading position at the foot.
     const char* title = context.title[0] ? context.title : tr(STR_MENU_CONTENTS);
-    const Rect titleBox{r3(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight};
-    // Ellipsized in the serif like the other headings; a non-Latin title takes the display font.
-    const int font = display_charset::fits(title) ? SERIF_FONT_ID : DISPLAY_FONT_ID;
-    OrbitInkUi::drawText(renderer, font, titleBox, kTitleBaseline, title, Align::Start, EpdFontFamily::BOLD);
+    OrbitInkUi::drawHeader(renderer, title, true);
     const char* tabs[] = {tr(STR_BOOKMARKS), tr(STR_MENU_NOTES), tr(STR_CONTENTS_CHAPTERS)};
     for (int i = 0; i < 3; i++) {
       const Rect box = segmentRect(i);
@@ -146,8 +139,7 @@ void drawFrame(const GfxRenderer& renderer, const Tab active, const bool withRet
     drawReaderFooter(renderer);
     return;
   }
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
-                       kTitleBaseline, tr(STR_ANNOTATIONS), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawHeader(renderer, tr(STR_ANNOTATIONS), true);
 
   const char* labels[] = {tr(STR_BOOKMARKS), tr(STR_CLIPPINGS)};
   for (int i = 0; i < 2; i++) {
@@ -183,7 +175,7 @@ void drawRow(const GfxRenderer& renderer, const int slot, const freeink::Icon& i
   const int width = renderer.getScreenWidth();
   const int top = rowTop(slot);
   const auto at = [top](const int reference) { return top + r3(reference) - r3(kFirstRowTop); };
-  drawLucideIcon(renderer, icon, r3(28), at(261));
+  drawLucideIcon(renderer, icon, kMargin, at(261));
   const Rect text{r3(70), 0, r3(480) - kMarginShift - r3x(70), 0};
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{text.x, at(231), text.width, r3Span(231, 33)}, at(255), title,
                        Align::Start, EpdFontFamily::BOLD);
@@ -213,23 +205,39 @@ void drawPageIndicator(const GfxRenderer& renderer, const int page, const int pa
                        button.y + r3(44), text, Align::End, EpdFontFamily::BOLD);
 }
 
+namespace {
+const char* emptyHeading(const bool bookmarks) {
+  if (bookmarks) return tr(STR_NO_BOOKMARKS);
+  return inReader() ? tr(STR_NO_NOTES) : tr(STR_NO_CLIPPINGS);
+}
+const char* emptyText(const bool bookmarks) {
+  if (bookmarks) return tr(STR_ANNOTATIONS_EMPTY_BOOKMARKS);
+  return inReader() ? tr(STR_ANNOTATIONS_EMPTY_NOTES) : tr(STR_ANNOTATIONS_EMPTY_CLIPPINGS);
+}
+}  // namespace
+
+namespace {
+// Under the tabs, as far as an empty page's symbol is from its header.
+int emptyTop() { return firstRowTop() + kEmptyTop - kContentTop; }
+}  // namespace
+
 Rect drawEmpty(const GfxRenderer& renderer, const Tab tab) {
   const bool bookmarks = tab == Tab::Bookmarks;
-  return OrbitInkUi::drawEmptyState(
-      renderer, r3(kEmptyTop), bookmarks ? ORBITINK_LARGE_ICON(bookmark) : ORBITINK_LARGE_ICON(highlight),
-      bookmarks ? tr(STR_NO_BOOKMARKS) : (inReader() ? tr(STR_NO_NOTES) : tr(STR_NO_CLIPPINGS)),
-      bookmarks ? tr(STR_ANNOTATIONS_EMPTY_BOOKMARKS)
-                : (inReader() ? tr(STR_ANNOTATIONS_EMPTY_NOTES) : tr(STR_ANNOTATIONS_EMPTY_CLIPPINGS)),
-      tr(STR_RETURN_TO_BOOK));
+  return OrbitInkUi::drawEmptyState(renderer, emptyTop(),
+                                    bookmarks ? ORBITINK_LARGE_ICON(bookmark) : ORBITINK_LARGE_ICON(highlight),
+                                    emptyHeading(bookmarks), emptyText(bookmarks), tr(STR_RETURN_TO_BOOK));
 }
 
-Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const int listed, const bool empty, int& row) {
-  if (inside(Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) return Hit::Back;
+Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const int listed, const bool empty, int& row,
+            const Tab tab) {
+  if (inside(OrbitInkUi::headingBackRect(), x, y)) return Hit::Back;
   if (inside(segmentRect(0), x, y)) return Hit::Bookmarks;
   if (inside(segmentRect(1), x, y)) return Hit::Clippings;
   if (context.active && inside(segmentRect(2), x, y)) return Hit::Chapters;
   if (empty) {
-    const Rect button{r3(76), r3(kEmptyTop) + r3(358) - r3(168), renderer.getScreenWidth() - 2 * r3(76), kAction};
+    const bool bookmarks = tab == Tab::Bookmarks;
+    const Rect button =
+        OrbitInkUi::emptyStateButtonRect(renderer, emptyTop(), emptyHeading(bookmarks), emptyText(bookmarks));
     return inside(button, x, y) ? Hit::ReturnToBook : Hit::None;
   }
   if (!context.active && inside(returnRect(renderer), x, y)) return Hit::ReturnToBook;

@@ -104,6 +104,7 @@ bool CoverRegionCache::reserve(Entry& entry, const size_t needed) {
     Entry* const victim = oldest();
     if (victim == nullptr || victim->used > paintStart) return false;
     victim->valid = false;
+    victim->greys.reset();
   }
   entry.offset = poolUsed;
   entry.bytes = needed;
@@ -159,6 +160,7 @@ bool CoverRegionCache::restore(const uint32_t key) {
                                    GfxRenderer::RegionEdges::Preserve)) {
     return false;
   }
+  renderer.restoreToneImage(entry.greys);
   entry.used = ++clock;
   return true;
 }
@@ -186,6 +188,7 @@ void CoverRegionCache::store(const uint32_t key, const int x, const int y, const
   // is forgotten and its room goes back to the pool.
   const bool fits = entry.valid && entry.key == key && needed <= entry.bytes;
   entry.valid = false;
+  entry.greys.reset();
   if (!fits && !reserve(entry, needed)) return;
   if (!renderer.copyRegionToBuffer(x, y, width, height, poolBytes() + entry.offset, needed)) return;
   entry.x = static_cast<int16_t>(x);
@@ -194,6 +197,7 @@ void CoverRegionCache::store(const uint32_t key, const int x, const int y, const
   entry.height = static_cast<int16_t>(height);
   entry.key = key;
   entry.file = file;
+  entry.greys = renderer.toneImage(x, y, width, height);
   entry.used = ++clock;
   entry.valid = true;
 }

@@ -148,8 +148,7 @@ bool NextBookFinder::findSeriesPlace(const std::string& currentBookPath, SeriesP
     return true;
   }
   out.nextPosition = bestPosition;
-  std::string author;
-  if (!index.readDisplayText(record, out.nextTitle, author) || out.nextTitle.empty()) {
+  if (!index.readDisplayText(record, out.nextTitle, out.nextAuthor) || out.nextTitle.empty()) {
     out.nextTitle = FsHelpers::extractFolderPath(out.nextPath) == "/"
                         ? out.nextPath.substr(1)
                         : out.nextPath.substr(out.nextPath.rfind('/') + 1);
@@ -158,16 +157,29 @@ bool NextBookFinder::findSeriesPlace(const std::string& currentBookPath, SeriesP
   return true;
 }
 
-bool NextBookFinder::formatSeriesPosition(const uint32_t bits, char* out, const size_t size) {
-  if (size == 0) return false;
-  out[0] = '\0';
+namespace {
+bool readSeriesPosition(const uint32_t bits, float& position) {
   if (bits == library::CLIX_UNKNOWN_SERIES_POSITION) return false;
   // The index stores the float with its sign half flipped so u32 order is numeric order.
   const uint32_t raw = (bits & 0x80000000u) ? (bits ^ 0x80000000u) : ~bits;
-  float position = 0.0f;
   static_assert(sizeof(position) == sizeof(raw), "series position is a 32-bit float");
   memcpy(&position, &raw, sizeof(position));
-  if (!(position >= 0.0f) || position > 99999.0f) return false;
+  return position >= 0.0f && position <= 99999.0f;
+}
+}  // namespace
+
+int NextBookFinder::wholeSeriesPosition(const uint32_t bits) {
+  float position = 0.0f;
+  if (!readSeriesPosition(bits, position)) return -1;
+  const int whole = static_cast<int>(position);
+  return position == static_cast<float>(whole) ? whole : -1;
+}
+
+bool NextBookFinder::formatSeriesPosition(const uint32_t bits, char* out, const size_t size) {
+  if (size == 0) return false;
+  out[0] = '\0';
+  float position = 0.0f;
+  if (!readSeriesPosition(bits, position)) return false;
   if (position == static_cast<float>(static_cast<int>(position)))
     snprintf(out, size, "%d", static_cast<int>(position));
   else  // One decimal, with the interface language's separator: "Tome 2,5", "Volume 2.5".

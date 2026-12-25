@@ -1,0 +1,3 @@
+# A book without a cover in the lists of the EEGO A4: a third of the cover's width, 14 px.
+# python3 scripts/generate_icons.py --library orbitink --manifest src/components/icons/orbitInkCoverIcons.manifest --sizes 14 --out src/components/icons/orbitInkCoverIcons.h
+oi_book = book

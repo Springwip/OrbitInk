@@ -19,9 +19,9 @@ TEST(BatteryLevel, AnUnknownLevelIsADash) {
 }
 
 TEST(BatteryLevel, AKnownLevelIsAPercentage) {
-  EXPECT_EQ(text(battery_level::shown(true, 0)), "0%");
-  EXPECT_EQ(text(57), "57%");
-  EXPECT_EQ(text(100), "100%");
+  EXPECT_EQ(text(battery_level::shown(true, 0)), "0\xC2\xA0%");
+  EXPECT_EQ(text(57), "57\xC2\xA0%");
+  EXPECT_EQ(text(100), "100\xC2\xA0%");
 }
 
 TEST(BatteryLevel, OnlyAKnownLowLevelStopsTheSleepSync) {

@@ -13,6 +13,7 @@
 #include "KeyboardTipsLayout.h"
 #include "MappedInputManager.h"
 #include "components/OrbitInkTokens.h"
+#include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -139,13 +140,31 @@ const fui::KeyboardLayout URL_LAYOUT{URL_ROWS, 5};
 const fui::KeyboardLayout URL_SHIFT_LAYOUT{URL_SHIFT_ROWS, 5};
 const fui::KeyboardLayout URL_SNIPPET_LAYOUT{URL_SNIP_ROWS, 4};
 
+// The touch layout, from the page's top: the field's label, the field, the button; the keys from
+// its foot.
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kLabelBaseline = 188, kFieldTop = 207, kFieldHeight = 76, kFieldPadding = 12;
+constexpr int kSubmitGap = 12, kSubmitHeight = 76;
+constexpr int kKeysInset = 20, kKeysHeight = 289, kKeysBottom = 31;
+constexpr int kKeyGap = 5, kKeyRowGap = 7, kKeyRadius = 4;
+#else
+constexpr int kLabelBaseline = 129, kFieldTop = 147, kFieldHeight = 54, kFieldPadding = 12;
+constexpr int kSubmitGap = 13, kSubmitHeight = 59;
+constexpr int kKeysHeight = 310, kKeysBottom = 30;
+constexpr int kKeyGap = 4, kKeyRowGap = 6, kKeyRadius = 5;
+#endif
+
 }  // namespace
 
 void KeyboardEntryActivity::onEnter() {
   Activity::onEnter();
-  inputLineHeight = renderer.getLineHeight(UI_12_FONT_ID);
   r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome() &&
              renderer.getOrientation() == GfxRenderer::Orientation::Portrait;
+  fieldFont = UI_12_FONT_ID;
+#if ORBITINK_UI_DENSITY_HIGH
+  if (r3Layout) fieldFont = OrbitInkType::body();
+#endif
+  inputLineHeight = renderer.getLineHeight(fieldFont);
   pendingFeedback = 0;
   feedbackSequence = 0;
   cursorPos = text.length();
@@ -407,7 +426,7 @@ int KeyboardEntryActivity::measureRange(std::string& s, const int start, const i
   // be written there, which is exactly what the measurement needs.
   const char saved = s[end];
   s[end] = '\0';
-  const int width = renderer.getTextAdvanceX(UI_12_FONT_ID, s.c_str() + start, EpdFontFamily::REGULAR);
+  const int width = renderer.getTextAdvanceX(fieldFont, s.c_str() + start, EpdFontFamily::REGULAR);
   s[end] = saved;
   return width;
 }
@@ -462,10 +481,10 @@ KeyboardEntryActivity::InputFieldTouchTarget KeyboardEntryActivity::inputFieldTo
 
   const int effectiveMargin = textFieldMargin();
   const int toggleGap = inputType == InputType::Password ? 4 : 0;
-  const int toggleReserve = inputType == InputType::Password ? std::max(renderer.getTextWidth(UI_12_FONT_ID, "[abc]"),
-                                                                        renderer.getTextWidth(UI_12_FONT_ID, "[***]")) +
-                                                                   toggleGap
-                                                             : 0;
+  const int toggleReserve =
+      inputType == InputType::Password
+          ? std::max(renderer.getTextWidth(fieldFont, "[abc]"), renderer.getTextWidth(fieldFont, "[***]")) + toggleGap
+          : 0;
   const int textAreaWidth = pageWidth - 2 * effectiveMargin - toggleReserve;
   const int maxLineWidth = textAreaWidth;
   const bool centerText = centeredText();
@@ -545,9 +564,7 @@ KeyboardEntryActivity::InputFieldTouchTarget KeyboardEntryActivity::inputFieldTo
 
 int KeyboardEntryActivity::inputTop() const {
   if (r3Layout) {
-    // R3 field: 80 reference px from y 132, the first line centred in it.
-    using namespace OrbitInkTokens;
-    return r3(132) + std::max(0, (r3Span(132, 80) - inputLineHeight) / 2);
+    return kFieldTop + std::max(0, (kFieldHeight - inputLineHeight) / 2);
   }
   const auto& metrics = UITheme::getInstance().getMetrics();
   return TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing +
@@ -559,7 +576,7 @@ bool KeyboardEntryActivity::centeredText() const {
 }
 
 int KeyboardEntryActivity::textFieldMargin() const {
-  if (r3Layout) return OrbitInkTokens::r3(38);
+  if (r3Layout) return OrbitInkTokens::kMargin + kFieldPadding;
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int width = renderer.getScreenWidth();
   int available = width;
@@ -572,14 +589,12 @@ int KeyboardEntryActivity::textFieldMargin() const {
 
 fui::Rect KeyboardEntryActivity::keyboardRect() const {
   if (r3Layout) {
-    // R3 keys: 310 reference px ending 30 above the bottom edge, so the Metalio's extra
-    // height goes to the space above the keys (its mockup puts them at y 795).
-    using namespace OrbitInkTokens;
-    const int width = renderer.getScreenWidth();
-    const int bottom = renderer.getScreenHeight() - (r3(768) - r3(738));
-    const int height = r3Span(428, 310);
-    return fui::Rect{static_cast<int16_t>(kMargin), static_cast<int16_t>(bottom - height),
-                     static_cast<int16_t>(width - 2 * kMargin), static_cast<int16_t>(height)};
+    // Four rows of keys at the foot of the page.
+    const int height = kKeysHeight;
+    const int top = renderer.getScreenHeight() - kKeysBottom - height;
+    return fui::Rect{static_cast<int16_t>(OrbitInkTokens::kMargin), static_cast<int16_t>(top),
+                     static_cast<int16_t>(renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin),
+                     static_cast<int16_t>(height)};
   }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int rows = currentLayout().rowCount;
@@ -617,6 +632,11 @@ void KeyboardEntryActivity::loop() {
     using namespace OrbitInkTokens;
     if (mappedInput.wasTapInRect(kMargin, r3(48), r3Span(24, 76), r3Span(48, 76))) {
       onCancel();
+      return;
+    }
+    const Rect submit = submitRect();
+    if (mappedInput.wasTapInRect(submit.x, submit.y, submit.width, submit.height)) {
+      activateValue(fui::QWERTY_KEY_ENTER, false);
       return;
     }
   } else if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
@@ -872,10 +892,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const bool isPassword = (inputType == InputType::Password);
   const int effectiveMargin = textFieldMargin();
   const int toggleGap = isPassword ? 4 : 0;
-  const int toggleReserve = isPassword ? std::max(renderer.getTextWidth(UI_12_FONT_ID, "[abc]"),
-                                                  renderer.getTextWidth(UI_12_FONT_ID, "[***]")) +
-                                             toggleGap
-                                       : 0;
+  const int toggleReserve =
+      isPassword
+          ? std::max(renderer.getTextWidth(fieldFont, "[abc]"), renderer.getTextWidth(fieldFont, "[***]")) + toggleGap
+          : 0;
   const int textAreaWidth = pageWidth - 2 * effectiveMargin - toggleReserve;
   const int maxLineWidth = textAreaWidth;
   const bool centerText = centeredText();
@@ -893,7 +913,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   int cursorCharWidth = 6;
   if (cursorCharBytes > 0) {
-    int w = renderer.getTextWidth(UI_12_FONT_ID, cursorChar);
+    int w = renderer.getTextWidth(fieldFont, cursorChar);
     if (w > cursorCharWidth) cursorCharWidth = w;
   }
 
@@ -906,7 +926,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   while (true) {
     const int lineEndIdx = lineBreakEnd(displayText, lineStartIdx, maxLineWidth);
     const std::string lineText = displayText.substr(lineStartIdx, lineEndIdx - lineStartIdx);
-    textWidth = renderer.getTextAdvanceX(UI_12_FONT_ID, lineText.c_str(), EpdFontFamily::REGULAR);
+    textWidth = renderer.getTextAdvanceX(fieldFont, lineText.c_str(), EpdFontFamily::REGULAR);
     {
       const bool isRtl = rangeIsRtl(displayText, lineStartIdx, lineEndIdx);
       const int lineStartX = centerText ? effectiveMargin + (maxLineWidth - textWidth) / 2 : effectiveMargin;
@@ -920,13 +940,13 @@ void KeyboardEntryActivity::render(RenderLock&&) {
         } else {
           beforeCursor = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
         }
-        int beforeWidth = renderer.getTextAdvanceX(UI_12_FONT_ID, beforeCursor.c_str(), EpdFontFamily::REGULAR);
+        int beforeWidth = renderer.getTextAdvanceX(fieldFont, beforeCursor.c_str(), EpdFontFamily::REGULAR);
         int throughCursorWidth = beforeWidth;
         int kernOffset = 0;
         if (cursorCharBytes > 0) {
           std::string beforeAndCursor = beforeCursor + displayCursorChar;
-          throughCursorWidth = renderer.getTextAdvanceX(UI_12_FONT_ID, beforeAndCursor.c_str(), EpdFontFamily::REGULAR);
-          int charAdvance = renderer.getTextAdvanceX(UI_12_FONT_ID, displayCursorChar, EpdFontFamily::REGULAR);
+          throughCursorWidth = renderer.getTextAdvanceX(fieldFont, beforeAndCursor.c_str(), EpdFontFamily::REGULAR);
+          int charAdvance = renderer.getTextAdvanceX(fieldFont, displayCursorChar, EpdFontFamily::REGULAR);
           kernOffset = throughCursorWidth - beforeWidth - charAdvance;
         }
         if (isRtl) {
@@ -945,17 +965,17 @@ void KeyboardEntryActivity::render(RenderLock&&) {
         // displayText uses '*' for all chars; actual char may be wider than '*'.
         // Part 1: chars before cursor position
         const std::string part1 = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
-        renderer.drawText(UI_12_FONT_ID, lineStartX, inputStartY + inputHeight, part1.c_str());
+        renderer.drawText(fieldFont, lineStartX, inputStartY + inputHeight, part1.c_str());
         // Part 2: skip cursor slot (block + actual char drawn later)
         // Part 3: chars after cursor position (skip char under cursor), starting at cursorPixelX + cursorCharWidth
         const int afterStart = static_cast<int>(cursorPos + cursorCharBytes);
         const int afterEnd = lineEndIdx;
         if (afterStart < afterEnd) {
           const std::string part3 = displayText.substr(afterStart, afterEnd - afterStart);
-          renderer.drawText(UI_12_FONT_ID, cursorPixelX + cursorCharWidth, inputStartY + inputHeight, part3.c_str());
+          renderer.drawText(fieldFont, cursorPixelX + cursorCharWidth, inputStartY + inputHeight, part3.c_str());
         }
       } else {
-        renderer.drawText(UI_12_FONT_ID, lineStartX, inputStartY + inputHeight, lineText.c_str());
+        renderer.drawText(fieldFont, lineStartX, inputStartY + inputHeight, lineText.c_str());
       }
       if (lineEndIdx == static_cast<int>(displayText.length())) {
         break;
@@ -969,12 +989,18 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int fieldWidth = (inputHeight > 0) ? maxLineWidth : textWidth;
   const int lineMargin = effectiveMargin;
   if (r3Layout) {
-    // R3 input field: a 2 px outline from y 132, 80 reference px tall, growing with the lines.
+    // The outlined field, growing with the lines, and the button under it.
     using namespace OrbitInkTokens;
-    const int fieldHeight = std::max(
-        r3Span(132, 80), inputStartY - r3(132) + inputHeight + lineHeight + (r3Span(132, 80) - lineHeight) / 2);
-    renderer.drawRoundedRect(kMargin, r3(132), pageWidth - 2 * kMargin, fieldHeight, cursorMode ? 2 * kFrame : kFrame,
-                             r3(5), true);
+    fieldBottom = kFieldTop + kFieldHeight + inputHeight;
+    renderer.drawRect(kMargin, kFieldTop, pageWidth - 2 * kMargin, kFieldHeight + inputHeight,
+                      cursorMode ? 2 * kFrame : kFrame, true);
+    if (displayText.empty()) {
+      const int x = effectiveMargin + 2;
+      OrbitInkUi::drawText(renderer, fieldFont, Rect{x, kFieldTop, pageWidth - kMargin - x, kFieldHeight},
+                           OrbitInkUi::middleBaseline(renderer, fieldFont, kFieldTop, kFieldHeight),
+                           tr(STR_KEYBOARD_PLACEHOLDER));
+    }
+    OrbitInkUi::drawButton(renderer, submitRect(), submitText(), true);
   } else {
     GUI.drawTextField(renderer, Rect{0, inputStartY, pageWidth, inputHeight}, fieldWidth, cursorMode, lineMargin,
                       pageWidth - 2 * lineMargin);
@@ -984,7 +1010,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     static constexpr int blockPadding = 1;
     renderer.fillRect(cursorPixelX - blockPadding, cursorLineY, cursorCharWidth + blockPadding * 2, lineHeight, true);
     if (cursorCharBytes > 0) {
-      renderer.drawText(UI_12_FONT_ID, cursorPixelX, cursorLineY, cursorChar, false);
+      renderer.drawText(fieldFont, cursorPixelX, cursorLineY, cursorChar, false);
     }
   } else if (cursorPos <= displayText.length()) {
     static constexpr int serifW = 3;
@@ -1000,16 +1026,16 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   if (isPassword) {
     const char* toggleLabel = passwordVisible ? "[***]" : "[abc]";
-    const int toggleWidth = renderer.getTextWidth(UI_12_FONT_ID, toggleLabel);
+    const int toggleWidth = renderer.getTextWidth(fieldFont, toggleLabel);
     const int toggleX = pageWidth - effectiveMargin - toggleWidth;
     const int toggleY = inputStartY + inputHeight;
     const bool toggleSelected = cursorMode && togglePos;
 
     if (toggleSelected) {
       renderer.fillRect(toggleX - 2, toggleY, toggleWidth + 5, lineHeight + 3, true);
-      renderer.drawText(UI_12_FONT_ID, toggleX, toggleY, toggleLabel, false);
+      renderer.drawText(fieldFont, toggleX, toggleY, toggleLabel, false);
     } else {
-      renderer.drawText(UI_12_FONT_ID, toggleX, toggleY, toggleLabel, true);
+      renderer.drawText(fieldFont, toggleX, toggleY, toggleLabel, true);
     }
   }
 
@@ -1104,7 +1130,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // table while this render builds the next generation.
   fui::GfxRendererTarget target(renderer);
   target.setFont(fui::GfxRendererTarget::FONT_SMALL, SMALL_FONT_ID);
-  target.setFont(fui::GfxRendererTarget::FONT_BODY, UI_12_FONT_ID);
+#if ORBITINK_UI_DENSITY_HIGH
+  target.setFont(fui::GfxRendererTarget::FONT_BODY, r3Layout ? OrbitInkType::strong() : fieldFont);
+#else
+  target.setFont(fui::GfxRendererTarget::FONT_BODY, fieldFont);
+#endif
   const fui::DeviceContext device = target.deviceContext();
   const fui::InputSnapshot noInput{};
   auto& frameInteractions = paintInteractions;
@@ -1139,10 +1169,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
       const int bottomUnits = (contentWidth - (bottomRow.count - 1) * gap) / BOTTOM_UNIT_PX - 2 * insetUnits;
       const int modeUnits = std::max(
           (3 * bottomUnits + LETTER_ROW_UNITS / 2) / LETTER_ROW_UNITS,
-          (renderer.getTextWidth(UI_12_FONT_ID, tr(STR_KEY_MODE_SYMBOLS)) + 8 + BOTTOM_UNIT_PX - 1) / BOTTOM_UNIT_PX);
+          (renderer.getTextWidth(fieldFont, tr(STR_KEY_MODE_SYMBOLS)) + 8 + BOTTOM_UNIT_PX - 1) / BOTTOM_UNIT_PX);
       const int okUnits =
           std::max((3 * bottomUnits + LETTER_ROW_UNITS / 2) / LETTER_ROW_UNITS,
-                   (renderer.getTextWidth(UI_12_FONT_ID, tr(STR_OK)) + 8 + BOTTOM_UNIT_PX - 1) / BOTTOM_UNIT_PX);
+                   (renderer.getTextWidth(fieldFont, tr(STR_OK)) + 8 + BOTTOM_UNIT_PX - 1) / BOTTOM_UNIT_PX);
       const int langUnits = bottomRow.count == 4 ? (2 * bottomUnits + LETTER_ROW_UNITS / 2) / LETTER_ROW_UNITS : 0;
       const int spaceUnits = bottomUnits - modeUnits - okUnits - langUnits;
       if (spaceUnits > 0 && spaceUnits <= UINT8_MAX && modeUnits <= UINT8_MAX && okUnits <= UINT8_MAX &&
@@ -1176,8 +1206,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   props.gap = props.rowGap = static_cast<int16_t>(keyboardGap(metrics));
   if (urlPanel) props.uniformKeyWidth = false;
   if (r3Layout) {
-    // R3 keys: white, a 2 px outline (R3's grey in black), 5 px corners, 4 px apart in a
-    // row and 6 px between rows; the panel itself is the page.
+    // White keys with a 1 px outline.
     using namespace OrbitInkTokens;
     fui::StyleSet styles;
     styles.normal.background = fui::Paint::solid(fui::Color::White);
@@ -1192,10 +1221,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     styles.disabled = styles.normal;
     styles.explicitlySet = true;
     props.keyStyles = styles;
-    props.keyRadius = static_cast<uint8_t>(r3(5));
+    props.keyRadius = kKeyRadius;
     props.padding = fui::Insets{0, 0, 0, 0};
-    props.gap = static_cast<int16_t>(r3(4));
-    props.rowGap = static_cast<int16_t>(r3(6));
+    props.gap = kKeyGap;
+    props.rowGap = kKeyRowGap;
     props.background = fui::Paint::none();
   }
   if (!mappedInput.hasTouchHardware()) {
@@ -1212,6 +1241,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int calibratedBottom = safeBottom.y + safeBottom.height;
   props.bottomHitOverflow = static_cast<int16_t>(std::max(0, calibratedBottom - keysRect.bottom()));
   fui::keyboard(frame, keysRect, props);
+  if (r3Layout) drawR3KeyTones(frameInteractions.data(), frameInteractions.count());
   if (r3Layout) drawR3OkKey(frameInteractions.data(), frameInteractions.count());
   interactions.beginPublishCycle();
   interactions.clear();
@@ -1237,13 +1267,54 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 }
 
 void KeyboardEntryActivity::renderR3Chrome() {
-  // R3 10-keyboard heading: status band, back at (43, 72), the title in the display font.
-  using namespace OrbitInkTokens;
-  const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
-  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
-                       kTitleBaseline, title.c_str(), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawHeader(renderer, title.c_str(), true);
+  if (fieldLabel) {
+    const int width = renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin;
+    OrbitInkUi::drawText(renderer, OrbitInkType::meta(), Rect{OrbitInkTokens::kMargin, 0, width, kFieldTop},
+                         kLabelBaseline, fieldLabel);
+  }
+#if ORBITINK_UI_DENSITY_HIGH
+  // The keys' grey panel, up to the page's edges.
+  const int top = keyboardRect().y - kKeysInset;
+  const int width = renderer.getScreenWidth();
+  renderer.toneSurface(0, top, width, renderer.getScreenHeight() - top, OrbitInkTokens::kSurfaceLight);
+  OrbitInkUi::drawRule(renderer, 0, top, width);
+#endif
+}
+
+KeyboardEntryActivity& KeyboardEntryActivity::forSearch() {
+  fieldLabel = tr(STR_SEARCH_FIELD_LABEL);
+  submitLabel = tr(STR_SEARCH);
+  return *this;
+}
+
+const char* KeyboardEntryActivity::submitText() const { return submitLabel ? submitLabel : tr(STR_KEY_DONE); }
+
+Rect KeyboardEntryActivity::submitRect() const {
+  using namespace OrbitInkTokens;
+  const int full = renderer.getScreenWidth() - 2 * kMargin;
+#if ORBITINK_UI_DENSITY_HIGH
+  constexpr int kPadding = 24;
+  const int width = std::min(full, renderer.getTextWidth(OrbitInkType::action(), submitText()) + 2 * kPadding);
+#else
+  const int width = full;
+#endif
+  return Rect{kMargin, fieldBottom.load() + kSubmitGap, width, kSubmitHeight};
+}
+
+void KeyboardEntryActivity::drawR3KeyTones(const fui::Interaction* drawn, const size_t count) const {
+#if ORBITINK_UI_DENSITY_HIGH
+  for (size_t i = 0; i < count; ++i) {
+    if (drawn[i].action != ACTION_KEY) continue;
+    const auto& r = drawn[i].rect;
+    const int height = std::min<int>(r.height, keyboardRect().bottom() - r.y);
+    OrbitInkUi::toneOutline(renderer, Rect{r.x, r.y, r.width, height}, kKeyRadius);
+  }
+#else
+  (void)drawn;
+  (void)count;
+#endif
 }
 
 void KeyboardEntryActivity::drawR3OkKey(const fui::Interaction* drawn, const size_t count) {
@@ -1262,12 +1333,12 @@ void KeyboardEntryActivity::drawR3OkKey(const fui::Interaction* drawn, const siz
     const auto& r = drawn[i].rect;
     // The registered rect can include the bottom row's extra hit band: use the visual height.
     const int height = std::min<int>(r.height, keyboardRect().bottom() - r.y);
-    renderer.fillRoundedRect(r.x, r.y, r.width, height, OrbitInkTokens::r3(5), Color::Black);
+    renderer.fillRoundedRect(r.x, r.y, r.width, height, kKeyRadius, Color::Black);
     // Centred like the SDK's own key labels, so it lines up with Space.
     const char* label = tr(STR_KEY_DONE);
-    const int labelWidth = renderer.getTextWidth(UI_12_FONT_ID, label, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, r.x + (r.width - labelWidth) / 2,
-                      r.y + (height - renderer.getLineHeight(UI_12_FONT_ID)) / 2, label, false, EpdFontFamily::BOLD);
+    const int labelWidth = renderer.getTextWidth(fieldFont, label, EpdFontFamily::BOLD);
+    renderer.drawText(fieldFont, r.x + (r.width - labelWidth) / 2,
+                      r.y + (height - renderer.getLineHeight(fieldFont)) / 2, label, false, EpdFontFamily::BOLD);
     return;
   }
 }

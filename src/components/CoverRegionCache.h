@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Memory.h>
+#include <ToneLayer.h>
 
 #include <array>
 #include <cstddef>
@@ -69,6 +70,7 @@ class CoverRegionCache {
     size_t bytes = 0;
     uint32_t used = 0;  // the clock at its last store() or restore()
     bool valid = false;
+    ToneLayer::ImageRef greys;  // the cover in 16 levels, on the panels that show them
   };
 
   Entry* find(uint32_t key);

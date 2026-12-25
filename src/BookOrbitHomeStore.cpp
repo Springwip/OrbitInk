@@ -1,6 +1,7 @@
 #include "BookOrbitHomeStore.h"
 
 #include <Arduino.h>
+#include <BitmapHelpers.h>
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -237,8 +238,10 @@ void CoverPlan::add(const List list, const int books, const int width, const int
 // BMP decoded before it has the name without the suffix; removeSupersededCover()
 // deletes it once its successor is in place, and evictCovers() any left over.
 void coverPath(const BookOrbitHomeBook& book, const int width, const int height, char* out, const size_t outSize) {
-  snprintf(out, outSize, "%s/%ld_%08lx_%dx%d_m3.bmp", COVER_DIR, static_cast<long>(book.id),
-           static_cast<unsigned long>(book.coverVersion), width, height);
+  // "g": the 16 greys of a panel that shows them (kCoverBits).
+  constexpr const char* kSuffix = ORBITINK_COVER_BITS == 1 ? "_m3.bmp" : "_m3g.bmp";
+  snprintf(out, outSize, "%s/%ld_%08lx_%dx%d%s", COVER_DIR, static_cast<long>(book.id),
+           static_cast<unsigned long>(book.coverVersion), width, height, kSuffix);
 }
 
 namespace {
@@ -305,7 +308,7 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersio
   HalFile bmp;
   bool decoded = false;
   if (Storage.openFileForWrite("BookOrbit", partPath, bmp)) {
-    decoded = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, width, height, true);
+    decoded = JpegToBmpConverter::jpegFileToCoverBmp(jpeg, bmp, width, height, true);
     bmp.close();
   }
   jpeg.close();
@@ -615,7 +618,7 @@ bool decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan, cons
     HalFile bmp;
     bool decoded = false;
     if (Storage.openFileForWrite("BookOrbit", path, bmp)) {
-      decoded = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, width, height, true);
+      decoded = JpegToBmpConverter::jpegFileToCoverBmp(jpeg, bmp, width, height, true);
       bmp.close();
     }
     jpeg.close();

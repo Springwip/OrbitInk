@@ -185,6 +185,12 @@ inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24
 // its adapter instead so the same bitmap remains correct in every orientation.
 inline void drawLucideIcon(const GfxRenderer& renderer, const freeink::Icon& icon, const int x, const int y,
                            const bool foregroundBlack = true) {
+#if ORBITINK_UI_TONES
+  if (icon.opticalCenterY >= GfxRenderer::kLevelIcon) {
+    renderer.drawIconLevels(icon.bits + (icon.w + 7) / 8 * icon.h, x, y, icon.w, icon.h, foregroundBlack);
+    return;
+  }
+#endif
   freeink::ui::GfxRendererTarget target(renderer);
   target.bitmap(freeink::ui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(icon.w),
                                   static_cast<int16_t>(icon.h)},

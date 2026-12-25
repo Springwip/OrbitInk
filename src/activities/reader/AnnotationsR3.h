@@ -53,5 +53,5 @@ Rect drawEmpty(const GfxRenderer& renderer, Tab tab);
 
 // What a tap at (x, y) reaches; `row` gets the slot when it is a row. `listed` rows exist
 // on this page; `empty` is the empty state (its button replaces the bottom one).
-Hit hitTest(const GfxRenderer& renderer, int x, int y, int listed, bool empty, int& row);
+Hit hitTest(const GfxRenderer& renderer, int x, int y, int listed, bool empty, int& row, Tab tab = Tab::Bookmarks);
 }  // namespace AnnotationsR3

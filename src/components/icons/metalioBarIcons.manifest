@@ -1,0 +1,18 @@
+# The Metalio E-Ink 4 Plus bars: 25 px in the status band, 32 px in the navigation.
+# python3 scripts/generate_icons.py --library metalio --levels --manifest src/components/icons/metalioBarIcons.manifest --sizes 25,32 --out src/components/icons/metalioBarIcons.h
+oi_battery = battery
+oi_battery_charging = battery_charging
+oi_battery_full = battery_full
+oi_battery_low = battery_low
+oi_battery_medium = battery_medium
+oi_cloud_sync = cloud_sync
+oi_controls = controls
+oi_home = home
+oi_library = library
+oi_light = light
+oi_storage = storage
+oi_wifi = wifi
+oi_wifi_off = wifi_off
+oi_night = night
+oi_touch = touch
+oi_sync = sync

@@ -67,10 +67,16 @@ class StatisticsActivity final : public Activity {
   void drawPeriod() const;
   void drawChart(int axis, int height) const;
   void drawCurrentBook() const;
-  void drawTotals(int top) const;
-  void drawGoal(int top) const;
-  void drawRecentDays(const Rect& first, int pitch, int columns) const;
+  void drawBar(const Rect& bar, bool current) const;
+  void drawTotals() const;
+  void drawGoal() const;
+  void drawNoDate() const;
+  void drawFigures() const;
+  void drawRecentDays(const Rect& first, int columns) const;
   void drawRecentPage() const;
+  bool hasReading() const;  // something was read since the start
+  // How far the goal and the book come up when the period is missing.
+  int goalShift() const;
   Rect currentBookRect() const;
   // The "Recent activity" link, when the days have a page of their own; empty otherwise.
   Rect recentLinkRect() const;

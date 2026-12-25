@@ -146,13 +146,11 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     // A main destination's title starts at the margin, where the back action would sit.
     const int titleX = showBack ? back.titleX : back.iconRect.x;
     const int titleWidth = std::max(0, right - reservedRight - titleX);
-    const int font = OrbitInkUi::headingFont(renderer, title, titleWidth);
-    OrbitInkUi::drawText(renderer, font, Rect{titleX, kTitleTop, titleWidth, kTitleHeight}, kTitleBaseline, title,
-                         OrbitInkUi::Align::Start,
-                         font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
-    // The shared header geometry (OrbitInkTokens.h): the back arrow at (34, 67).
+    const bool action = rightReserve > 0;
+    OrbitInkUi::drawTitle(renderer, title, titleX, titleWidth, showBack, action);
     if (showBack)
-      drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX, kHeaderIconY);
+      drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX,
+                     OrbitInkUi::headerIconY(action));
     return;
   }
   Layout back = layout(header);
@@ -185,7 +183,9 @@ void drawCompact(GfxRenderer& renderer, const char* title, const bool readerCont
   const Rect header = compactHeaderRect(renderer);
   const int rightReserve = std::max(minRightReserve, metrics.batteryWidth + 2 * metrics.headerSidePadding +
                                                          (showDate ? headerDateReservedWidth(renderer) : 0));
-  draw(renderer, header, title, readerContext, rightReserve, nullptr, verticalOffset);
+  // The OrbitInk status band has the battery: without a date or a trailing icon the line is bare.
+  const bool bare = OrbitInkUi::chromeApplies() && !showDate && minRightReserve <= 0;
+  draw(renderer, header, title, readerContext, bare ? 0 : rightReserve, nullptr, verticalOffset);
   if (showDate) {
     const Layout back = layout(header);
     const int offset = effectiveVerticalOffset(back, header, verticalOffset);

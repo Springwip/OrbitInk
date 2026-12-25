@@ -243,7 +243,7 @@ std::string formatSettingValue(const SettingInfo& setting) {
     return valueBuffer;
   }
   if (setting.valuePtr == &CrossPointSettings::lineHeightPercent) {
-    return std::to_string(SETTINGS.*(setting.valuePtr)) + "%";
+    return std::to_string(SETTINGS.*(setting.valuePtr)) + "\xC2\xA0%";
   }
   if (setting.valuePtr == &CrossPointSettings::readingIdleTimeThresholdUnits) {
     return formatCompactDuration(SETTINGS.getReadingIdleTimeThresholdSeconds());
@@ -298,7 +298,7 @@ fui::BitmapRef r3SubmenuIcon(const SettingInfo& setting) {
   static const fui::BitmapRef font = fui::bitmapFromIcon(ORBITINK_ICON(font));
   static const fui::BitmapRef layout = fui::bitmapFromIcon(ORBITINK_ICON(layout));
   static const fui::BitmapRef dictionary = fui::bitmapFromIcon(ORBITINK_ICON(dictionary));
-  static const fui::BitmapRef info = fui::bitmapFromIcon(ORBITINK_ICON(info));
+  static const fui::BitmapRef info = fui::bitmapFromIcon(ORBITINK_ICON(reading));
   if (setting.type != SettingType::SUBMENU) return {};
   switch (setting.action) {
     case SettingAction::ReaderFontOptions:
