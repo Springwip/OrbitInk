@@ -16,7 +16,15 @@ const char* firstPath(const JsonDocument& doc) { return doc["books"][0]["path"] 
 
 class PersistableStoreAtomicTest : public testing::Test {
  protected:
-  void SetUp() override { Storage.reset(); }
+  void SetUp() override {
+    // The store remembers files it could not load for the whole run. A read that succeeds
+    // forgets them, so an earlier test cannot block this one's saves.
+    Storage.reset();
+    Storage.put(STORE_PATH, R"({"books":[]})");
+    JsonDocument loaded;
+    ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+    Storage.reset();
+  }
 };
 
 TEST_F(PersistableStoreAtomicTest, RestoresOriginalWhenReplacementRenameFails) {
