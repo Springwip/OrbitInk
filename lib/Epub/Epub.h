@@ -124,7 +124,7 @@ class Epub {
   bool parseTocNavFile() const;
   CssParseStatus parseCssFiles(bool forceRebuild = false) const;
   void discoverCssFilesFromZip();
-  void releaseCssFileList();
+  void releaseIndexingLists();
 
  public:
   enum class XLocationLoadMode : uint8_t {

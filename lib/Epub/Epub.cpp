@@ -730,11 +730,13 @@ void Epub::discoverCssFilesFromZip() {
   }
 }
 
-void Epub::releaseCssFileList() {
-  // Stylesheet paths are one-shot cache-build scratch. Swap with an empty
-  // vector so hundreds of generator-emitted paths do not remain resident
-  // while the chapter itself is laid out.
+void Epub::releaseIndexingLists() {
+  // Stylesheet paths and the NCX path are one-shot cache-build scratch. Swap with
+  // empty ones so hundreds of generator-emitted paths do not remain resident
+  // while the chapter itself is laid out. isNavigationDocumentSpine() still
+  // reads tocNavItem.
   std::vector<std::string>().swap(cssFiles);
+  std::string().swap(tocNcxItem);
 }
 
 Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
@@ -1021,7 +1023,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
         }
         bookMetadataCache.reset();
         const CssParseStatus cssStatus = parseCssFiles(forceCssRebuild);
-        releaseCssFileList();
+        releaseIndexingLists();
         bookMetadataCache = makeBookMetadataCacheNoThrow(cachePath, cacheCumulativeSpineSizes);
         if (!bookMetadataCache) {
           lastLoadFailure = OpenFailure::OutOfMemory;
@@ -1149,8 +1151,8 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
     } else {
       LOG_ERR("EBP", "CSS cache build failed; leaving any existing section caches in place");
     }
-    releaseCssFileList();
   }
+  releaseIndexingLists();
 
   // Reload the cache from disk so it's in the correct state
   bookMetadataCache = makeBookMetadataCacheNoThrow(cachePath, cacheCumulativeSpineSizes);

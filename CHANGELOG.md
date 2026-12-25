@@ -62,6 +62,9 @@ The development line that preceded OrbitInk is archived in
   KOReader and BookOrbit was late by one character for each, and could not be sent at all from
   some chapters. Highlights with such characters are now found too. Covered by automated tests,
   not tried on a reader yet.
+- **Memory after opening a book**: a few small blocks that stayed allocated while a book was open,
+  and split the free memory, are released or allocated earlier. The gain is not measured on a
+  reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 

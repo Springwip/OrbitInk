@@ -413,12 +413,12 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
         if (!content.showProgress) return nullptr;
         {
           const int decimals = std::min(static_cast<int>(config.percentageFormat), 2);
-          snprintf(scratch, len, "%.*f%%", decimals, shownBookPercent(content.bookProgress, decimals));
+          formatPercent(scratch, len, shownBookPercent(content.bookProgress, decimals), decimals);
         }
         return scratch;
       case ReaderStatusBarItem::ChapterProgressPercentage:
         if (!content.showProgress || (content.chapterProgress < 0 && content.chapterPageCount <= 0)) return nullptr;
-        snprintf(scratch, len, "%.*f%%", static_cast<int>(config.percentageFormat), chapterProgress);
+        formatPercent(scratch, len, chapterProgress, static_cast<int>(config.percentageFormat));
         return scratch;
       case ReaderStatusBarItem::TitleBook:
         return content.bookTitle;

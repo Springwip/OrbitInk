@@ -642,3 +642,18 @@ TEST(BookPercentDisplay, OnlyTheBookEndPrintsOneHundred) {
   EXPECT_EQ(print(42.46f, 1), "42.5");
   EXPECT_EQ(print(0.0f, 1), "0.0");
 }
+
+// The integer form prints what "%.*f%%" printed, halves included.
+TEST(BookPercentDisplay, FormatsLikeAFloatConversion) {
+  for (int decimals = 0; decimals <= 2; ++decimals) {
+    for (int step = 0; step <= 100 * 64; ++step) {
+      for (const float percent : {step / 64.0f, step / 64.0f + 0.003f}) {
+        char expected[16];
+        char text[16];
+        snprintf(expected, sizeof(expected), "%.*f%%", decimals, percent);
+        formatPercent(text, sizeof(text), percent, decimals);
+        ASSERT_STREQ(text, expected) << percent << " with " << decimals << " decimals";
+      }
+    }
+  }
+}

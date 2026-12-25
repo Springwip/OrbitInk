@@ -432,10 +432,11 @@ void BookmarkStore::unload() {
   if (dirty) saveToFile();
   bookmarks.release();
   writable = false;
-  bookFilePath.clear();
-  bookTitle.clear();
-  bookAuthor.clear();
-  storeFilePath.clear();
+  // Swap, not clear(): the store is static, and a kept buffer would split the free heap.
+  std::string().swap(bookFilePath);
+  std::string().swap(bookTitle);
+  std::string().swap(bookAuthor);
+  std::string().swap(storeFilePath);
   dirty = false;
 }
 
