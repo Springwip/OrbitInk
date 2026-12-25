@@ -14,7 +14,7 @@ bool load(Info& out) {
     LOG_ERR("SrvInfo", "Cannot open server info");
     return false;
   }
-  char line[96]{};
+  char line[LINE_CAPACITY]{};
   const int read = file.read(line, sizeof(line) - 1);
   file.close();
   if (read <= 0) {
@@ -30,7 +30,7 @@ bool load(Info& out) {
 }
 
 bool save(const Info& info) {
-  char line[96];
+  char line[LINE_CAPACITY];
   const size_t length = format(info, line, sizeof(line));
   if (length == 0) {
     LOG_ERR("SrvInfo", "Server info line too long");
@@ -41,7 +41,7 @@ bool save(const Info& info) {
   Info previous;
   if (load(previous) && previous.hasVersionRoute == info.hasVersionRoute &&
       previous.sidecarState == info.sidecarState && previous.capabilityCount == info.capabilityCount &&
-      strcmp(previous.version, info.version) == 0) {
+      strcmp(previous.plugin, info.plugin) == 0 && strcmp(previous.version, info.version) == 0) {
     return true;
   }
   if (!Storage.ensureDirectoryExists(ORBITINK_EXTRA_DIR)) {

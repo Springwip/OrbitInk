@@ -7,48 +7,66 @@
 #include "BookOrbitPluginVersion.h"
 
 namespace {
-std::string fmt(const char* version) {
+std::string fmt(const char* plugin, const char* firmware) {
   char out[BookOrbitPluginVersion::kMaxLength + 1];
-  return BookOrbitPluginVersion::format(version, out, sizeof(out));
+  return BookOrbitPluginVersion::format(plugin, firmware, out, sizeof(out));
 }
 
-// BookOrbit's parseSemver (server/src/common/utils/semver.utils.ts) and its 1.4.0 floor.
-bool serverAcceptsWithoutManualUpdate(const std::string& v) {
-  std::smatch m;
-  if (!std::regex_search(v, m, std::regex("^v?(\\d+)\\.(\\d+)\\.(\\d+)"))) return false;
-  const int a = std::stoi(m[1]), b = std::stoi(m[2]), c = std::stoi(m[3]);
-  return a != 1 ? a > 1 : (b != 4 ? b > 4 : c >= 0);
+// BookOrbit's parseSemver (server/src/common/utils/semver.utils.ts): the leading three numbers.
+int serverCompare(const std::string& a, const std::string& b) {
+  const std::regex core("^v?(\\d+)\\.(\\d+)\\.(\\d+)");
+  std::smatch ma, mb;
+  if (!std::regex_search(a, ma, core) || !std::regex_search(b, mb, core)) return -2;
+  for (int i = 1; i <= 3; ++i) {
+    const int x = std::stoi(ma[i]), y = std::stoi(mb[i]);
+    if (x != y) return x > y ? 1 : -1;
+  }
+  return 0;
 }
 }  // namespace
 
-TEST(BookOrbitPluginVersion, KeepsTheReleaseCoreAndDropsTheSuffix) {
-  EXPECT_EQ(fmt("2.1.0-beta.4"), "2.1.0-orbitink");
-  EXPECT_EQ(fmt("2.1.0"), "2.1.0-orbitink");
-  EXPECT_EQ(fmt("v2.10.3-rc.12+dev.abcdef12"), "2.10.3-orbitink");
+TEST(BookOrbitPluginVersion, StartsWithTheServersPluginVersion) {
+  EXPECT_EQ(fmt("2.7.0", "1.0.0-rc.1"), "2.7.0-oi.1.0.0");
+  EXPECT_EQ(fmt("2.7.0", "2.1.0-beta.10-dev-develop-2ab099b-eego_a4"), "2.7.0-oi.2.1.0");
+  EXPECT_EQ(fmt("v2.8.1", "v2.0.0"), "2.8.1-oi.2.0.0");
+}
+
+TEST(BookOrbitPluginVersion, ServerShowsTheReaderUpToDate) {
+  for (const char* plugin : {"2.7.0", "1.4.0", "10.20.30"}) {
+    const std::string sent = fmt(plugin, "1.0.0");
+    EXPECT_EQ(serverCompare(plugin, sent), 0) << sent;  // not newer: no update offered
+  }
+  EXPECT_GE(serverCompare(fmt("2.7.0", "1.0.0"), "1.4.0"), 0);  // no manual update
+}
+
+TEST(BookOrbitPluginVersion, FallsBackUntilTheServerHasAnswered) {
+  EXPECT_EQ(fmt(nullptr, "1.0.0"), "2.7.0-oi.1.0.0");
+  EXPECT_EQ(fmt("", "1.0.0"), "2.7.0-oi.1.0.0");
+  EXPECT_EQ(fmt("unknown", "1.0.0"), "2.7.0-oi.1.0.0");
+  EXPECT_EQ(fmt("1000.0.0", "1.0.0"), "2.7.0-oi.1.0.0");
 }
 
 TEST(BookOrbitPluginVersion, NeverExceedsTheServerCap) {
-  EXPECT_EQ(fmt("999.999.999-beta.1"), "999.999.999-orbitink");
-  EXPECT_EQ(fmt("999.999.999-beta.1").size(), BookOrbitPluginVersion::kMaxLength);
-  EXPECT_EQ(fmt("1000.0.0"), BookOrbitPluginVersion::kFallback);
+  EXPECT_EQ(fmt("999.999.999", "999.999.999"), "999.999.999-orbitink");
+  EXPECT_EQ(fmt("999.999.999", "1.0.0"), "999.999.999-oi.1.0.0");
+  EXPECT_EQ(fmt("999.999.999", "1.0.0").size(), BookOrbitPluginVersion::kMaxLength);
+  EXPECT_EQ(fmt("999.999.999", "1.0.10"), "999.999.999-orbitink");
+  EXPECT_EQ(fmt("2.7.0", "dev"), "2.7.0-orbitink");
+  EXPECT_EQ(fmt("2.7.0", nullptr), "2.7.0-orbitink");
+  EXPECT_LE(fmt("99.99.99", "999.999.999").size(), BookOrbitPluginVersion::kMaxLength);
 }
 
-TEST(BookOrbitPluginVersion, UnparsableVersionsFallBack) {
-  EXPECT_EQ(fmt(nullptr), BookOrbitPluginVersion::kFallback);
-  EXPECT_EQ(fmt(""), BookOrbitPluginVersion::kFallback);
-  EXPECT_EQ(fmt("dev"), BookOrbitPluginVersion::kFallback);
-  EXPECT_EQ(fmt("2.1"), BookOrbitPluginVersion::kFallback);
-  EXPECT_EQ(fmt("2.1.x"), BookOrbitPluginVersion::kFallback);
-}
-
-TEST(BookOrbitPluginVersion, ServerNoLongerFlagsAManualUpdate) {
-  EXPECT_FALSE(serverAcceptsWithoutManualUpdate("crossink-bo-1"));  // the old value
-  EXPECT_TRUE(serverAcceptsWithoutManualUpdate(fmt("2.1.0-beta.4")));
-  EXPECT_TRUE(serverAcceptsWithoutManualUpdate(BookOrbitPluginVersion::kFallback));
+TEST(BookOrbitPluginVersion, ReadsOnlyALeadingCore) {
+  char core[BookOrbitPluginVersion::kCoreCapacity];
+  EXPECT_TRUE(BookOrbitPluginVersion::readCore("2.7.0-beta", core, sizeof(core)));
+  EXPECT_STREQ(core, "2.7.0");
+  EXPECT_FALSE(BookOrbitPluginVersion::readCore("2.7", core, sizeof(core)));
+  EXPECT_STREQ(core, "");
+  EXPECT_FALSE(BookOrbitPluginVersion::readCore("Local build", core, sizeof(core)));
 }
 
 TEST(BookOrbitPluginVersion, SmallBufferStaysTerminated) {
   char tiny[4];
-  BookOrbitPluginVersion::format("2.1.0", tiny, sizeof(tiny));
+  BookOrbitPluginVersion::format("2.7.0", "1.0.0", tiny, sizeof(tiny));
   EXPECT_EQ(std::strlen(tiny), 0u);
 }

@@ -60,14 +60,29 @@ const char* BookOrbitSyncClient::deviceId() {
   return id.data();
 }
 
-// See BookOrbitPluginVersion.h: built once from the firmware version, never longer than 20.
+namespace {
+// See BookOrbitPluginVersion.h. The server's plugin version comes from GET /plugin/version
+// and is remembered in BookOrbitServerInfo, so the first requests after a restart already
+// carry it. Static storage: 33 bytes, rebuilt only when the server names another version.
+std::array<char, BookOrbitServerInfo::PLUGIN_CAPACITY> s_serverPlugin{};
+std::array<char, BookOrbitPluginVersion::kMaxLength + 1> s_pluginVersion{};
+bool s_pluginVersionReady = false;
+
+void setServerPlugin(const char* plugin) {
+  snprintf(s_serverPlugin.data(), s_serverPlugin.size(), "%s", plugin ? plugin : "");
+  BookOrbitPluginVersion::format(s_serverPlugin.data(), AppVersion::version(), s_pluginVersion.data(),
+                                 s_pluginVersion.size());
+  s_pluginVersionReady = true;
+}
+}  // namespace
+
 static const char* bookOrbitPluginVersion() {
-  static const std::array<char, BookOrbitPluginVersion::kMaxLength + 1> value = [] {
-    std::array<char, BookOrbitPluginVersion::kMaxLength + 1> out{};
-    BookOrbitPluginVersion::format(AppVersion::version(), out.data(), out.size());
-    return out;
-  }();
-  return value.data();
+  if (!s_pluginVersionReady) {
+    BookOrbitServerInfo::Info remembered;
+    BookOrbitServerInfo::load(remembered);
+    setServerPlugin(remembered.plugin);
+  }
+  return s_pluginVersion.data();
 }
 
 void bookOrbitSetFilter(JsonDocument& filter, const char* json) {
@@ -338,6 +353,9 @@ void addAuthHeaders(HTTPClient& http) {
   http.addHeader("Accept", "application/json");
   http.addHeader("x-auth-user", BOOKORBIT_STORE.getUsername().c_str());
   http.addHeader("x-auth-key", BOOKORBIT_STORE.getMd5Password().c_str());
+  // As BookOrbit's own plugin: GET /plugin/version then answers for this device alone.
+  http.addHeader("x-bookorbit-device-id", BookOrbitSyncClient::deviceId());
+  http.addHeader("x-bookorbit-plugin-version", bookOrbitPluginVersion());
   if (BOOKORBIT_STORE.sendsCfAccessToken()) {
     http.addHeader("CF-Access-Client-Id", BOOKORBIT_STORE.getCfClientId().c_str());
     http.addHeader("CF-Access-Client-Secret", BOOKORBIT_STORE.getCfClientSecret().c_str());
@@ -416,6 +434,9 @@ int sendBookOrbitRequest(const char* method, const std::string& url, const JsonB
   http.addHeader("Accept", "application/json");
   http.addHeader("x-auth-user", BOOKORBIT_STORE.getUsername());
   http.addHeader("x-auth-key", BOOKORBIT_STORE.getMd5Password());
+  // As BookOrbit's own plugin: GET /plugin/version then answers for this device alone.
+  http.addHeader("x-bookorbit-device-id", BookOrbitSyncClient::deviceId());
+  http.addHeader("x-bookorbit-plugin-version", bookOrbitPluginVersion());
   if (BOOKORBIT_STORE.sendsCfAccessToken()) {
     http.addHeader("CF-Access-Client-Id", BOOKORBIT_STORE.getCfClientId());
     http.addHeader("CF-Access-Client-Secret", BOOKORBIT_STORE.getCfClientSecret());
@@ -826,7 +847,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::uploadPageStats(const std::strin
   // Body shape mirrors BookOrbit's own KOReader plugin: device fields at the top
   // level plus books[].hash and books[].events[].{page,startTime,durationSeconds,totalPages}.
   // pluginVersion: capped at 20 characters by the server (HTTP 400 beyond), see
-  // BookOrbitPluginVersion.h for why it is "<MAJOR.MINOR.PATCH>-orbitink".
+  // BookOrbitPluginVersion.h for why it is "<server plugin version>-oi.<firmware version>".
   // The JsonDocument is scoped so its node pool is freed before the TLS session
   // starts: only the serialized body stays alive through the handshake.
   JsonBody body;
@@ -1248,6 +1269,8 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
     BookOrbitServerInfo::Info info;
     info.checked = true;
     info.checkedUtc = static_cast<int64_t>(time(nullptr));
+    bookOrbitPluginVersion();
+    BookOrbitServerInfo::setPlugin(info, s_serverPlugin.data());
     BookOrbitServerInfo::save(info);
     return false;
   }
@@ -1259,6 +1282,7 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
   JsonDocument filter;
   filter["capabilities"] = true;
   filter["serverVersion"] = true;
+  filter["pluginVersion"] = true;
   JsonDocument doc;
   const DeserializationError error = deserializeJson(doc, body, DeserializationOption::Filter(filter));
   if (error) {
@@ -1281,6 +1305,15 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
   info.sidecarState = supported;
   info.capabilityCount = static_cast<uint8_t>(capabilityCount > 255 ? 255 : capabilityCount);
   BookOrbitServerInfo::setVersion(info, doc["serverVersion"] | "");
+  // "unknown" (the server withholds it) keeps the version already known.
+  BookOrbitServerInfo::setPlugin(info, doc["pluginVersion"] | "");
+  bookOrbitPluginVersion();
+  if (info.plugin[0] == '\0') {
+    BookOrbitServerInfo::setPlugin(info, s_serverPlugin.data());
+  } else if (std::strcmp(info.plugin, s_serverPlugin.data()) != 0) {
+    setServerPlugin(info.plugin);
+    LOG_INF("BookOrbit", "Reporting plugin version %s", s_pluginVersion.data());
+  }
   BookOrbitServerInfo::save(info);
   return supported;
 }

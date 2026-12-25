@@ -214,12 +214,14 @@ TEST(BookOrbitServerInfo, RoundTripsTheLineAndKeepsSpacesInTheVersion) {
   info.sidecarState = true;
   info.capabilityCount = 10;
   BookOrbitServerInfo::setVersion(info, "Local build");
-  char line[96];
+  BookOrbitServerInfo::setPlugin(info, "2.7.0");
+  char line[BookOrbitServerInfo::LINE_CAPACITY];
   ASSERT_GT(BookOrbitServerInfo::format(info, line, sizeof(line)), 0u);
-  EXPECT_STREQ(line, "utc=1765450000 route=1 caps=10 sidecar=1 version=Local build\n");
+  EXPECT_STREQ(line, "utc=1765450000 route=1 caps=10 sidecar=1 plugin=2.7.0 version=Local build\n");
   BookOrbitServerInfo::Info back;
   ASSERT_TRUE(BookOrbitServerInfo::parse(line, back));
   EXPECT_STREQ(back.version, "Local build");
+  EXPECT_STREQ(back.plugin, "2.7.0");
   EXPECT_EQ(back.capabilityCount, 10);
   EXPECT_EQ(back.checkedUtc, 1765450000);
   EXPECT_EQ(BookOrbitServerInfo::verdict(back), BookOrbitServerInfo::Verdict::Compatible);
@@ -233,6 +235,25 @@ TEST(BookOrbitServerInfo, GradesWhatTheServerSaid) {
   ASSERT_TRUE(BookOrbitServerInfo::parse("utc=5 route=1 caps=7 sidecar=0 version=v3.4.2", info));
   EXPECT_EQ(BookOrbitServerInfo::verdict(info), BookOrbitServerInfo::Verdict::Partial);
   EXPECT_STREQ(info.version, "v3.4.2");
+  EXPECT_STREQ(info.plugin, "");  // a line written before the plugin field
+}
+
+TEST(BookOrbitServerInfo, KeepsOnlyAPluginVersionMadeOfDigitsAndDots) {
+  BookOrbitServerInfo::Info info;
+  ASSERT_TRUE(BookOrbitServerInfo::parse("utc=5 route=1 caps=7 sidecar=1 plugin=unknown version=v3.4.2", info));
+  EXPECT_STREQ(info.plugin, "");
+  ASSERT_TRUE(BookOrbitServerInfo::parse("utc=5 route=1 caps=7 sidecar=1 plugin= version=x plugin=2.7.0", info));
+  EXPECT_STREQ(info.plugin, "");
+  EXPECT_STREQ(info.version, "x plugin=2.7.0");
+  BookOrbitServerInfo::setPlugin(info, "999.999.9999");
+  EXPECT_STREQ(info.plugin, "");
+  BookOrbitServerInfo::setPlugin(info, "999.999.999");
+  EXPECT_STREQ(info.plugin, "999.999.999");
+  char line[BookOrbitServerInfo::LINE_CAPACITY];
+  info.checkedUtc = INT64_MIN;
+  info.capabilityCount = 255;
+  BookOrbitServerInfo::setVersion(info, "0123456789012345678901234567890123456789");
+  EXPECT_GT(BookOrbitServerInfo::format(info, line, sizeof(line)), 0u);
 }
 
 TEST(BookOrbitServerInfo, RejectsOtherShapesAndCleansTheVersion) {
