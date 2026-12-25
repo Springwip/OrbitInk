@@ -9,20 +9,17 @@
 // Credential stores no web request (file manager, plugin endpoints) or plugin
 // manifest may read or write: their passwords are obfuscated with a device
 // key, so the files must stay on the device. Mirrors the getFilePath() of
-// WifiCredentialStore, OpdsServerStore and KOReaderCredentialStore. Prefix
-// match, so the stores' temp/backup siblings are covered too.
+// WifiCredentialStore, OpdsServerStore, KOReaderCredentialStore and
+// BookOrbitCredentialStore. Prefix match, so the stores' temp, backup and damaged
+// siblings are covered too. test/protected_paths fails when a store that hides its
+// secrets (obfuscation::) is missing here.
 namespace protectedpaths {
 
-inline constexpr const char* SENSITIVE_FILES[] = {ORBITINK_DATA_DIR "/xfer",
-                                                  ORBITINK_DATA_DIR "/usb-upload.tmp",
-                                                  ORBITINK_DATA_DIR "/wifi.json",
-                                                  ORBITINK_DATA_DIR "/opds.json",
-                                                  ORBITINK_DATA_DIR "/koreader.json",
-                                                  ORBITINK_DATA_DIR "/wifi.bin",
-                                                  ORBITINK_DATA_DIR "/plugin-install.txt",
-                                                  ORBITINK_DATA_DIR "/settings.json",
-                                                  ORBITINK_DATA_DIR "/settings.bin",
-                                                  ORBITINK_DATA_DIR "/crossink-settings.json"};
+inline constexpr const char* SENSITIVE_FILES[] = {
+    ORBITINK_DATA_DIR "/xfer",         ORBITINK_DATA_DIR "/usb-upload.tmp",        ORBITINK_DATA_DIR "/wifi.json",
+    ORBITINK_DATA_DIR "/opds.json",    ORBITINK_DATA_DIR "/koreader.json",         ORBITINK_DATA_DIR "/bookorbit.json",
+    ORBITINK_DATA_DIR "/wifi.bin",     ORBITINK_DATA_DIR "/plugin-install.txt",    ORBITINK_DATA_DIR "/settings.json",
+    ORBITINK_DATA_DIR "/settings.bin", ORBITINK_DATA_DIR "/crossink-settings.json"};
 
 // SdFat also opens a name by its generated 8.3 alias (".orbitink" is
 // ORBITI~1), which no spelling check can map back to the long name.

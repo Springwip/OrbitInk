@@ -1,5 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <sstream>
+
 #include "network/ProtectedPaths.h"
 
 using protectedpaths::isPluginPath;
@@ -11,6 +16,40 @@ TEST(ProtectedPaths, CredentialStoresAreSensitive) {
   EXPECT_TRUE(isSensitivePath("/.orbitink/koreader.json"));
   EXPECT_TRUE(isSensitivePath("/.orbitink/wifi.json.tmp"));
   EXPECT_TRUE(isSensitivePath("/.OrbitInk/WIFI.json"));
+}
+
+TEST(ProtectedPaths, BookOrbitAccountIsSensitive) {
+  for (const char* name : {"/.orbitink/bookorbit.json", "/.orbitink/bookorbit.json.bak",
+                           "/.orbitink/bookorbit.json.damaged", "/.OrbitInk/BookOrbit.json"}) {
+    EXPECT_TRUE(isSensitivePath(name)) << name;
+    EXPECT_FALSE(isPluginPath(name)) << name;
+  }
+  EXPECT_FALSE(isSensitivePath("/.orbitink/bookorbit_home.bin"));
+}
+
+// Every store that hides a secret names its file in its header: a new one must be listed too.
+TEST(ProtectedPaths, EveryStoreWithObfuscatedSecretsIsListed) {
+  namespace fs = std::filesystem;
+  const auto read = [](const fs::path& path) {
+    std::ostringstream text;
+    text << std::ifstream(path).rdbuf();
+    return text.str();
+  };
+  const std::regex filePath(R"re(getFilePath\(\) \{ return ORBITINK_DATA_DIR "([^"]+)"; \})re");
+  int stores = 0;
+  for (const char* folder : {"src", "lib"}) {
+    for (const auto& entry : fs::recursive_directory_iterator(fs::path(REPO_ROOT_DIR) / folder)) {
+      if (entry.path().extension() != ".cpp" || read(entry.path()).find("obfuscateToBase64(") == std::string::npos) {
+        continue;
+      }
+      const std::string header = read(fs::path(entry.path()).replace_extension(".h"));
+      std::smatch match;
+      if (!std::regex_search(header, match, filePath)) continue;
+      ++stores;
+      EXPECT_TRUE(isSensitivePath((std::string(ORBITINK_DATA_DIR) + match[1].str()).c_str())) << match[1];
+    }
+  }
+  EXPECT_GE(stores, 4);
 }
 
 TEST(ProtectedPaths, SpellingVariantsCannotDodgeTheMatch) {
