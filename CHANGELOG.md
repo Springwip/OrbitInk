@@ -11,6 +11,15 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.10 (not yet released)
+
+#### Fixed
+
+- **Library covers**: the first display of books never opened is faster. A cover no longer waits for
+  the whole book index, which is built at the first opening instead, and it is copied from the book
+  in larger blocks. The journal now gives the time of each copy. The gain on a reader is not
+  measured yet.
+
 ### 2.1.0-beta.9 (2026-12-25)
 
 The lighter beta, before the stable 2.1.0: Nearby, the KOReader Sync screen and Remap Buttons are

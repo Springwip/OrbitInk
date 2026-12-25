@@ -48,6 +48,23 @@ with tempfile.TemporaryDirectory(prefix='crossink-upstream-features-') as direct
         book.writestr('content.opf', '''<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">crossink-gif-port-fixture</dc:identifier><dc:title>GIF Port</dc:title><dc:language>en</dc:language><meta name="cover" content="cover"/></metadata><manifest><item id="cover" href="cover.gif" media-type="image/gif" properties="cover-image"/><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>''')
         book.writestr('chapter.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>GIF image fixture.</p><img src="cover.gif"/></body></html>')
         book.write(sd / 'cover.gif', 'cover.gif')
+    # Books never opened: a JPEG cover larger than two copy blocks (deflated, so both sides of
+    # the copy are cut in blocks), and no cover at all.
+    Image.effect_noise((600, 900), 90).save(sd / 'cover.jpg', quality=90)
+    assert (sd / 'cover.jpg').stat().st_size > 2 * 32 * 1024
+    with zipfile.ZipFile(sd / 'port.epub') as book:
+        parts = {name: book.read(name) for name in book.namelist() if name != 'cover.gif'}
+    package = parts['content.opf']
+    jpeg_package = package.replace(b'cover.gif', b'cover.jpg').replace(b'image/gif', b'image/jpeg')
+    plain_package = (package.replace(b'<meta name="cover" content="cover"/>', b'')
+                     .replace(b'<item id="cover" href="cover.gif" media-type="image/gif" properties="cover-image"/>', b''))
+    assert jpeg_package != package and b'cover' not in plain_package
+    for name, opf in (('jpeg.epub', jpeg_package), ('nocover.epub', plain_package)):
+        with zipfile.ZipFile(sd / name, 'w', zipfile.ZIP_DEFLATED) as book:
+            for part, content in parts.items():
+                book.writestr(part, opf if part == 'content.opf' else content)
+            if name == 'jpeg.epub':
+                book.write(sd / 'cover.jpg', 'cover.jpg')
     env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
                ORBITINK_SIMULATOR_SMOKE_TEST='1', ORBITINK_SIMULATOR_SMOKE_BOOK='/port.epub', ORBITINK_SIMULATOR_SMOKE_UPSTREAM_FEATURES='1')
     result = subprocess.run([str(root / '.pio/build' / args.env / 'program')], cwd=work, env=env,

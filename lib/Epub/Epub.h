@@ -146,9 +146,6 @@ class Epub {
   // needed, without opening the EPUB or loading its metadata/location indexes.
   static std::string resolveCachePathForFilePath(const std::string& filepath, const std::string& cacheDir);
 
-  // True when a metadata cache already exists for this book, i.e. load() will
-  // hit the fast path instead of rebuilding. Cheap: no parsing, just a stat.
-  static bool hasCache(const std::string& filepath, const std::string& cacheDir);
   std::string& getBasePath() { return contentBasePath; }
   bool load(bool buildIfMissing = true, bool skipLoadingCss = false,
             XLocationLoadMode xLocationLoadMode = XLocationLoadMode::Immediate, bool cacheCumulativeSpineSizes = false);
@@ -205,6 +202,8 @@ class Epub {
   // Called with two distinct, missing carousel sizes. False requests the single-size fallback.
   bool tryGenerateJpegThumbPair(int width, int height, int secondWidth, int secondHeight, const GfxRenderer& renderer,
                                 int readerFontId) const;
+  // For a book that may never have been opened: uses its index when there is one, else reads
+  // only the OPF to find the cover. The full index is left to the first opening.
   bool generateThumbBmpFromSource(int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   bool generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   // Writes a thumbnail that can either crop-to-fill or contain unusual cover

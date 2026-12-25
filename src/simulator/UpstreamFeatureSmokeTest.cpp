@@ -89,6 +89,34 @@ struct UpstreamFeatureSmokeTest {
   static void run() {
     RenderLock lock;
     require(CrossPointSettings::verifySleepScreenMigrationContract(), "sleep settings migration");
+    {
+      // The Library's cover of a book never opened: no index is built for it, a copied JPEG is
+      // whole, and a book without a cover is remembered rather than parsed at every visit.
+      Epub unopened("/jpeg.epub", ORBITINK_DATA_DIR);
+      require(unopened.generateThumbBmpFromSource(42, 63, &renderer), "JPEG cover of an unopened book");
+      require(!BookMetadataCache::exists(unopened.getCachePath()), "a cover built the whole book index");
+      FsFile copied, original;
+      require(Storage.openFileForRead("PORTTEST", unopened.getCachePath() + "/cover_src.jpg", copied) &&
+                  Storage.openFileForRead("PORTTEST", "/cover.jpg", original) && copied.size() == original.size(),
+              "copied JPEG cover size");
+      uint8_t left[512], right[512];
+      int count = 0;
+      while ((count = original.read(left, sizeof(left))) > 0) {
+        require(copied.read(right, sizeof(right)) == count && memcmp(left, right, count) == 0,
+                "copied JPEG cover content");
+      }
+      copied.close();
+      original.close();
+      require(unopened.load(), "first opening still builds the index");
+      require(BookMetadataCache::exists(unopened.getCachePath()), "index missing after the first opening");
+      require(unopened.generateThumbBmpFromSource(83, 124, &renderer), "JPEG cover of an indexed book");
+
+      Epub plain("/nocover.epub", ORBITINK_DATA_DIR);
+      require(!plain.generateThumbBmpFromSource(42, 63, &renderer), "thumbnail of a book without a cover");
+      require(Storage.exists(Epub::thumbFailurePath(plain.getThumbBmpPath(42, 63)).c_str()),
+              "missing cover not remembered");
+      require(!BookMetadataCache::exists(plain.getCachePath()), "a missing cover built the whole book index");
+    }
     Epub book("/port.epub", ORBITINK_DATA_DIR);
     require(book.load(), "GIF EPUB load");
     require(book.generateCoverBmp(false, &renderer, 0), "GIF cover conversion");

@@ -246,13 +246,13 @@ Rect BookSheetActivity::downloadOnlyRect() const {
 std::string BookSheetActivity::smallCover(const GfxRenderer& renderer, const std::string& bookPath, const int width,
                                           const int height) {
   if (!FsHelpers::hasEpubExtension(bookPath)) return {};
-  // Prepared only for a book the reader or the Library grid has already indexed (its cache
-  // is there, so no EPUB is parsed for a small picture).
+  // Prepared only for a book the reader or the Library grid has already met (its cache folder
+  // is there), so an unknown EPUB is not parsed for a small picture.
   Epub book(bookPath, ORBITINK_DATA_DIR);
   std::string thumb = book.getThumbBmpPath(width, height);
   if (!Storage.exists(thumb.c_str()) && !Storage.exists(Epub::thumbFailurePath(thumb).c_str()) &&
-      Epub::hasCache(bookPath, ORBITINK_DATA_DIR) && book.load(false, true, Epub::XLocationLoadMode::Skip)) {
-    if (!book.generateThumbBmp(width, height, &renderer, SETTINGS.getReaderFontId()))
+      Storage.exists(book.getCachePath().c_str())) {
+    if (!book.generateThumbBmpFromSource(width, height, &renderer, SETTINGS.getReaderFontId()))
       LOG_INF("SHEET", "No small cover for %s", bookPath.c_str());
   }
   return thumb;
@@ -351,8 +351,7 @@ void BookSheetActivity::load() {
   const Rect cover{0, 0, kCoverW, kCoverH};
   thumbPath = epub.getThumbBmpPath(cover.width, cover.height);
   if (!Storage.exists(thumbPath.c_str()) && !Storage.exists(Epub::thumbFailurePath(thumbPath).c_str())) {
-    if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) ||
-        !epub.generateThumbBmp(cover.width, cover.height, &renderer, SETTINGS.getReaderFontId())) {
+    if (!epub.generateThumbBmpFromSource(cover.width, cover.height, &renderer, SETTINGS.getReaderFontId())) {
       LOG_INF("SHEET", "No cover for %s", path.c_str());
     }
   }

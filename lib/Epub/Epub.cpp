@@ -39,6 +39,7 @@
 
 namespace {
 constexpr int kDefaultThumbHeight = 180;
+constexpr size_t kCoverCopyChunkBytes = 32 * 1024;
 constexpr char kXLocationsPath[] = "META-INF/x-locations.json";
 constexpr char kXLocationsFormat[] = "x-locations";
 constexpr char kLegacyXLocationsFormat[] = "crossink-locations";
@@ -484,10 +485,6 @@ uint64_t Epub::legacyCachePathHash(const std::string& filepath) { return std::ha
 std::string Epub::cachePathForFilePath(const std::string& filepath, const std::string& cacheDir) {
   // Keep on-disk EPUB cache keys stable across standard library/toolchain changes.
   return cacheDir + "/epub_" + std::to_string(ZipFile::fnvHash64(filepath.c_str(), filepath.size()));
-}
-
-bool Epub::hasCache(const std::string& filepath, const std::string& cacheDir) {
-  return BookMetadataCache::exists(cachePathForFilePath(filepath, cacheDir));
 }
 
 std::string Epub::resolveCachePathForFilePath(const std::string& filepath, const std::string& cacheDir) {
@@ -1521,6 +1518,13 @@ bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* 
   normalizeThumbDimensions(width, height);
   const std::string thumbPath = getThumbBmpPathForDimensions(cachePath, width, height);
   if (cachedBmpMatchesDimensions(thumbPath, width, height)) return true;
+  // Before any parsing: a cover known to fail must cost nothing at the next visit.
+  if (Storage.exists(thumbFailurePath(thumbPath).c_str())) return false;
+  // An existing index already names the cover. load() also opens a protected book.
+  if (load(/*buildIfMissing=*/false, /*skipLoadingCss=*/true, XLocationLoadMode::Skip)) {
+    return generateThumbBmpInternal(width, height, false, renderer, readerFontId);
+  }
+  if (!protectionError.empty()) return false;
 
   auto metadata = makeUniqueNoThrow<BookMetadataCache::BookMetadata>();
   if (!metadata) {
@@ -1567,13 +1571,21 @@ bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string
   if (!Storage.openFileForWrite("EBP", tmpPath, coverFile)) {
     return false;
   }
-  if (!readItemContentsToStream(coverImageHref, coverFile, 1024)) {
+  // Large blocks: at 1 KB, reading and writing in turn costs one SD command per sector or two.
+  // The two buffers go to PSRAM; without it, keep them small.
+  const size_t chunkSize = psramHeapAvailable() ? kCoverCopyChunkBytes : 1024;
+  [[maybe_unused]] const uint32_t started = millis();
+  if (!readItemContentsToStream(coverImageHref, coverFile, chunkSize)) {
     LOG_ERR("EBP", "Failed to cache cover image item: %s", coverImageHref.c_str());
     coverFile.close();
     Storage.remove(tmpPath.c_str());
     return false;
   }
+  [[maybe_unused]] const size_t copiedBytes = coverFile.size();
   coverFile.close();
+  // INF: a release journal must tell the copy from the decode when covers are slow.
+  LOG_INF("EBP", "Cover copied from the book: %u B in %u ms", static_cast<unsigned>(copiedBytes),
+          static_cast<unsigned>(millis() - started));
 
   if (Storage.exists(outPath.c_str())) {
     Storage.remove(outPath.c_str());
@@ -1628,6 +1640,8 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   const auto& coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
+    // Without an index, the next visit would parse the OPF again to find no cover.
+    if (coverHrefOverride) rememberFailure();
   } else if (FsHelpers::hasJpgExtension(coverImageHref)) {
     std::string coverJpgPath;
     if (!ensureCachedCoverImage(coverImageHref, coverJpgPath)) {

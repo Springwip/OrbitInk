@@ -3323,16 +3323,12 @@ bool LibraryActivity::loadGridCover(const int row) {
   if (!FsHelpers::hasEpubExtension(book.path)) return false;
   if (!recent) {
     if (!r3Layout) return false;
-    // Not in the reading history: prepare the cover in the book's EPUB cache, as opening
-    // it would, so the grid shows real covers for every book.
+    // Not in the reading history: prepare the cover alone in the book's EPUB cache, so the
+    // grid shows real covers for every book. Its index waits for the first opening.
     Epub epub(book.path, ORBITINK_DATA_DIR);
     if (hasValidGridThumb(epub.getThumbBmpPath(gridCoverWidth, gridCoverHeight), gridCoverWidth, gridCoverHeight))
       return false;
-    if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
-      LOG_ERR("LIB", "Cannot load EPUB cover for %s", book.path.c_str());
-      return false;
-    }
-    return epub.generateThumbBmp(gridCoverWidth, gridCoverHeight, &renderer, SETTINGS.getReaderFontId());
+    return epub.generateThumbBmpFromSource(gridCoverWidth, gridCoverHeight, &renderer, SETTINGS.getReaderFontId());
   }
   if (recent->coverState == RecentBook::CoverState::Missing) return false;
   const std::string thumbPath = UITheme::getCoverThumbPath(recent->coverBmpPath, gridCoverWidth, gridCoverHeight);
