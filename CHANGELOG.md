@@ -55,6 +55,8 @@ The development line that preceded OrbitInk is archived in
 - **Lighting drawer after a sync from Home**: closing the book after a sync started from the
   drawer on Home no longer opens the drawer again. Reproduced and checked on the simulator, not
   on a reader yet.
+- **JPEG pictures**: enlarging a JPEG no longer reads just outside the block being decoded, which
+  could put wrong dots at block edges. Covered by an automated test, not tried on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 
