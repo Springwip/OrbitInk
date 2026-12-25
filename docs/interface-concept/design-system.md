@@ -48,13 +48,16 @@ Both readers:
   arrow, one row per action under small group titles. In a book, "More actions" and its subpages
   hold every setting of the former tabs, which stay in landscape.
 - **Update** and **Sync history**: one page of rows each, the current value or result at the right.
-- **Series**: its name and reading order, one row per volume, then Continue the series.
+- **Series**: its name and reading order, one row per volume, then Continue the series. A number
+  missing between two volumes has its own row, and the button looks for it in the catalog.
+- **Sleep screen** with a fitted cover: the cover in its frame, "Asleep" under it.
 
 | | EEGO A4 | Metalio E-Ink 4 Plus |
 | --- | --- | --- |
-| Typefaces | Inter and ChareInk7 | Instrument Sans (Inter for the characters it lacks) and Newsreader, also for book titles, the synopsis and My reading's total |
+| Typefaces | Inter and ChareInk7, bitmap faces in black and white | Instrument Sans (Inter for the characters it lacks) and Newsreader, also for book titles, the synopsis and My reading's total; outlines drawn at the exact pixel size of each role (`OrbitInkType.h`) |
+| Greys | none, except covers in dots | 16 levels: surfaces, rules, shadows, covers and letter edges (`ToneLayer`); a complete black and white frame stays under them |
 | Margin | 24 px | 42 px |
-| Sizes that change | none | small 11 pt, body 13 and 15 pt, main title 26 pt |
+| Sizes that change | none | every role, in pixels: main title 64, section 37, row 30, metadata 26, note 23 |
 | Library grid | 4 books per page | 6 books per page |
 | Settings | three tabs: Reading, Connections, System | one scrolling list, three group titles over a rule |
 | Book detail | cover beside the text | large centred cover above the text |

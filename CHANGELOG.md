@@ -25,7 +25,12 @@ The development line that preceded OrbitInk is archived in
   books per page.
 - **Metalio E-Ink 4 Plus (never tried on the device)**: its own style, with large covers and two
   new typefaces (Instrument Sans and Newsreader), six books per Library page and Settings as one
-  scrolling list.
+  scrolling list. The interface, the covers and the text use the 16 grey levels of the panel:
+  soft light behind the current cover, grey shelves and rules, smooth letters.
+- **Missing volumes**: an open series shows a row for each number it skips and offers to look for
+  it in the catalog. A finished series says so.
+- **Sleep screen**: the book cover, when it is fitted and not cropped, sits framed on the page
+  over "Asleep".
 
 #### Fixed
 

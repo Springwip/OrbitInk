@@ -7,9 +7,10 @@
   indique l'avoir vérifié sur un exemplaire réel avec CrossPoint : dalle, gris, tactile, boutons, microSD, batterie,
   éclairage, extinction et réveil (`freeink-sdk/docs/metalio-eink4-plus-support.md`). Ce n'est pas une validation
   d'OrbitInk.
-  - Les gris du pilote (anticrénelage du texte, images) restent éteints tant qu'OrbitInk n'a pas tourné sur
-    l'appareil : l'affichage est en noir et blanc, comme avant. Pour les essayer, compiler avec
-    `PLATFORMIO_BUILD_FLAGS="-DORBITINK_METALIO_GRAYSCALE=1"`.
+  - L'interface, les couvertures et le texte des livres utilisent les 16 niveaux de gris du pilote, à la demande du
+    mainteneur (24 décembre 2026) et avant tout essai sur l'appareil. Rendu réel, rémanence et durée du
+    rafraîchissement sont inconnus. Repli en noir et blanc :
+    `PLATFORMIO_BUILD_FLAGS="-DORBITINK_METALIO_GRAYSCALE=0"`.
   - Le processeur doit tourner à 320 MHz pendant l'affichage (`lib/hal/HalPowerManager.cpp`).
 - **Brochage non confirmé, et variable selon la révision.** Les broches viennent du projet du fabricant
   (CloudZao/Metalio-E-INK4-Plus) et non d'un schéma officiel. Le fabricant distingue les révisions matérielles 1.2,

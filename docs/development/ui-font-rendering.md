@@ -5,6 +5,7 @@ Plus, French and English). Not yet validated on a device.
 
 The interface draws its text and icons in black and white (1 bit per pixel). This page
 explains how the built-in UI fonts and the icons are rasterised, and how to regenerate them.
+The Metalio adds grey edges to its text and icons (see below).
 The reading fonts (2-bit, anti-aliased) and the reading engine are not concerned.
 
 ## Fonts
@@ -21,13 +22,21 @@ Every UI face is now converted with:
   designed advances are kept, so letter spacing does not drift;
 - a 40 % coverage cutoff (`--mono-threshold 6`).
 
-The 8 pt small font of the EEGO A4 (`inter_8_regular`) is drawn from Inter Medium: hinted
-Regular falls to 1 px stems at that size. Titles (Inter Bold), the ChareInk7 serif faces, the
-big serif digits and the power symbol use the same method.
+The sizes are the design's own, in pixels: 17, 21 and 25 px for Inter, 29 and 40 px for the
+ChareInk7 titles, tightened by 0.5 and 0.7 px (`--tracking`). `fontconvert.py` takes a size in
+points, which may be a fraction (17 px is 8.16 pt), and the renderer keeps the fractions of a
+pixel between letters (`EpdFontData::exactSteps`), so a line is as wide as drawn. The regular
+weight is Inter Medium, as in the design: hinted Regular falls to 1 px stems at 17 px. Titles
+(Inter Bold), the ChareInk7 serif faces, the big serif digits and the power symbol use the same
+method.
 
-The Metalio E-Ink 4 Plus has its own pair: Instrument Sans for the interface (Inter supplies
-the characters it lacks) and Newsreader for the titles and the big figures. Both come from
-variable fonts, instanced by `convert-builtin-fonts.sh`.
+The Metalio E-Ink 4 Plus does not use these faces. Its panel shows 16 grey levels, so its
+interface is drawn from outlines at run time, at the exact pixel size, weight and letter-spacing
+of each role (`src/components/OrbitInkType.h`, `src/UiFonts.cpp`), with smooth edges. Instrument
+Sans is its interface face (Inter supplies the characters it lacks) and Newsreader its titles.
+`lib/EpdFont/scripts/build-interface-outlines.py` cuts them from the variable fonts into
+`lib/EpdFont/scalableFonts/interface/`. One bitmap face, `instrument_13_regular`, replaces them
+when they cannot be opened.
 
 The character coverage is unchanged (checked code point by code point against the previous
 headers). The Hebrew fallback source, IBM Plex Sans Hebrew 1.2, is now kept in the repository
@@ -53,6 +62,9 @@ before rasterising it (`scripts/icon_pixel_grid.py`):
   points move with them, half circles keep a round shape;
 - dots drawn as zero-length strokes become squares on the grid;
 - a pixel is ink when the fitted shape covers at least half of it.
+
+The Metalio's icons (`--levels`) keep their coverage in 16 levels instead, without that fitting,
+and a black and white bitmap beside it.
 
 Regenerate every icon header with `scripts/generate_all_icons.sh` (needs `rsvg-convert`,
 Pillow and clang-format 21). `--legacy-raster` reproduces the previous, unfitted rendering.
@@ -102,29 +114,18 @@ three of the faces byte for byte; the SHA-256 prefixes identify every generated 
 
 | Generated header | SHA-256 (prefix) |
 | --- | --- |
-| `all_faces.h` | `485e5ff0c36a07a9` |
-| `display_19_bold.h` | `429329571a1d3e35` |
-| `display_24_bold.h` | `655e6cf4800a5ae1` |
-| `instrument_11_bold.h` | `63fa13f9b8ecfdc9` |
-| `instrument_11_regular.h` | `cba77b204212dbf5` |
-| `instrument_13_bold.h` | `4b6c59c16a7ec9d9` |
+| `all_faces.h` | `83c1c167d2d79824` |
+| `caption_5_bold.h` | `b264ff6d265dbf89` |
+| `display_19_bold.h` | `9503c8f6a518f537` |
 | `instrument_13_regular.h` | `0024ddc8469f29bf` |
-| `instrument_15_bold.h` | `b635a05a4f60d8b2` |
-| `instrument_15_regular.h` | `65d738e52c7b9c21` |
-| `inter_10_bold.h` | `ba3d5f1051498fa2` |
-| `inter_10_regular.h` | `081377d30f64e50c` |
+| `inter_10_bold.h` | `8c3463ebfac29b34` |
+| `inter_10_regular.h` | `fe0bd801e0270787` |
 | `inter_12_bold.h` | `08a53892d5807fe3` |
-| `inter_12_regular.h` | `ecb09d6deaedcca2` |
-| `inter_8_bold.h` | `eb6b73f5c751e615` |
-| `inter_8_regular.h` | `e769a70426373a04` |
-| `serif_14_bold.h` | `c0868125cbda2875` |
-| `serif_15_regular.h` | `e9d85a4f82c8befc` |
-| `serif_19_bold.h` | `b4f60bab97853e1a` |
-| `serif_26_bold.h` | `8bf4d965bf659217` |
-| `serif_digits_112.h` | `9335bfae4dd24cb9` |
-| `serif_digits_44_bold.h` | `4ef50360f51e36b4` |
+| `inter_12_regular.h` | `4f4cfb8983532d1a` |
+| `inter_8_bold.h` | `25e680c51e3c8451` |
+| `inter_8_regular.h` | `a384bbec2b5c6b09` |
+| `serif_19_bold.h` | `3fb71843b82350a8` |
 | `serif_digits_80.h` | `f69ab8915160240e` |
-| `title_14_bold.h` | `b8ba878365b33c4d` |
-| `title_18_bold.h` | `fa17ff7f010c57ef` |
+| `title_14_bold.h` | `cbfa84de05025b73` |
 | `ui_symbols_10.h` | `c8ac46577b7a5b74` |
 | `ui_symbols_14.h` | `59cc715c4932f299` |

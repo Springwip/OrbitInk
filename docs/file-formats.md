@@ -3042,6 +3042,10 @@ converted again the first time it is shown at a size; its older files of that si
 removed. Whole full-screen covers (`cover*_v2.bmp`), inline pictures and BookOrbit catalog covers
 (JPEG only, `_m3.bmp`) are not affected and keep their files.
 
+On the 4 Plus with grays on, the same thumbnails are 4-bit BMP files (16 grays) that end in
+`_v5g.bmp`, and BookOrbit catalog covers end in `_m3g.bmp`. The two sets never share a name, so
+a black and white build ignores the gray files and the other way round.
+
 ## Cover thumbnails revision 4 (2.1.0-beta.6)
 
 A progressive JPEG cover (SOF2) is decoded for its 1-bit thumbnails by the SDK
