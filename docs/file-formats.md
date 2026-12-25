@@ -750,7 +750,7 @@ valid remains the file starts fresh. Integers are little-endian.
 ## Files of the removed exchanges
 
 The exchanges with a CrossPoint server, with a second KOReader server and with nearby
-readers were removed after 2.1.0-beta.9. Their files are no longer read or written. They are
+readers were removed in 2.1.0-beta.9. Their files are no longer read or written. They are
 not deleted either, so an older firmware finds them again:
 
 - `/.orbitink/koreader.json` (account; still private in the web portal and still copied by the
@@ -759,7 +759,7 @@ not deleted either, so an older firmware finds them again:
   `sync-prepared/` and `clipping-sync/` folders, and `<book cache>/sync.bin`;
 - `/.orbitink/reading_sessions_<reader>/`, the measured sessions waiting for that server.
 
-Their layouts are described in this file as of 2.1.0-beta.9. BookOrbit keeps its own files,
+Their layouts are described in this file as of 2.1.0-beta.8. BookOrbit keeps its own files,
 which did not change: `bookorbit_*.bin`, `reads.bin` and `reading_reset.bin`.
 
 ## `/.orbitink/clippings/<bookType>_<contentHash>.bin`

@@ -11,7 +11,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### After 2.1.0-beta.9
+### 2.1.0-beta.9 (2026-12-25)
+
+The lighter beta, before the stable 2.1.0: Nearby, the KOReader Sync screen and Remap Buttons are
+removed, the French dictionary downloads from Settings without a plugin, and fixes from the code
+audit keep settings and reading statistics safe. No entry was tried on a reader before
+publication: this beta is the device test.
 
 #### Added
 
@@ -20,10 +25,15 @@ The development line that preceded OrbitInk is archived in
   light (27 MB) without proper nouns, examples and etymologies. The first lookup needs no
   indexing. An interrupted download resumes.
 
+#### Changed
+
+- **Licenses**: [NOTICE.md](NOTICE.md) names wolfSSL (GPL) and WebSockets (LGPL), which are part of
+  the published firmware.
+
 #### Removed
 
-A lighter firmware before the stable 2.1.0. Nothing is deleted from the SD card, and BookOrbit
-keeps working as before, KOReader on another device included.
+Nothing is deleted from the SD card, and BookOrbit keeps working as before, KOReader on another
+device included.
 
 - **Nearby**: sending books, positions and statistics straight to another reader.
 - **KOReader Sync screen**: sync with a CrossPoint Sync server or a second KOReader server, with
@@ -32,8 +42,6 @@ keeps working as before, KOReader on another device included.
   ignored. Long-press actions and side-button choices stay.
 - A shortcut or quick action set to the KOReader sync now starts the BookOrbit sync; one set to
   Nearby goes back to its default.
-
-### 2.1.0-beta.9 (not yet released)
 
 #### Fixed
 
@@ -55,11 +63,6 @@ keeps working as before, KOReader on another device included.
 - **Web portal**: the BookOrbit account file can no longer be read or replaced through the portal,
   WebDAV or a plugin, and the portal no longer lets pages of other web sites read the card through
   your browser. The portal still has no password: open it only on a network you trust.
-
-#### Changed
-
-- **Licenses**: [NOTICE.md](NOTICE.md) names wolfSSL (GPL) and WebSockets (LGPL), which are part of
-  the published firmware.
 
 ### 2.1.0-beta.8 (2026-12-25)
 
