@@ -170,8 +170,7 @@ def load_translations(
                 value = reference
                 if code != "EN":
                     inherited[index].add(key)
-            # The sources keep the straight apostrophe of a keyboard; the screens show the curly one.
-            row.append(re.sub(r"(?<=\w)'(?=\w)", "\u2019", value))
+            row.append(display_text(value))
         translations[key] = row
     return languages, names, keys, translations, inherited
 
@@ -230,6 +229,23 @@ def format_signature(text):
             return None
         index = match.end()
     return tuple(signature)
+
+
+def display_text(value):
+    """The sources keep the straight apostrophe of a keyboard; the screens show the curly one."""
+    return re.sub(r"(?<=\w)'(?=\w)", "\u2019", value)
+
+
+def fnv1a(data):
+    value = 0x811C9DC5
+    for byte in data:
+        value = ((value ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return value
+
+
+def text_id(key, english):
+    """What ties a downloaded translation to its text: another English text is another id."""
+    return fnv1a(f"{key}\0{english}".encode("utf-8"))
 
 
 # ---------------------------------------------------------------------------
@@ -500,6 +516,9 @@ def generate_keys_header(
     lines.append("// Language display names (defined in I18nStrings.cpp)")
     lines.append("extern const char* const LANGUAGE_NAMES[];")
     lines.append("")
+    lines.append("// What a downloaded language calls each text (I18n::usePack)")
+    lines.append("extern const uint32_t TEXT_IDS[];")
+    lines.append("")
     lines.append("// Character sets for each language (defined in I18nStrings.cpp)")
     lines.append("extern const char* const CHARACTER_SETS[];")
     lines.append("")
@@ -632,6 +651,16 @@ def generate_strings_cpp(
     lines.append("const char* const LANGUAGE_NAMES[] = {")
     for _, name in known_languages():
         _append_string_entry(lines, name)
+    lines.append("};")
+    lines.append("")
+
+    ids = [text_id(key, translations[key][0]) for key in string_keys]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Two texts share an id: change one of their keys")
+    lines.append("// Ids of the texts in the downloaded languages")
+    lines.append("const uint32_t TEXT_IDS[] = {")
+    for i in range(0, len(ids), 8):
+        lines.append("    " + ", ".join(f"0x{value:08X}" for value in ids[i : i + 8]) + ",")
     lines.append("};")
     lines.append("")
 

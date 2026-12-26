@@ -2,6 +2,7 @@
 """The translation checker must pass on the repository and catch each kind of defect."""
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -19,11 +20,13 @@ class CheckTranslationsTest(unittest.TestCase):
         shutil.copytree(checker.TRANSLATIONS, self.directory)
         self.allowlist = Path(self.temporary.name) / "same-as-english.json"
         shutil.copy2(checker.ALLOWLIST, self.allowlist)
-        self.saved = checker.TRANSLATIONS, checker.ALLOWLIST
-        checker.TRANSLATIONS, checker.ALLOWLIST = self.directory, self.allowlist
+        self.downloadable = Path(self.temporary.name) / "downloadable"
+        shutil.copytree(checker.DOWNLOADABLE, self.downloadable)
+        self.saved = checker.TRANSLATIONS, checker.ALLOWLIST, checker.DOWNLOADABLE
+        checker.TRANSLATIONS, checker.ALLOWLIST, checker.DOWNLOADABLE = self.directory, self.allowlist, self.downloadable
 
     def tearDown(self):
-        checker.TRANSLATIONS, checker.ALLOWLIST = self.saved
+        checker.TRANSLATIONS, checker.ALLOWLIST, checker.DOWNLOADABLE = self.saved
         self.temporary.cleanup()
 
     def errors(self):
@@ -87,6 +90,27 @@ class CheckTranslationsTest(unittest.TestCase):
         self.edit("french.yaml", 'STR_BROWSE_FILES: "Parcourir les fichiers"', 'STR_BROWSE_FILES: "' + "é" * 40000 + '"')
         errors = self.errors()
         self.assertIn("built-in table", errors)
+
+    def test_languages_to_download(self):
+        english = checker.check_sources(checker.Report(), [])
+
+        def check():
+            report = checker.Report()
+            checker.check_downloadable(report, english)
+            return "\n".join(report.errors), "\n".join(report.warnings)
+
+        self.assertEqual(check()[0], "")
+        path = self.downloadable / "german.yaml"
+        text = path.read_text(encoding="utf-8")
+        text = text.replace('STR_SYNC_PAGE_FORMAT: "Seite %d"', 'STR_SYNC_PAGE_FORMAT: "Seite %s"')
+        text = re.sub('STR_BROWSE_FILES: ".*"', 'STR_BROWSE_FILES: "Pliki są"', text)
+        text = re.sub('STR_BOOTING: ".*"\n', "", text)
+        path.write_text(text + 'STR_GONE: "x"\n', encoding="utf-8")
+        errors, warnings = check()
+        self.assertIn("german.yaml STR_SYNC_PAGE_FORMAT: printf conversions differ", errors)
+        self.assertIn("german.yaml STR_BROWSE_FILES: has a character", errors)
+        self.assertIn("german.yaml: obsolete key STR_GONE", errors)
+        self.assertIn("1 text(s) to translate, in English on the reader: STR_BOOTING", warnings)
 
 
 if __name__ == "__main__":
