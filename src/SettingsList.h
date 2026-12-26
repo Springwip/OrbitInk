@@ -639,7 +639,8 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 //
 // UI consumers own their descriptors; persistence visits and releases each entry.
 // The count is this fork's: upstream's 112 common entries less its five two-finger
-// entries, the sync server's account and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
+// entries, the sync server's account, the font size range to download and the UI theme choice
+// (OrbitInk is the only theme), plus the seven BookOrbit
 // ones, the clock latch toggle and the release-candidate update toggle, less the Diagnostics journal level
 // and size (the journal keeps every line, 4 MB), plus the detailed trace switch and its duration, and the time zone.
 // Publisher Fonts is compiled only on scalable-font builds; nineteen entries (nine two-finger and edge gestures, the
@@ -652,7 +653,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    109 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 19 + BASE_SETTINGS_EEGO_ENTRIES;
+    108 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 19 + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -910,7 +911,6 @@ inline std::vector<SettingInfo> buildReaderFontSettingsList(const std::vector<Se
   addSettingByName(settings, allSettings, StrId::STR_GUIDE_READING);
   addSettingByName(settings, allSettings, StrId::STR_RULED_LINES);
   settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_FONTS, SettingAction::DownloadFonts));
-  addSettingByName(settings, allSettings, StrId::STR_SD_FONT_SIZE_RANGE);
   return settings;
 }
 

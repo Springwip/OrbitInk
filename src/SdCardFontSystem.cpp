@@ -338,7 +338,8 @@ uint8_t SdCardFontSystem::resolveLegacySizeStep(const char* familyName, const ui
     const auto sizes = family->availableSizes();
     if (!sizes.empty()) return sizes[std::min<uint8_t>(sizeStep, sizes.size() - 1)];
   }
-  return CrossPointSettings::getSdFontRangePointSize(SETTINGS.sdFontSizeRange, sizeStep);
+  return CrossPointSettings::getReaderFontPointSize(
+      static_cast<CrossPointSettings::FONT_SIZE>(std::min<uint8_t>(sizeStep, CrossPointSettings::LARGE)));
 }
 
 DictionaryFontActivation SdCardFontSystem::activateDictionaryFont(GfxRenderer& renderer, const char* familyName,

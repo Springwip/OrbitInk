@@ -133,15 +133,6 @@ constexpr CrossPointSettings::FONT_SIZE READER_FONT_SIZE_STORAGE_ORDER[] = {
     CrossPointSettings::MEDIUM,
     CrossPointSettings::LARGE,
 };
-constexpr uint8_t SD_FONT_RANGE_POINT_SIZES[CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT]
-                                           [CrossPointSettings::SD_FONT_MAX_SIZE_STEPS] = {
-                                               {8, 9, 10, 12},
-                                               {10, 12, 14, 16},
-                                               {14, 16, 18, 20},
-                                               {8, 9, 10, 12, 14, 16, 18, 20},
-                                               {8, 9, 10, 12, 14, 16, 18, 20},
-};
-constexpr uint8_t SD_FONT_RANGE_STEP_COUNTS[CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT] = {4, 4, 4, 8, 8};
 
 bool isValidDeviceName(const char* name) {
   if (!name) return false;
@@ -163,13 +154,6 @@ bool restoreLegacyRtcDateSyncState(CrossPointSettings& settings) {
   LOG_INF("CPS", "Restored RTC date sync state from valid persisted date: %04u-%02u-%02u", static_cast<unsigned>(year),
           static_cast<unsigned>(month), static_cast<unsigned>(day));
   return true;
-}
-
-uint8_t normalizedSdFontRange(uint8_t range) {
-  if (range == CrossPointSettings::SD_FONT_RANGE_NO_EMOJI_LEGACY) {
-    return CrossPointSettings::SD_FONT_RANGE_ALL;
-  }
-  return range < CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT ? range : CrossPointSettings::SD_FONT_RANGE_TINY;
 }
 
 bool isReaderFontSizeAvailable(const CrossPointSettings::FONT_SIZE size) {
@@ -694,10 +678,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     // Keep native OrbitInk levels intact, including files at the legacy path.
     if (importingCrossPoint && info.valuePtr == &CrossPointSettings::wordSpacing && value == 100) {
       value = 0;
-      needsResave = true;
-    }
-    if (strcmp(info.key, "sdFontSizeRange") == 0 && value == SD_FONT_RANGE_NO_EMOJI_LEGACY) {
-      value = SD_FONT_RANGE_ALL;
       needsResave = true;
     }
     if (isSleepScreenSetting(info)) {
@@ -1693,22 +1673,6 @@ uint8_t CrossPointSettings::getReaderFontPointSize(const FONT_SIZE size) {
     case LARGE:
       return 16;
   }
-}
-
-uint8_t CrossPointSettings::getSdFontRangePointSize(uint8_t range, uint8_t step) {
-  range = normalizedSdFontRange(range);
-  const uint8_t stepCount = SD_FONT_RANGE_STEP_COUNTS[range];
-  if (step >= stepCount) step = stepCount - 1;
-  return SD_FONT_RANGE_POINT_SIZES[range][step];
-}
-
-bool CrossPointSettings::isSdFontPointSizeAllowedForRange(const uint8_t pointSize, const uint8_t range) {
-  const uint8_t normalizedRange = normalizedSdFontRange(range);
-  const uint8_t stepCount = SD_FONT_RANGE_STEP_COUNTS[normalizedRange];
-  for (uint8_t i = 0; i < stepCount; i++) {
-    if (SD_FONT_RANGE_POINT_SIZES[normalizedRange][i] == pointSize) return true;
-  }
-  return false;
 }
 
 CrossPointSettings::FONT_SIZE CrossPointSettings::getEffectiveReaderFontSize() const {

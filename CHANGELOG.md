@@ -29,6 +29,11 @@ The development line that preceded OrbitInk is archived in
 - **Hyphenation downloads**: the same files, now from OrbitInk-Assets too. What is already installed
   does not change, and older versions keep their own address.
 
+#### Removed
+
+- **Download Font Size Range**: one download now gives every size, so this setting had no effect. The
+  reading size does not change.
+
 #### Fixed
 
 - **Bitter**: Manage Fonts downloaded it in a format that never showed in the font list. It now

@@ -136,10 +136,6 @@ bool parseManifestPointSize(const char* filename, uint8_t& outPointSize) {
   return true;
 }
 
-bool isOfferedPointSize(const uint8_t pointSize) {
-  return pointSize == 0 || CrossPointSettings::isSdFontPointSizeAllowedForRange(pointSize, SETTINGS.sdFontSizeRange);
-}
-
 int fontListRowHeight(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
   constexpr int kLineGap = 2;
   constexpr int kVerticalPadding = 10;
@@ -406,7 +402,7 @@ bool FontDownloadActivity::fetchAndParseManifest() {
       stringBytes += strlen(description) + 1;
       stringBytes += strlen(languages) + 1;
 
-      bool hasAllowedFile = false;
+      bool hasFile = false;
       for (JsonObject fileObj : fObj["files"].as<JsonArray>()) {
         const char* const fileName = fileObj["name"] | "";
         uint8_t pointSize = 0;
@@ -415,13 +411,11 @@ bool FontDownloadActivity::fetchAndParseManifest() {
           errorMessage_ = "Invalid font manifest";
           return false;
         }
-        if (isOfferedPointSize(pointSize)) {
-          stringBytes += strlen(fileName) + 1;
-          ++retainedFileCount;
-          hasAllowedFile = true;
-        }
+        stringBytes += strlen(fileName) + 1;
+        ++retainedFileCount;
+        hasFile = true;
       }
-      if (hasAllowedFile) ++retainedFamilyCount;
+      if (hasFile) ++retainedFamilyCount;
     }
 
     // The catalog is long-lived while this activity is open. Its strings are
@@ -480,10 +474,6 @@ bool FontDownloadActivity::fetchAndParseManifest() {
           LOG_ERR("FONT", "Malformed manifest file entry: invalid filename %s", fileName);
           errorMessage_ = "Invalid font manifest";
           return false;
-        }
-
-        if (!isOfferedPointSize(file.pointSize)) {
-          continue;
         }
 
         if (!internManifestString(fileName, file.name)) {
