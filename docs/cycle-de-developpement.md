@@ -119,9 +119,9 @@ mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
   toutes avant `1.0.0-rc.1` (`isFirstNumbering`), ordonne alpha < bêta < rc < finale et
   classe toute version `0.Y.Z` comme une bêta pour les canaux de mise à jour
   (`src/network/FirmwareVersion.cpp`, tests natifs `test/firmware_version` et
-  `test/ota_release_choice`). Une liseuse en `2.1.0-beta.9` ou avant reçoit d'abord la
-  `2.1.0-beta.10`, seule à connaître cet ordre : elle doit rester parmi les dix releases les
-  plus récentes que lit le canal Bêta.
+  `test/ota_release_choice`). Seule la `2.1.0-beta.10` connaît cet ordre. Toutes les bêtas
+  sont repassées en brouillon le 26 décembre 2026 : une liseuse en `2.1.0-beta.9` ou avant
+  s'installe depuis la carte SD.
 - Un tag existant n'est jamais réutilisé ni déplacé.
 - **Les releases sont construites par la CI** (workflow « Compile Release »,
   `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions
