@@ -12,6 +12,11 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 1.0.0 (2026-12-27)
+
+The stable version for the EEGO A4. It ships the code of 1.0.0-rc.3 unchanged, after that
+candidate was tried on the reader.
+
 ### 1.0.0-rc.3 (2026-12-26)
 
 The third release candidate for 1.0: the last display defects before the stable version. Long
