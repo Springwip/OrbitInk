@@ -1054,7 +1054,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     if (!cardBlock) return writeToCard(data, len);
     while (len > 0) {
       const size_t count = std::min(len, CARD_BLOCK_BYTES - cardBlockUsed);
-      memcpy(cardBlock.get() + cardBlockUsed, data, count);
+      memcpy(&cardBlock[cardBlockUsed], data, count);
       cardBlockUsed += count;
       data += count;
       len -= count;
