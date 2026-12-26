@@ -258,7 +258,7 @@ def write_archive(output: Path, edition: Edition, words: list[bytes], texts: lis
 
 
 def list_archive(path: Path, edition: Edition, data: bytes) -> None:
-    """Write the archive's line, and keep the others (DictionaryCatalog.h reads them all)."""
+    """Write the archive's line, and keep the others (DownloadCatalog.h reads them all)."""
     rows = json.loads(path.read_text())["dictionaries"] if path.exists() else []
     line = {"name": edition.archive, "label": edition.label, "size": len(data),
             "sha256": hashlib.sha256(data).hexdigest()}

@@ -8,17 +8,17 @@
 #include <utility>
 #include <vector>
 
-// The dictionaries offered in Settings > Reading > Dictionaries: dictionaries.json, beside the
-// archives in the OrbitInk-Assets repository, both made by scripts/build_dictionaries.py. An archive
-// can be replaced or added there with its line of the list, without a new firmware.
-namespace DictionaryCatalog {
+// What the reader can download from the OrbitInk-Assets repository: dictionaries.json (made by
+// scripts/build_dictionaries.py) and languages.json (scripts/build_languages.py), each beside its
+// files. A file can be replaced or added there with its line of the list, without a new firmware.
+namespace DownloadCatalog {
 inline constexpr int VERSION = 1;
-inline constexpr size_t MAX_BYTES = 8192;  // the list itself, about 200 bytes a dictionary
+inline constexpr size_t MAX_BYTES = 8192;  // the list itself, about 200 bytes a file
 inline constexpr size_t MAX_EDITIONS = 24;
 
 struct Edition {
-  std::string name;   // folder on the card, file stem and archive name
-  std::string label;  // in the dictionary's own languages, so it needs no translation
+  std::string name;   // file stem, there and on the card
+  std::string label;  // in its own language, so it needs no translation
   size_t bytes = 0;
   std::string sha256;
 };
@@ -36,12 +36,12 @@ inline bool validSha256(const std::string& digest) {
          });
 }
 
-// False, with an empty list, when any line is not usable.
-inline bool parse(const std::string& json, std::vector<Edition>& editions) {
+// Reads the lines under `list`. False, with an empty list, when any line is not usable.
+inline bool parse(const std::string& json, const char* list, std::vector<Edition>& editions) {
   editions.clear();
   JsonDocument doc;
   if (json.size() > MAX_BYTES || deserializeJson(doc, json) || (doc["version"] | 0) != VERSION) return false;
-  const auto rows = doc["dictionaries"].as<JsonArrayConst>();
+  const auto rows = doc[list].as<JsonArrayConst>();
   if (rows.size() == 0 || rows.size() > MAX_EDITIONS) return false;
   std::vector<Edition> parsed;
   parsed.reserve(rows.size());
@@ -56,4 +56,4 @@ inline bool parse(const std::string& json, std::vector<Edition>& editions) {
   editions = std::move(parsed);
   return true;
 }
-}  // namespace DictionaryCatalog
+}  // namespace DownloadCatalog
