@@ -28,6 +28,9 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
     fileWriteOpens = capacityChecks = usedSpaceCounts = 0;
     cardQuickToCount = true;
     fileSyncCallsByPath.clear();
+    fileWriteSizesByPath.clear();
+    failWriteAt = 0;
+    psramAvailable = true;
     failRemovePaths.clear();
     failRenameSources.clear();
     failDirectoryIterationPaths.clear();
@@ -152,22 +155,81 @@ TEST_P(HttpDownloaderTest, FlushFailureKeepsOriginal) {
   EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/book"));
 }
 
-TEST_P(HttpDownloaderTest, CheckpointsEachReceivedBufferBeforePublishing) {
+// 40,000 bytes received 2,048 at a time, none of them equal to its neighbours.
+std::string longBody() {
+  std::string body(40000, '\0');
+  for (size_t i = 0; i < body.size(); ++i) body[i] = static_cast<char>((i * 31 + i / 251) & 0xff);
+  return body;
+}
+
+TEST_P(HttpDownloaderTest, WritesReceivedBuffersToTheCardInCheckpointedBlocks) {
+  const std::string staged = "/.orbitink/xfer/http-download/book";
   files["/book"] = "original";
-  HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
-  options.stageAsPart = true;
-  options.bufferSize = 512;
-  Reply reply{200, std::string(2048, 'x'), 2048};
-  reply.chunkSize = 512;
+  Reply reply{200, longBody(), 40000};
+  reply.chunkSize = 2048;
   replies = {reply};
 
-  ASSERT_EQ(HttpDownloader::downloadToFile("https://example.com/book", "/book", nullptr, nullptr, "", "", options),
-            HttpDownloader::OK);
-  EXPECT_EQ(files["/book"], std::string(2048, 'x'));
-  EXPECT_EQ(fileSyncCallsByPath["/.orbitink/xfer/http-download/book"], 5u);
+  ASSERT_EQ(download(), HttpDownloader::OK);
+  EXPECT_EQ(files["/book"], longBody());
+  EXPECT_EQ(fileWriteSizesByPath[staged], std::vector<size_t>({16384, 16384, 7232}));
+  EXPECT_EQ(fileSyncCallsByPath[staged], 4u);  // each block, then the end of the file
   EXPECT_EQ(fileSyncCallsByPath[FilePublication::JOURNAL], 1u);
 }
+
+TEST_P(HttpDownloaderTest, WithoutABlockEachReceivedBufferIsCheckpointed) {
+  psramAvailable = false;
+  files["/book"] = "original";
+  Reply reply{200, std::string(6144, 'x'), 6144};
+  reply.chunkSize = 2048;
+  replies = {reply};
+
+  ASSERT_EQ(download(), HttpDownloader::OK);
+  EXPECT_EQ(files["/book"], std::string(6144, 'x'));
+  EXPECT_EQ(fileSyncCallsByPath["/.orbitink/xfer/http-download/book"], 4u);
+}
+
+TEST_P(HttpDownloaderTest, ReconnectWritesPendingBytesBeforeResuming) {
+  const std::string body = longBody();
+  Reply first{200, body.substr(0, 20000), 40000, "", false};
+  Reply second{206, body.substr(20000), 20000, "bytes 20000-39999/40000", true};
+  first.chunkSize = second.chunkSize = 2048;
+  replies = {first, second};
+
+  ASSERT_EQ(download(), HttpDownloader::OK);
+  EXPECT_EQ(files["/book"], body);
+  EXPECT_EQ(requests[1]["Range"], "bytes=20000-");
+}
+
+TEST_P(HttpDownloaderTest, IgnoredRangeDropsPendingBytesWithTheFile) {
+  const std::string body = longBody();
+  Reply first{200, body.substr(0, 20000), 40000, "", false};
+  Reply whole{200, body, 40000};
+  first.chunkSize = whole.chunkSize = 2048;
+  replies = {first, whole, whole};
+
+  ASSERT_EQ(download(), HttpDownloader::OK);
+  EXPECT_EQ(files["/book"], body);
+}
+
+TEST_P(HttpDownloaderTest, FailedBlockWriteKeepsOriginalAndNeverRetries) {
+  // The second full block, then the last one, written once the response has ended.
+  for (const size_t failing : {2u, 3u}) {
+    files.clear();
+    files["/book"] = "original";
+    fileWriteSizesByPath.clear();
+    failWriteAt = failing;
+    nextReply = 0;
+    requests.clear();
+    Reply reply{200, longBody(), 40000};
+    reply.chunkSize = 2048;
+    replies = {reply, reply};
+    EXPECT_EQ(download(), HttpDownloader::FILE_ERROR) << failing;
+    EXPECT_EQ(nextReply, 1u) << failing;
+    EXPECT_EQ(files["/book"], "original") << failing;
+    EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/book")) << failing;
+  }
+}
+
 TEST_P(HttpDownloaderTest, RejectsHttpsDowngradeAndOmitsCrossOriginCredentials) {
   replies = {{302, "", 0, "", true, "http://example.com/book"}};
   EXPECT_EQ(download(), HttpDownloader::HTTP_ERROR);

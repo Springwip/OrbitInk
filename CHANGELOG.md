@@ -25,6 +25,10 @@ The development line that preceded OrbitInk is archived in
   side margins, buttons included. Settings labels have one size, and the Transfers icons too.
 - **BookOrbit sign-in**: a long error message wraps instead of running off both edges.
 - **In progress, Metalio 4 Plus**: a long book title no longer covers the lines around it.
+- **Downloads**: updates, books, fonts and dictionaries are written to the SD card in blocks of
+  16 KB, no longer after every 2 KB received. Counted on a computer for a 5.4 MB update: about
+  1,000 write commands instead of 5,600 to 10,800. The journal now gives the time of each large
+  download and the part spent on the card. The gain on a reader is not measured yet.
 
 ### 1.0.0-rc.1 (2026-12-26)
 

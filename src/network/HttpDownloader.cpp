@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <string>
 #include <utility>
@@ -102,6 +103,11 @@ constexpr int HTTP_TIMEOUT_MS = 60000;
 constexpr int HTTP_READ_POLL_TIMEOUT_MS = 5000;
 constexpr uint32_t DOWNLOAD_IDLE_TIMEOUT_MS = 30000;
 constexpr size_t DEFAULT_DOWNLOAD_BUFFER_SIZE = 2048;
+// Received bytes are written to the card in blocks of this size: each checkpoint also
+// rewrites the folder entry, so one per 2 KB network read cost five to ten times the write
+// commands. A power cut loses one block more at most, and a resumed download fetches it again.
+constexpr size_t CARD_BLOCK_BYTES = 16 * 1024;
+constexpr size_t TIMED_DOWNLOAD_BYTES = 256 * 1024;  // smaller ones are not worth a log line
 
 void logNetworkState(const char* phase) {
   LOG_DBG("HTTP", "%s: heap free=%u maxAlloc=%u wifi=%d rssi=%d", phase, ESP.getFreeHeap(), ESP.getMaxAllocHeap(),
@@ -1023,12 +1029,38 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     return fileOpen;
   };
 
-  sink.write = [&](const uint8_t* data, size_t len) {
-    if (!openOutputFile()) return false;
-    if (FsHelpers::writeAndCheckpoint(file, data, len)) return true;
+  // In PSRAM: the internal heap is what the TLS session needs. Without the block, each
+  // received buffer goes straight to the card.
+  const HeapByteBuffer cardBlock = makePsramByteBufferNoThrow(CARD_BLOCK_BYTES);
+  size_t cardBlockUsed = 0;
+  uint32_t cardMs = 0;
+  const uint32_t transferStarted = millis();
+  auto writeToCard = [&](const uint8_t* data, const size_t len) {
+    const uint32_t started = millis();
+    const bool written = FsHelpers::writeAndCheckpoint(file, data, len);
+    cardMs += millis() - started;
+    if (written) return true;
     checkpointFailed = true;
     LOG_ERR("HTTP", "Failed to checkpoint downloaded bytes");
     return false;
+  };
+  auto flushCardBlock = [&]() {
+    const size_t pending = std::exchange(cardBlockUsed, 0);
+    return pending == 0 || writeToCard(cardBlock.get(), pending);
+  };
+
+  sink.write = [&](const uint8_t* data, size_t len) {
+    if (!openOutputFile()) return false;
+    if (!cardBlock) return writeToCard(data, len);
+    while (len > 0) {
+      const size_t count = std::min(len, CARD_BLOCK_BYTES - cardBlockUsed);
+      memcpy(cardBlock.get() + cardBlockUsed, data, count);
+      cardBlockUsed += count;
+      data += count;
+      len -= count;
+      if (cardBlockUsed == CARD_BLOCK_BYTES && !flushCardBlock()) return false;
+    }
+    return true;
   };
 
   DownloadError result = HTTP_ERROR;
@@ -1045,10 +1077,12 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     result = runGet(url, username, password, options.authorizationOrigin, sink, bufferSize, options.transport);
     if (sink.destinationError != OK) result = sink.destinationError;
     if (fileOpen) {
+      // Before any retry: it resumes at sink.downloaded, which counts the pending bytes.
+      const bool flushed = flushCardBlock();
       const bool synced = file.sync();
       const bool closed = file.close();
       fileOpen = false;
-      if (!synced || !closed) {
+      if (!flushed || !synced || !closed) {
         LOG_ERR("HTTP", "Failed to finish downloaded file");
         result = FILE_ERROR;
       }
@@ -1078,6 +1112,11 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
       delay(20);
     }
   } while (true);
+  const size_t received = sink.downloaded > resumeOffset ? sink.downloaded - resumeOffset : 0;
+  if (received >= TIMED_DOWNLOAD_BYTES) {
+    LOG_INF("HTTP", "Received %zu bytes in %lu ms, of which %lu ms writing to the SD card", received,
+            static_cast<unsigned long>(millis() - transferStarted), static_cast<unsigned long>(cardMs));
+  }
   if (options.resumeValidator) *options.resumeValidator = sink.validator;
   if (insufficientSpace) result = INSUFFICIENT_SPACE;
 

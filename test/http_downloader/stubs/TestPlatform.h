@@ -47,6 +47,11 @@ template <class T>
 auto makeUniqueNoThrow() {
   return std::unique_ptr<T>(new T());
 }
+using HeapByteBuffer = std::unique_ptr<uint8_t[]>;
+inline bool psramAvailable = true;
+inline HeapByteBuffer makePsramByteBufferNoThrow(size_t n) {
+  return psramAvailable ? HeapByteBuffer(new uint8_t[n]) : HeapByteBuffer();
+}
 inline constexpr int O_WRONLY = 1, O_APPEND = 2;
 inline std::map<std::string, std::string> files;
 inline bool failWrite = false, failSync = false, failClose = false, failDirectoryIteration = false;
@@ -58,6 +63,8 @@ inline size_t fileWriteOpens = 0, capacityChecks = 0;
 inline bool cardQuickToCount = true;
 inline size_t usedSpaceCounts = 0;
 inline std::map<std::string, size_t> fileSyncCallsByPath;
+inline std::map<std::string, std::vector<size_t>> fileWriteSizesByPath;
+inline size_t failWriteAt = 0;  // the Nth write of a file fails (1 = first); 0 = none
 inline std::set<std::string> failRemovePaths, failRenameSources, failDirectoryIterationPaths, failClosePaths,
     failGetNamePaths;
 struct FsFile {
@@ -72,7 +79,8 @@ struct FsFile {
   uint64_t fileSize64() const { return files[path].size(); }
   size_t position() const { return files[path].size(); }
   size_t write(const uint8_t* data, size_t n) {
-    if (failWrite) return 0;
+    fileWriteSizesByPath[path].push_back(n);
+    if (failWrite || fileWriteSizesByPath[path].size() == failWriteAt) return 0;
     files[path].append((const char*)data, n);
     return n;
   }
