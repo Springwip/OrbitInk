@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "util/ListFocus.h"
+
 class GfxRenderer;
 class MappedInputManager;
 
@@ -26,7 +28,7 @@ class EndOfBookOptions {
   // Scans the book's folder for suggestions; no-op when already loaded. Call while
   // serialized by RenderLock. The loaded flag is the release/acquire publication point
   // that lets the other task read the finished list safely.
-  void loadOnce(const std::string& currentBookPath);
+  void loadOnce(const std::string& currentBookPath, const MappedInputManager& input);
 
   // True once the original folder scan has completed, including when it found no books.
   bool loaded() const;
@@ -73,6 +75,7 @@ class EndOfBookOptions {
   uint16_t rowCount = 0;
   // Input updates may overlap a repaint on the render task.
   std::atomic<int> selector{0};
+  ListFocus focus;  // no focus ring until a button is used on a touch device
   std::atomic<bool> isLoaded{false};
 
   freeink::ui::GfxRendererTarget uiTarget;  // must precede `app`: the app holds a reference to it

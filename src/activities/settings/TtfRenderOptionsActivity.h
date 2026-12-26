@@ -14,8 +14,12 @@
 #include "components/RedrawTouchQueue.h"
 #include "components/UiAppHelpers.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 class TtfRenderOptionsActivity final : public Activity {
+#ifdef SIMULATOR
+  friend struct ListFocusSmokeTest;
+#endif
  public:
   enum class Row : uint8_t { Hinting, Raster, Interpreter, Weight, Slant, StemDarkening, Reset };
 
@@ -46,6 +50,7 @@ class TtfRenderOptionsActivity final : public Activity {
   UiApp app_;
   std::atomic<bool> uiReady_{false};
   RedrawTouchQueue redrawTouches_;  // taps during a redraw (main loop only)
+  ListFocus focus_;                 // no focus ring until a button is used on a touch device
 
   void rebuildRows();
   void activateSelected();

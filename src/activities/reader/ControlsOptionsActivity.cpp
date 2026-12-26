@@ -70,6 +70,7 @@ bool isTwoFingerSwipeSetting(const uint8_t CrossPointSettings::* const valuePtr)
 
 void ControlsOptionsActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
 
   activeSubmenu = SettingAction::None;
@@ -306,6 +307,11 @@ void ControlsOptionsActivity::loop() {
     finish();
     return;
   }
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
+
   fui::InputSnapshot snap{};
   if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
@@ -437,7 +443,7 @@ void ControlsOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;

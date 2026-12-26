@@ -18,6 +18,7 @@
 #include "network/HttpDownloader.h"
 #include "network/OpdsCatalogClient.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 /**
  * Activity for browsing and downloading books from an OPDS server.
@@ -92,6 +93,7 @@ class OpdsBookBrowserActivity final : public Activity {
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  ListFocus focus;                 // no focus ring until a button is used on a touch device
   int visibleRows = 1;             // rows per page at the current scale; set by the screen builder
   // Wrapped only when a preview opens or its available width changes.
   std::vector<std::string> descriptionLines;

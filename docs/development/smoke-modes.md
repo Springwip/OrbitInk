@@ -56,7 +56,8 @@ main smoke and these modes:
   ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers,
   Settings Backups, book actions and Quick Actions opened by touch: no ring,
   the first button only shows it, a suppressed Confirm picks nothing; a finger held on a
-  Files or Library row opens its menu) on both.
+  Files or Library row opens its menu; then Keyboard Layouts, OPDS server, controls, font
+  rendering, fonts, saved items and footnotes: no ring, the first Confirm only shows it) on both.
 - `series-search` (beta.3 n° 3) on both: generated volumes whose title and author do
   not name their series; a Library search and a Recently opened search find them by the
   series name, case folded, and a near name finds nothing. Volume 3 is missing and volume 4

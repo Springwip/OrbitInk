@@ -147,6 +147,7 @@ const char* TtfRenderOptionsActivity::rowValue(const Row row, const TtfRenderPro
 
 void TtfRenderOptionsActivity::onEnter() {
   Activity::onEnter();
+  focus_.enter(mappedInput);
   redrawTouches_.reset();
   profile_ = TTF_RENDER_PROFILES.profileFor(family_.c_str());
   initialProfile_ = profile_;
@@ -229,6 +230,11 @@ void TtfRenderOptionsActivity::loop() {
     finishWithResult();
     return;
   }
+  bool repaint = false;
+  const bool focusOnly = focus_.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
+
   fui::InputSnapshot snapshot{};
   if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snapshot, RedrawTouchQueue::anyTarget(app_))) {
     if (snapshot.touchPressed || snapshot.touchReleased) {
@@ -306,7 +312,7 @@ void TtfRenderOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex_);
+  props.selectedIndex = focus_.index(selectedIndex_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;

@@ -53,6 +53,7 @@ int OpdsSettingsActivity::getMenuItemCount() const {
 
 void OpdsSettingsActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
 
   selectedIndex = 0;
   isNewServer = (serverIndex < 0);
@@ -108,6 +109,11 @@ void OpdsSettingsActivity::loop() {
     finish();
     return;
   }
+
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     handleSelection();
@@ -361,7 +367,7 @@ void OpdsSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the value and the row edge

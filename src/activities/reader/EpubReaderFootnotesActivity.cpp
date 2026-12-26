@@ -24,6 +24,7 @@ EpubReaderFootnotesActivity::EpubReaderFootnotesActivity(GfxRenderer& renderer, 
 
 void EpubReaderFootnotesActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
   ignoreInitialBackRelease = mappedInput.isPressed(MappedInputManager::Button::Back);
   ignoreInitialConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
@@ -75,6 +76,17 @@ void EpubReaderFootnotesActivity::loop() {
     finish();
     return;
   }
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
+  if (!focus.isShown() && mappedInput.wasReleased(MappedInputManager::Button::Power)) {
+    // Power opens the marked note here: like Confirm, its first press only shows the mark.
+    focus.show();
+    requestUpdate();
+    return;
+  }
+
   fui::InputSnapshot snap{};
   if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
@@ -135,7 +147,7 @@ void EpubReaderFootnotesActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.labelText = screen.theme().bodyText;

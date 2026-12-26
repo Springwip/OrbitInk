@@ -14,6 +14,7 @@
 #include "activities/ScreenTransitionRefresh.h"
 #include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 #include "util/ProgressFramePacer.h"
 
 struct Rect;
@@ -134,6 +135,7 @@ class FontDownloadActivity : public Activity {
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady_{false};
   RedrawTouchQueue redrawTouches_;  // taps during a redraw (main loop only)
+  ListFocus focus_;                 // no focus ring until a button is used on a touch device
   int visibleRows_ = 1;             // rows per page at the current scale; set by the screen builder
   int topIndex_ = 0;                // viewport scroll position, decoupled from the selection
 

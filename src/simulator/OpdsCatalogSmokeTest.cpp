@@ -150,9 +150,15 @@ struct OpdsCatalogSmokeTest {
         editor->topIndex = 4;
         render();
         capture("server-filename-off");
-        mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
-        editor->loop();
-        mappedInputManager.simulatorClearInputFrame();
+        // On a touch reader the first press only shows the focus ring (util/ListFocus.h). An
+        // injected edge does not pass through update(), which records that buttons are in use.
+        InputFocus::buttonsInUse() = true;
+        for (int press = editor->focus.isShown() ? 1 : 0; press < 2; ++press) {
+          require(!editor->editServer.useServerFilename, "first button press with no ring changed a setting");
+          mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+          editor->loop();
+          mappedInputManager.simulatorClearInputFrame();
+        }
         require(editor->editServer.useServerFilename, "button did not enable server filename");
         require(OPDS_STORE.getServer(editor->serverIndex)->useServerFilename, "toggle not saved");
         render();

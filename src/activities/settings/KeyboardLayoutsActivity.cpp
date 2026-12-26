@@ -22,6 +22,7 @@ KeyboardLayoutsActivity::KeyboardLayoutsActivity(GfxRenderer& renderer, MappedIn
 
 void KeyboardLayoutsActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
   workingMask = keyboard_layouts::enabled();
   selectedIndex = 0;
@@ -76,6 +77,11 @@ void KeyboardLayoutsActivity::loop() {
     finish();
     return;
   }
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
+
   fui::InputSnapshot snapshot{};
   if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snapshot, RedrawTouchQueue::anyTarget(app))) {
     if (snapshot.touchPressed || snapshot.touchReleased) {
@@ -134,7 +140,7 @@ void KeyboardLayoutsActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = rowItems;
   props.count = keyboard_layouts::COUNT;
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;

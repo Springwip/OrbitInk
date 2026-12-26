@@ -2585,7 +2585,7 @@ bool EpubReaderActivity::updateEndOfBookState() {
       }
     }
     if (endOfBookOptions) {
-      endOfBookOptions->loadOnce(epub->getPath());
+      endOfBookOptions->loadOnce(epub->getPath(), mappedInput);
       endOfBookMenuActive.store(endOfBookOptions->menuActive(), std::memory_order_relaxed);
       mappedInput.setMenuMode(endOfBookOptions->menuActive());
     }
@@ -6714,7 +6714,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     }
     renderer.clearScreen();
     if (endOfBookOptions) {
-      endOfBookOptions->loadOnce(epub->getPath());
+      endOfBookOptions->loadOnce(epub->getPath(), mappedInput);
       endOfBookMenuActive.store(endOfBookOptions->menuActive(), std::memory_order_relaxed);
       mappedInput.setMenuMode(endOfBookOptions->menuActive());
       endOfBookOptions->render(renderer, mappedInput);

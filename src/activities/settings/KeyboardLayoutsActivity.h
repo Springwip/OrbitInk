@@ -9,8 +9,12 @@
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 class KeyboardLayoutsActivity final : public Activity {
+#ifdef SIMULATOR
+  friend struct ListFocusSmokeTest;
+#endif
   using UiApp = freeink::ui::FreeInkApp<16, 4>;
 
  public:
@@ -31,6 +35,7 @@ class KeyboardLayoutsActivity final : public Activity {
   UiApp app;
   std::atomic<bool> uiReady{false};
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  ListFocus focus;                 // no focus ring until a button is used on a touch device
   int visibleRows = 1;
   int topIndex = 0;
   freeink::ui::ListItem rowItems[keyboard_layouts::COUNT]{};

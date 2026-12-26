@@ -9,6 +9,7 @@
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 /**
  * Edit screen for a single OPDS server.
@@ -16,6 +17,9 @@
  * Used for both adding new servers and editing existing ones.
  */
 class OpdsSettingsActivity final : public Activity {
+#ifdef SIMULATOR
+  friend struct ListFocusSmokeTest;
+#endif
  public:
   /**
    * @param serverIndex Index into OpdsServerStore, or -1 for a new server
@@ -51,6 +55,7 @@ class OpdsSettingsActivity final : public Activity {
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  ListFocus focus;                 // no focus ring until a button is used on a touch device
   int visibleRows = 1;             // rows per page at the current scale; set by the screen builder
   int topIndex = 0;                // viewport scroll position, decoupled from the selection
 

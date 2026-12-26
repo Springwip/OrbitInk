@@ -83,6 +83,7 @@ OpdsBookBrowserActivity::OpdsBookBrowserActivity(GfxRenderer& renderer, MappedIn
 
 void OpdsBookBrowserActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
 
   sdFontSystem.releaseLoadedFont(renderer);
 
@@ -288,6 +289,11 @@ void OpdsBookBrowserActivity::loop() {
       navigateBack();
       return;
     }
+    bool repaint = false;
+    const bool focusOnly = focus.update(mappedInput, repaint);
+    if (repaint) requestUpdate();
+    if (focusOnly) return;
+
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       activateSelected();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
@@ -452,7 +458,7 @@ void OpdsBookBrowserActivity::buildBrowsingScreen(UiApp::ScreenType& screen) {
   props.rowProvider = &OpdsBookBrowserActivity::provideRow;
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(entryCount);
-  props.selectedIndex = static_cast<int16_t>(selectorIndex);
+  props.selectedIndex = focus.index(selectorIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the nav chevron and the row edge

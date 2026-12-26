@@ -32,7 +32,7 @@ std::string displayName(const std::string& filename) {
 EndOfBookOptions::EndOfBookOptions(GfxRenderer& renderer)
     : renderer(renderer), uiTarget(makeUiTarget(renderer)), app(uiTarget, uiTarget.deviceContext()) {}
 
-void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
+void EndOfBookOptions::loadOnce(const std::string& currentBookPath, const MappedInputManager& input) {
   if (isLoaded.load(std::memory_order_acquire)) {
     return;
   }
@@ -68,6 +68,7 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
     names.push_back(std::move(path));
   }
   selector.store(0, std::memory_order_relaxed);
+  focus.enter(input);
   if (!names.empty()) {
     rowLabels.emplace_back(tr(STR_HOME));
     rowCount = static_cast<uint16_t>(rowLabels.size());
@@ -107,6 +108,9 @@ void EndOfBookOptions::onRowEvent(const fui::ActionEvent& event, void* user) {
 }
 
 EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputManager& input, std::string* openPath) {
+  bool repaint = false;
+  if (focus.update(input, repaint)) return repaint ? Action::Redraw : Action::None;
+
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and consume the dispatched row from the returned event.
   if (uiReady.load(std::memory_order_acquire)) {
@@ -158,7 +162,7 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
                    std::memory_order_relaxed);  // wraps to the top
     return Action::Redraw;
   }
-  return Action::None;
+  return repaint ? Action::Redraw : Action::None;
 }
 
 void EndOfBookOptions::listScreen(UiApp::ScreenType& screen, void* user) {
@@ -183,7 +187,7 @@ void EndOfBookOptions::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = rowItems.data();
   props.count = rowCount;
-  props.selectedIndex = static_cast<int16_t>(selector.load(std::memory_order_relaxed));
+  props.selectedIndex = focus.index(selector.load(std::memory_order_relaxed));
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in handleMenuInput()
   // The app's list rows (76 px bands on touch screens): the bare theme height left each

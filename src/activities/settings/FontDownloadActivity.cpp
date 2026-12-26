@@ -195,6 +195,7 @@ bool FontDownloadActivity::pollCancelInput(const bool includeDownloadScreenButto
 
 void FontDownloadActivity::onEnter() {
   Activity::onEnter();
+  focus_.enter(mappedInput);
   redrawTouches_.reset();
   // Free the whole SD font registry, not just the active glyph font, before the
   // network + manifest work. With many families installed the registry, the
@@ -1110,7 +1111,7 @@ void FontDownloadActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = listItems_.get();
   props.count = static_cast<uint16_t>(listItemCount_);
-  props.selectedIndex = static_cast<int16_t>(selectedIndex_);
+  props.selectedIndex = focus_.index(selectedIndex_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the status and the row edge
@@ -1130,6 +1131,11 @@ void FontDownloadActivity::loop() {
       finishAfterBackPress();
       return;
     }
+
+    bool repaint = false;
+    const bool focusOnly = focus_.update(mappedInput, repaint);
+    if (repaint) requestUpdate();
+    if (focusOnly) return;
 
     const int listSize = listItemCount();
 

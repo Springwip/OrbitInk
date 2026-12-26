@@ -7,6 +7,7 @@
 
 #include "../Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "util/ListFocus.h"
 
 class DictionarySuggestionsActivity final : public Activity {
  public:
@@ -32,6 +33,7 @@ class DictionarySuggestionsActivity final : public Activity {
   UiApp app;
   bool uiReady = false;
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  ListFocus focus;                 // no focus ring until a button is used on a touch device
   int visibleRows = 1;
   int topIndex = 0;
 };

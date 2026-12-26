@@ -88,6 +88,9 @@ constexpr int ACTION_DELETE = 2, ACTION_ROW = 1;
 struct Swipe {
   fui::ListRevealAction reveal(int) { return {}; }
 };
+struct Focus {
+  int16_t index(int selected) const { return static_cast<int16_t>(selected); }
+};
 struct EpubReaderBookmarkListActivity {
   struct UiApp {
     using ScreenType = Screen;
@@ -97,6 +100,7 @@ struct EpubReaderBookmarkListActivity {
   Renderer renderer;
   int mappedInput = 0, uiTarget = 0, selectedIndex = 0, topIndex = 0, visibleRows = 1;
   Swipe swipeDelete;
+  Focus focus;
   static void provideRow(void*, uint16_t, fui::ListItem&);
   void buildListScreen(Screen&);
 };

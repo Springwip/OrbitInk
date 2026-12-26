@@ -10,6 +10,7 @@
 #include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 #include "util/DictionaryLookupController.h"
+#include "util/ListFocus.h"
 #include "util/LookupHistory.h"
 
 class LookedUpWordsActivity final : public Activity {
@@ -45,6 +46,7 @@ class LookedUpWordsActivity final : public Activity {
   UiApp app;
   bool uiReady = false;
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  ListFocus focus;                 // no focus ring until a button is used on a touch device
   int visibleRows = 1;
   int topIndex = 0;
 

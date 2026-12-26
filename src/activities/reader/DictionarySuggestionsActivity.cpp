@@ -21,6 +21,7 @@ DictionarySuggestionsActivity::DictionarySuggestionsActivity(GfxRenderer& render
 
 void DictionarySuggestionsActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
   selectedIndex = 0;
   topIndex = 0;
@@ -63,7 +64,7 @@ void DictionarySuggestionsActivity::buildSuggestionsScreen(UiApp::ScreenType& sc
   fui::ListProps props;
   props.items = uiItems.data();
   props.count = static_cast<uint16_t>(uiItems.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.topIndex = static_cast<uint16_t>(topIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
@@ -81,6 +82,11 @@ void DictionarySuggestionsActivity::loop() {
     DictUtils::cancelAndFinish(*this);
     return;
   }
+
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
 
   fui::InputSnapshot snap{};
   if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {

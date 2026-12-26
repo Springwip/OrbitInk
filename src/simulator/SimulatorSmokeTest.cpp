@@ -90,6 +90,7 @@
 #include "activities/reader/BookLoadingFeedback.h"
 #include "activities/reader/BookStatsActivity.h"
 #include "activities/reader/BookStatsView.h"
+#include "activities/reader/ControlsOptionsActivity.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
 #include "activities/reader/DictionaryWordSelectActivity.h"
 #include "activities/reader/EndOfBookOptions.h"
@@ -118,6 +119,7 @@
 #include "activities/settings/HyphenationManagerActivity.h"
 #include "activities/settings/KeyboardLayoutsActivity.h"
 #include "activities/settings/OpdsServerListActivity.h"
+#include "activities/settings/OpdsSettingsActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/QuickActionsActivity.h"
 #include "activities/settings/ReleaseNotesActivity.h"
@@ -125,6 +127,7 @@
 #include "activities/settings/SettingsActivity.h"
 #include "activities/settings/SettingsBackupActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
+#include "activities/settings/TtfRenderOptionsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/FrontlightPanelActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
@@ -1015,7 +1018,7 @@ struct EpubReaderCompletionSmokeTest {
     reader->section->currentPage = reader->section->pageCount - 1;
     const size_t before = BOOKMARKS.getBookmarks().size();
     reader->endOfBookOptions = std::make_unique<EndOfBookOptions>(renderer);
-    reader->endOfBookOptions->loadOnce("/eob-shortcuts/a.epub");
+    reader->endOfBookOptions->loadOnce("/eob-shortcuts/a.epub", mappedInputManager);
     if (!reader->endOfBookMenuShown()) {
       LOG_ERR("SMOKE", "End-of-book shortcuts: the fixture shows no menu");
       return false;
@@ -1975,6 +1978,24 @@ struct ListFocusSmokeTest {
   static bool shown(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorFocusShown(); }
   static int selected(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorSelectedIndex(); }
   static bool chose(const FileBrowserActionActivity& menu) { return menu.selectionMade; }
+
+  // The other touch lists, each opened on its own: the ring state of the one on screen.
+  static bool otherListShown(const Activity* current) {
+    if (const auto* list = dynamic_cast<const KeyboardLayoutsActivity*>(current)) return list->focus.isShown();
+    if (const auto* list = dynamic_cast<const OpdsSettingsActivity*>(current)) return list->focus.isShown();
+    if (const auto* list = dynamic_cast<const ControlsOptionsActivity*>(current)) return list->focus.isShown();
+    if (const auto* list = dynamic_cast<const SavedItemsHomeActivity*>(current)) return list->focus.isShown();
+    if (const auto* list = dynamic_cast<const EpubReaderFootnotesActivity*>(current)) return list->focus.isShown();
+    if (const auto* list = dynamic_cast<const FontSelectionActivity*>(current)) return list->focus_.isShown();
+    if (const auto* list = dynamic_cast<const TtfRenderOptionsActivity*>(current)) return list->focus_.isShown();
+    return true;  // not one of them: reported as a visible ring
+  }
+  static bool acted(const Activity* current) {
+    if (const auto* list = dynamic_cast<const KeyboardLayoutsActivity*>(current)) return list->edited;
+    if (const auto* list = dynamic_cast<const ControlsOptionsActivity*>(current)) return list->optionPopup.isActive();
+    if (const auto* list = dynamic_cast<const TtfRenderOptionsActivity*>(current)) return list->optionPopup_.isActive();
+    return false;  // the others leave the screen
+  }
 };
 
 struct StatusBarFeatureSmokeTest {
@@ -4479,7 +4500,7 @@ class SimulatorSmokeTest {
         // End-of-book menus run before the reader tracker: they must not see
         // the release from the page turn that opened them.
         EndOfBookOptions suggestions(renderer);
-        suggestions.loadOnce("/page-button-end/a.epub");
+        suggestions.loadOnce("/page-button-end/a.epub", mappedInputManager);
         if (!suggestions.menuActive()) fail("Page-button end-menu fixture has no suggestions");
         mappedInputManager.setMenuMode(true);
         if (suggestions.handleMenuInput(mappedInputManager, nullptr) != EndOfBookOptions::Action::None)
@@ -4985,7 +5006,7 @@ class SimulatorSmokeTest {
           SETTINGS.sideButtonUpShort = actions.first;
           SETTINGS.sideButtonDownShort = actions.second;
           EndOfBookOptions suggestions(renderer);
-          suggestions.loadOnce("/menu-end/a.epub");
+          suggestions.loadOnce("/menu-end/a.epub", mappedInputManager);
           if (!suggestions.menuActive()) fail("End-menu fixture has no suggestions");
           suggestions.render(renderer, input);
           const auto tap = [&](const uint8_t button, std::string* path = nullptr) {
@@ -8249,6 +8270,29 @@ class SimulatorSmokeTest {
   unsigned listFocusWaitTicks = 0;
   int listFocusResult = -1;
   const Activity* listFocusTouchMenu = nullptr;
+  static constexpr const char* OTHER_TOUCH_LISTS[] = {"KeyboardLayouts",    "OpdsSettings", "ControlsOptions",
+                                                      "TtfRenderOptions",   "FontSelect",   "SavedItemsHome",
+                                                      "EpubReaderFootnotes"};
+  size_t listFocusOther = 0;
+  std::vector<FootnoteEntry> listFocusNotes = std::vector<FootnoteEntry>(2);
+  std::unique_ptr<Activity> otherTouchList(const size_t index) {
+    switch (index) {
+      case 0:
+        return std::make_unique<KeyboardLayoutsActivity>(renderer, mappedInputManager);
+      case 1:
+        return std::make_unique<OpdsSettingsActivity>(renderer, mappedInputManager);
+      case 2:
+        return std::make_unique<ControlsOptionsActivity>(renderer, mappedInputManager);
+      case 3:
+        return std::make_unique<TtfRenderOptionsActivity>(renderer, mappedInputManager, "Smoke", false);
+      case 4:
+        return std::make_unique<FontSelectionActivity>(renderer, mappedInputManager, nullptr);
+      case 5:
+        return std::make_unique<SavedItemsHomeActivity>(renderer, mappedInputManager);
+      default:
+        return std::make_unique<EpubReaderFootnotesActivity>(renderer, mappedInputManager, listFocusNotes);
+    }
+  }
   void tickListFocus() {
     if (scriptIndex < inputScript.size()) {
       runReaderInputScript();
@@ -8531,6 +8575,30 @@ class SimulatorSmokeTest {
         return;
       }
       case 22:
+        // Every other list with the shared rule: no ring when opened with a finger, and the first
+        // Confirm shows it without acting.
+        InputFocus::buttonsInUse() = false;
+        activityManager.replaceActivity(otherTouchList(listFocusOther));
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      case 23:
+        if (!waitFor(OTHER_TOUCH_LISTS[listFocusOther])) return;
+        if (ListFocusSmokeTest::otherListShown(current))
+          fail("%s opened by touch shows a focus ring", OTHER_TOUCH_LISTS[listFocusOther]);
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Touch list first Confirm", 4));
+        ++listFocusPhase;
+        return;
+      case 24:
+        if (!activityManager.isCurrentActivityNamed(OTHER_TOUCH_LISTS[listFocusOther]) ||
+            ListFocusSmokeTest::acted(current))
+          fail("First Confirm with no ring acted on %s", OTHER_TOUCH_LISTS[listFocusOther]);
+        if (!ListFocusSmokeTest::otherListShown(current))
+          fail("First Confirm did not show the ring on %s", OTHER_TOUCH_LISTS[listFocusOther]);
+        listFocusPhase = ++listFocusOther < std::size(OTHER_TOUCH_LISTS) ? 22 : 25;
+        return;
+      case 25:
         LOG_INF("SMOKE",
                 "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions and "
                 "Quick Actions; BookOrbit settings scroll by touch; long presses open the book menus");
@@ -11673,7 +11741,7 @@ class SimulatorSmokeTest {
             // EOB-t: the end of volume 2 offers both editions of volume 4, names the missing
             // volume 3, and lists the edition beside volume 2 once, not again as a folder book.
             EndOfBookOptions end(renderer);
-            end.loadOnce(VOLUME_2);
+            end.loadOnce(VOLUME_2, mappedInputManager);
             size_t editions = 0;
             for (size_t i = 0; i < end.simulatorSuggestionCount(); ++i) {
               const std::string& path = end.simulatorSuggestionPath(i);

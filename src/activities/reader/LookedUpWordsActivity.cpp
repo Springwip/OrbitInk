@@ -53,6 +53,7 @@ const char* LookedUpWordsActivity::glyphFor(LookupHistory::Status s) {
 
 void LookedUpWordsActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
   selectedIndex = 0;
   topIndex = 0;
@@ -108,7 +109,7 @@ void LookedUpWordsActivity::buildHistoryScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = uiItems.data();
   props.count = static_cast<uint16_t>(uiItems.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.topIndex = static_cast<uint16_t>(topIndex);
   props.action = ACTION_ROW;
   props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);
@@ -203,6 +204,11 @@ void LookedUpWordsActivity::loop() {
     }
     return;
   }
+
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
 
   // Long press Confirm: open the delete confirmation at the hold threshold.
   if (mappedInput.isPressed(MappedInputManager::Button::Confirm) &&

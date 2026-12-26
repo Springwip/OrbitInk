@@ -50,6 +50,7 @@ DictionarySelectActivity::DictionarySelectActivity(GfxRenderer& renderer, Mapped
 
 void DictionarySelectActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
 
   // Suppress Confirm bleed-through only in settings mode: when launched from a list,
@@ -326,6 +327,14 @@ void DictionarySelectActivity::loop() {
     return;
   }
 
+  bool repaint = false;
+  const bool focusOnly = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) {
+    ignoreNextConfirmRelease = false;  // opened with a finger: no Confirm release is on its way
+    return;
+  }
+
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (ignoreNextConfirmRelease) {
       ignoreNextConfirmRelease = false;
@@ -413,7 +422,7 @@ void DictionarySelectActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;

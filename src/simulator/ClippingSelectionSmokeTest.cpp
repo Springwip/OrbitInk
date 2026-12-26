@@ -968,6 +968,13 @@ bool ClippingSelectionSmokeTest::tick() {
       }
       if (!followedSuggestion && activityManager.isCurrentActivityNamed("DictionarySuggestions")) {
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+        // Opened with a finger, the list only shows its focus ring at the first press.
+        static bool ringShown = false;
+        if (!ringShown) {
+          ringShown = true;
+          InputFocus::buttonsInUse() = true;  // update() records it for a real press
+          --stage;
+        }
         break;
       }
       if (!followedSuggestion && selection && selection->controller.hasFailureFeedback()) {

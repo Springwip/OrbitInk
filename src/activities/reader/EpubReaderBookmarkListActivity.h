@@ -11,6 +11,7 @@
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 class EpubReaderBookmarkListActivity final : public Activity {
  public:
@@ -34,6 +35,7 @@ class EpubReaderBookmarkListActivity final : public Activity {
   int selectedIndex = 0;
   bool confirmingDelete = false;
   ButtonNavigator buttonNavigator;
+  ListFocus focus;  // no focus ring until a button is used on a touch device
   OptionPopup confirmPopup;
   using UiApp = freeink::ui::FreeInkApp<20, 4>;
   freeink::ui::GfxRendererTarget uiTarget;

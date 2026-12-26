@@ -19,6 +19,10 @@ The development line that preceded OrbitInk is archived in
 - **Long page titles**: a title too long for its line now takes the smaller size on every page. Some
   pages shrank it and others wrapped it on two lines, over the tabs of the contents page on the
   Metalio 4 Plus.
+- **Lists opened with a finger** no longer show their first row in gray: Keyboard Layouts, OPDS
+  servers and catalogs, fonts, font downloads and rendering, dictionaries, looked-up words, footnotes,
+  saved items, button controls and the end-of-book suggestions. The mark comes back at the first
+  button press, which only shows it.
 - **Contents**: chapter names start at the page margin, under the tabs' rule.
 - **Calibre and file transfer**: these screens keep to the same margins as the other pages.
 - **Metalio 4 Plus**: Hebrew letters are drawn instead of diamonds, in Keyboard Layouts for example.

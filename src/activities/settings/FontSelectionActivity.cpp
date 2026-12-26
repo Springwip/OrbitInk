@@ -89,6 +89,7 @@ FontSelectionActivity::FontSelectionActivity(GfxRenderer& renderer, MappedInputM
 
 void FontSelectionActivity::onEnter() {
   Activity::onEnter();
+  focus_.enter(mappedInput);
   redrawTouches_.reset();
   if (registry_ == &sdFontSystem.registry()) {
     RenderLock lock;
@@ -202,6 +203,11 @@ void FontSelectionActivity::loop() {
     finish();
     return;
   }
+
+  bool repaint = false;
+  const bool focusOnly = focus_.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
 
   if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
     activateSelected();
@@ -430,7 +436,7 @@ void FontSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex_);
+  props.selectedIndex = focus_.index(selectedIndex_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;

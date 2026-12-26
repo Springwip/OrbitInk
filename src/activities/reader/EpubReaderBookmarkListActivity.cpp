@@ -30,6 +30,7 @@ EpubReaderBookmarkListActivity::EpubReaderBookmarkListActivity(GfxRenderer& rend
 
 void EpubReaderBookmarkListActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   selectedIndex = 0;
   topIndex = 0;
   visibleRows = 1;
@@ -121,6 +122,12 @@ void EpubReaderBookmarkListActivity::loop() {
     finish();
     return;
   }
+  // Landscape list only: the portrait page keeps its own mark (r3ButtonFocus).
+  bool repaint = false;
+  const bool focusOnly = !r3 && focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
+
   if (!bookmarks.empty() && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() >= ReaderUtils::DELETE_HOLD_MS) {
     showBookmarkDeletePopup();
@@ -213,7 +220,7 @@ void EpubReaderBookmarkListActivity::buildListScreen(UiApp::ScreenType& screen) 
   props.rowProvider = &EpubReaderBookmarkListActivity::provideRow;
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(bookmarks.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   const auto reveal = swipeDelete.reveal(ACTION_DELETE);
   props.reveal = &reveal;
   props.action = ACTION_ROW;

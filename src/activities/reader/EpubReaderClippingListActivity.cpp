@@ -154,6 +154,7 @@ EpubReaderClippingListActivity::EpubReaderClippingListActivity(GfxRenderer& rend
 
 void EpubReaderClippingListActivity::onEnter() {
   Activity::onEnter();
+  focus.enter(mappedInput);
   redrawTouches.reset();
   selectedIndex = 0;
   topIndex = 0;
@@ -355,6 +356,12 @@ void EpubReaderClippingListActivity::loop() {
     return;
   }
 
+  // Landscape list only: the portrait page keeps its own mark (r3ButtonFocus).
+  bool repaint = false;
+  const bool focusOnly = !r3 && !detailMode && focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (focusOnly) return;
+
   if (CLIPPINGS.clippingCount() > 0 && !longPressConfirmHandled &&
       mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() >= ReaderUtils::DELETE_HOLD_MS) {
@@ -549,7 +556,7 @@ void EpubReaderClippingListActivity::buildListScreen(UiApp::ScreenType& screen) 
   props.itemsWindowFirst = static_cast<uint16_t>(topIndex);
   props.itemsWindowCount = static_cast<uint16_t>(drawCount);
   props.count = static_cast<uint16_t>(count);
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.topIndex = static_cast<uint16_t>(topIndex);
   screen.list(props);
 }
