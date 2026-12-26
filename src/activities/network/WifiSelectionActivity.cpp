@@ -1339,7 +1339,7 @@ void WifiSelectionActivity::render(RenderLock&&) {
     GUI.drawHeader(renderer, header, tr(STR_WIFI_NETWORKS), countStr);
   }
   if (MenuPage::applies(renderer)) {
-    MenuPage::drawNote(renderer, cachedMacAddress, tr(STR_WIFI_NETWORKS));
+    MenuPage::drawNote(renderer, cachedMacAddress);
   } else {
     GUI.drawSubHeader(renderer,
                       Rect{screen.x, TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y), screen.width,
@@ -1391,7 +1391,7 @@ void WifiSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   // Content below the header and the MAC address, above the button hints.
-  const int top = MenuPage::applies(renderer) ? MenuPage::makeList(renderer, 0, 0, 1, false, tr(STR_WIFI_NETWORKS)).top
+  const int top = MenuPage::applies(renderer) ? MenuPage::makeList(renderer, 0, 0, 1).top
                                               : TouchHeaderBackButton::contentTop(renderer, mappedInput, safe.y) +
                                                     metrics.tabBarHeight + metrics.verticalSpacing;
   setUiContentMargin(

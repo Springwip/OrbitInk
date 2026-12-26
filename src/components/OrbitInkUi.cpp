@@ -829,21 +829,6 @@ int headingFont(const GfxRenderer& renderer, const char* title, const int width)
 }
 
 #if ORBITINK_UI_DENSITY_HIGH
-namespace {
-constexpr int kBackTitleStep = 56;
-
-int headerTitleWidth(const GfxRenderer& renderer, const bool back, const int actions) {
-  const int left = back ? kTitleAfterBackX : kMargin;
-  const int right = renderer.getScreenWidth() - kMargin - (actions ? actions * 68 + 8 : 0);
-  return right - left;
-}
-
-int headerTitleFont(const GfxRenderer& renderer, const char* title, const bool back, const int width) {
-  if (!back && renderer.getTextWidth(OrbitInkType::pageTitle(), title) <= width) return OrbitInkType::pageTitle();
-  return OrbitInkType::backTitle();
-}
-}  // namespace
-
 void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back) {
   int font = back ? OrbitInkType::backTitle() : OrbitInkType::pageTitle();
   // The smaller heading, then the section title's size, before a title is cut.
@@ -853,61 +838,21 @@ void drawTitle(const GfxRenderer& renderer, const char* title, const int left, c
            title);
 }
 
-int headerExtraHeight(const GfxRenderer& renderer, const char* title, const int actions) {
-  return renderer.getTextWidth(OrbitInkType::backTitle(), title) > headerTitleWidth(renderer, true, actions) ? 25 : 0;
-}
-
 void drawHeader(const GfxRenderer& renderer, const char* title, const bool back, const freeink::Icon* action,
                 const freeink::Icon* secondAction) {
   const int actions = (action ? 1 : 0) + (secondAction ? 1 : 0);
-  const int width = headerTitleWidth(renderer, back, actions);
-  const Rect box{back ? kTitleAfterBackX : kMargin, kTitleTop, width, kTitleHeight};
-  const int font = headerTitleFont(renderer, title, back, width);
-  int iconY = kHeaderIconY;
-  if (back && renderer.getTextWidth(font, title) > width) {
-    // A title too long for one line takes two, and the arrow the middle of both.
-    drawWrapped(renderer, font, box, 102, kBackTitleStep, title, 2);
-    iconY = 101;
-  } else {
-    drawText(renderer, font, box, back ? kBackTitleBaseline : kTitleBaseline, title);
-  }
-  if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, iconY);
+  const int left = back ? kTitleAfterBackX : kMargin;
+  const int right = renderer.getScreenWidth() - kMargin - (actions ? actions * 68 + 8 : 0);
+  drawTitle(renderer, title, left, right - left, back);
+  if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
   if (action) drawHeaderActionIcon(renderer, headingActionRect(renderer), *action);
   if (action && secondAction) drawHeaderActionIcon(renderer, headingSecondActionRect(renderer), *secondAction);
 }
-
-void drawBackHeader(const GfxRenderer& renderer, const char* title) { drawHeader(renderer, title, true); }
 #else
-namespace {
-constexpr int kBackTitleFirst = 82;  // a title of two lines beside its back arrow
-constexpr int kBackTitleStep = 41;
-constexpr int kBackTitleIconDrop = 14;
-
-bool backTitleTakesTwoLines(const GfxRenderer& renderer, const char* title) {
-  return display_charset::fits(title) && renderer.getTextWidth(SERIF_FONT_ID, title, EpdFontFamily::BOLD) >
-                                             renderer.getScreenWidth() - kMargin - kTitleAfterBackX;
-}
-}  // namespace
-
 void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back) {
   const int font = headingFont(renderer, title, width);
   drawText(renderer, font, Rect{left, kTitleTop, width, kTitleHeight}, back ? kBackTitleBaseline : kTitleBaseline,
            title, Align::Start, font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
-}
-
-int headerExtraHeight(const GfxRenderer& renderer, const char* title, int) {
-  return backTitleTakesTwoLines(renderer, title) ? 27 : 0;
-}
-
-void drawBackHeader(const GfxRenderer& renderer, const char* title) {
-  if (!backTitleTakesTwoLines(renderer, title)) {
-    drawHeader(renderer, title, true);
-    return;
-  }
-  const int width = renderer.getScreenWidth() - kMargin - kTitleAfterBackX;
-  drawWrapped(renderer, SERIF_FONT_ID, Rect{kTitleAfterBackX, kTitleTop, width, kTitleHeight}, kBackTitleFirst,
-              kBackTitleStep, title, 2, Align::Start, EpdFontFamily::BOLD);
-  drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY + kBackTitleIconDrop);
 }
 
 void drawHeader(const GfxRenderer& renderer, const char* title, const bool back, const freeink::Icon* action,

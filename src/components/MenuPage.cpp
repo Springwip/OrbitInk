@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "components/CompactHeader.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkType.h"
 #include "components/OrbitInkUi.h"
@@ -110,12 +111,11 @@ Rect column(const GfxRenderer& renderer, const Rect& safe) {
 int valueFont() { return OrbitInkType::meta(); }
 
 List makeList(const GfxRenderer& renderer, const int count, const uint32_t groups, const int noteLines,
-              const bool footer, const char* title) {
+              const bool footer) {
   List list;
   list.count = count;
   list.groups = groups;
-  list.top = kTop + (title ? OrbitInkUi::headerExtraHeight(renderer, title) : 0) +
-             (noteLines > 0 ? noteLines * kNoteLine + kNoteGap : 0);
+  list.top = kTop + (noteLines > 0 ? noteLines * kNoteLine + kNoteGap : 0);
   list.bottom = renderer.getScreenHeight() - (footer ? kFooterHeight + 2 * kFooterFoot : r3(4));
   return list;
 }
@@ -166,7 +166,7 @@ int firstShowing(const List& list, const int first, const int row) {
 
 void drawHeader(const GfxRenderer& renderer, const char* title) {
   OrbitInkUi::drawStatusBand(renderer);
-  OrbitInkUi::drawBackHeader(renderer, title);
+  OrbitInkUi::drawHeader(renderer, title, true);
 }
 
 int noteLineCount(const GfxRenderer& renderer, const std::string& note) {
@@ -175,11 +175,23 @@ int noteLineCount(const GfxRenderer& renderer, const std::string& note) {
       renderer.wrappedText(valueFont(), note.c_str(), renderer.getScreenWidth() - 2 * kMargin, kMaxNoteLines).size());
 }
 
-void drawNote(const GfxRenderer& renderer, const std::string& note, const char* title) {
+void drawNote(const GfxRenderer& renderer, const std::string& note) {
   if (note.empty()) return;
-  const int top = kTop + OrbitInkUi::headerExtraHeight(renderer, title);
-  const Rect box{kMargin, top, renderer.getScreenWidth() - 2 * kMargin, kMaxNoteLines * kNoteLine};
-  OrbitInkUi::drawWrapped(renderer, valueFont(), box, top + kNoteBase, kNoteLine, note.c_str(), kMaxNoteLines);
+  const Rect box{kMargin, kTop, renderer.getScreenWidth() - 2 * kMargin, kMaxNoteLines * kNoteLine};
+  OrbitInkUi::drawWrapped(renderer, valueFont(), box, noteBaseline(), kNoteLine, note.c_str(), kMaxNoteLines);
+}
+
+int noteBaseline() { return kTop + kNoteBase; }
+
+int drawSubtitle(const GfxRenderer& renderer, const Rect& safe, const std::string& text) {
+  if (applies(renderer)) {
+    drawNote(renderer, text);
+    return makeList(renderer, 0, 0, std::max(1, noteLineCount(renderer, text))).top;
+  }
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int top = CompactHeader::contentTop(renderer);
+  GUI.drawSubHeader(renderer, Rect{safe.x, top, safe.width, metrics.tabBarHeight}, text.c_str());
+  return top + metrics.tabBarHeight + metrics.verticalSpacing;
 }
 
 void drawGroup(const GfxRenderer& renderer, const Rect& row, const char* label) {

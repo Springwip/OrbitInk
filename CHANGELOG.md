@@ -12,6 +12,17 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 1.0.0 (not yet released)
+
+#### Fixed
+
+- **Long page titles**: a title too long for its line now takes the smaller size on every page. Some
+  pages shrank it and others wrapped it on two lines, over the tabs of the contents page on the
+  Metalio 4 Plus.
+- **Contents**: chapter names start at the page margin, under the tabs' rule.
+- **Calibre and file transfer**: these screens keep to the same margins as the other pages.
+- **Metalio 4 Plus**: Hebrew letters are drawn instead of diamonds, in Keyboard Layouts for example.
+
 ### 1.0.0-rc.2 (2026-12-26)
 
 The second release candidate for 1.0. Downloads write to the SD card in larger blocks, the EEGO A4

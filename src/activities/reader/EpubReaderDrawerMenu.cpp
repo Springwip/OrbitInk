@@ -159,8 +159,7 @@ bool EpubReaderDrawerActivity::showMenuFocus() {
 }
 
 MenuPage::List EpubReaderDrawerActivity::menuList() const {
-  return MenuPage::makeList(renderer, listCount(), state.pane == ReaderDrawerPane::Root ? menuGroups : 0, 0, false,
-                            menuTitle());
+  return MenuPage::makeList(renderer, listCount(), state.pane == ReaderDrawerPane::Root ? menuGroups : 0);
 }
 
 const char* EpubReaderDrawerActivity::menuTitle() const {

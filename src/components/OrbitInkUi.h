@@ -145,14 +145,10 @@ void drawSectionLine(const GfxRenderer& renderer, int baseline, const char* labe
 // title then from x 104) and up to two actions at the right in 76 x 76 boxes.
 void drawHeader(const GfxRenderer& renderer, const char* title, bool back, const freeink::Icon* action = nullptr,
                 const freeink::Icon* secondAction = nullptr);
-// How much lower the content starts under a title that takes two lines beside its back arrow.
-int headerExtraHeight(const GfxRenderer& renderer, const char* title, int actions = 0);
 // The heading alone, `width` px from `left`, on the header's line: beside a back arrow (`back`)
 // or at the margin.
+// A title too long for the line takes a smaller size, on every page, and is cut only after that.
 void drawTitle(const GfxRenderer& renderer, const char* title, int left, int width, bool back);
-// The header of a page whose content follows headerExtraHeight(): a long title keeps its size and
-// takes two lines on both readers.
-void drawBackHeader(const GfxRenderer& renderer, const char* title);
 // The font the heading is set in for `title`: the serif when it carries every character.
 int headingFont(const GfxRenderer& renderer, const char* title, int width);
 // The font of a book's title in a list or under a cover: the 4 Plus's serif when it carries

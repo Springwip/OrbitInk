@@ -62,7 +62,7 @@ class CrossPointWebServerActivity final : public Activity {
 
   void renderServerRunning() const;
   void renderHeader() const;
-  void renderWifiIndicator(int subHeaderTop) const;
+  void renderWifiIndicator() const;
   bool exitRequested() const;
   bool checkUploadCancellation();
 

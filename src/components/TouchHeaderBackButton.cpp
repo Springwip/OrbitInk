@@ -149,6 +149,10 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     using namespace OrbitInkTokens;
     const Layout back = layout(header);
     GUI.drawHeader(renderer, header, "", subtitle, readerContext, showStatus);
+    if (rightReserve <= 0 && chromeOriginX(header) == 0) {
+      OrbitInkUi::drawHeader(renderer, title, showBack);
+      return;
+    }
     const int reservedRight = rightReserve > 0 ? rightReserve : defaultRightReserve;
     const int right = chromeOriginX(header) == 0 ? renderer.getScreenWidth() : header.x + header.width;
     // A main destination's title starts at the margin, where the back action would sit.
