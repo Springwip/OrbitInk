@@ -61,8 +61,11 @@ void draw(const GfxRenderer& renderer, const Destination current) {
     if (active) renderer.fillRect(center - kNavMarkerWidth / 2, y + 1, kNavMarkerWidth, kNavMarkerHeight);
     drawLucideIcon(renderer, icon, center - icon.w / 2, y + kNavIconOffset);
     const Rect labelBox{area.x + 2, y + kNavLabelOffset, area.width - 4, kNavLabelHeight};
-    OrbitInkUi::drawTextInBox(renderer, UI_10_FONT_ID, labelBox, labels[i], OrbitInkUi::Align::Center,
-                              active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+    const auto style = active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    // A smaller size before a translation is cut.
+    const bool fits = renderer.getTextWidth(UI_10_FONT_ID, labels[i], style) <= labelBox.width;
+    OrbitInkUi::drawTextInBox(renderer, fits ? UI_10_FONT_ID : SMALL_FONT_ID, labelBox, labels[i],
+                              OrbitInkUi::Align::Center, style);
 #endif
   }
 }
