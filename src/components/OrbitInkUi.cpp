@@ -840,7 +840,7 @@ int headerTitleFont(const GfxRenderer& renderer, const char* title, const bool b
 }
 }  // namespace
 
-void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back, bool) {
+void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back) {
   int font = back ? OrbitInkType::backTitle() : OrbitInkType::pageTitle();
   // The smaller heading, then the section title's size, before a title is cut.
   if (!back && renderer.getTextWidth(font, title) > width) font = OrbitInkType::backTitle();
@@ -885,12 +885,10 @@ bool backTitleTakesTwoLines(const GfxRenderer& renderer, const char* title) {
 }
 }  // namespace
 
-void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back,
-               const bool action) {
+void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back) {
   const int font = headingFont(renderer, title, width);
-  const int lift = action ? 0 : back ? kNoActionLift : 2 * kNoActionLift;
-  drawText(renderer, font, Rect{left, kTitleTop, width, kTitleHeight}, kTitleBaseline - lift, title, Align::Start,
-           font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
+  drawText(renderer, font, Rect{left, kTitleTop, width, kTitleHeight}, back ? kBackTitleBaseline : kTitleBaseline,
+           title, Align::Start, font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
 }
 
 int headerExtraHeight(const GfxRenderer& renderer, const char* title, int) {
@@ -910,7 +908,7 @@ void drawBackHeader(const GfxRenderer& renderer, const char* title) {
 
 void drawHeader(const GfxRenderer& renderer, const char* title, const bool back, const freeink::Icon* action,
                 const freeink::Icon* secondAction) {
-  // Title box y 52, 56 high, baseline 91; back arrow (34, 65) in a 76 x 76 box from (24, 44),
+  // Title box y 52, 56 high; back arrow (34, 65) in a 76 x 76 box from (24, 44),
   // the title then from x 95; actions in 76 x 76 boxes from the right margin, their 26/32 px
   // icons against it (496 and 420 on the A4).
   const int screenWidth = renderer.getScreenWidth();
@@ -924,7 +922,7 @@ void drawHeader(const GfxRenderer& renderer, const char* title, const bool back,
     right = box.x + box.width - kHeaderActionInset - beside->w - r3(10);
   }
   const int width = right - left;
-  drawTitle(renderer, title, left, width, back, action != nullptr);
+  drawTitle(renderer, title, left, width, back);
   if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
   if (action) drawHeaderActionIcon(renderer, headingActionRect(renderer), *action);
   if (action && secondAction) drawHeaderActionIcon(renderer, headingSecondActionRect(renderer), *secondAction);

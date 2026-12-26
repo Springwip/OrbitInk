@@ -148,8 +148,8 @@ void drawHeader(const GfxRenderer& renderer, const char* title, bool back, const
 // How much lower the content starts under a title that takes two lines beside its back arrow.
 int headerExtraHeight(const GfxRenderer& renderer, const char* title, int actions = 0);
 // The heading alone, `width` px from `left`, on the header's line: beside a back arrow (`back`)
-// or at the margin, with or without an action at the right.
-void drawTitle(const GfxRenderer& renderer, const char* title, int left, int width, bool back, bool action);
+// or at the margin.
+void drawTitle(const GfxRenderer& renderer, const char* title, int left, int width, bool back);
 // The header of a page whose content follows headerExtraHeight(): a long title keeps its size and
 // takes two lines on both readers.
 void drawBackHeader(const GfxRenderer& renderer, const char* title);

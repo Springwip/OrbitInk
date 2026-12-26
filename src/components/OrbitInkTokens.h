@@ -103,8 +103,8 @@ constexpr int kTitleAfterBackX = 116;
 #else
 constexpr int kTitleTop = r3(52);
 constexpr int kTitleHeight = r3Span(52, 56);
-constexpr int kTitleBaseline = 92;
-constexpr int kNoActionLift = 3;  // a title without an action is higher, and once more without a way back
+constexpr int kTitleBaseline = 89;
+constexpr int kBackTitleBaseline = kTitleBaseline;
 constexpr int kSubtitleTop = r3(106);
 constexpr int kHeaderActionY = r3(44);
 constexpr int kHeaderBackIconX = r3(34);

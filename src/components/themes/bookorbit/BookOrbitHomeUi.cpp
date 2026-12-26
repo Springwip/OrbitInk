@@ -378,7 +378,8 @@ void BookOrbitHomeUi::paintPage(const int page) {
 #if ORBITINK_UI_DENSITY_HIGH
     // The Metalio: the firmware's name, the day before the "…".
     const int nameFont = uiFont(UiFace::Title690, 57, -40);
-    OrbitInkUi::drawText(renderer, nameFont, Rect{OrbitInkTokens::kMargin, 60, 400, 80}, 118, "OrbitInk");
+    OrbitInkUi::drawText(renderer, nameFont, Rect{OrbitInkTokens::kMargin, 60, 400, 80}, OrbitInkTokens::kTitleBaseline,
+                         "OrbitInk");
     const freeink::Icon& more = ORBITINK_ICON(more);
     const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - OrbitInkTokens::kHeaderActionInset - more.w;
     drawLucideIcon(renderer, more, moreX, OrbitInkTokens::kHeaderIconY);
@@ -390,11 +391,9 @@ void BookOrbitHomeUi::paintPage(const int page) {
       OrbitInkUi::toneQuiet(renderer, box);
     }
 #else
-    // The title sits higher than on a page with a back arrow; the "…" is where every page has it.
     const freeink::Icon& more = ORBITINK_ICON(more);
     const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - OrbitInkTokens::kHeaderActionInset - more.w;
-    OrbitInkUi::drawTitle(renderer, tr(STR_HOME), OrbitInkTokens::kMargin, moreX - 10 - OrbitInkTokens::kMargin, true,
-                          false);
+    OrbitInkUi::drawTitle(renderer, tr(STR_HOME), OrbitInkTokens::kMargin, moreX - 10 - OrbitInkTokens::kMargin, false);
     drawLucideIcon(renderer, more, moreX, OrbitInkTokens::kHeaderIconY);
 #endif
   } else if (editorial) {

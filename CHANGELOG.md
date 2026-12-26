@@ -18,6 +18,8 @@ The development line that preceded OrbitInk is archived in
 
 - **Header icons**: the "…", the search icon and the back arrow sit at the same height on every
   page. On the Library and BookOrbit pages of the EEGO A4 they were 3 px lower than on Home.
+- **Page titles**: they all share Home's line. On the EEGO A4 "Library" and "BookOrbit" sat 3 px
+  lower than "Home", and "Settings" 3 px higher.
 
 ### 1.0.0-rc.1 (2026-12-26)
 

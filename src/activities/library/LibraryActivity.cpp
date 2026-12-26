@@ -2391,7 +2391,7 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
       drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
       const int textLeft = kTitleAfterBackX;
       const int textRight = OrbitInkUi::headingActionRect(renderer).x - kAction;
-      OrbitInkUi::drawTitle(renderer, tr(STR_LIBRARY), textLeft, textRight - textLeft, true, true);
+      OrbitInkUi::drawTitle(renderer, tr(STR_LIBRARY), textLeft, textRight - textLeft, true);
       if (subtitle && subtitle[0]) {
         OrbitInkUi::drawText(renderer, UI_10_FONT_ID,
                              Rect{textLeft, kSubtitleTop, screenWidth - textLeft - kMargin, kSubtitleHeight}, r3(124),

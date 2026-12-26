@@ -146,8 +146,7 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     // A main destination's title starts at the margin, where the back action would sit.
     const int titleX = showBack ? back.titleX : back.iconRect.x;
     const int titleWidth = std::max(0, right - reservedRight - titleX);
-    const bool action = rightReserve > 0;
-    OrbitInkUi::drawTitle(renderer, title, titleX, titleWidth, showBack, action);
+    OrbitInkUi::drawTitle(renderer, title, titleX, titleWidth, showBack);
     if (showBack)
       drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX, kHeaderIconY);
     return;
