@@ -925,7 +925,10 @@ bool HalScalableFont::inspectFile(const char* path, Info& info, bool* unavailabl
     LOG_ERR("TTF", "TTF family name exceeds %u bytes: %s", unsigned(sizeof(info.family) - 1), path);
     return failed(false);
   }
-  info.style = (details.weight >= 600 ? 1 : 0) | (details.italic ? 2 : 0);
+  // Some italic faces (OpenDyslexic, Libre Baskerville) only say so in their file name.
+  const char* const name = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+  const bool italic = details.italic || strstr(name, "Italic");
+  info.style = (details.weight >= 600 ? 1 : 0) | (italic ? 2 : 0);
   return info.family[0] != '\0';
 }
 const EpdFont* HalScalableFont::atSize(uint8_t points) {
