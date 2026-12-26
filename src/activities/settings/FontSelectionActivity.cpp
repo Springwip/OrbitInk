@@ -15,6 +15,7 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "activities/reader/TouchReaderPreviewModel.h"
+#include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -306,8 +307,11 @@ void FontSelectionActivity::handleSelection() {
 
 void FontSelectionActivity::renderPreviewPane(int top, int height, int fontId, const char* fontName) const {
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int left = std::max(metrics_.previewPadding, safe.x);
-  const int right = std::min(renderer.getScreenWidth() - metrics_.previewPadding, safe.x + safe.width);
+  const bool page = MenuPage::applies(renderer);
+  const Rect column = page ? MenuPage::column(renderer, safe) : safe;
+  const int left = page ? column.x : std::max(metrics_.previewPadding, safe.x);
+  const int right = page ? column.x + column.width
+                         : std::min(renderer.getScreenWidth() - metrics_.previewPadding, safe.x + safe.width);
   const int width = right - left;
   if (width <= 0 || height <= 0) return;
 
@@ -321,7 +325,7 @@ void FontSelectionActivity::renderPreviewPane(int top, int height, int fontId, c
   const int dividerY = top + height - metrics_.previewPadding - labelH - labelGap;
   const int bottomDividerY = top + height + metrics_.verticalSpacing / 2;
   const int labelY = dividerY + (bottomDividerY - dividerY - labelH) / 2;
-  renderer.drawLine(safe.x, dividerY, safe.x + safe.width - 1, dividerY);
+  renderer.drawLine(column.x, dividerY, column.x + column.width - 1, dividerY);
   const auto visibleLabel = renderer.truncatedText(labelFontId, labelBuf, width);
   renderer.drawText(labelFontId, left, labelY, visibleLabel.c_str());
 
@@ -353,7 +357,7 @@ void FontSelectionActivity::renderPreviewPane(int top, int height, int fontId, c
 
   // The pane starts after the header gap; include that gap when centering
   // between the visible header and preview-label dividers.
-  const int textAreaTop = top - metrics_.verticalSpacing;
+  const int textAreaTop = page ? top : top - metrics_.verticalSpacing;
   const int textAreaHeight = dividerY - textAreaTop;
   if (textAreaHeight <= 0) return;
   // English uses the regular paragraph throughout. Other languages retain
@@ -443,7 +447,7 @@ void FontSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
 
 void FontSelectionActivity::updateLayoutMetrics() {
   metrics_ = UITheme::getInstance().getMetrics();
-  afterHeader = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics_.verticalSpacing;
+  afterHeader = TouchHeaderBackButton::listTop(renderer, mappedInput);
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   bottomReserved = renderer.getScreenHeight() - safe.y - safe.height + metrics_.verticalSpacing;
   usableHeight = renderer.getScreenHeight() - afterHeader - bottomReserved;
@@ -478,7 +482,8 @@ void FontSelectionActivity::render(RenderLock&&) {
   renderPreviewPane(previewTop, previewHeight, previewFontId, previewFontName);
 
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  renderer.drawLine(safe.x, listTop - metrics_.verticalSpacing / 2, safe.x + safe.width - 1,
+  const Rect column = MenuPage::applies(renderer) ? MenuPage::column(renderer, safe) : safe;
+  renderer.drawLine(column.x, listTop - metrics_.verticalSpacing / 2, column.x + column.width - 1,
                     listTop - metrics_.verticalSpacing / 2);
 
   uiReady_ = false;

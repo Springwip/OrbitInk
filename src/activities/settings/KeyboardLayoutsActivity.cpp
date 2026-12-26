@@ -122,9 +122,8 @@ void KeyboardLayoutsActivity::listScreen(UiApp::ScreenType& screen, void* user) 
 void KeyboardLayoutsActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput)), 0,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
                                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   for (uint8_t i = 0; i < keyboard_layouts::COUNT; ++i) {
     rowItems[i].toggle = !isLocked(i);

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -21,10 +22,9 @@ TouchActionButtons::Layout backupActions(const GfxRenderer& renderer, const Them
   constexpr uint8_t buttonCount = 2;
   constexpr int totalHeight =
       TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
-  const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const Rect container{screen.x + metrics.contentSidePadding,
-                       screen.y + screen.height - metrics.verticalSpacing - totalHeight,
-                       std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
+  const Rect screen = MenuPage::column(renderer, UITheme::getInstance().getScreenSafeArea(renderer, true, false));
+  const Rect container{screen.x, screen.y + screen.height - metrics.verticalSpacing - totalHeight, screen.width,
+                       totalHeight};
   return TouchActionButtons::vertical(container, buttonCount);
 }
 }  // namespace

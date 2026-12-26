@@ -1093,9 +1093,8 @@ void FontDownloadActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
   setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput)), 0,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
                                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   if (manifestFamilyCount_ == 0) {
     screen.centeredText(tr(STR_NO_FONTS_AVAILABLE), screen.theme().bodyText);
@@ -1258,7 +1257,7 @@ void FontDownloadActivity::render(RenderLock&&) {
   }
 
   const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto contentTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
+  const auto contentTop = TouchHeaderBackButton::listTop(renderer, mappedInput);
   const auto centerY = safe.y + (pageHeight - lineHeight) / 2;
 
   if (state_ == LOADING_MANIFEST) {

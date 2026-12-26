@@ -214,9 +214,8 @@ void SavedItemsHomeActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 void SavedItemsHomeActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(CompactHeader::contentTop(renderer)), 0,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
                                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   if (books.empty()) {
     screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
     return;

@@ -102,9 +102,8 @@ void LookedUpWordsActivity::buildHistoryScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   setUiContentMargin(
       screen, renderer,
-      fui::Insets{
-          static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing), 0,
-          static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing), 0});
+      fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
+                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing), 0});
 
   fui::ListProps props;
   props.items = uiItems.data();
@@ -281,7 +280,7 @@ void LookedUpWordsActivity::render(RenderLock&&) {
     GUI.drawHeader(renderer, header, tr(STR_LOOKUP_HISTORY));
   }
 
-  const int contentTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
+  const int contentTop = TouchHeaderBackButton::listTop(renderer, mappedInput);
 
   if (entries.empty()) {
     const int midY = contentTop + (pageHeight - contentTop - UITheme::getButtonHintsReserve(renderer)) / 2;

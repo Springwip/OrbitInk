@@ -54,6 +54,7 @@ struct UITheme {
 };
 struct TouchHeaderBackButton {
   static int contentTop(Renderer&, int, int) { return 30; }
+  static int listTop(Renderer&, int, int) { return 30; }
 };
 struct TestTheme {
   fui::TextStyle bodyText{};

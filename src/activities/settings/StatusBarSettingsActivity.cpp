@@ -11,6 +11,7 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -434,7 +435,8 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   const int contentX = orientation == GfxRenderer::Orientation::LandscapeClockwise ? hintGutterWidth : 0;
   const int contentWidth = pageWidth - hintGutterWidth;
   const Rect header = settingsHeaderRect();
-  const int contentTop = header.y + header.height + metrics.verticalSpacing;
+  const int contentTop =
+      MenuPage::applies(renderer) ? MenuPage::contentTop() : header.y + header.height + metrics.verticalSpacing;
   const int bottomPreviewHeight = view == View::Bottom ? previewHeight() : 0;
   const int contentHeight = pageHeight - contentTop - UITheme::getButtonHintsReserve(renderer) - bottomPreviewHeight -
                             metrics.verticalSpacing * 2;
@@ -521,6 +523,7 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   props.valueInset = 8;
   props.labelText = screen.theme().bodyText;
   props.labelText.maxLines = 2;
+  useMenuPageLabels(props, renderer);
   props.headerText = screen.theme().smallText;
   props.headerText.bold = true;
   const auto rows = configureUiList(props, screen.theme(), screen.body());

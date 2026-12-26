@@ -22,6 +22,7 @@
 #include "WifiCredentialStore.h"
 #include "WifiNotFoundPolicy.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/MenuPage.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -39,12 +40,11 @@ constexpr fui::ActionId ACTION_ROW = 1;
 constexpr uint32_t MIN_FREE_HEAP_TO_START_WIFI = 60U * 1024U;
 constexpr uint32_t MIN_MAX_ALLOC_TO_START_WIFI = 24U * 1024U;
 
-TouchActionButtons::Layout promptActionLayout(const Rect& screen, const ThemeMetrics& metrics, const int lineHeight) {
+TouchActionButtons::Layout promptActionLayout(const GfxRenderer& renderer, const Rect& screen, const int lineHeight) {
   constexpr int totalHeight = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
   const int top = screen.y + (screen.height - lineHeight * 3) / 2 + 80;
-  return TouchActionButtons::vertical(Rect{screen.x + metrics.contentSidePadding, top,
-                                           std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight},
-                                      2);
+  const Rect column = MenuPage::column(renderer, screen);
+  return TouchActionButtons::vertical(Rect{column.x, top, column.width, totalHeight}, 2);
 }
 
 #ifndef SIMULATOR
@@ -1048,7 +1048,7 @@ void WifiSelectionActivity::loop() {
     if (mappedInput.hasTouch()) {
       const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
       const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-      const auto actions = promptActionLayout(screen, UITheme::getInstance().getMetrics(), height);
+      const auto actions = promptActionLayout(renderer, screen, height);
       int tx = 0;
       int ty = 0;
       if (mappedInput.wasScreenTouchDown(tx, ty)) {
@@ -1105,7 +1105,7 @@ void WifiSelectionActivity::loop() {
     if (mappedInput.hasTouch()) {
       const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
       const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-      const auto actions = promptActionLayout(screen, UITheme::getInstance().getMetrics(), height);
+      const auto actions = promptActionLayout(renderer, screen, height);
       int tx = 0;
       int ty = 0;
       if (mappedInput.wasScreenTouchDown(tx, ty)) {
@@ -1338,10 +1338,14 @@ void WifiSelectionActivity::render(RenderLock&&) {
   } else {
     GUI.drawHeader(renderer, header, tr(STR_WIFI_NETWORKS), countStr);
   }
-  GUI.drawSubHeader(renderer,
-                    Rect{screen.x, TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y), screen.width,
-                         metrics.tabBarHeight},
-                    cachedMacAddress.c_str());
+  if (MenuPage::applies(renderer)) {
+    MenuPage::drawNote(renderer, cachedMacAddress, tr(STR_WIFI_NETWORKS));
+  } else {
+    GUI.drawSubHeader(renderer,
+                      Rect{screen.x, TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y), screen.width,
+                           metrics.tabBarHeight},
+                      cachedMacAddress.c_str());
+  }
 
   switch (state) {
     case WifiSelectionState::AUTO_CONNECTING:
@@ -1386,14 +1390,16 @@ void WifiSelectionActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 void WifiSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  // Content below the header + MAC sub-band, above the button hints.
-  setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput, safe.y) +
-                                                      metrics.tabBarHeight + metrics.verticalSpacing),
-                                 static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-                                 static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) +
-                                                      metrics.verticalSpacing * 2),
-                                 static_cast<int16_t>(safe.x)});
+  // Content below the header and the MAC address, above the button hints.
+  const int top = MenuPage::applies(renderer) ? MenuPage::makeList(renderer, 0, 0, 1, false, tr(STR_WIFI_NETWORKS)).top
+                                              : TouchHeaderBackButton::contentTop(renderer, mappedInput, safe.y) +
+                                                    metrics.tabBarHeight + metrics.verticalSpacing;
+  setUiContentMargin(
+      screen, renderer,
+      fui::Insets{
+          static_cast<int16_t>(top), static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
+          static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.verticalSpacing * 2),
+          static_cast<int16_t>(safe.x)});
 
   if (networks.empty()) {
     screen.centeredText(tr(STR_NO_NETWORKS), screen.theme().bodyText);
@@ -1410,6 +1416,8 @@ void WifiSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.valueInset = 8;  // air between the signal bars and the row edge
+  props.labelText = screen.theme().bodyText;
+  useMenuPageLabels(props, renderer);
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
   topIndex = scrollListBy(topIndex, 0, visibleRows, static_cast<int>(networks.size()));  // clamp to range
@@ -1502,7 +1510,7 @@ void WifiSelectionActivity::renderSavePrompt(const Rect* screen, const ThemeMetr
   UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 40, tr(STR_SAVE_PASSWORD));
 
   if (mappedInput.hasTouch()) {
-    const auto actions = promptActionLayout(*screen, *metrics, height);
+    const auto actions = promptActionLayout(renderer, *screen, height);
     const char* labels[] = {tr(STR_YES), tr(STR_NO)};
     TouchActionButtons::draw(renderer, actions, labels, 0, savePromptSelection, UI_10_FONT_ID);
   } else {
@@ -1565,7 +1573,7 @@ void WifiSelectionActivity::renderForgetPrompt(const Rect* screen, const ThemeMe
 
   UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 40, tr(STR_FORGET_AND_REMOVE));
 
-  const auto actions = promptActionLayout(*screen, *metrics, height);
+  const auto actions = promptActionLayout(renderer, *screen, height);
   const char* actionLabels[] = {tr(STR_FORGET_BUTTON), tr(STR_CANCEL)};
   const int selectedVisualIndex = 1 - forgetPromptSelection;
   TouchActionButtons::draw(renderer, actions, actionLabels, 0, selectedVisualIndex, UI_10_FONT_ID);

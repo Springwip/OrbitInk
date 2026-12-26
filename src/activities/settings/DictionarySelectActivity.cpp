@@ -393,9 +393,8 @@ void DictionarySelectActivity::listScreen(UiApp::ScreenType& screen, void* user)
 void DictionarySelectActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput)), 0,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
                                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   const std::string activePath = disableCurrentSelection
                                      ? currentEffectiveDictPath
                                      : (bookCachePath.empty() ? Dictionary::readDictPath() : currentBookDictPath);
@@ -419,6 +418,7 @@ void DictionarySelectActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;
   props.labelText = screen.theme().bodyText;
+  useMenuPageLabels(props, renderer);
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
   topIndex = initialViewportPending ? followListSelection(selectedIndex, 0, visibleRows, totalItems)

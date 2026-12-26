@@ -675,10 +675,14 @@ void drawBookRow(const GfxRenderer& renderer, const int top, const int height, c
   const int titleFont = rowTitleFont(compact);
   const int authorFont = OrbitInkType::meta();
   const int titleStep = compact ? kRowTitleStep : renderer.getFontAscenderSize(titleFont) * 120 / 97;
-  const int titles = std::max(1, lineCount(renderer, titleFont, title, width));
-  const int authors = lineCount(renderer, authorFont, author, width);
-  // The two texts, one under the other, are centred on the row together.
+  // The two texts, one under the other, are centred on the row together. A row of a fixed height
+  // keeps the lines it has room for.
   constexpr int kGap = 3;
+  const int room = height - kRule - kGap;
+  const int authors =
+      std::min(lineCount(renderer, authorFont, author, width), std::max(1, (room - titleStep) / kRowAuthorStep));
+  const int titles = std::clamp(lineCount(renderer, titleFont, title, width), 1,
+                                std::max(1, (room - authors * kRowAuthorStep) / titleStep));
   int y = middle - (titles * titleStep + kGap + authors * kRowAuthorStep + 1) / 2;
   drawWrapped(renderer, titleFont, Rect{kRowTextX, y, width, titles * titleStep},
               middleBaseline(renderer, titleFont, y, titleStep), titleStep, title, titles);

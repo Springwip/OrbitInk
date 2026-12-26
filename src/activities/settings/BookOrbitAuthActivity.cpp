@@ -9,6 +9,7 @@
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -90,6 +91,7 @@ void BookOrbitAuthActivity::render(RenderLock&&) {
   } else {
     GUI.drawHeader(renderer, header, tr(STR_BOOKORBIT_AUTH));
   }
+  const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
 
@@ -100,7 +102,8 @@ void BookOrbitAuthActivity::render(RenderLock&&) {
     renderer.drawCenteredText(UI_10_FONT_ID, top + height + 10, tr(STR_BOOKORBIT_SYNC_READY));
   } else if (state == FAILED) {
     renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_AUTH_FAILED), true, EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, top + height + 10, errorMessage.c_str());
+    UITheme::drawCenteredWrappedText(renderer, MenuPage::column(renderer, screen), UI_10_FONT_ID, top + height + 10,
+                                     errorMessage.c_str(), 4);
   }
 
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");

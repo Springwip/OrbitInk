@@ -24,7 +24,7 @@ Rect optionListRect(const GfxRenderer& renderer, const MappedInputManager& mappe
                                           orientation == GfxRenderer::Orientation::LandscapeCounterClockwise);
   const int hintGutterWidth = isLandscape ? UITheme::getButtonHintsReserve(renderer) : 0;
   const int contentX = orientation == GfxRenderer::Orientation::LandscapeClockwise ? hintGutterWidth : 0;
-  const int contentTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
+  const int contentTop = TouchHeaderBackButton::listTop(renderer, mappedInput);
   return Rect{
       contentX, contentTop, renderer.getScreenWidth() - hintGutterWidth,
       renderer.getScreenHeight() - contentTop - UITheme::getButtonHintsReserve(renderer) - metrics.verticalSpacing};

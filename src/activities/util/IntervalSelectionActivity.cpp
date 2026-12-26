@@ -12,6 +12,7 @@
 
 #include "CrossPointSettings.h"
 #include "SdCardFontSystem.h"
+#include "components/MenuPage.h"
 #include "components/SliderValue.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -42,13 +43,13 @@ Rect touchStepLabelRect(const Rect& screen, const int index, const int top) {
   return Rect{x, top, right - x, TOUCH_STEP_LABEL_HEIGHT};
 }
 
-TouchActionButtons::Layout touchActionLayout(const Rect& screen) {
-  constexpr int sideMargin = 24;
+TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer, const Rect& screen) {
+  const Rect column = MenuPage::applies(renderer) ? MenuPage::column(renderer, screen)
+                                                  : Rect{screen.x + 24, screen.y, screen.width - 48, screen.height};
   constexpr int bottomMargin = 12;
   constexpr int totalHeight = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
-  return TouchActionButtons::vertical(Rect{screen.x + sideMargin, screen.y + screen.height - bottomMargin - totalHeight,
-                                           std::max(1, screen.width - sideMargin * 2), totalHeight},
-                                      2);
+  return TouchActionButtons::vertical(
+      Rect{column.x, screen.y + screen.height - bottomMargin - totalHeight, std::max(1, column.width), totalHeight}, 2);
 }
 
 bool contains(const Rect& rect, const int x, const int y) {
@@ -148,7 +149,7 @@ void IntervalSelectionActivity::buildSliderScreen(UiApp::ScreenType& screen) {
   const fui::Rect safe = screen.frame().safeRect();
   const Rect touchScreen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const auto actions = touchActionLayout(touchScreen);
+  const auto actions = touchActionLayout(renderer, touchScreen);
   const int contentTop = header.y + header.height + metrics.verticalSpacing;
   const int contentBottom = actions.buttons[0].y - metrics.verticalSpacing;
   screen.setContentMargin(fui::Insets{static_cast<int16_t>(std::max(0, contentTop - safe.y)), 0,
@@ -392,7 +393,7 @@ IntervalSelectionLayout IntervalSelectionActivity::legacyLayout() const {
   const Rect header = pickerHeaderRect();
   const int gap = std::max(4, metrics.verticalSpacing);
   const int top = std::max(safe.y, header.y + header.height) + gap;
-  const int bottom = (touch ? touchActionLayout(safe).buttons[0].y : safe.y + safe.height) - gap;
+  const int bottom = (touch ? touchActionLayout(renderer, safe).buttons[0].y : safe.y + safe.height) - gap;
   const int stepsHeight = touch ? TOUCH_STEP_BUTTON_SIZE : 2 * renderer.getLineHeight(SMALL_FONT_ID) + 4;
   return intervalSelectionLayout(top, bottom, renderer.getLineHeight(UI_12_FONT_ID), stepsHeight, gap,
                                  readerPreviewSetting != ReaderPreviewSetting::None);
@@ -455,8 +456,8 @@ void IntervalSelectionActivity::loop() {
   const int barWidth = bar.width;
   const int barX = bar.x;
   const int barY = bar.y;
-  const int barTouchBottom =
-      std::min(barY + bar.height + 20, layout.showSteps ? layout.stepsY : touchActionLayout(touchScreen).buttons[0].y);
+  const int barTouchBottom = std::min(
+      barY + bar.height + 20, layout.showSteps ? layout.stepsY : touchActionLayout(renderer, touchScreen).buttons[0].y);
   const auto touchesBar = [&](const int x, const int y) {
     return x >= barX && x < barX + barWidth && y >= barY - 20 && y < barTouchBottom;
   };
@@ -494,7 +495,7 @@ void IntervalSelectionActivity::loop() {
   // are terminal actions, so waiting for a release can make a perfectly still
   // tap feel ignored while the controller settles its release event.
   if (mappedInput.hasTouch() && mappedInput.wasScreenTouchDown(tx, ty)) {
-    const auto actions = touchActionLayout(touchScreen);
+    const auto actions = touchActionLayout(renderer, touchScreen);
     const int touchedAction = TouchActionButtons::indexAt(actions, tx, ty);
     if (touchedAction == 0) {
       // This activity closes on touch-down, so keep its matching release from
@@ -593,7 +594,7 @@ void IntervalSelectionActivity::render(RenderLock&&) {
 
     const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
     TouchHeaderBackButton::draw(renderer, header, I18N.get(titleId), readerActivity);
-    const auto actions = touchActionLayout(touchScreen);
+    const auto actions = touchActionLayout(renderer, touchScreen);
     const char* labels[] = {tr(STR_CONFIRM), tr(STR_CANCEL)};
     TouchActionButtons::draw(renderer, actions, labels, 0, -1, UI_10_FONT_ID);
     renderer.displayBuffer();
@@ -683,7 +684,7 @@ void IntervalSelectionActivity::render(RenderLock&&) {
       }
     }
 
-    const auto actions = touchActionLayout(touchScreen);
+    const auto actions = touchActionLayout(renderer, touchScreen);
     const char* labels[] = {tr(STR_CONFIRM), tr(STR_CANCEL)};
     TouchActionButtons::draw(renderer, actions, labels, 0, -1, UI_10_FONT_ID);
   } else {

@@ -8,6 +8,8 @@
 #include "AppCapabilities.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
+#include "components/OrbitInkTokens.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -39,6 +41,21 @@ constexpr MenuEntry MENU_ENTRIES[] = {
 #endif
 };
 constexpr int MENU_ENTRY_COUNT = static_cast<int>(std::size(MENU_ENTRIES));
+
+const freeink::Icon& menuIcon(const NetworkMode mode) {
+  switch (mode) {
+    case NetworkMode::OPDS_BROWSER:
+      return ORBITINK_ICON(library);
+    case NetworkMode::JOIN_NETWORK:
+      return ORBITINK_ICON(wifi);
+    case NetworkMode::CONNECT_CALIBRE:
+      return ORBITINK_ICON(download);
+    case NetworkMode::CREATE_HOTSPOT:
+      return ORBITINK_ICON(web);
+    default:
+      return ORBITINK_ICON(transfer);
+  }
+}
 }  // namespace
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -164,9 +181,8 @@ void NetworkModeSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
   setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput)), 0,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
                                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   std::vector<fui::ListItem> items;
   items.reserve(MENU_ENTRY_COUNT);
@@ -175,7 +191,9 @@ void NetworkModeSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
     fui::ListItem item;
     item.label = I18N.get(entry.label);
     item.subtitle = I18N.get(entry.description);
-    if (entry.mode == NetworkMode::USB_DRIVE) {
+    if (MenuPage::applies(renderer)) {
+      item.icon = fui::bitmapFromIcon(menuIcon(entry.mode));
+    } else if (entry.mode == NetworkMode::USB_DRIVE) {
       item.icon = fui::bitmapFromIcon(icon_usb_32);
     } else {
       item.icon = listIconFor(entry.icon, 32);  // subtitle rows carry the larger icon
@@ -191,6 +209,7 @@ void NetworkModeSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.labelText = screen.theme().bodyText;
   props.labelText.bold = true;
+  useMenuPageLabels(props, renderer);
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.bold = false;
   props.subtitleText.maxLines = 2;

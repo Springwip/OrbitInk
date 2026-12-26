@@ -3328,8 +3328,8 @@ struct ScreenCalibrationSmokeTest {
             ReaderUtils::getTopStatusBarReservedHeight(renderer) ==
             std::max(0, statusY + UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Top, renderer) - edgeTop);
         const int rowHeight = uiListRowHeight(list->app.theme(), UiListRowType::SingleLine);
-        const int expectedHitY = TouchHeaderBackButton::contentTop(renderer, mappedInputManager, safe.y) +
-                                 metrics.verticalSpacing - std::max(0, list->app.device().minTouchSize - rowHeight) / 2;
+        const int expectedHitY = TouchHeaderBackButton::listTop(renderer, mappedInputManager, safe.y) -
+                                 std::max(0, list->app.device().minTouchSize - rowHeight) / 2;
         freeink::ui::Interaction hit;
         bool found = false;
         for (int y = header.y + header.height; y < renderer.getScreenHeight() - edgeBottom; ++y) {

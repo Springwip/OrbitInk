@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -106,6 +107,13 @@ inline void applySharedUiTheme(freeink::ui::FreeInkApp<MaxInteractions, MaxHandl
 // Firmware UIIcon -> FreeInkUI bitmap for list rows (SDK-format icons only;
 // the legacy drawIcon assets use a different bit layout). Two crisp sizes:
 // 24 for single-line rows, 32 for label+subtitle rows.
+// The row labels of the menu pages, for a list of commands or settings drawn by FreeInkUI.
+inline void useMenuPageLabels(freeink::ui::ListProps& props, const GfxRenderer& renderer) {
+  if (!MenuPage::applies(renderer)) return;
+  props.labelText.font = freeink::ui::GfxRendererTarget::FONT_TITLE;
+  props.labelText.bold = true;
+}
+
 inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24) {
   if (size >= 32) {
     switch (icon) {

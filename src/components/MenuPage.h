@@ -92,6 +92,9 @@ ConfirmationRects confirmationRects(const GfxRenderer& renderer, const Confirmat
 // `focus`: 1 the primary action, 0 the secondary one, -1 none.
 void drawConfirmation(const GfxRenderer& renderer, const Confirmation& content, int focus);
 
+// `safe` brought in to the side margins every page shares; the theme's own padding where no menu page applies.
+Rect column(const GfxRenderer& renderer, const Rect& safe);
+
 // The back arrow's touch box.
 Rect backRect();
 }  // namespace MenuPage

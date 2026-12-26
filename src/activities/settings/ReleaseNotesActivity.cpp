@@ -13,6 +13,7 @@
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
+#include "components/MenuPage.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -50,12 +51,11 @@ namespace {
 TouchActionButtons::Layout actionLayout(const GfxRenderer& renderer, const bool hasButtonHints, const int count) {
   auto& theme = UITheme::getInstance();
   const auto& metrics = theme.getMetrics();
-  const Rect screen = theme.getScreenSafeArea(renderer, hasButtonHints, false);
+  const Rect screen = MenuPage::column(renderer, theme.getScreenSafeArea(renderer, hasButtonHints, false));
   const int totalHeight =
       TouchActionButtons::kDefaultHeight * count + TouchActionButtons::kDefaultGap * std::max(0, count - 1);
-  const Rect container{screen.x + metrics.contentSidePadding,
-                       screen.y + screen.height - metrics.verticalSpacing - totalHeight,
-                       std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
+  const Rect container{screen.x, screen.y + screen.height - metrics.verticalSpacing - totalHeight, screen.width,
+                       totalHeight};
   return TouchActionButtons::vertical(container, static_cast<uint8_t>(count));
 }
 }  // namespace
@@ -148,12 +148,13 @@ void ReleaseNotesActivity::layout() {
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   // Button hints sit on the bottom edge in portrait but on a side edge in landscape.
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-  contentX = safe.x + metrics.contentSidePadding;
-  contentWidth = std::max(1, safe.width - 2 * metrics.contentSidePadding);
+  const Rect column = MenuPage::column(renderer, safe);
+  contentX = column.x;
+  contentWidth = column.width;
   const int width = contentWidth;
 
   const Rect header = headerRect();
-  bodyTop = header.y + header.height + metrics.verticalSpacing;
+  bodyTop = TouchHeaderBackButton::listTop(renderer, mappedInput);
   bodyBottom = actionLayout(renderer, !mappedInput.hasTouch(), actionCount()).container.y;
   bodyBottom -= lineHeight + metrics.verticalSpacing;  // Reserved row for the page indicator, clear of the buttons.
 

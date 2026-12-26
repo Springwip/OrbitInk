@@ -8,6 +8,7 @@
 #include "UIThemeTokens.h"
 #include "components/CompactHeader.h"
 #include "components/HeaderDate.h"
+#include "components/MenuPage.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
@@ -51,7 +52,9 @@ Layout layout(const Rect& header) {
     using namespace OrbitInkTokens;
     const int x0 = chromeOriginX(header);
     const Rect action{x0 + kMargin, kHeaderActionY, kAction, kAction};
-    return {action, Rect{x0, header.y, r3(104), std::max(0, header.height - 1)}, x0 + kTitleAfterBackX};
+    // The menu pages' rows can start above the header's end: a tap there is the first row's.
+    const int touchHeight = std::clamp(MenuPage::contentTop() - header.y, 0, std::max(0, header.height - 1));
+    return {action, Rect{x0, header.y, r3(104), touchHeight}, x0 + kTitleAfterBackX};
   }
   const int actionWidth = std::min(actionSize, header.width);
   const int actionHeight = std::min(actionSize, header.height);
@@ -95,6 +98,11 @@ Rect compactHeaderRect(const GfxRenderer& renderer) {
 int contentTop(const GfxRenderer& renderer, const MappedInputManager& input, const int areaTop) {
   const auto header = headerRect(renderer, input);
   return std::max(areaTop, header.y) + header.height;
+}
+
+int listTop(const GfxRenderer& renderer, const MappedInputManager& input, const int areaTop) {
+  if (MenuPage::applies(renderer)) return MenuPage::contentTop();
+  return contentTop(renderer, input, areaTop) + UITheme::getInstance().getMetrics().verticalSpacing;
 }
 
 bool wasTapped(const MappedInputManager& input, const Rect& header) {

@@ -284,10 +284,9 @@ void BookOrbitSettingsActivity::listScreen(UiApp::ScreenType& screen, void* user
 void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMargin(
-      fui::Insets{static_cast<int16_t>(metrics.topPadding + TouchHeaderBackButton::height(metrics, mappedInput)), 0,
-                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  setUiContentMargin(screen, renderer,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
+                                 static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
 
   // Per-render owned value strings; items point into them for the draw only.
   const int count = rowCount();
@@ -351,6 +350,7 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   // Full labels on two lines rather than "Server U…" beside a long URL (0.1.0-beta.1 report).
   props.labelText = screen.theme().bodyText;
   props.labelText.bold = true;  // as the other settings pages
+  useMenuPageLabels(props, renderer);
   props.labelText.maxLines = 2;
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;

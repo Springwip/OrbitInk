@@ -30,6 +30,7 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/MenuPage.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
@@ -1832,7 +1833,7 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
   const int bottomReserve =
       navBar ? renderer.getScreenHeight() - OrbitNavBar::top(renderer) : UITheme::getButtonHintsReserve(renderer);
   setUiContentMargin(screen, renderer,
-                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput)), 0,
+                     fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::listTop(renderer, mappedInput)), 0,
                                  static_cast<int16_t>(bottomReserve), 0});
   if (navBar) {
     // With Swap Library/Files this screen is the Files tab. Reached from the Menu otherwise,
@@ -1881,7 +1882,6 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
                  orbitInk ? fui::bitmapFromIcon(ORBITINK_ICON(check)) : fui::bitmapFromIcon(icon_book_check_24));
     }
   }
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   if (mode == Mode::PickDirectory && mappedInput.hasTouchHardware()) {
     const auto& theme = screen.theme();
@@ -1941,13 +1941,18 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
     const int noteHeight = protectedNote ? pathLineHeight : 0;
     const fui::Rect band =
         screen.takeBottom(static_cast<int16_t>(noteHeight + pathLineHeight + metrics.verticalSpacing));
-    screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
-    const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;
+    const Rect column = MenuPage::column(renderer, Rect{band.x, band.y, band.width, band.height});
+    const Rect rule = MenuPage::applies(renderer) ? Rect{column.x, band.y, column.width, OrbitInkTokens::kRule}
+                                                  : Rect{band.x, band.y, band.width, 3};
+    screen.target().fill(fui::Rect{static_cast<int16_t>(rule.x), static_cast<int16_t>(rule.y),
+                                   static_cast<int16_t>(rule.width), static_cast<int16_t>(rule.height)},
+                         fui::Paint::solid(fui::Color::Black));
+    const int pathMaxWidth = column.width;
     const int firstLineY = band.y + metrics.verticalSpacing / 2 +
                            (band.height - metrics.verticalSpacing / 2 - pathLineHeight - noteHeight) / 2;
     if (protectedNote) {
       const std::string note = renderer.truncatedText(SMALL_FONT_ID, tr(STR_FILES_PROTECTED_FOLDER), pathMaxWidth);
-      renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, firstLineY, note.c_str());
+      renderer.drawText(SMALL_FONT_ID, column.x, firstLineY, note.c_str());
     }
     const int pathY = firstLineY + noteHeight;
     const char* pathStr = basepath.c_str();
@@ -1967,7 +1972,7 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
       snprintf(leftTruncBuf, sizeof(leftTruncBuf), "%s%s", ellipsis, p);
       pathDisplay = leftTruncBuf;
     }
-    renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, pathY, pathDisplay);
+    renderer.drawText(SMALL_FONT_ID, column.x, pathY, pathDisplay);
   }
 
   const size_t totalEntries = entryCount();
@@ -1994,6 +1999,8 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.labelText.maxLines = twoLineRows ? 2 : 1;
   const fui::Rect listRect = screen.body();
   const auto rows = configureUiList(props, screen.theme(), listRect, rowType);
+  // The small file icons leave the names where the menu pages put their labels.
+  if (MenuPage::applies(renderer) && !twoLineRows) props.textGap += ORBITINK_ICON(book).w - icon_folder_24.w;
   visibleRows = rows > 0 ? rows : 1;
   const bool usesVirtualList = totalEntries <= MAX_VIRTUAL_LIST_ENTRIES;
   // Like the Library: a touch screen shows no focused row until a button moves the focus.

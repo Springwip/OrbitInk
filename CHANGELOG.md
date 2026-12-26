@@ -20,6 +20,11 @@ The development line that preceded OrbitInk is archived in
   page. On the Library and BookOrbit pages of the EEGO A4 they were 3 px lower than on Home.
 - **Page titles**: they all share Home's line. On the EEGO A4 "Library" and "BookOrbit" sat 3 px
   lower than "Home", and "Settings" 3 px higher.
+- **Lists and margins**: Wi-Fi, BookOrbit account, Transfers, OPDS servers, Files, fonts, status bar,
+  About and similar pages start their rows at the same height as the menus and keep to the same
+  side margins, buttons included. Settings labels have one size, and the Transfers icons too.
+- **BookOrbit sign-in**: a long error message wraps instead of running off both edges.
+- **In progress, Metalio 4 Plus**: a long book title no longer covers the lines around it.
 
 ### 1.0.0-rc.1 (2026-12-26)
 

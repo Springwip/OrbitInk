@@ -92,6 +92,21 @@ int detailRowHeight(const GfxRenderer& renderer, const Row& row) {
   return kDetailRowHeight + kDetailLine + (ORBITINK_UI_DENSITY_HIGH ? 5 : 0);
 }
 int contentTop() { return kTop; }
+
+Rect column(const GfxRenderer& renderer, const Rect& safe) {
+  int left = safe.x;
+  int right = safe.x + safe.width;
+  if (applies(renderer)) {
+    left = std::max(left, kMargin);
+    right = std::min(right, renderer.getScreenWidth() - kMargin);
+  } else {
+    const int padding = UITheme::getInstance().getMetrics().contentSidePadding;
+    left += padding;
+    right -= padding;
+  }
+  return Rect{left, safe.y, std::max(1, right - left), safe.height};
+}
+
 int valueFont() { return OrbitInkType::meta(); }
 
 List makeList(const GfxRenderer& renderer, const int count, const uint32_t groups, const int noteLines,

@@ -26,6 +26,8 @@ Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input, co
 Rect standardHeaderRect(const GfxRenderer& renderer);
 Rect compactHeaderRect(const GfxRenderer& renderer);
 int contentTop(const GfxRenderer& renderer, const MappedInputManager& input, int areaTop = 0);
+// The top of a page's first row: the menu pages' one in portrait, a gap under the header elsewhere.
+int listTop(const GfxRenderer& renderer, const MappedInputManager& input, int areaTop = 0);
 bool wasTapped(const MappedInputManager& input, const Rect& header);
 bool wasTapped(const MappedInputManager& input, const GfxRenderer& renderer);
 // Include the heading in the Back target without measuring text between taps.

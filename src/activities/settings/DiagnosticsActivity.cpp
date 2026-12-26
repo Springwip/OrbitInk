@@ -478,20 +478,18 @@ void DiagnosticsActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
 
 void DiagnosticsActivity::screen(UiApp::ScreenType& screen, void* user) {
   auto& self = *static_cast<DiagnosticsActivity*>(user);
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect header = TouchHeaderBackButton::headerRect(self.renderer, self.mappedInput);
   const auto safe = screen.frame().safeRect();
   const Rect hints =
       UITheme::getInstance().getScreenSafeArea(self.renderer, !self.mappedInput.hasTouchHardware(), false);
-  const int contentTop = std::max({static_cast<int>(safe.y), header.y + header.height, hints.y});
+  const int contentTop =
+      std::max({static_cast<int>(safe.y), TouchHeaderBackButton::listTop(self.renderer, self.mappedInput), hints.y});
   screen.setContentMargin(fui::Insets{static_cast<int16_t>(contentTop - safe.y),
                                       static_cast<int16_t>(std::max<int>(0, safe.right() - (hints.x + hints.width))),
                                       static_cast<int16_t>(std::max<int>(0, safe.bottom() - (hints.y + hints.height))),
                                       static_cast<int16_t>(std::max<int>(0, hints.x - safe.x))});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   if (self.mappedInput.hasTouchHardware()) {
     const int actionHeight = std::max<int>(TouchActionButtons::kDefaultHeight, screen.theme().rowHeight);
-    const auto sideMargin = static_cast<int16_t>(metrics.listSidePadding);
+    const auto sideMargin = static_cast<int16_t>(screen.theme().listInset + screen.theme().listSidePadding);
     const auto actionRect = screen.take(fui::LayoutAnchor::Top, actionHeight, screen.theme().spaceSm)
                                 .inset(fui::Insets{0, sideMargin, 0, sideMargin});
     const auto actions = TouchActionButtons::vertical(
