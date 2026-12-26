@@ -4498,7 +4498,10 @@ class SimulatorSmokeTest {
         if (tracker.update(mappedInputManager, start + 1000).triggered) fail("Page-only hold repeated");
         mappedInputManager.simulatorInjectRelease(button);
         // End-of-book menus run before the reader tracker: they must not see
-        // the release from the page turn that opened them.
+        // the release from the page turn that opened them. On the device the
+        // press already put the buttons in use (MappedInputManager::update()),
+        // so the menu opens with its focus mark shown.
+        InputFocus::buttonsInUse() = true;
         EndOfBookOptions suggestions(renderer);
         suggestions.loadOnce("/page-button-end/a.epub", mappedInputManager);
         if (!suggestions.menuActive()) fail("Page-button end-menu fixture has no suggestions");
