@@ -4,6 +4,7 @@
 
 #include <ctime>
 
+#include "ChipSyncAge.h"
 #include "CivilTime.h"
 #include "DaysFromCivil.h"
 
@@ -57,4 +58,40 @@ TEST(CivilUtcEpoch, MatchesTheHostAndTheDayCountOfTheStatsQueue) {
       ASSERT_EQ(civilUtcEpoch(year, 2, 29, 0, 0, 0), hostEpoch(year, 2, 29, 0, 0, 0)) << year;
     }
   }
+}
+
+// Whether a BookOrbit sync may keep the RTC chip's time instead of asking NTP again.
+namespace {
+constexpr int64_t SYNCED = 1798000000;
+constexpr int64_t SIX_HOURS = 6 * 60 * 60;
+bool recentAfter(const int64_t age, const int64_t systemGap = 0) {
+  return chipSyncIsRecent(SYNCED, SYNCED + age, SYNCED + age + systemGap, SIX_HOURS);
+}
+}  // namespace
+
+TEST(ChipSyncIsRecent, UntilTheMaximumAge) {
+  EXPECT_TRUE(recentAfter(0));
+  EXPECT_TRUE(recentAfter(377));
+  EXPECT_TRUE(recentAfter(SIX_HOURS - 1));
+  EXPECT_FALSE(recentAfter(SIX_HOURS));
+  EXPECT_FALSE(recentAfter(30LL * 86400));
+}
+
+TEST(ChipSyncIsRecent, NeverWithoutAStoredSync) {
+  EXPECT_FALSE(chipSyncIsRecent(0, SYNCED, SYNCED, SIX_HOURS));
+  EXPECT_FALSE(chipSyncIsRecent(0, 60, 60, SIX_HOURS));
+}
+
+TEST(ChipSyncIsRecent, NotAfterTheChipRestartedFromAnOlderDate) {
+  EXPECT_TRUE(recentAfter(-1));  // the chip counts whole seconds
+  EXPECT_FALSE(recentAfter(-3));
+  EXPECT_FALSE(chipSyncIsRecent(SYNCED, 946684800, 946684800, SIX_HOURS));
+}
+
+TEST(ChipSyncIsRecent, NotWhenTheSystemClockDisagrees) {
+  EXPECT_TRUE(recentAfter(600, 2));
+  EXPECT_TRUE(recentAfter(600, -2));
+  EXPECT_FALSE(recentAfter(600, 3));
+  EXPECT_FALSE(recentAfter(600, -3));
+  EXPECT_FALSE(recentAfter(600, 35 * 60));
 }

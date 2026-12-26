@@ -51,6 +51,14 @@ void startSync();
 // right now (e.g. progress-sync timestamps). Returns true when synced.
 bool syncNow(uint32_t timeoutMs);
 
+// Stops the client startSync() left running. No-op without one.
+void stopSync();
+
+// When NTP last set the RTC chip (UTC epoch, 0 = unknown). Kept in NVS across restarts and
+// sleep; only HalClock writes it, once per NTP sync.
+int64_t chipSyncedAt();
+void setChipSyncedAt(int64_t epoch);
+
 // True once after each successful SNTP sync (background or syncNow), then false until
 // the next one: lets the main loop write the RTC chip, which the lwIP task must not.
 bool takeSynced();

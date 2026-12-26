@@ -39,13 +39,16 @@ inline void configTzTime(const char* tz, const char*) {
     "Preferences.h": r'''
 #pragma once
 #include <cstdint>
-// Stands in for the NVS floor: keeps the last written value for the process so
-// init()'s restore and adopt()'s wear guard are observable.
+#include <cstring>
+// Stands in for NVS: keeps the last written values for the process so init()'s
+// restore and adopt()'s wear guard are observable.
 inline int64_t storedFloor = 0;
+inline int64_t storedChipSync = 0;
+inline int64_t& stored(const char* key) { return strcmp(key, "floor") == 0 ? storedFloor : storedChipSync; }
 struct Preferences {
   bool begin(const char*, bool) { return true; }
-  int64_t getLong64(const char*, int64_t value) { return value ? value : storedFloor; }
-  void putLong64(const char*, int64_t v) { storedFloor = v; }
+  int64_t getLong64(const char* key, int64_t value) { return value ? value : stored(key); }
+  void putLong64(const char* key, int64_t v) { stored(key) = v; }
   void end() {}
 };
 ''',
@@ -235,6 +238,21 @@ int main() {
   enabled = false;
   trustedtime::startSync();
   assert(strcmp(getenv("TZ"), "UTC0") == 0);
+  // A sync skipped because the chip is right stops the client startSync() left running,
+  // under the lwIP lock (checked by the stubs); without a client it does nothing.
+  assert(enabled);
+  trustedtime::stopSync();
+  assert(!enabled);
+  trustedtime::stopSync();
+  assert(!enabled);
+
+  // The time of the chip's last NTP sync has its own key: it never moves the floor.
+  const int64_t floorBefore = storedFloor;
+  assert(trustedtime::chipSyncedAt() == 0);
+  trustedtime::setChipSyncedAt(1798000000);
+  assert(trustedtime::chipSyncedAt() == 1798000000 && storedFloor == floorBefore);
+  trustedtime::setChipSyncedAt(0);
+  assert(trustedtime::chipSyncedAt() == 0);
 }
 '''
 

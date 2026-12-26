@@ -12,6 +12,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+#### Fixed
+
+- **BookOrbit sync** starts up to five seconds sooner, 2.6 on average in the EEGO A4 logs: the reader
+  no longer asks for the time again when its clock was set less than six hours ago. It meant to skip
+  this step already, but forgot it at every restart, so before every sync.
+
 ### 1.0.0 (2026-12-27)
 
 The stable version for the EEGO A4. It ships the code of 1.0.0-rc.3 unchanged, after that

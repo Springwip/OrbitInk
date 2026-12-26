@@ -53,6 +53,7 @@ constexpr int64_t MIN_ADVANCE_SECS = 60;
 
 constexpr const char* PREFS_NAMESPACE = "cptime";
 constexpr const char* PREFS_KEY = "floor";
+constexpr const char* PREFS_CHIP_SYNC_KEY = "chipsync";
 
 // Latest time this boot has seen (or restored from NVS). trustedNow() never
 // reports earlier, so a backward clock step (a bad SNTP answer, a manual set)
@@ -75,26 +76,29 @@ int64_t raiseFloor(const int64_t value) {
 }
 
 #ifndef SIMULATOR
-int64_t readFloor() {
+int64_t readStored(const char* key) {
   Preferences prefs;
   if (!prefs.begin(PREFS_NAMESPACE, /*readOnly=*/true)) return 0;
-  const int64_t value = prefs.getLong64(PREFS_KEY, 0);
+  const int64_t value = prefs.getLong64(key, 0);
   prefs.end();
   return value;
 }
 
-void writeFloor(const int64_t value) {
+void writeStored(const char* key, const int64_t value) {
   Preferences prefs;
   if (!prefs.begin(PREFS_NAMESPACE, /*readOnly=*/false)) return;
-  prefs.putLong64(PREFS_KEY, value);
+  prefs.putLong64(key, value);
   prefs.end();
 }
 
 #else
 // Host wall time is the simulator clock; never change the computer clock.
-int64_t readFloor() { return 0; }
-void writeFloor(int64_t) {}
+int64_t readStored(const char*) { return 0; }
+void writeStored(const char*, int64_t) {}
 #endif
+
+int64_t readFloor() { return readStored(PREFS_KEY); }
+void writeFloor(const int64_t value) { writeStored(PREFS_KEY, value); }
 
 // Set by every SNTP sync, taken by the main loop (takeSynced) to write the RTC chip.
 std::atomic<bool> syncedFlag{false};
@@ -238,6 +242,18 @@ bool syncNow(const uint32_t timeoutMs) {
   return synced;
 #endif
 }
+
+void stopSync() {
+  std::lock_guard<std::mutex> lock(syncLock);
+#ifndef SIMULATOR
+  const esp_err_t result = esp_netif_tcpip_exec(stopBackgroundSntp, nullptr);
+  if (result != ESP_OK) LOG_ERR("TIME", "Failed to stop background NTP: %s", esp_err_to_name(result));
+#endif
+}
+
+int64_t chipSyncedAt() { return readStored(PREFS_CHIP_SYNC_KEY); }
+
+void setChipSyncedAt(const int64_t epoch) { writeStored(PREFS_CHIP_SYNC_KEY, epoch); }
 
 bool takeSynced() { return syncedFlag.exchange(false); }
 

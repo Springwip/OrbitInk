@@ -8,6 +8,7 @@
 
 #include <cassert>
 
+#include "ChipSyncAge.h"
 #include "CivilTime.h"
 
 HalClock halClock;  // Singleton instance
@@ -279,15 +280,26 @@ bool HalClock::syncSystemTimeFromNTP() {
   // This sync is handled here: the main loop must not write the chip a second time for it.
   trustedtime::takeSynced();
   if (_available) _lastChipWriteOk = writeChipFromSystemClock();
-  if (_lastChipWriteOk) {
-    _chipSyncedThisBoot = true;
-    _lastChipSyncMs = millis();
-  }
+  // A chip that refused the time may be wrong: the next refresh asks NTP again.
+  if (_available) trustedtime::setChipSyncedAt(_lastChipWriteOk ? static_cast<int64_t>(time(nullptr)) : 0);
   return true;
 }
 
-bool HalClock::chipSyncedWithin(const unsigned long maxAgeMs) const {
-  return _available && _chipSyncedThisBoot && millis() - _lastChipSyncMs < maxAgeMs;
+bool HalClock::refreshSystemTimeFromNTP() {
+  if (!chipSyncedWithin(NTP_REFRESH_SECS)) return syncSystemTimeFromNTP();
+  LOG_INF("CLK", "NTP skipped: the RTC chip was set from NTP less than 6 h ago");
+  // As after a sync: no SNTP client left holding a socket, or running once Wi-Fi goes off.
+  trustedtime::stopSync();
+  return true;
+}
+
+bool HalClock::chipSyncedWithin(const int64_t maxAgeSecs) const {
+  uint16_t year;
+  uint8_t month, day, hour, minute, second;
+  // Without a chip the reading is the system clock itself, which drifts: always ask NTP.
+  if (!_available || !getReadingDateTime(year, month, day, hour, minute, second)) return false;
+  return chipSyncIsRecent(trustedtime::chipSyncedAt(), utcEpoch(year, month, day, hour, minute, second),
+                          static_cast<int64_t>(time(nullptr)), maxAgeSecs);
 }
 
 bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,

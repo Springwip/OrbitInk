@@ -514,6 +514,12 @@ def patch_env(env: str) -> None:
             "  bool syncFromNTP();\n",
             "  bool syncFromNTP();\n" + HALCLOCK_DISPLAY_METHODS, 1)):
         changed.append("HalClock display methods")
+    if patch(src / "HalClock.h", "refreshSystemTimeFromNTP", lambda t: t.replace(
+            "  bool syncFromNTP();\n",
+            "  bool syncFromNTP();\n"
+            "  // The six-hour skip lives in the device HAL: the host clock is always right.\n"
+            "  bool refreshSystemTimeFromNTP() { return syncSystemTimeFromNTP(); }\n", 1)):
+        changed.append("HalClock NTP refresh")
 
     # 2. startDeepSleep grew a keepPowerLatched flag (battery-latch boards);
     #    meaningless on a host, accepted and ignored.

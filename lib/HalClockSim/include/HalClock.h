@@ -31,5 +31,6 @@ class HalClock {
   bool formatDate(char* buf, size_t bufSize, uint8_t utcOffsetQuarterHoursBiased = 48,
                   DateFormat dateFormat = MONTH_DAY_YEAR_LONG, char numericSeparator = '/') const;
   bool syncSystemTimeFromNTP() { return false; }
+  bool refreshSystemTimeFromNTP() { return false; }
   bool syncFromNTP() { return false; }
 };

@@ -125,8 +125,8 @@ void BookOrbitHomeRefreshActivity::runRefresh() {
 
   // The snapshot's age and the reading days depend on the date. WifiSelectionActivity has
   // just set the system clock on a board without a clock chip; a board with one only asks
-  // NTP once, so its system clock is set here.
-  if (halClock.isAvailable()) halClock.syncSystemTimeFromNTP();
+  // NTP once, so its system clock is set here, unless its chip was set a few hours ago.
+  if (halClock.isAvailable()) halClock.refreshSystemTimeFromNTP();
   WallClock::checkpoint();
 
   // On the heap: the loop task's stack holds the TLS session.

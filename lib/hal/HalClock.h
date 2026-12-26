@@ -18,12 +18,10 @@ class HalClock {
   mutable bool _hasCachedDate = false;
   mutable unsigned long _lastPollMs = 0;
   bool _lastChipWriteOk = false;
-  bool _chipSyncedThisBoot = false;
   struct NtpHooks {
     bool (*now)(uint32_t& epochSeconds) = nullptr;
     void (*synced)(uint32_t epochBeforeSync, uint32_t requestMs) = nullptr;
   } _ntpHooks;
-  unsigned long _lastChipSyncMs = 0;
 
   static constexpr unsigned long CLOCK_POLL_MS = 10000;  // 10 seconds
 
@@ -122,12 +120,13 @@ class HalClock {
     _ntpHooks.synced = synced;
   }
 
-  // True when the RTC chip is present and NTP set it less than maxAgeMs ago in this boot.
-  // Book syncs then keep the chip's time instead of spending 2-3 s of Wi-Fi on NTP again
-  // (EEGO A4 log 15/12: a new NTP 30 s after the previous one). Same boot means the same
-  // power era, so WallClock's correction for queued events is already measured.
-  bool chipSyncedWithin(unsigned long maxAgeMs) const;
-  static constexpr unsigned long NTP_REFRESH_MS = 6UL * 60UL * 60UL * 1000UL;  // 6 hours
+  // syncSystemTimeFromNTP(), skipped when the RTC chip was set from NTP less than NTP_REFRESH_SECS
+  // ago: the chip is within a second after half a day, and the SNTP client of the prebuilt
+  // libraries waits a random 0-5 s before its request (A4 logs). Every BookOrbit sync follows a
+  // restart, so the time of the last sync is kept in NVS (trustedtime::chipSyncedAt).
+  // Returns false only when a sync was needed and failed.
+  bool refreshSystemTimeFromNTP();
+  static constexpr int64_t NTP_REFRESH_SECS = 6 * 60 * 60;  // 6 hours
 
   // Writes the system clock, just set by NTP, to the chip, and logs how far off the chip
   // was: the field measure of the chip's own drift. False without a chip or a set clock.
@@ -139,6 +138,7 @@ class HalClock {
   static int64_t utcEpoch(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute, uint8_t second);
 
  private:
+  bool chipSyncedWithin(int64_t maxAgeSecs) const;
   bool getDate(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute) const;
   bool writeDateTimeToRTC(uint16_t year, uint8_t month, uint8_t day, uint8_t weekday, uint8_t hour, uint8_t minute,
                           uint8_t second);
