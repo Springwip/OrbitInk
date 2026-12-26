@@ -149,8 +149,7 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     const bool action = rightReserve > 0;
     OrbitInkUi::drawTitle(renderer, title, titleX, titleWidth, showBack, action);
     if (showBack)
-      drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX,
-                     OrbitInkUi::headerIconY(action));
+      drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX, kHeaderIconY);
     return;
   }
   Layout back = layout(header);

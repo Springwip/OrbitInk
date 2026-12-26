@@ -2388,7 +2388,7 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
       // With Swap Library/Files the Library is reached from the Menu: a nested screen with a
       // back arrow and no navigation bar (R3 interactions: no persistent navigation in a
       // nested screen). The arrow is touch only; Back and the edge swipe return Home too.
-      drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, OrbitInkUi::headerIconY(true));
+      drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
       const int textLeft = kTitleAfterBackX;
       const int textRight = OrbitInkUi::headingActionRect(renderer).x - kAction;
       OrbitInkUi::drawTitle(renderer, tr(STR_LIBRARY), textLeft, textRight - textLeft, true, true);

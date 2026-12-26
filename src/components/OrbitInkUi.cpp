@@ -840,8 +840,6 @@ int headerTitleFont(const GfxRenderer& renderer, const char* title, const bool b
 }
 }  // namespace
 
-int headerIconY(bool) { return kHeaderIconY; }
-
 void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back, bool) {
   int font = back ? OrbitInkType::backTitle() : OrbitInkType::pageTitle();
   // The smaller heading, then the section title's size, before a title is cut.
@@ -879,15 +877,13 @@ void drawBackHeader(const GfxRenderer& renderer, const char* title) { drawHeader
 namespace {
 constexpr int kBackTitleFirst = 82;  // a title of two lines beside its back arrow
 constexpr int kBackTitleStep = 41;
-constexpr int kBackTitleIconDrop = 11;
+constexpr int kBackTitleIconDrop = 14;
 
 bool backTitleTakesTwoLines(const GfxRenderer& renderer, const char* title) {
   return display_charset::fits(title) && renderer.getTextWidth(SERIF_FONT_ID, title, EpdFontFamily::BOLD) >
                                              renderer.getScreenWidth() - kMargin - kTitleAfterBackX;
 }
 }  // namespace
-
-int headerIconY(const bool action) { return kHeaderIconY - (action ? 0 : kNoActionLift); }
 
 void drawTitle(const GfxRenderer& renderer, const char* title, const int left, const int width, const bool back,
                const bool action) {
@@ -914,7 +910,7 @@ void drawBackHeader(const GfxRenderer& renderer, const char* title) {
 
 void drawHeader(const GfxRenderer& renderer, const char* title, const bool back, const freeink::Icon* action,
                 const freeink::Icon* secondAction) {
-  // Title box y 52, 56 high, baseline 91; back arrow (34, 67) in a 76 x 76 box from (24, 44),
+  // Title box y 52, 56 high, baseline 91; back arrow (34, 65) in a 76 x 76 box from (24, 44),
   // the title then from x 95; actions in 76 x 76 boxes from the right margin, their 26/32 px
   // icons against it (496 and 420 on the A4).
   const int screenWidth = renderer.getScreenWidth();
@@ -929,7 +925,7 @@ void drawHeader(const GfxRenderer& renderer, const char* title, const bool back,
   }
   const int width = right - left;
   drawTitle(renderer, title, left, width, back, action != nullptr);
-  if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, headerIconY(action != nullptr));
+  if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
   if (action) drawHeaderActionIcon(renderer, headingActionRect(renderer), *action);
   if (action && secondAction) drawHeaderActionIcon(renderer, headingSecondActionRect(renderer), *secondAction);
 }

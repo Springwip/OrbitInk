@@ -87,8 +87,8 @@ constexpr int kStatusBatteryX = r3(496) - kMarginShift;
 constexpr int kStatusBatteryY = r3(12);
 
 // Screen heading: the title's em box from y 52, the subtitle from 106, the action 76 x 76 at
-// the right (452, 48). Header icons: the back arrow at (34, 67), the right action against the
-// margin at (496, 67); the back hit box is 76 x 76 from (24, 44) and a title after it starts at
+// the right (452, 48). Header icons: the back arrow and the right action share one height on
+// every page, Home's; the back hit box is 76 x 76 from (24, 44) and a title after it starts at
 // x 95. The Metalio's heading is larger and has more air (its own native px, interface v10).
 #if ORBITINK_UI_DENSITY_HIGH
 constexpr int kTitleTop = 73;
@@ -98,22 +98,22 @@ constexpr int kBackTitleBaseline = 117;
 constexpr int kSubtitleTop = 138;
 constexpr int kHeaderActionY = 59;
 constexpr int kHeaderBackIconX = 50;
-constexpr int kHeaderIconY = 89;
+constexpr int kHeaderIconY = 87;
 constexpr int kTitleAfterBackX = 116;
 #else
 constexpr int kTitleTop = r3(52);
 constexpr int kTitleHeight = r3Span(52, 56);
 constexpr int kTitleBaseline = 92;
-constexpr int kNoActionLift = 3;  // a header without an action is lower, and once more without a way back
+constexpr int kNoActionLift = 3;  // a title without an action is higher, and once more without a way back
 constexpr int kSubtitleTop = r3(106);
 constexpr int kHeaderActionY = r3(44);
 constexpr int kHeaderBackIconX = r3(34);
-constexpr int kHeaderIconY = 68;
+constexpr int kHeaderIconY = 65;
 constexpr int kTitleAfterBackX = r3(95);
 #endif
 constexpr int kSubtitleHeight = r3Span(106, 25);
 constexpr int kHeaderActionX = r3(452) - kMarginShift;
-constexpr int kHeaderActionInset = ORBITINK_UI_DENSITY_HIGH ? 6 : r3Span(522, 6);  // icon's right edge to the margin
+constexpr int kHeaderActionInset = ORBITINK_UI_DENSITY_HIGH ? 10 : 5;  // icon's right edge to the margin
 // Content starts at y 124 (128 for a first control row); the scroll viewport stops 12 px
 // above the navigation.
 // List rows: normal rows and actions 76, settings rows 72, book rows 77 with a 42 x 63 cover;

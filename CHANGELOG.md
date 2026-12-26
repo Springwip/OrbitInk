@@ -12,6 +12,13 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 1.0.0-rc.2 (not yet released)
+
+#### Fixed
+
+- **Header icons**: the "…", the search icon and the back arrow sit at the same height on every
+  page. On the Library and BookOrbit pages of the EEGO A4 they were 3 px lower than on Home.
+
 ### 1.0.0-rc.1 (2026-12-26)
 
 The release candidate for 1.0, the stable version for the EEGO A4. Fonts, dictionaries and

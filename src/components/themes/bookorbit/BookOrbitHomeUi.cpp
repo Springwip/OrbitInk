@@ -380,8 +380,8 @@ void BookOrbitHomeUi::paintPage(const int page) {
     const int nameFont = uiFont(UiFace::Title690, 57, -40);
     OrbitInkUi::drawText(renderer, nameFont, Rect{OrbitInkTokens::kMargin, 60, 400, 80}, 118, "OrbitInk");
     const freeink::Icon& more = ORBITINK_ICON(more);
-    const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - 10 - more.w;
-    drawLucideIcon(renderer, more, moreX, 87);
+    const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - OrbitInkTokens::kHeaderActionInset - more.w;
+    drawLucideIcon(renderer, more, moreX, OrbitInkTokens::kHeaderIconY);
     if (model.hasToday) {
       char date[24];
       BookOrbitHomeText::formatShortDate(model.today.date, date, sizeof(date));
@@ -390,12 +390,12 @@ void BookOrbitHomeUi::paintPage(const int page) {
       OrbitInkUi::toneQuiet(renderer, box);
     }
 #else
-    // The title and the "…", 3 px higher than on the other pages.
+    // The title sits higher than on a page with a back arrow; the "…" is where every page has it.
     const freeink::Icon& more = ORBITINK_ICON(more);
-    const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - 5 - more.w;
+    const int moreX = renderer.getScreenWidth() - OrbitInkTokens::kMargin - OrbitInkTokens::kHeaderActionInset - more.w;
     OrbitInkUi::drawTitle(renderer, tr(STR_HOME), OrbitInkTokens::kMargin, moreX - 10 - OrbitInkTokens::kMargin, true,
                           false);
-    drawLucideIcon(renderer, more, moreX, OrbitInkUi::headerIconY(false));
+    drawLucideIcon(renderer, more, moreX, OrbitInkTokens::kHeaderIconY);
 #endif
   } else if (editorial) {
     drawEditorialHeading();
