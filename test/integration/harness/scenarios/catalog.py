@@ -108,10 +108,10 @@ def scenario_catalog_account_set_up_returns_to_listing() -> None:
 
     with sd_card(manifest) as fs:
         fs.update_bookorbit(username="", password_obf="")
-        # A4 BookOrbit settings: Username row at y187, Password at y259, back arrow 55,84.
+        # A4 BookOrbit settings: Username row at y149, Password at y221, back arrow 55,84.
         script = ";".join([TO_CATALOG[0], "11000:TAP:275,297",
-                           "13000:TAP:270,187", f"15000:TEXT:{creds['username']}",
-                           "17000:TAP:270,259", f"19000:TEXT:{creds['password']}",
+                           "13000:TAP:270,149", f"15000:TEXT:{creds['username']}",
+                           "17000:TAP:270,221", f"19000:TEXT:{creds['password']}",
                            "21000:TAP:55,84",
                            "25000:TAP:500,82", "27000:TAP:147,221",  # "…", Recently added
                            "32000:QUIT"])
