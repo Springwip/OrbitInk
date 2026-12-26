@@ -107,7 +107,7 @@ void FontSelectionActivity::onEnter() {
 
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
   fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_LEXEND_DECA), builtinRange), true, 0});
-  // Bitter lives in an SD pack: offer it only once the pack is on the card, or while it
+  // Bitter lives on the card (Manage Fonts installs it): offer it only once it is there, or while it
   // is still the chosen font so the reader's fallback to Lexend Deca stays visible.
   if (builtinBitterAvailable() || (SETTINGS.fontFamily == 1 && SETTINGS.sdFontFamilyName[0] == '\0')) {
     fonts_.push_back({builtinBitterLabel(), true, 1});

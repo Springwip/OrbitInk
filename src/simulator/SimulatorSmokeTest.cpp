@@ -7451,6 +7451,20 @@ class SimulatorSmokeTest {
         SETTINGS.getReaderFontId() != bitter)
       fail("Custom Bitter selection did not map to the built-in Bitter choice");
 
+    // Manage Fonts: outlines replace .cpfont files of the same folder, and deleting Bitter
+    // goes back to Lexend Deca instead of leaving a choice without its font.
+    for (const char* name : {"Bitter_12.cpfont", "Bitter_14.cpfont"}) std::ofstream(pack / name) << "old";
+    if (!FontInstaller::removeBitmapFiles("Bitter") || fs::exists(pack / "Bitter_12.cpfont") ||
+        fs::exists(pack / "Bitter_14.cpfont") || !fs::exists(pack / "Bitter-Regular.ttf"))
+      fail("Replaced Bitter bitmap files were not removed alone");
+    fs::copy(pack, parked, fs::copy_options::recursive);
+    FontInstaller installer(sdFontSystem.registry());
+    if (installer.deleteFamily("Bitter") != FontInstaller::Error::OK || fs::exists(pack) ||
+        SETTINGS.fontFamily != CrossPointSettings::LEXENDDECA)
+      fail("Deleting Bitter kept its files or its choice");
+    fs::rename(parked, pack);
+    sdFontSystem.markRegistryDirty();
+
     // Repeated family switches: only the family the reader shows stays
     // resident, its size never drifts, and released faces leave no font entry.
     size_t residentBytes[2] = {};

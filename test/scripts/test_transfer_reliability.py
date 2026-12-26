@@ -3,6 +3,7 @@
 Compile the actual method definitions from the production translation unit so
 the upload/Retry tests exercise the same branches the firmware builds.
 """
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -205,6 +206,8 @@ int main() {
         source = (ROOT / "src/activities/settings/FontDownloadActivity.cpp").read_text()
         manifest = between(source, "  HttpDownloader::DownloadOptions manifestOptions;",
                            "  // The font list is fetched again")
+        # The address is computed just before the transport is chosen: the test gives its own.
+        manifest = re.sub(r"  const std::string manifestUrl = .*;\n", "", manifest)
         payload = between(source, "    HttpDownloader::DownloadOptions downloadOptions;",
                           "    // Poll Back and the touch Cancel controls")
         self.compile_and_run(r'''
@@ -212,7 +215,7 @@ int main() {
 #include "HttpDownloader.h"
 struct FontDownloadActivity {
   bool pollCancelInput(bool) { return false; }
-  HttpDownloader::DownloadOptions manifestOptions(const char* FONT_MANIFEST_URL) {
+  HttpDownloader::DownloadOptions manifestOptions(const std::string& manifestUrl) {
 ''' + manifest + r'''
     return manifestOptions;
   }
@@ -227,7 +230,7 @@ int main() {
   for (const bool https : {false, true}) {
     const std::string url = https ? "https://fonts.example/font.cpfont" : "http://fonts.example/font.cpfont";
     const auto transport = https ? HttpDownloader::Transport::WOLFSSL : HttpDownloader::Transport::ESP_HTTP;
-    const auto manifest = activity.manifestOptions(url.c_str());
+    const auto manifest = activity.manifestOptions(url);
     assert(manifest.transport == transport && !manifest.reserveFullRecord);
     assert(manifest.shouldCancel && !manifest.shouldCancel());
     const auto payload = activity.payloadOptions(url);

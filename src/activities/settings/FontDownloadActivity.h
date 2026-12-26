@@ -24,19 +24,10 @@ struct Rect;
 // support a new manifest schema.
 #define FONTS_MANIFEST_VERSION 1
 
-#ifndef FONT_MANIFEST_URL
-// Official builds opt into their own host. Unconfigured builds use the
-// matching GitHub release for both the catalog and individual font files.
+// The OrbitInk-Assets repository, filled by scripts/build_font_catalog.py. The files sit beside the
+// catalog. A build can name another host (ORBITINK_FONT_BASE_URL).
 #ifndef FONT_DOWNLOAD_BASE_URL
-#define FONT_DOWNLOAD_BASE_URL "https://github.com/uxjulia/crossink-fonts/releases/download/"
-#define FONT_DOWNLOAD_USE_GITHUB_RELEASES
-#endif
-#define FONT_MANIFEST_URL_STRINGIFY_INNER(x) #x
-#define FONT_MANIFEST_URL_STRINGIFY(x) FONT_MANIFEST_URL_STRINGIFY_INNER(x)
-#define FONT_DOWNLOAD_CATALOG_BASE_URL                             \
-  FONT_DOWNLOAD_BASE_URL "sd-fonts-m" FONT_MANIFEST_URL_STRINGIFY( \
-      FONTS_MANIFEST_VERSION) "-b" FONT_MANIFEST_URL_STRINGIFY(CPFONT_VERSION) "/"
-#define FONT_MANIFEST_URL FONT_DOWNLOAD_CATALOG_BASE_URL "fonts.json"
+#define FONT_DOWNLOAD_BASE_URL "https://springwip.github.io/OrbitInk-Assets/fonts/"
 #endif
 
 class FontDownloadActivity : public Activity {
@@ -76,7 +67,7 @@ class FontDownloadActivity : public Activity {
     const char* name = "";
     size_t size = 0;
     uint32_t crc32 = 0;
-    uint8_t pointSize = 0;
+    uint8_t pointSize = 0;  // 0 for an outline file (.ttf, .otf), which serves every size
   };
 
   struct ManifestFamily {
@@ -97,7 +88,6 @@ class FontDownloadActivity : public Activity {
   ButtonNavigator buttonNavigator_;
 
   // Manifest data
-  std::string baseUrl_;
   // One activity-owned allocation for all manifest labels and file names.
   // It remains alive while an update batch uses a copied ManifestFamily.
   std::unique_ptr<char[]> manifestStringArena_;

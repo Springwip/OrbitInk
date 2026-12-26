@@ -2,10 +2,12 @@
 
 #include <ArduinoJson.h>
 #include <FilePublication.h>
+#include <FontFileTypes.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <ScalableBuiltins.h>
 #include <WiFi.h>
 #include <esp_rom_crc.h>
 
@@ -76,6 +78,13 @@ std::string urlEncodePathSegment(const std::string& segment) {
   return encoded;
 }
 
+std::string catalogBaseUrl() {
+#ifdef SIMULATOR
+  if (const char* local = std::getenv("ORBITINK_SIM_FONT_CATALOG_URL")) return local;
+#endif
+  return FONT_DOWNLOAD_BASE_URL;
+}
+
 std::string buildFontDownloadUrl(const std::string& baseUrl, const char* manifestFileName) {
   std::string assetName = manifestFileName;
   if (isGitHubReleaseAssetBaseUrl(baseUrl)) {
@@ -99,6 +108,10 @@ std::string normalizedFontFamilyName(const std::string& familyName) {
 
 bool parseManifestPointSize(const char* filename, uint8_t& outPointSize) {
   if (!filename) return false;
+  if (fontfiles::isScalable(filename)) {
+    outPointSize = 0;
+    return true;
+  }
   static constexpr char kExt[] = ".cpfont";
   static constexpr size_t kExtLen = sizeof(kExt) - 1;
   const size_t nameLen = strlen(filename);
@@ -121,6 +134,10 @@ bool parseManifestPointSize(const char* filename, uint8_t& outPointSize) {
 
   outPointSize = static_cast<uint8_t>(parsed);
   return true;
+}
+
+bool isOfferedPointSize(const uint8_t pointSize) {
+  return pointSize == 0 || CrossPointSettings::isSdFontPointSizeAllowedForRange(pointSize, SETTINGS.sdFontSizeRange);
 }
 
 int fontListRowHeight(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
@@ -292,7 +309,6 @@ bool FontDownloadActivity::fetchAndParseManifest() {
   // TLS buffers and the full JSON string in RAM simultaneously.
   static constexpr const char* MANIFEST_TMP = "/fonts_manifest.tmp";
 
-  baseUrl_.clear();
   clearManifestFamilies();
   manifestStringArena_.reset();
   manifestStringArenaUsed_ = 0;
@@ -309,7 +325,8 @@ bool FontDownloadActivity::fetchAndParseManifest() {
   manifestOptions.shouldCancel = [this]() { return pollCancelInput(false); };
   // GitHub releases require HTTPS; use the existing streaming TLS transport
   // rather than esp_http_client, which has stalled on C3 font downloads.
-  if (std::string_view(FONT_MANIFEST_URL).starts_with("https://")) {
+  const std::string manifestUrl = catalogBaseUrl() + "fonts.json";
+  if (std::string_view(manifestUrl).starts_with("https://")) {
     manifestOptions.transport = HttpDownloader::Transport::WOLFSSL;
   }
   // The font list is fetched again after individual updates. Release registry
@@ -323,8 +340,8 @@ bool FontDownloadActivity::fetchAndParseManifest() {
       LOG_DBG("FONT", "Retrying font manifest download (%d/%d)", attempt, FONT_MANIFEST_MAX_ATTEMPTS);
       delay(FONT_DOWNLOAD_RETRY_DELAY_MS);
     }
-    result = HttpDownloader::downloadToFile(FONT_MANIFEST_URL, MANIFEST_TMP, nullptr, &cancelRequested_, "", "",
-                                            manifestOptions);
+    result =
+        HttpDownloader::downloadToFile(manifestUrl, MANIFEST_TMP, nullptr, &cancelRequested_, "", "", manifestOptions);
     if (result == HttpDownloader::OK || result == HttpDownloader::ABORTED) break;
     if (manifestOptions.shouldCancel()) {
       result = HttpDownloader::ABORTED;
@@ -339,7 +356,7 @@ bool FontDownloadActivity::fetchAndParseManifest() {
       LOG_INF("FONT", "Font list loading cancelled");
       return false;
     }
-    LOG_ERR("FONT", "Failed to fetch manifest from %s", FONT_MANIFEST_URL);
+    LOG_ERR("FONT", "Failed to fetch manifest from %s", manifestUrl.c_str());
     errorMessage_ = "Failed to fetch font list";
     return false;
   }
@@ -398,7 +415,7 @@ bool FontDownloadActivity::fetchAndParseManifest() {
           errorMessage_ = "Invalid font manifest";
           return false;
         }
-        if (CrossPointSettings::isSdFontPointSizeAllowedForRange(pointSize, SETTINGS.sdFontSizeRange)) {
+        if (isOfferedPointSize(pointSize)) {
           stringBytes += strlen(fileName) + 1;
           ++retainedFileCount;
           hasAllowedFile = true;
@@ -421,13 +438,6 @@ bool FontDownloadActivity::fetchAndParseManifest() {
     manifestStringArenaUsed_ = 1;
     manifestStringArenaCapacity_ = stringBytes;
 
-#ifdef FONT_DOWNLOAD_USE_GITHUB_RELEASES
-    // Published catalogs also serve S3 builds. A fallback build must keep the
-    // font payloads on GitHub even when that shared catalog advertises S3.
-    baseUrl_ = FONT_DOWNLOAD_CATALOG_BASE_URL;
-#else
-    baseUrl_ = doc["baseUrl"] | "";
-#endif
     manifestFiles_ = makeUniqueNoThrow<ManifestFile[]>(retainedFileCount);
     if (retainedFileCount > 0 && !manifestFiles_) {
       LOG_ERR("FONT", "OOM: %zu-entry font manifest file table (free=%u maxAlloc=%u)", retainedFileCount,
@@ -472,7 +482,7 @@ bool FontDownloadActivity::fetchAndParseManifest() {
           return false;
         }
 
-        if (!CrossPointSettings::isSdFontPointSizeAllowedForRange(file.pointSize, SETTINGS.sdFontSizeRange)) {
+        if (!isOfferedPointSize(file.pointSize)) {
           continue;
         }
 
@@ -548,10 +558,27 @@ bool FontDownloadActivity::installedFilesMatch(const ManifestFamily& family, boo
                                                std::string* resolvedFamilyName) const {
   hasUpdate = false;
   const SdCardFontFamilyInfo* installedFamily = findInstalledFamilyCandidate(family.name);
-  if (!installedFamily) return false;
+  const std::string installedName = installedFamily ? installedFamily->name : family.name;
+  // The registry never lists Bitter, a built-in choice: only its files tell that it is there.
+  bool installed = installedFamily != nullptr;
+  if (!installed && !isSdBuiltinFamilyName(family.name)) return false;
 
   for (size_t i = 0; i < family.fileCount; ++i) {
     const ManifestFile& file = manifestFiles_[family.fileStart + i];
+    if (file.pointSize == 0) {
+      char path[192];
+      FontInstaller::buildFontPath(installedName.c_str(), file.name, path, sizeof(path));
+      FsFile f;
+      if (!Storage.exists(path) || !Storage.openFileForRead("FONT", path, f)) {
+        hasUpdate = true;
+        continue;
+      }
+      installed = true;
+      if (f.fileSize() != file.size) hasUpdate = true;
+      f.close();
+      continue;
+    }
+    if (!installedFamily) continue;
     const SdCardFontFileInfo* installedFile = installedFamily->findFile(file.pointSize);
     if (!installedFile) {
       hasUpdate = true;
@@ -570,10 +597,12 @@ bool FontDownloadActivity::installedFilesMatch(const ManifestFamily& family, boo
       hasUpdate = true;
     }
   }
-  if (resolvedFamilyName) {
-    *resolvedFamilyName = installedFamily->name;
+  if (installedFamily) installedFamily->releaseDetails();
+  if (!installed) {
+    hasUpdate = false;
+    return false;
   }
-  installedFamily->releaseDetails();
+  if (resolvedFamilyName) *resolvedFamilyName = installedName;
   return true;
 }
 
@@ -875,7 +904,7 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
       }
     }
 
-    std::string url = buildFontDownloadUrl(baseUrl_, file.name);
+    std::string url = buildFontDownloadUrl(catalogBaseUrl(), file.name);
 
     HttpDownloader::DownloadOptions downloadOptions;
     downloadOptions.preservePartial = true;
@@ -978,12 +1007,20 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     currentFileIndex_++;
   }
 
+  // A folder holds one format: old .cpfont files would hide the outlines that replace them.
+  if (family.fileCount > 0 && manifestFiles_[family.fileStart].pointSize == 0 &&
+      !fontInstaller_.removeBitmapFiles(family.installName.c_str())) {
+    failDownload(tr(STR_FONT_DOWNLOAD_INTERRUPTED), tr(STR_FONT_DOWNLOAD_RETRY_HINT));
+    return;
+  }
+
   fontInstaller_.refreshRegistry();
   family.installed = true;
   family.hasUpdate = false;
 
   {
     RenderLock lock(*this);
+    rebuildListItems();  // the row now says that the family is installed
     state_ = COMPLETE;
     downloadAttempt_ = 0;
     downloadAttemptTotal_ = 0;

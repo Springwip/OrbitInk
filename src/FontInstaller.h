@@ -47,6 +47,9 @@ class FontInstaller {
   /// If the deleted family is the active reader font, clears the setting.
   Error deleteFamily(const char* familyName);
 
+  /// Delete the .cpfont files of a family whose outline files (.ttf, .otf) were just installed.
+  static bool removeBitmapFiles(const char* familyName);
+
   /// Re-run registry discovery to pick up new/removed fonts.
   /// Returns false only when discovery could not complete due to low memory.
   bool refreshRegistry();

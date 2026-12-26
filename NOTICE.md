@@ -59,6 +59,12 @@ The dictionaries offered in Settings are not part of the firmware. They are made
 [xxyzz](https://github.com/xxyzz/wiktionary_stardict), and shared under CC BY-SA 4.0; each archive
 carries its credit and the list of changes.
 
+The fonts offered in Manage Fonts are not part of the firmware either. They are made by
+`scripts/build_font_catalog.py` and shared under the SIL Open Font License 1.1 (Domitian: at your
+choice, that license, the AGPL-3.0 with a font exception or the LPPL 1.3c). The license of each
+family is in the `licenses/` folder beside the files. Families whose license reserves their name are
+published unmodified.
+
 Libraries fetched at build time by PlatformIO (Arduino-ESP32, ESP-IDF, SdFat, JPEGDEC,
 PNGdec, AnimatedGIF, ArduinoJson and others) keep their own licenses, listed in their
 packages. Two of them are linked into the published firmware under copyleft licenses:

@@ -12,7 +12,10 @@
 #   intervals:   Comma-separated extra Unicode interval presets for fontconvert_sdcard.py.
 #                build-sd-fonts.py always adds the "builtin" preset so SD fonts
 #                request the same core ranges as built-in reader fonts.
-#   sizes:       Point sizes to generate
+#   license:     Licence text published beside the font files (URL, or path relative to lib/EpdFont)
+#   reserved_name: (optional) The OFL licence reserves the font's name. A converted or cut
+#                version may not carry it, so build_font_catalog.py publishes these files unmodified.
+#   sizes:       Point sizes to generate (.cpfont only)
 #   force_autohint: (optional) Force FreeType auto-hinter instead of native hinting
 #   styles:      Map of style name -> font source
 #                  path: relative to lib/EpdFont (for committed fonts)
@@ -37,6 +40,7 @@ families:
   # ── Serif ──────────────────────────────────────────────────────────────
 
   - name: Bitter
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/bitter/OFL.txt"
     description: "Slab serif designed for e-ink"
     languages: "Latin, Cyrillic"
     intervals: latin-ext,cyrillic
@@ -64,6 +68,7 @@ families:
         }
 
   - name: ChareInk
+    license: "scalableFonts/licenses/ChareInk7-OFL.txt"
     description: "E-ink optimized serif for comfortable reading"
     languages: "Latin, Cyrillic"
     intervals: latin-ext,cyrillic
@@ -80,6 +85,8 @@ families:
         }
 
   - name: GentiumBookPlus
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/gentiumbookplus/OFL.txt"
+    reserved_name: true
     description: "Scholarly serif with wide Unicode coverage"
     languages: "Latin, Greek, Cyrillic, IPA"
     intervals: latin-ext,greek,cyrillic
@@ -96,6 +103,8 @@ families:
         }
 
   - name: IBMPlexSerif
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/OFL.txt"
+    reserved_name: true
     description: "Professional serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -108,6 +117,7 @@ families:
         { url: "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-BoldItalic.ttf" }
 
   - name: Literata
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/literata/OFL.txt"
     description: "Screen-optimized serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -120,6 +130,8 @@ families:
         { url: "https://raw.githubusercontent.com/googlefonts/literata/main/fonts/ttf/Literata-BoldItalic.ttf" }
 
   - name: Lora
+    license: "https://raw.githubusercontent.com/cyrealtype/Lora-Cyrillic/main/OFL.txt"
+    reserved_name: true
     description: "Calligraphic serif for literary reading"
     languages: "Latin, Cyrillic"
     intervals: latin-ext,cyrillic
@@ -132,6 +144,8 @@ families:
         { url: "https://raw.githubusercontent.com/cyrealtype/Lora-Cyrillic/main/fonts/ttf/Lora-BoldItalic.ttf" }
 
   - name: Merriweather
+    license: "https://raw.githubusercontent.com/SorkinType/Merriweather/master/OFL.txt"
+    reserved_name: true
     description: "Warm serif for long-form reading"
     languages: "Latin, Cyrillic"
     intervals: latin-ext,cyrillic
@@ -148,6 +162,7 @@ families:
         }
 
   - name: NotoSerifExtended
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/notoserif/OFL.txt"
     description: "Serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -171,6 +186,8 @@ families:
         }
 
   - name: SourceSerif4
+    license: "https://raw.githubusercontent.com/adobe-fonts/source-serif/release/LICENSE.md"
+    reserved_name: true
     description: "Adobe transitional serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -184,6 +201,7 @@ families:
         { url: "https://raw.githubusercontent.com/adobe-fonts/source-serif/release/TTF/SourceSerif4-BoldIt.ttf" }
 
   - name: Tinos
+    license: "https://raw.githubusercontent.com/googlefonts/tinos/main/OFL.txt"
     description: "Refreshing serif font with improved on-screen readability"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -195,6 +213,7 @@ families:
       bolditalic: { url: "https://raw.githubusercontent.com/google/fonts/main/ofl/tinos/Tinos-BoldItalic.ttf" }
 
   - name: Domitian
+    license: "https://mirrors.ctan.org/fonts/domitian/COPYING"
     description: "A humanist serif for literary reading"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -206,6 +225,8 @@ families:
       bolditalic: { url: "https://mirrors.ctan.org/fonts/domitian/opentype/Domitian-BoldItalic.otf" }
 
   - name: LibreBaskerville
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/OFL.txt"
+    reserved_name: true
     description: "A serif reimplementing the classic Baskerville"
     languages: "Latin"
     intervals: latin-ext
@@ -229,6 +250,7 @@ families:
         }
 
   - name: Vollkorn
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/vollkorn/OFL.txt"
     description: "A serif for bread and butter use by Friedrich Althausen"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -258,6 +280,7 @@ families:
   # ── Sans-serif ─────────────────────────────────────────────────────────
 
   - name: Alegreya
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreya/OFL.txt"
     description: "Calligraphic serif/display"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -285,6 +308,8 @@ families:
         }
 
   - name: IBMPlexSans
+    license: "https://raw.githubusercontent.com/IBM/plex/master/LICENSE.txt"
+    reserved_name: true
     description: "IBM corporate sans-serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -308,6 +333,7 @@ families:
         }
 
   - name: Inter
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt"
     description: "Modern sans-serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -335,6 +361,7 @@ families:
         }
 
   - name: Lexend Deca
+    license: "scalableFonts/licenses/LexendDeca-OFL.txt"
     description: "Friendly sans-serif for clear reading"
     languages: "Latin"
     intervals: latin-ext
@@ -359,6 +386,7 @@ families:
         }
 
   - name: NotoSansExtended
+    license: "builtinFonts/source/NotoSans/OFL.txt"
     description: "Sans-serif"
     languages: "Latin, Greek, Cyrillic, Georgian, Armenian, Ethiopic"
     intervals: latin-ext,greek,cyrillic,georgian,armenian,ethiopic
@@ -373,6 +401,8 @@ families:
         { url: "https://raw.githubusercontent.com/uxjulia/crossink-fonts/main/fonts/NotoSans/NotoSans-BoldItalic.ttf" }
 
   - name: SourceSans3
+    license: "https://raw.githubusercontent.com/adobe-fonts/source-sans/release/LICENSE.md"
+    reserved_name: true
     description: "Adobe humanist sans-serif"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -387,6 +417,8 @@ families:
   # ── Monospace ──────────────────────────────────────────────────────────
 
   - name: IBMPlexMono
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/OFL.txt"
+    reserved_name: true
     description: "Monospace for code and technical reading"
     languages: "Latin, Greek, Cyrillic"
     intervals: latin-ext,greek,cyrillic
@@ -399,6 +431,8 @@ families:
         { url: "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-BoldItalic.ttf" }
 
   - name: SourceCodePro
+    license: "https://raw.githubusercontent.com/adobe-fonts/source-code-pro/release/LICENSE.md"
+    reserved_name: true
     description: "Adobe monospace with excellent hinting"
     languages: "Latin"
     intervals: latin-ext
@@ -414,6 +448,8 @@ families:
   # ── Dyslexia ───────────────────────────────────────────────────────────────
 
   - name: OpenDyslexic
+    license: "https://raw.githubusercontent.com/antijingoist/opendyslexic/master/OFL.txt"
+    reserved_name: true
     description: "Dyslexia-friendly font (Latin)"
     intervals: latin-ext
     sizes: [8, 9, 10, 12, 14, 16, 18, 20]
@@ -438,6 +474,7 @@ families:
   # ── Accessibility ──────────────────────────────────────────────────────
 
   - name: AtkinsonHyperlegibleNext
+    license: "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/main/OFL.txt"
     description: "Accessibility font for low vision"
     languages: "Latin"
     intervals: latin-ext
@@ -461,6 +498,7 @@ families:
         }
 
   - name: LexicaUltralegible
+    license: "https://raw.githubusercontent.com/jacobxperez/lexica-ultralegible/main/LICENSE.txt"
     description: "Accessibility font for low vision / dyslexia"
     languages: "Latin"
     intervals: latin-ext

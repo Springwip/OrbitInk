@@ -5,6 +5,7 @@
 #include <HalScalableFont.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <ScalableBuiltins.h>
 #include <SdCardFontSystem.h>
 
 #include <cctype>
@@ -149,6 +150,12 @@ FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
   }
   (void)removedAny;
 
+  // Bitter is saved as a built-in choice, not by name.
+  if (isSdBuiltinFamilyName(familyName) && SETTINGS.fontFamily == CrossPointSettings::BITTER) {
+    SETTINGS.fontFamily = CrossPointSettings::LEXENDDECA;
+    SETTINGS.saveToFile();
+  }
+
   // If this was the active font, clear the setting
   if (strcmp(SETTINGS.sdFontFamilyName, familyName) == 0) {
     SETTINGS.sdFontFamilyName[0] = '\0';
@@ -157,6 +164,38 @@ FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
   }
 
   return Error::OK;
+}
+
+bool FontInstaller::removeBitmapFiles(const char* familyName) {
+  const char* root = SdCardFontRegistry::findFamilyRoot(familyName);
+  if (!root) return true;
+  const std::string path = std::string(root) + "/" + familyName;
+  // One file per pass: removing entries while the folder is being read could skip some.
+  while (true) {
+    std::string found;
+    HalFile dir = Storage.open(path.c_str());
+    if (!dir) return false;
+    while (found.empty()) {
+      HalFile entry = dir.openNextFile();
+      if (!entry) break;
+      char name[128];
+      uint8_t size = 0;
+      uint8_t style = 0;
+      const bool file = !entry.isDirectory();
+      entry.getName(name, sizeof(name));
+      entry.close();
+      if (file && SdCardFontRegistry::parseFilename(name, size, style)) found = path + "/" + name;
+    }
+    const bool readOk = !found.empty() || !FsHelpers::directoryIterationFailed(dir);
+    dir.close();
+    if (!readOk) return false;
+    if (found.empty()) return true;
+    sdFontSystem.markRegistryDirty();
+    if (!Storage.remove(found.c_str())) {
+      LOG_ERR("FONT", "Cannot remove the replaced font file: %s", found.c_str());
+      return false;
+    }
+  }
 }
 
 bool FontInstaller::refreshRegistry() {
