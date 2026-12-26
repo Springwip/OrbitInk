@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hyphenation pack publication: the gh-pages export, its signatures and the release workflow."""
+"""Hyphenation pack publication: the static export, its signatures and the release workflow."""
 import copy
 import json
 import os
@@ -32,7 +32,7 @@ def bundle(revision='c', text=b'German pack', channel='stable', code='de'):
 
 
 class PagesExportTest(unittest.TestCase):
-    """The gh-pages tree uses the device catalog paths."""
+    """The exported tree uses the device catalog paths."""
 
     def export(self, output, bundles):
         files, catalogs = pages_export.plan(output, bundles)
@@ -162,19 +162,44 @@ class ReleaseWorkflowTest(unittest.TestCase):
         return ([match[1].strip()] if match[1].strip() else
                 re.findall(r'^      - ([a-z0-9-]+)$', match[2], re.M))
 
-    def test_draft_requires_the_hyphenation_publication(self):
+    def test_draft_requires_the_hyphenation_packs_online(self):
         jobs = self.jobs()
-        draft, gate = jobs['publish-release'], jobs['publish-hyphenation-assets']
-        self.assertIn('publish-hyphenation-assets', self.needs(draft))
+        draft, gate = jobs['publish-release'], jobs['check-hyphenation-assets']
+        self.assertIn('check-hyphenation-assets', self.needs(draft))
         self.assertIn('build-release', self.needs(gate))
         self.assertIn('scripts/export_pages_language_assets.py', gate)
         self.assertIn('--channel stable', gate)
-        self.assertIn('git push origin HEAD:refs/heads/gh-pages', gate)
-        self.assertIn('group: language-assets-pages', gate)
-        self.assertIn('cancel-in-progress: false', gate)
+        self.assertNotIn('contents: write', gate)
+        self.assertNotIn('git push', gate)
         self.assertIn('scripts/package_hyphenation_release.py', draft)
         self.assertNotIn('continue-on-error:', draft + gate)
         self.assertNotIn('always()', draft + gate)
+
+    def test_release_stops_unless_only_signature_values_differ(self):
+        job = self.jobs()['check-hyphenation-assets']
+        step = job.split('      - name: Compare with the packs online\n', 1)[1].split('\n      - name:', 1)[0]
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1])
+        sig = 'CrossInk signed asset catalog 1\ncatalog={}\nsignature={}\n'
+        cases = (('same', {}, True),
+                 ('signed again', {'fr.json.sig': sig.format('aa', '02')}, True),
+                 ('signature of another catalog', {'fr.json.sig': sig.format('bb', '02')}, False),
+                 ('changed catalog', {'fr.json': '{"new": 1}'}, False),
+                 ('new pack', {'snapshots/fi.cphyph': 'pack'}, False))
+        for name, changes, accepted in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / 'hyphenation'
+                (folder / 'snapshots').mkdir(parents=True)
+                (folder / 'fr.json').write_text('{}')
+                (folder / 'fr.json.sig').write_text(sig.format('aa', '01'))
+                git = ['git', '-C', tmp, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                       '-c', 'commit.gpgsign=false']
+                for args in (['init', '-q'], ['add', '.'], ['commit', '-qm', 'online']):
+                    subprocess.run(git + args, check=True, capture_output=True)
+                for path, text in changes.items():
+                    (folder / path).write_text(text)
+                result = subprocess.run(['bash', '-e', '-c', script], env=dict(os.environ, ASSETS_DIR=tmp),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
 
     def test_release_publishes_no_language_pack_or_editor_template(self):
         text = (ROOT / '.github/workflows/release.yml').read_text()
@@ -231,7 +256,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('target_commitish: ${{ github.sha }}', draft)
         self.assertIn('at commit ${{ github.sha }}', draft)
         self.assertIn('draft: true', draft)
-        for name in ('build-release', 'publish-hyphenation-assets', 'publish-release'):
+        for name in ('build-release', 'check-hyphenation-assets', 'publish-release'):
             self.assertIn('prepare-release', self.needs(jobs[name]))
 
     def test_release_check_executes_version_branch_and_tag_rules(self):

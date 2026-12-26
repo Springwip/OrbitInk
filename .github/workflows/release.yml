@@ -18,7 +18,7 @@ on:
         required: true
         type: string
 
-# Only the two jobs that publish may write (gh-pages, then the draft release).
+# Only the job that publishes may write (the draft release).
 permissions:
   contents: read
 
@@ -190,30 +190,19 @@ jobs:
           path: out/
           if-no-files-found: error
 
-  # Upstream's prepare-language-assets job uploads the language and hyphenation
-  # packs to its own S3 bucket. Interface languages are built into this firmware, so
-  # only the hyphenation packs are published here, to the gh-pages branch,
-  # which GitHub Pages serves at the ASSET_DOWNLOAD_BASE_URL compiled into the
-  # firmware (src/activities/settings/AssetDownloadActivity.cpp). Snapshots are
-  # only added, never replaced, so older firmware keeps finding its own files.
-  publish-hyphenation-assets:
+  # The firmware downloads its hyphenation packs from the OrbitInk-Assets repository, which
+  # GitHub Pages serves at the ASSET_DOWNLOAD_BASE_URL compiled into the firmware
+  # (src/activities/settings/AssetDownloadActivity.cpp). This job builds and signs the packs of
+  # this commit and compares them with the ones online. It has no write access there: when they
+  # differ, which only happens after a change to the packs, it stops the release and keeps the
+  # signed files to add to OrbitInk-Assets by hand. Interface languages are built into the
+  # firmware.
+  check-hyphenation-assets:
     needs:
       - prepare-release
       - build-release
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
-    # One writer at a time on gh-pages, release candidates included. Never cancel a push.
-    concurrency:
-      group: language-assets-pages
-      cancel-in-progress: false
-    env:
-      RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
-      # Since 2.1.0-beta.3 the firmware downloads hyphenation packs from this repository's Pages
-      # site, signed with this key. A missing secret stops the release (step below) instead of
-      # shipping firmware whose downloads would find nothing.
-      PUBLISH_LANGUAGE_ASSETS: ${{ secrets.ASSET_CATALOG_SIGNING_KEY != '' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -221,33 +210,10 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Require the signing key
-        if: env.PUBLISH_LANGUAGE_ASSETS != 'true'
-        run: |
-          echo '::error::No ASSET_CATALOG_SIGNING_KEY secret: the firmware would download hyphenation packs that were never published'
-          exit 1
-
-      - name: Check out the gh-pages branch
-        if: env.PUBLISH_LANGUAGE_ASSETS == 'true'
-        run: |
-          # A job's env cannot read the runner context, so later steps get it here.
-          PAGES_DIR="$RUNNER_TEMP/pages"
-          echo "PAGES_DIR=$PAGES_DIR" >> "$GITHUB_ENV"
-          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
-            git fetch --depth=1 origin gh-pages
-            git worktree add "$PAGES_DIR" FETCH_HEAD
-          else
-            # First publication: an empty worktree on a branch with no history.
-            git worktree add --orphan -b gh-pages "$PAGES_DIR"
-          fi
-          # Serve every file as is; Jekyll would skip some snapshot paths.
-          touch "$PAGES_DIR/.nojekyll"
-
       # Versions ending in -rc1 are not -RC builds: the firmware reads the stable channel.
       # Readers refuse an unsigned catalog (src/network/AssetCatalogSignature.h), so a
-      # missing or wrong key fails the job before gh-pages changes.
+      # missing or wrong key fails the job.
       - name: Export hyphenation downloads
-        if: env.PUBLISH_LANGUAGE_ASSETS == 'true'
         env:
           ASSET_CATALOG_SIGNING_KEY: ${{ secrets.ASSET_CATALOG_SIGNING_KEY }}
         run: |
@@ -255,32 +221,41 @@ jobs:
             echo '::error::The ASSET_CATALOG_SIGNING_KEY secret is not set'
             exit 1
           fi
+          # A job's env cannot read the runner context, so later steps get it here.
+          ASSETS_DIR="$RUNNER_TEMP/assets"
+          echo "ASSETS_DIR=$ASSETS_DIR" >> "$GITHUB_ENV"
+          git clone -q --depth=1 https://github.com/Springwip/OrbitInk-Assets.git "$ASSETS_DIR"
           KEY="$RUNNER_TEMP/asset-catalog-signing.pem"
           trap 'rm -f "$KEY"' EXIT
           (umask 077; printf '%s\n' "$ASSET_CATALOG_SIGNING_KEY" > "$KEY")
           python3 scripts/export_pages_language_assets.py \
-            --output "$PAGES_DIR/assets" --channel stable \
+            --output "$ASSETS_DIR/hyphenation" --channel stable \
             --signing-key "$KEY"
 
-      - name: Push to gh-pages
-        if: env.PUBLISH_LANGUAGE_ASSETS == 'true'
+      - name: Compare with the packs online
         run: |
-          cd "$PAGES_DIR"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add .nojekyll assets
-          if git diff --cached --quiet; then
-            echo 'Hyphenation downloads are already current'
-            exit 0
+          cd "$ASSETS_DIR"
+          git add hyphenation
+          # Signing the same catalog again gives another, equally valid signature.
+          if ! git diff --cached --exit-code --stat -I '^signature='; then
+            echo '::error::The hyphenation packs changed: add the hyphenation-downloads artifact to OrbitInk-Assets, then run the release again'
+            exit 1
           fi
-          git commit -q -m "Update hyphenation downloads for v$RELEASE_VERSION"
-          git push origin HEAD:refs/heads/gh-pages
+          echo 'Hyphenation downloads are current'
+
+      - name: Keep the signed packs to publish
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hyphenation-downloads
+          path: ${{ env.ASSETS_DIR }}/hyphenation
+          if-no-files-found: ignore
 
   publish-release:
     needs:
       - prepare-release
       - build-release
-      - publish-hyphenation-assets
+      - check-hyphenation-assets
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Export this fork's hyphenation pack downloads into a static site tree.
 
-The release workflow runs this against a checkout of the gh-pages branch, which GitHub
-Pages serves at the firmware's ASSET_DOWNLOAD_BASE_URL. It writes the paths the firmware
+The release workflow runs this against a checkout of OrbitInk-Assets, whose hyphenation/ folder
+GitHub Pages serves at the firmware's ASSET_DOWNLOAD_BASE_URL. It writes the paths the firmware
 requests: immutable snapshots/<revision>/... files (scripts/hyphenation_assets.py), then
 the catalogs that point at them. Snapshots are only ever added, so firmware built from an
 older commit keeps finding the files its catalog names. Interface languages are built
@@ -108,7 +108,7 @@ def write(output, files):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--output', required=True, type=Path, help='assets/ directory of the gh-pages checkout')
+    parser.add_argument('--output', required=True, type=Path, help='hyphenation/ directory of the OrbitInk-Assets checkout')
     parser.add_argument('--channel', required=True, choices=['stable', 'rc'],
                         help='Catalog channel the firmware reads: rc only for versions ending in -RC')
     parser.add_argument('--signing-key', required=True, type=Path,
