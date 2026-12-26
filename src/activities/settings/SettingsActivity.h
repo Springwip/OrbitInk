@@ -313,7 +313,6 @@ class SettingsActivity final : public Activity {
   OptionPopup optionPopup;
   // A built-in language picked in the popup, applied on the next loop (_COUNT: none).
   Language pendingLanguage = Language::_COUNT;
-  int pendingDictionary = -1;  // the DictionaryCatalog edition picked in the popup, likewise (-1: none)
   StrId languageError = StrId::_COUNT;
   MenuNavigationNote menuNavigationNote;
 
@@ -352,7 +351,6 @@ class SettingsActivity final : public Activity {
   void openWordSpacingPicker();
   void openCharacterSpacingPicker();
   void openLanguagePicker();
-  void openDictionaryDownloads();
   struct BuiltinLanguages {
     static constexpr size_t CAPACITY = 8;
     Language items[CAPACITY] = {};

@@ -34,7 +34,7 @@ enum class NetworkBootTarget : uint32_t {
   BOOKORBIT_CATALOG = 35,
   // The BookOrbit Home's own sync: replaces its snapshot, then restarts to Home.
   BOOKORBIT_HOME_REFRESH = 36,
-  // A dictionary; the payload is its place in DictionaryCatalog.
+  // The list of dictionaries to download.
   DOWNLOAD_DICTIONARY = 37,
 };
 

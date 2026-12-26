@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the dictionaries the reader downloads (DictionaryCatalog.h).
+"""Build the dictionaries the reader downloads.
 
   build_dictionaries.py <folder> <output> [jobs]
 
@@ -8,7 +8,8 @@ CC BY-SA 4.0): fr-fr, pt-pt, en-en, pt-fr or en-fr. Their definitions are page m
 where a dictzip file the reader opens holds 8192 blocks, and one headword can have several entries.
 This keeps the tags DictHtmlRenderer draws, joins the entries of a headword, and writes the offset
 tables, so that the first lookup needs no indexing. Every archive of EDITIONS made from that source
-comes out, with the size and SHA-256 to copy into DictionaryCatalog.h.
+comes out, with its line in <output>/dictionaries.json, the list the reader shows. Put both online in
+the dictionaries/ folder of OrbitInk-Assets, in one commit.
 
 Needs lxml.
 """
@@ -18,6 +19,7 @@ from __future__ import annotations
 import collections
 import gzip
 import hashlib
+import json
 import re
 import struct
 import sys
@@ -77,6 +79,7 @@ joined{removed}. This modified dictionary is distributed under the same license.
 class Edition(NamedTuple):
     archive: str  # also the folder on the card, which is the name the reader shows
     title: str
+    label: str  # in the list of the reader
     source: str  # <headwords>-<definitions>
     site: str
     credit: str
@@ -89,19 +92,19 @@ class Edition(NamedTuple):
 
 
 EDITIONS = (
-    Edition("wiktionnaire-fr", "Wiktionnaire", "fr-fr", "Wiktionnaire", FRENCH_CREDIT, "français"),
-    Edition("wiktionnaire-fr-leger", "Wiktionnaire léger", "fr-fr", "Wiktionnaire", FRENCH_CREDIT, "français",
-            ", noms propres, exemples, étymologies et sections annexes retirés", light=True, proper_nouns=False),
-    Edition("wikcionario-pt", "Wikcionário", "pt-pt", "Wikcionário", PORTUGUESE_CREDIT, "português",
+    Edition("wiktionnaire-fr", "Wiktionnaire", "Français", "fr-fr", "Wiktionnaire", FRENCH_CREDIT, "français"),
+    Edition("wiktionnaire-fr-leger", "Wiktionnaire léger", "Français léger", "fr-fr", "Wiktionnaire", FRENCH_CREDIT,
+            "français", ", noms propres, exemples, étymologies et sections annexes retirés", light=True, proper_nouns=False),
+    Edition("wikcionario-pt", "Wikcionário", "Português", "pt-pt", "Wikcionário", PORTUGUESE_CREDIT, "português",
             see="Ver"),
-    Edition("wiktionary-en", "Wiktionary", "en-en", "Wiktionary", ENGLISH_CREDIT, "English",
+    Edition("wiktionary-en", "Wiktionary", "English", "en-en", "Wiktionary", ENGLISH_CREDIT, "English",
             ", pronunciations, examples, etymologies and related words removed", light=True,
             # Its pronunciations, examples and quotations are such lists; the definitions are an "ol".
             dropped_tags=("ul", "dl"), see="See"),
-    Edition("wiktionnaire-pt-fr", "Wiktionnaire portugais-français", "pt-fr", "Wiktionnaire", FRENCH_CREDIT,
-            "portugais-français", see="Voir"),
-    Edition("wiktionnaire-en-fr", "Wiktionnaire anglais-français", "en-fr", "Wiktionnaire", FRENCH_CREDIT,
-            "anglais-français", see="Voir"),
+    Edition("wiktionnaire-pt-fr", "Wiktionnaire portugais-français", "Português-français", "pt-fr", "Wiktionnaire",
+            FRENCH_CREDIT, "portugais-français", see="Voir"),
+    Edition("wiktionnaire-en-fr", "Wiktionnaire anglais-français", "English-français", "en-fr", "Wiktionnaire",
+            FRENCH_CREDIT, "anglais-français", see="Voir"),
 )
 
 
@@ -249,8 +252,20 @@ def write_archive(output: Path, edition: Edition, words: list[bytes], texts: lis
             entry.compress_type = zipfile.ZIP_STORED if extension == ".dict.dz" else zipfile.ZIP_DEFLATED
             archive.writestr(entry, data, compresslevel=9)
     data = path.read_bytes()
+    list_archive(output / "dictionaries.json", edition, data)
     print(f"{path.name}: {len(numbers)} entries, {len(shared)} shared, {len(kept)} forms, {len(data)} bytes, "
           f"sha256 {hashlib.sha256(data).hexdigest()}", flush=True)
+
+
+def list_archive(path: Path, edition: Edition, data: bytes) -> None:
+    """Write the archive's line, and keep the others (DictionaryCatalog.h reads them all)."""
+    rows = json.loads(path.read_text())["dictionaries"] if path.exists() else []
+    line = {"name": edition.archive, "label": edition.label, "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest()}
+    order = {e.archive: number for number, e in enumerate(EDITIONS)}
+    rows = [row for row in rows if row["name"] != edition.archive] + [line]
+    rows.sort(key=lambda row: order.get(row["name"], len(order)))
+    path.write_text(json.dumps({"version": 1, "dictionaries": rows}, indent=1, ensure_ascii=False) + "\n")
 
 
 def main() -> int:

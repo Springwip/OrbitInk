@@ -704,8 +704,7 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
       break;
     }
     case NetworkBootTarget::DOWNLOAD_DICTIONARY: {
-      if (!DictionaryDownloadActivity::validBootPayload(snapshotPayload)) break;
-      auto download = makeUniqueNoThrow<DictionaryDownloadActivity>(renderer, mappedInputManager, snapshotPayload);
+      auto download = makeUniqueNoThrow<DictionaryDownloadActivity>(renderer, mappedInputManager);
       if (download) {
         activityManager.replaceActivity(std::move(download));
         launched = true;

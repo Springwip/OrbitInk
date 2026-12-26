@@ -1,28 +1,59 @@
 #pragma once
 
+#include <ArduinoJson.h>
+
+#include <algorithm>
 #include <cstddef>
-#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
-// The dictionaries offered in Settings > Reading > Dictionaries: fixed files on OrbitInk's own
-// GitHub Pages site, made by scripts/build_dictionaries.py. The firmware carries their size and
-// SHA-256, so a changed or damaged file is refused; a new edition gets a new folder there.
+// The dictionaries offered in Settings > Reading > Dictionaries: dictionaries.json, beside the
+// archives in the OrbitInk-Assets repository, both made by scripts/build_dictionaries.py. An archive
+// can be replaced or added there with its line of the list, without a new firmware.
 namespace DictionaryCatalog {
+inline constexpr int VERSION = 1;
+inline constexpr size_t MAX_BYTES = 8192;  // the list itself, about 200 bytes a dictionary
+inline constexpr size_t MAX_EDITIONS = 24;
+
 struct Edition {
-  const char* name;   // folder on the card, file stem and archive name
-  const char* label;  // in the dictionary's own languages, so it needs no translation
-  size_t bytes;
-  const char* sha256;
+  std::string name;   // folder on the card, file stem and archive name
+  std::string label;  // in the dictionary's own languages, so it needs no translation
+  size_t bytes = 0;
+  std::string sha256;
 };
 
-inline constexpr Edition EDITIONS[] = {
-    {"wiktionnaire-fr", "Français", 50617852, "df38b447c626e8dfd2c104af4caff4438c0c9b83060725516de2e79b673e5730"},
-    {"wiktionnaire-fr-leger", "Français léger", 26906641,
-     "8e3437394da2c471ed70fdeefe2e27c20b954729731f634aeb33b73decd91130"},
-    {"wikcionario-pt", "Português", 10789396, "04763cf7444eeac11b21ac913e52a8699be09ecd303fb7b7ad354c76860375b1"},
-    {"wiktionary-en", "English", 50370496, "fbf7ceea155bb9c83524e84d9a3a55b1eb8a5e846bb9414f14d5be98f5cc6c00"},
-    {"wiktionnaire-pt-fr", "Português-français", 2212589,
-     "2ca8f249a1345b5a0dfcc3049a7863051072cbc62b9525a5af59845963c10ab7"},
-    {"wiktionnaire-en-fr", "English-français", 6400538,
-     "dd54681da8b9f891bf487347824b12396c90502993ed8bbc273702767918485e"},
-};
+// The name becomes a path on the card and an address: plain characters only.
+inline bool validName(const std::string& name) {
+  return !name.empty() && name.size() <= 48 && name[0] != '-' &&
+         std::all_of(name.begin(), name.end(),
+                     [](const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
+}
+
+inline bool validSha256(const std::string& digest) {
+  return digest.size() == 64 && std::all_of(digest.begin(), digest.end(), [](const char c) {
+           return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+         });
+}
+
+// False, with an empty list, when any line is not usable.
+inline bool parse(const std::string& json, std::vector<Edition>& editions) {
+  editions.clear();
+  JsonDocument doc;
+  if (json.size() > MAX_BYTES || deserializeJson(doc, json) || (doc["version"] | 0) != VERSION) return false;
+  const auto rows = doc["dictionaries"].as<JsonArrayConst>();
+  if (rows.size() == 0 || rows.size() > MAX_EDITIONS) return false;
+  std::vector<Edition> parsed;
+  parsed.reserve(rows.size());
+  for (const JsonObjectConst row : rows) {
+    Edition edition{row["name"] | "", row["label"] | "", row["size"] | size_t{0}, row["sha256"] | ""};
+    if (!validName(edition.name) || edition.label.empty() || edition.label.size() > 64 || edition.bytes == 0 ||
+        !validSha256(edition.sha256)) {
+      return false;
+    }
+    parsed.push_back(std::move(edition));
+  }
+  editions = std::move(parsed);
+  return true;
+}
 }  // namespace DictionaryCatalog
