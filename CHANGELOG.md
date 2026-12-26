@@ -12,7 +12,11 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 1.0.0-rc.2 (not yet released)
+### 1.0.0-rc.2 (2026-12-26)
+
+The second release candidate for 1.0. Downloads write to the SD card in larger blocks, the EEGO A4
+cleans its menus at the chosen refresh frequency, and titles, icons, lists and margins line up the
+same way on every page. No entry was tried on a reader before publication.
 
 #### Changed
 

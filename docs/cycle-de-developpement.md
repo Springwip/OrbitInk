@@ -113,15 +113,15 @@ mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
   stable avec une Metalio 4 Plus fonctionnelle ; petits correctifs ensuite `v1.0.1`. Les
   builds de développement ajoutent la branche et le commit court
   (`1.0.0-rc.1-dev-develop-4be8c60-eego_a4`, `scripts/git_branch.py`) ; jamais de `+` dans
-  un numéro, que le firmware lirait comme un compteur. Les tags déjà publiés gardent leur
-  nom : `v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`, puis les bêtas `v2.1.0-beta.3` à
-  `v2.1.0-beta.10`, qui avaient repris les numéros de CrossPoint. Le firmware les place
+  un numéro, que le firmware lirait comme un compteur. Les versions publiées avant
+  s'appelaient `0.1.0-alpha.1`, `0.1.0-beta.1`, `0.1.0-beta.2`, puis `2.1.0-beta.3` à
+  `2.1.0-beta.10`, qui avaient repris les numéros de CrossPoint. Le firmware les place
   toutes avant `1.0.0-rc.1` (`isFirstNumbering`), ordonne alpha < bêta < rc < finale et
   classe toute version `0.Y.Z` comme une bêta pour les canaux de mise à jour
   (`src/network/FirmwareVersion.cpp`, tests natifs `test/firmware_version` et
-  `test/ota_release_choice`). Seule la `2.1.0-beta.10` connaît cet ordre. Toutes les bêtas
-  sont repassées en brouillon le 26 décembre 2026 : une liseuse en `2.1.0-beta.9` ou avant
-  s'installe depuis la carte SD.
+  `test/ota_release_choice`). Seule la `2.1.0-beta.10` connaît cet ordre. Les releases des bêtas
+  et leurs tags sont supprimés le 26 décembre 2026 : une liseuse en `2.1.0-beta.9` ou avant
+  s'installe depuis la carte SD. Leurs commits restent dans l'historique de `develop`.
 - Un tag existant n'est jamais réutilisé ni déplacé.
 - **Les releases sont construites par la CI** (workflow « Compile Release »,
   `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions

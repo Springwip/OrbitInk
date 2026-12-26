@@ -1,6 +1,6 @@
 # OrbitInk — Technical architecture dossier
 
-Reference date: 25 December 2026, [2.1.0-beta.8](https://github.com/Springwip/OrbitInk/releases/tag/v2.1.0-beta.8). This is a consolidated architectural map, not a refactor proposal. The [engineering guide](../development/engineering-guide.md) provides implementation guidance. This dossier consolidates the former architecture overview and target architecture; earlier diagrams remain in the [archive](README.md#previous-references-and-evidence).
+Reference date: 25 December 2026, 2.1.0-beta.8 ([6d7492f](https://github.com/Springwip/OrbitInk/commit/6d7492fcbe4b88c3d631c030997b872b80c64a5a)). This is a consolidated architectural map, not a refactor proposal. The [engineering guide](../development/engineering-guide.md) provides implementation guidance. This dossier consolidates the former architecture overview and target architecture; earlier diagrams remain in the [archive](README.md#previous-references-and-evidence).
 
 ## Context and deployment
 
