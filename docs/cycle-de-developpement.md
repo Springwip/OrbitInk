@@ -7,7 +7,9 @@ portées par les tags et les releases. Numérotation des versions revue par le m
 avoir un numéro x.y.z […] (donc bêta 2 devrait être 0.2.0) et le z devrait être pour des tout
 petits correctifs » (sections 4, 5 et 8), puis remplacée par lui le 17 décembre 2026 à
 01:38 UTC : « Vu que OrbitInk se base sur crosspoint, il est logique de reprendre la
-numérotation des builds » ; le cycle en cours est aligné sur CrossPoint 2.1.0. Il s'applique à toutes les sessions de développement,
+numérotation des builds », puis remplacée à nouveau le 25 décembre 2026 : « la version stable
+sera la 1.0… 1.0 pour la version stable optimisée pour l'A4 / 2.0 sera la version stable avec
+la 4 plus fonctionnelle » (section 8). Il s'applique à toutes les sessions de développement,
 présentes et futures. En cas de conflit avec un autre document du dépôt, celui-ci prévaut ;
 seule une nouvelle décision du mainteneur peut le modifier. Le 20 décembre 2026, le
 mainteneur a supprimé `main` : `develop` est la seule branche permanente
@@ -106,17 +108,20 @@ mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
 ## 8. Tags, releases et traçabilité
 
 - Versionnement sémantique ; un tag par version, commun aux deux liseuses. Numérotation
-  fixée par le mainteneur le 17 décembre 2026 : OrbitInk reprend les numéros de CrossPoint,
-  sur lequel il se base. Le cycle en cours est aligné sur CrossPoint 2.1.0 : bêtas
-  `v2.1.0-beta.N` (la bêta.3 est la première sous ce schéma), candidates `v2.1.0-rc.N`,
-  version stable `v2.1.0`, petits correctifs ensuite `v2.1.1`. Comme chez CrossPoint, les
+  fixée par le mainteneur le 25 décembre 2026 : OrbitInk a ses propres numéros. Candidates
+  `v1.0.0-rc.N`, puis `v1.0.0`, version stable pour l'EEGO A4 ; `v2.0.0` sera la version
+  stable avec une Metalio 4 Plus fonctionnelle ; petits correctifs ensuite `v1.0.1`. Les
   builds de développement ajoutent la branche et le commit court
-  (`2.1.0-beta.3-dev-develop-4be8c60-eego_a4`, `scripts/git_branch.py`) ; jamais de `+` dans
-  un numéro, que le firmware lirait comme un compteur. Les tags déjà publiés
-  (`v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`) gardent leur nom et passent avant
-  toute version 2.x. Le firmware ordonne alpha < bêta < rc < finale et classe toute version
-  `0.Y.Z` (première numérotation, du 16/12) comme une bêta pour les canaux de mise à jour (`src/network/FirmwareVersion.cpp`,
-  test natif `test/firmware_version`).
+  (`1.0.0-rc.1-dev-develop-4be8c60-eego_a4`, `scripts/git_branch.py`) ; jamais de `+` dans
+  un numéro, que le firmware lirait comme un compteur. Les tags déjà publiés gardent leur
+  nom : `v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`, puis les bêtas `v2.1.0-beta.3` à
+  `v2.1.0-beta.10`, qui avaient repris les numéros de CrossPoint. Le firmware les place
+  toutes avant `1.0.0-rc.1` (`isFirstNumbering`), ordonne alpha < bêta < rc < finale et
+  classe toute version `0.Y.Z` comme une bêta pour les canaux de mise à jour
+  (`src/network/FirmwareVersion.cpp`, tests natifs `test/firmware_version` et
+  `test/ota_release_choice`). Une liseuse en `2.1.0-beta.9` ou avant reçoit d'abord la
+  `2.1.0-beta.10`, seule à connaître cet ordre : elle doit rester parmi les dix releases les
+  plus récentes que lit le canal Bêta.
 - Un tag existant n'est jamais réutilisé ni déplacé.
 - **Les releases sont construites par la CI** (workflow « Compile Release »,
   `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions
@@ -204,9 +209,9 @@ Aucun nouveau fichier dans `docs/` sans l'accord du mainteneur. Le détail est d
 [politique documentaire](development/documentation-policy.md). Les notes de version de chaque
 publication restent en anglais.
 
-## 13. Séquence jusqu'à la version stable 2.1.0
+## 13. Séquence jusqu'à la version stable 1.0.0
 
-Bêtas `2.1.0-beta.N`, puis candidates `2.1.0-rc.N`, puis `2.1.0`. Le périmètre fonctionnel est
+Bêtas `2.1.0-beta.N` jusqu'à la `2.1.0-beta.10`, puis candidates `1.0.0-rc.N`, puis `1.0.0`. Le périmètre fonctionnel est
 gelé depuis la bêta.5 : aucune fonction nouvelle ni suppression sans accord du mainteneur. Le
 passage en RC demande sa validation explicite de la phase bêta (section 4) ; la version stable
 est construite sur le code de la RC validée (section 6). Le contenu et l'avancement de chaque

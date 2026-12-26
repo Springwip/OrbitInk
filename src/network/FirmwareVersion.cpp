@@ -14,8 +14,8 @@ constexpr size_t VERSION_SEGMENT_COUNT = 4;
 struct ParsedVersion {
   int segments[VERSION_SEGMENT_COUNT] = {0, 0, 0, 0};
   bool valid = false;
-  // Which pre-release this is: OrbitInk numbers them 2.1.0-beta.3, 2.1.0-rc.1, then 2.1.0
-  // (earlier: 0.1.0-alpha.1, 0.1.0-beta.1). A final release (FINAL) comes after all of them.
+  // Which pre-release this is: OrbitInk numbers them 1.0.0-rc.1, then 1.0.0 (earlier:
+  // 0.1.0-alpha.1, 2.1.0-beta.10). A final release (FINAL) comes after all of them.
   int prereleaseRank = 0;
   // The number after the pre-release marker: 2 for `-rc2`, `-rc-2` or `-alpha.2`, 0 for a
   // bare `-rc` or the RC workflow's `-<hash>-RC`. Orders the pre-releases of one kind.

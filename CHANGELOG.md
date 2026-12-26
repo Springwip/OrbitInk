@@ -12,11 +12,16 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 1.0.0-rc.1
+### 1.0.0-rc.1 (2026-12-26)
+
+The release candidate for 1.0, the stable version for the EEGO A4. Fonts, dictionaries and
+hyphenation packs now download from a single place, OrbitInk-Assets, and Bitter installs from the
+reader with nothing to copy by hand. From this candidate on, only fixes come in until 1.0.0. No
+entry was tried on a reader before publication.
 
 #### Changed
 
-- **Font downloads**: Manage Fonts now takes its 24 families from the new
+- **Font downloads**: Download Fonts now takes its 24 families from the new
   [OrbitInk-Assets](https://github.com/Springwip/OrbitInk-Assets) repository, no longer from the
   CrossInk project. They are outline files (`.ttf`, `.otf`), like the built-in Lexend
   Deca: every size from 8 to 22 pt, and 23 MB for all of them instead of 150. A font downloaded
@@ -36,7 +41,7 @@ The development line that preceded OrbitInk is archived in
 
 #### Fixed
 
-- **Bitter**: Manage Fonts downloaded it in a format that never showed in the font list. It now
+- **Bitter**: Download Fonts downloaded it in a format that never showed in the font list. It now
   installs the files the reader opens, with nothing to copy to the SD card. Deleting it goes back
   to Lexend Deca.
 - **Italics**: an outline font whose italic files only say so in their name, such as OpenDyslexic,
