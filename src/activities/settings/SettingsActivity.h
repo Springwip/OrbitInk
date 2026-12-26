@@ -313,6 +313,7 @@ class SettingsActivity final : public Activity {
   OptionPopup optionPopup;
   // A built-in language picked in the popup, applied on the next loop (_COUNT: none).
   Language pendingLanguage = Language::_COUNT;
+  bool pendingLanguageDownload = false;
   StrId languageError = StrId::_COUNT;
   MenuNavigationNote menuNavigationNote;
 
@@ -351,12 +352,7 @@ class SettingsActivity final : public Activity {
   void openWordSpacingPicker();
   void openCharacterSpacingPicker();
   void openLanguagePicker();
-  struct BuiltinLanguages {
-    static constexpr size_t CAPACITY = 8;
-    Language items[CAPACITY] = {};
-    size_t count = 0;
-  };
-  static BuiltinLanguages builtinLanguages();
+  static std::vector<Language> availableLanguages();
   void applyLanguage(Language selected);
   void openIdleTimeThresholdPicker();
   void toggleCurrentSetting();

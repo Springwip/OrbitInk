@@ -63,7 +63,7 @@ TEST(OrbitInkFormatTest, DurationsReadAsTheDesignWritesThem) {
 TEST(OrbitInkFormatTest, DecimalsUseTheInterfaceLanguageSeparator) {
   EXPECT_EQ(OrbitInkFormat::decimalSeparator("FR"), ',');
   EXPECT_EQ(OrbitInkFormat::decimalSeparator("EN"), '.');
-  EXPECT_EQ(OrbitInkFormat::decimalSeparator("FRX"), '.');
+  EXPECT_EQ(OrbitInkFormat::decimalSeparator("PT2"), ',');
   EXPECT_EQ(OrbitInkFormat::decimalSeparator(nullptr), '.');
   char out[16];
   OrbitInkFormat::tenths(0, ',', out, sizeof(out));

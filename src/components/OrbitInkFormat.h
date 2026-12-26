@@ -39,9 +39,9 @@ inline void durationSeconds(const uint32_t seconds, char* out, const size_t size
   duration((seconds + 30u) / 60u, out, size);
 }
 
-// The decimal separator of the interface language: a comma in French, a point otherwise.
+// The decimal separator of the interface language: a point in English, a comma otherwise.
 inline char decimalSeparator(const char* languageCode) {
-  return languageCode && languageCode[0] == 'F' && languageCode[1] == 'R' && languageCode[2] == '\0' ? ',' : '.';
+  return !languageCode || (languageCode[0] == 'E' && languageCode[1] == 'N' && languageCode[2] == '\0') ? '.' : ',';
 }
 
 // A value kept in tenths, with one decimal: 12 -> "1.2" (or "1,2").

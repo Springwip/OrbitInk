@@ -10,12 +10,20 @@ and its checks are part of the validation of every OrbitInk change.
 | `EN` | English | `lib/I18n/translations/english.yaml` | Source of truth and fallback |
 | `FR` | French (France) | `lib/I18n/translations/french.yaml` | Full translation |
 
-No other interface language is maintained. `scripts/check_translations.py` refuses any
-other file in `lib/I18n/translations/`, including one brought back by an upstream sync.
-When an upstream merge modifies a removed translation, resolve the conflict by keeping
-the file deleted.
+Every change keeps these two complete. `scripts/check_translations.py` refuses any other file
+in `lib/I18n/translations/`, including one brought back by an upstream sync. When an
+upstream merge modifies a removed translation, resolve the conflict by keeping the
+file deleted.
 
-This restriction covers only the interface. Book languages, dictionaries,
+Six more languages can be downloaded from the reader. Their sources are in
+`lib/I18n/downloadable/`: German (`DE`), Spanish (`ES`), Italian (`IT`), Dutch (`NL`),
+Portuguese of Brazil (`PT`) and of Portugal (`PT2`). They follow English at their own pace: a
+text not translated yet, or whose English changed, shows in English. A language can join
+them when its translation is good and complete, when it needs only the characters of the
+title fonts (Latin-1, `Œ` and `œ`) and when one singular and one plural form are enough
+for its grammar.
+
+This covers only the interface. Book languages, dictionaries,
 hyphenation, fonts and BookOrbit content keep their multilingual support.
 
 ## How the languages reach the reader
@@ -25,36 +33,31 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   SD card, and each firmware carries the translations that match its own keys. On the
   EEGO A4, French costs about 33 KB of application flash. It uses no RAM, because the
   tables are read from flash.
-- **No SD-card translations.** Since 12 December 2026 (flash study P10) the firmware
-  does not read interface translations from the SD card, and since 13 December 2026
-  the SD-language engine (`lib/LanguageCache`, the installer and its tests) is gone
-  from the repository. A YAML file in `/.orbitink/languages/` is ignored, and
-  **Language** lists English and French only. To try a wording, change the YAML
-  source and rebuild. Releases no longer carry a language ZIP or an editor template:
-  the release ZIP `orbitink-hyphenation-<version>.zip` holds the hyphenation packs
-  only. The two 64 KB language slots of the resource partition are no
-  longer written; the partition table is unchanged.
-- **No online language packs.** OrbitInk publishes no language catalog and depends on
-  no OrbitInk language publication. The firmware has no online language download:
-  the **Download Languages** list and What's New's language buttons were removed
-  (0.1.0-beta.2), and What's New shows a single OK button. Hyphenation pack downloads are a separate feature and are not affected;
-  they still come from CrossInk BookOrbit's catalog, and the same packs ship in the
-  OrbitInk release ZIP for SD installation. English and French hyphenation are built
-  in (French patterns cost about 7 KB of flash), so French books need no pack; the
-  French pack in the catalog and ZIP is ignored by OrbitInk.
+- **Downloaded, for the other languages.** `scripts/build_languages.py` makes one
+  `<code>.lang` file per language and the list `languages.json`, published in the
+  `languages/` folder of [OrbitInk-Assets](https://github.com/Springwip/OrbitInk-Assets).
+  **Language > Download a language** puts the file in `/.orbitink/languages/` after checking
+  its size and SHA-256, then restarts. At boot the file (about 45 KB) is read into PSRAM. If it is
+  missing or damaged, the interface starts in English.
+- **A text is tied to its English.** A file names each text by a hash of its key and of its
+  English text. A file made for another version gives every text the two versions share, and
+  the firmware shows the others in English, so a firmware update or a rollback never shows a
+  wrong text and never breaks a printf format. The Language list shows **Update** when the
+  file online has changed.
+- **YAML files are not read from the SD card.** To try a wording, change the source, build
+  the files and copy the `.lang` one to the card. The two 64 KB language slots of the resource
+  partition, used until December 2026, are no longer written; the partition table is unchanged.
 - **Frozen registry.** `lib/I18n/languages.json` keeps every historical language
   identity and its order. Never remove or reorder an entry: saved settings store
-  indices and codes and keyboard layouts use the codes. A reader set to another
-  language, such as Portuguese (`PT2`, no longer supported), or one installed from the
-  SD card by an earlier firmware, starts in English. The installed copy is not erased:
-  rolling back to an earlier firmware finds it again.
+  indices and codes and keyboard layouts use the codes. A reader set to a language
+  it has no file for starts in English, and uses the file once it is downloaded.
 
 ### Why built-in rather than the resource partition
 
 OTA updates write only the application partition. A language stored in the resource
 partition would not be updated with the firmware: after each update, its text would
 stop matching the new keys, and changed strings would show in English until the pack
-was downloaded again. Built-in tables are always consistent with the firmware,
+was downloaded again. The downloaded languages accept that, on the SD card; built-in tables are always consistent with the firmware,
 including after a rollback, and are available with no network. Do not change the
 partition table for languages without a technical justification and the maintainer's approval.
 
@@ -78,7 +81,11 @@ partition table for languages without a technical justification and the maintain
 8. Do not translate technical identifiers: SD paths such as `/.orbitink/...`, file
    names, the BookOrbit/KOReader device identifiers, and product names (OrbitInk,
    BookOrbit, KOReader, Calibre, CrossPoint Sync).
-9. Keep licences and attributions. The French text comes from the
+9. The six downloaded languages are not part of a feature: leave them as they are. When
+   their texts are brought up to date, run `scripts/build_languages.py --accept`, then build
+   the files and publish them in OrbitInk-Assets, the list and what changed in one commit.
+   When English drops a key, remove it from their sources too.
+10. Keep licences and attributions. The French text comes from the
    CrossPoint Reader and CrossInk community translations (MIT). See
    [NOTICE.md](../../NOTICE.md).
 
@@ -92,13 +99,15 @@ its own tests and the language cache and pack generator tests. It fails on:
 - printf conversions, line breaks or SD paths that differ from English;
 - invalid UTF-8, non-NFC text, CRLF line endings, a byte order mark or control
   characters;
+- in a downloaded language: an unknown key, a printf conversion or SD path that differs, or a
+  character the title fonts do not have;
 - a value still identical to English that `lib/I18n/same-as-english.json` does not list
   (brand names, units and formats are listed there on purpose);
 - a visible "OrbitInk" in any language;
 - a built-in table over 64 KiB or a pack over the 64 KiB cache slot;
 - text drawn on screen from a string literal instead of `tr(STR_*)`.
 
-Unused English keys are reported as warnings. Run `python3 scripts/check_translations.py
+Unused English keys, and the texts a downloaded language is still missing, are reported as warnings. Run `python3 scripts/check_translations.py
 --report` to see the sizes. Text overflow and truncation are checked by reviewing
 labelled simulator screenshots on the EEGO A4 and Metalio profiles for every lot that
 adds or changes text.
@@ -107,19 +116,13 @@ adds or changes text.
 
 - Built-in translations are generated from the same commit as the firmware, so they
   always match its keys.
-- The selected language is saved as a code (`EN`, `FR`). It survives updates and
-  rollbacks, and its built-in table always matches the running firmware.
-
-## Future option: online language packs
-
-Not planned while English and French are built in. The engine that installed
-interface languages from the SD card or the network was removed on 13 December 2026
-(it is in the history before that date). Bringing it back would also need OrbitInk's
-own catalog signing key and publication site.
+- The selected language is saved as a code (`EN`, `FR`, `DE`). It survives updates and
+  rollbacks. A firmware without downloads starts in English and keeps the saved code.
 
 ## Web portal
 
-The web portal is available in English and French (owner's decision, 12 December 2026,
+The web portal is available in English and French only: with another language on the reader, it
+is in English (owner's decision, 12 December 2026,
 part of R3).
 
 - **English is the pages themselves.** `web/templates/` and `web/pages/` are written in

@@ -2,11 +2,13 @@
 
 #include <I18nKeys.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 
-// Interface languages are built into the firmware (English and French in OrbitInk). A
-// language code saved by an earlier firmware that installed a language from the SD card
-// starts in English; the flash slots such a firmware wrote are left untouched.
+// English and French are built into the firmware. The other languages are files made by
+// scripts/build_languages.py, downloaded to the SD card and handed to usePack() at boot. A saved
+// language that has no file starts in English.
 class I18n {
  public:
   static I18n& getInstance();
@@ -32,11 +34,16 @@ class I18n {
   const char* operator[](StrId id) const { return get(id); }
   // True when the active language has its own text for id (English always does).
   bool hasTranslation(StrId id) const;
-  // Whether a count takes the singular noun: French puts 0 and 1 in the singular, English
-  // only 1 ("0 livre", "0 books"). A negative count (unknown, shown as "-") is plural.
+  // Whether a count takes the singular noun: French and Brazilian Portuguese put 0 and 1 in the
+  // singular, the others only 1 ("0 livre", "0 books"). A negative count (unknown, shown as "-") is plural.
   bool isSingular(long count) const;
   // Called once before activities/rendering start.
   void begin(const char* preferredCode);
+  // The same, in a downloaded language: `pack` must outlive the interface. Each text of the file is
+  // tied to the English text it translates, so a file made for another version gives the texts that
+  // did not change and leaves the others in English. False, changing nothing, for a damaged file.
+  static constexpr size_t MAX_PACK_BYTES = 128 * 1024;
+  bool usePack(Language language, const uint8_t* pack, size_t size);
   Language getLanguage() const { return language_; }
   const char* getCode() const;
   const char* getName() const;
@@ -48,7 +55,8 @@ class I18n {
  private:
   I18n();
   void selectBuiltin(Language language);
-  LangStrings builtin_;
+  LangStrings strings_;
+  std::unique_ptr<uint16_t[]> packOffsets_;
   Language language_ = Language::EN;
   bool begun_ = false;
 };

@@ -88,6 +88,7 @@
 #include "activities/settings/BookOrbitSettingsActivity.h"
 #include "activities/settings/DictionaryDownloadActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
+#include "activities/settings/LanguageDownloadActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
@@ -115,6 +116,7 @@
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
+#include "util/LanguagePacks.h"
 #include "util/PowerButtonWakeWatcher.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SleepWakePolicy.h"
@@ -574,7 +576,7 @@ static void loadSettingsAndState() {
 
 // Language, hyphenation, theme, and the stores a network boot reads before Wi-Fi.
 static void loadBootStores(const bool isNetworkResume, const uint32_t snapshotTarget) {
-  I18N.begin(SETTINGS.languageCode);
+  LanguagePacks::begin(SETTINGS.languageCode);
   HyphenationPackStore::begin();
   // Normal boot store deferral adapted from Sichroteph/YACP commit
   // 20af8aee8d3e1d560456753b08d1f52e5488621f (MIT). Accessors load these
@@ -710,6 +712,16 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
         launched = true;
       } else {
         LOG_ERR("MAIN", "OOM: dictionary download after minimal boot");
+      }
+      break;
+    }
+    case NetworkBootTarget::DOWNLOAD_LANGUAGE: {
+      auto download = makeUniqueNoThrow<LanguageDownloadActivity>(renderer, mappedInputManager);
+      if (download) {
+        activityManager.replaceActivity(std::move(download));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: language download after minimal boot");
       }
       break;
     }

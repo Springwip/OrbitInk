@@ -5,19 +5,22 @@ nav_order: 11
 
 # Languages
 
-OrbitInk's interface is available in **English** and **French**. Both are built into
-the firmware: choose them in **Settings > System > Device > Language**, with no
-download or SD card. English is the fallback for any missing text. Other interface
-languages are not maintained, and OrbitInk offers no online language download (see the
-[localization policy](development/localization-policy.md)).
+OrbitInk's interface is available in **English** and **French**, built into the firmware. Six
+more languages can be downloaded: **German**, **Spanish**, **Italian**, **Dutch**,
+**Portuguese (Brazil)** and **Portuguese (Portugal)**.
 
-Interface translations are not read from the SD card: a YAML file in
-`/.orbitink/languages` is ignored. A reader that installed another language with an
-earlier firmware starts in English after the update; choose English or French in
-**Language**. The installed copy is left in place, so an earlier firmware still finds it
-after a rollback.
+Open **Settings > System > Language and time > Language**. Choose a language of the list, or
+**Download a language**, which connects to Wi-Fi and shows the languages available. The reader
+restarts in the new language and needs no connection afterwards. A language marked **Update** has a
+newer translation online.
 
-The web portal is also in English and French. It follows the reader's language; the
+A text not translated yet shows in English, and the What's New notes are always in English.
+The languages are kept in `/.orbitink/languages` on the SD card: without that card, or after
+its replacement, the reader starts in English until you download the language again. See the
+[localization policy](development/localization-policy.md) for how translations are made.
+
+The web portal is in English and French only. It follows the reader's language, in English
+when the reader uses a downloaded one; the
 **EN / FR** buttons in its sidebar (or its mobile menu) switch the portal alone and are
 remembered by your browser.
 

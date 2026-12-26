@@ -70,6 +70,7 @@
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
+#include "util/LanguagePacks.h"
 #include "util/LocalTime.h"
 
 namespace fui = freeink::ui;
@@ -853,31 +854,37 @@ void SettingsActivity::openNetworkSettings() {
 void SettingsActivity::openLanguagePicker() {
   RenderLock lock(*this);
   optionPopup.clear();
-  // The languages built into the firmware, in table order (English first).
+  // The languages the reader has, then the way to get another one.
   int currentIndex = 0;
-  const auto languages = builtinLanguages();
-  for (size_t i = 0; i < languages.count; ++i)
-    if (languages.items[i] == I18N.getLanguage()) currentIndex = static_cast<int>(i);
+  auto languages = availableLanguages();
   std::vector<std::string> names;
-  names.reserve(languages.count);
-  for (size_t i = 0; i < languages.count; ++i) names.emplace_back(I18N.getLanguageName(languages.items[i]));
+  names.reserve(languages.size() + 1);
+  for (const Language language : languages) {
+    if (language == I18N.getLanguage()) currentIndex = static_cast<int>(names.size());
+    names.emplace_back(I18N.getLanguageName(language));
+  }
+  names.emplace_back(tr(STR_DOWNLOAD_LANGUAGE));
   optionPopup.show(
       StrId::STR_LANGUAGE, names, currentIndex,
-      [this](int index) {
-        const auto languages = builtinLanguages();
-        if (index < 0 || static_cast<size_t>(index) >= languages.count) return;
-        pendingLanguage = languages.items[index];
+      [this, languages = std::move(languages)](int index) {
+        if (index < 0) return;
+        if (static_cast<size_t>(index) < languages.size())
+          pendingLanguage = languages[index];
+        else
+          pendingLanguageDownload = true;
         // The change is saved on the next loop, after this callback returns.
       },
       OptionPopup::Note(tr(STR_LANGUAGE), tr(STR_LANGUAGE_APPLY_HINT)));
   requestUpdate();
 }
 
-SettingsActivity::BuiltinLanguages SettingsActivity::builtinLanguages() {
-  BuiltinLanguages languages;
-  for (uint8_t i = 0; i < getLanguageCount() && languages.count < BuiltinLanguages::CAPACITY; ++i) {
+// Built in or downloaded, in table order (English first).
+std::vector<Language> SettingsActivity::availableLanguages() {
+  std::vector<Language> languages;
+  for (uint8_t i = 0; i < getLanguageCount(); ++i) {
     const auto language = static_cast<Language>(i);
-    if (isLanguageBuiltIn(language)) languages.items[languages.count++] = language;
+    if (isLanguageBuiltIn(language) || Storage.exists(LanguagePacks::path(language).c_str()))
+      languages.push_back(language);
   }
   return languages;
 }
@@ -1082,6 +1089,11 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
 }
 
 void SettingsActivity::loop() {
+  if (pendingLanguageDownload) {
+    pendingLanguageDownload = false;
+    silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_LANGUAGE);
+    return;
+  }
   if (pendingLanguage != Language::_COUNT) {
     const auto selected = pendingLanguage;
     pendingLanguage = Language::_COUNT;

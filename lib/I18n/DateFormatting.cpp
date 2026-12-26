@@ -7,7 +7,7 @@
 uint8_t resolveDateFormat(const uint8_t dateFormat) {
   constexpr uint8_t kByLanguage = 9, kMonthDayYearLong = 0, kDayMonthYearLong = 1;
   if (dateFormat != kByLanguage) return dateFormat;
-  return I18N.getLanguage() == Language::FR ? kDayMonthYearLong : kMonthDayYearLong;
+  return I18N.getLanguage() == Language::EN ? kMonthDayYearLong : kDayMonthYearLong;
 }
 
 bool formatDateParts(char* buf, const size_t bufSize, const uint16_t year, const uint8_t month, const uint8_t day,

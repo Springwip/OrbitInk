@@ -76,3 +76,21 @@ target_compile_options(I18nBuiltinOnlyTest PRIVATE -Wall -Wextra -Werror -UNDEBU
 add_test(NAME I18nBuiltinOnlyEnglishTest COMMAND I18nBuiltinOnlyTest EN EN)
 add_test(NAME I18nBuiltinOnlyFrenchTest COMMAND I18nBuiltinOnlyTest FR FR)
 add_test(NAME I18nBuiltinOnlyNotBuiltInTest COMMAND I18nBuiltinOnlyTest DE EN)
+
+# A downloaded language, made by the same script as the ones online.
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/languages/de.lang
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/build_languages.py ${CMAKE_CURRENT_BINARY_DIR}/languages
+  DEPENDS ${REPO_ROOT}/scripts/build_languages.py ${REPO_ROOT}/scripts/gen_i18n.py
+    ${REPO_ROOT}/lib/I18n/translations/english.yaml ${REPO_ROOT}/lib/I18n/downloadable/german.yaml
+    ${REPO_ROOT}/lib/I18n/downloadable/translated-from.json
+  VERBATIM)
+add_custom_target(LanguageTestPacks DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/languages/de.lang)
+add_executable(I18nPackTest I18nPackTest.cpp
+  ${REPO_ROOT}/lib/I18n/I18n.cpp ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp)
+add_dependencies(I18nPackTest LanguageTestSchemaFr LanguageTestPacks)
+target_include_directories(I18nPackTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n)
+target_compile_definitions(I18nPackTest PRIVATE SIMULATOR)
+target_compile_features(I18nPackTest PRIVATE cxx_std_20)
+target_compile_options(I18nPackTest PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME I18nPackTest COMMAND I18nPackTest ${CMAKE_CURRENT_BINARY_DIR}/languages/de.lang)
