@@ -25,7 +25,7 @@ template <typename... Args> void log(const char*, Args...) {}
 
 enum wl_status_t { WL_IDLE_STATUS, WL_DISCONNECTED };
 enum class WifiSelectionState { CONNECTING, AUTO_CONNECTING, CONNECTION_FAILED };
-constexpr int WIFI_STA = 1, WIFI_ALL_CHANNEL_SCAN = 2, WIFI_CONNECT_AP_BY_SIGNAL = 3;
+constexpr int WIFI_STA = 1;
 constexpr int ESP_MAC_WIFI_STA = 0, ESP_OK = 0, STR_ERROR_GENERAL_FAILURE = 1;
 uint8_t sLastStaDisconnectReason = 2;
 uint8_t sNoApFoundCount = 1;
@@ -55,22 +55,22 @@ struct {
     running = false;
     return resetOk;
   }
-  void setScanMethod(int method) { assert(method == WIFI_ALL_CHANNEL_SCAN); calls.emplace_back("scan"); }
-  void setSortMethod(int method) { assert(method == WIFI_CONNECT_AP_BY_SIGNAL); calls.emplace_back("sort"); }
   void setHostname(const char* value) {
     assert(!running);
     hostname = value;
     calls.emplace_back("hostname");
   }
-  wl_status_t begin(const char* name, const char* pass = nullptr) {
+} WiFi;
+namespace WifiChannelHint {
+  wl_status_t begin(const std::string& name, const std::string& pass) {
     assert(sConnectionAttemptLoggingActive && sLastStaDisconnectReason == 0 && sNoApFoundCount == 0);
-    ssid = name;
-    password = pass ? pass : "";
+    WiFi.ssid = name;
+    WiFi.password = pass;
     calls.emplace_back("begin");
-    running = true;
+    WiFi.running = true;
     return WL_DISCONNECTED;
   }
-} WiFi;
+}
 
 int esp_read_mac(uint8_t* mac, int type) {
   assert(type == ESP_MAC_WIFI_STA && !WiFi.running);
@@ -103,7 +103,7 @@ int main() {
       activity.selectedRequiresPassword = encrypted;
       activity.attemptConnection();
       assert((calls == std::vector<std::string>{"persistent", "station", "reset", "delay",
-                                               "scan", "sort", "mac", "hostname", "begin"}));
+                                               "mac", "hostname", "begin"}));
       assert(WiFi.hostname == "OrbitInk-A0A1A2A3A4A5");
       assert(WiFi.ssid == activity.selectedSSID);
       assert(WiFi.password == (encrypted ? activity.enteredPassword : ""));
@@ -186,4 +186,116 @@ with tempfile.TemporaryDirectory(prefix="crossink-wifi-policy-") as tmp:
     ], check=True)
     subprocess.run([str(Path(tmp) / "policy")], check=True)
 
-print("PASS: upstream reset ordering, stopped-radio hostname, raw credentials, open/manual/auto and failure paths, early give-up only before the confirmation scan")
+# The channel hint, with the real source against a fake radio and NVS.
+hint_stubs = {
+    "Logging.h": "#pragma once\n#define LOG_INF(...) ((void)0)\n",
+    "WiFi.h": r"""
+#pragma once
+#include <cassert>
+#include <string>
+enum wl_status_t { WL_DISCONNECTED };
+enum { WIFI_FAST_SCAN, WIFI_ALL_CHANNEL_SCAN };
+enum { WIFI_CONNECT_AP_BY_SIGNAL };
+struct FakeWifi {
+  int scanMethod = -1, beginChannel = -1, liveChannel = 6, liveRssi = -60;
+  bool open = false;
+  void setScanMethod(int method) { scanMethod = method; }
+  void setSortMethod(int) {}
+  wl_status_t begin(const char*, const char* pass = nullptr, int channel = 0) {
+    open = pass == nullptr;
+    beginChannel = channel;
+    return WL_DISCONNECTED;
+  }
+  int channel() { return liveChannel; }
+  int RSSI() { return liveRssi; }
+};
+inline FakeWifi WiFi;
+""",
+    "Preferences.h": r"""
+#pragma once
+#include <cstdint>
+inline uint64_t stored = 0;
+inline int writes = 0;
+struct Preferences {
+  bool begin(const char*, bool) { return true; }
+  uint64_t getULong64(const char*, uint64_t) { return stored; }
+  void putULong64(const char*, uint64_t value) { stored = value; ++writes; }
+  void end() {}
+};
+""",
+    "check.cpp": r"""
+#include <Preferences.h>
+#include "WifiChannelHint.h"
+using namespace WifiChannelHint;
+static_assert(unpack(pack({0xFFFFFFFFu, 14, -90})).network == 0xFFFFFFFFu);
+static_assert(unpack(pack({1, 14, -90})).channel == 14 && unpack(pack({1, 14, -90})).rssi == -90);
+static_assert(!usableFor(unpack(0), 0));
+static_assert(!usableFor({7, 200, -50}, 7));
+static bool searchesEverything(const char* ssid) {
+  begin(ssid, "password");
+  assert((WiFi.scanMethod == WIFI_ALL_CHANNEL_SCAN) == (WiFi.beginChannel == 0));
+  return WiFi.scanMethod == WIFI_ALL_CHANNEL_SCAN;
+}
+int main() {
+  // The first join searches every channel, and the next ones start where it answered.
+  assert(searchesEverything("home"));
+  joined("home");
+  assert(!searchesEverything("home") && WiFi.beginChannel == 6);
+  // A steady network costs no more NVS writes.
+  joined("home");
+  WiFi.liveRssi = -70;
+  assert(!searchesEverything("home"));
+  joined("home");
+  assert(writes == 1);
+  // Much weaker than when every channel was searched: the reader moved.
+  WiFi.liveRssi = -71;
+  assert(!searchesEverything("home"));
+  joined("home");
+  assert(searchesEverything("home"));
+  joined("home");
+  // The access point changed channel: the driver finds it, and the next join searches again.
+  WiFi.liveChannel = 11;
+  assert(!searchesEverything("home") && WiFi.beginChannel == 6);
+  joined("home");
+  assert(searchesEverything("home"));
+  joined("home");
+  assert(!searchesEverything("home") && WiFi.beginChannel == 11);
+  // A failed join drops the hint.
+  failed();
+  assert(searchesEverything("home"));
+  // A failed full search has no hint to drop.
+  const int before = writes;
+  failed();
+  assert(writes == before);
+  assert(searchesEverything("home"));
+  joined("home");
+  // A join stopped by the user calls neither and keeps it.
+  assert(!searchesEverything("home"));
+  assert(!searchesEverything("home"));
+  // Another network never uses it, then takes its place; an open one has no password.
+  assert(searchesEverything("hotspot"));
+  begin("cafe", "");
+  assert(WiFi.open && WiFi.scanMethod == WIFI_ALL_CHANNEL_SCAN);
+  joined("cafe");
+  begin("cafe", "");
+  assert(WiFi.open && WiFi.scanMethod == WIFI_FAST_SCAN);
+  assert(searchesEverything("home"));
+}
+""",
+}
+with tempfile.TemporaryDirectory(prefix="orbitink-wifi-hint-") as tmp:
+    for name, content in hint_stubs.items():
+        (Path(tmp) / name).write_text(content)
+    subprocess.run([
+        "c++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined",
+        "-I", tmp, "-I", str(ROOT / "src/network"), str(ROOT / "src/network/WifiChannelHint.cpp"),
+        str(Path(tmp) / "check.cpp"), "-o", str(Path(tmp) / "hint"),
+    ], check=True)
+    subprocess.run([str(Path(tmp) / "hint")], check=True)
+
+# Every way an attempt ends in checkConnectionStatus() tells the hint.
+status = source[source.index("void WifiSelectionActivity::checkConnectionStatus()"):]
+status = status[:status.index("\n}")]
+assert status.count("WifiChannelHint::joined(") == 1 and status.count("WifiChannelHint::failed()") == 3
+
+print("PASS: channel hint, upstream reset ordering, stopped-radio hostname, raw credentials, open/manual/auto and failure paths, early give-up only before the confirmation scan")

@@ -29,6 +29,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "network/WifiChannelHint.h"
 
 namespace fui = freeink::ui;
 
@@ -750,11 +751,6 @@ void WifiSelectionActivity::attemptConnection() {
   sConnectionAttemptLoggingActive = true;
 #endif
 
-  // Scan all channels so networks with multiple APs use the strongest matching
-  // BSSID instead of the first match found by the framework's default fast scan.
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
-
   // Set hostname so routers show "OrbitInk-AABBCCDDEEFF" instead of "esp32-XXXXXXXXXXXX"
   // The station is stopped after disconnect(true, true), so read the hardware
   // address directly rather than depending on an active WiFi interface.
@@ -774,12 +770,8 @@ void WifiSelectionActivity::attemptConnection() {
     LOG_ERR("WIFI", "Failed to read station MAC for hostname");
   }
 
-  wl_status_t beginStatus = WL_IDLE_STATUS;
-  if (selectedRequiresPassword && !enteredPassword.empty()) {
-    beginStatus = WiFi.begin(selectedSSID.c_str(), enteredPassword.c_str());
-  } else {
-    beginStatus = WiFi.begin(selectedSSID.c_str());
-  }
+  const wl_status_t beginStatus =
+      WifiChannelHint::begin(selectedSSID, selectedRequiresPassword ? enteredPassword : std::string());
   LOG_INF("WIFI", "WiFi.begin returned status=%d/%s", static_cast<int>(beginStatus), wifiStatusName(beginStatus));
 }
 
@@ -810,6 +802,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
     sConnectionAttemptLoggingActive = false;
 #endif
     LOG_INF("WIFI", "Connected to ssid=%s ip=%s rssi=%d", selectedSSID.c_str(), connectedIP.c_str(), WiFi.RSSI());
+    WifiChannelHint::joined(selectedSSID);
 
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
     uint8_t connectedBssid[6] = {};
@@ -872,6 +865,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
   }
 
   if (wifiStatusIsConnectionFailure(status)) {
+    WifiChannelHint::failed();
     connectionError = tr(STR_ERROR_GENERAL_FAILURE);
     if (status == WL_NO_SSID_AVAIL) {
       connectionError = tr(STR_ERROR_NETWORK_NOT_FOUND);
@@ -898,6 +892,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
   // Only the quick attempt before any scan stops early: the scan that follows (see
   // handleAutoConnectFailure) confirms whether the network is really gone.
   if (WifiNotFoundPolicy::giveUpEarly(sNoApFoundCount, now - connectionStartTime, autoConnecting && networks.empty())) {
+    WifiChannelHint::failed();
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_NETWORK_NOT_FOUND);
     LOG_INF("WIFI", "Connection given up: ssid=%s not found %u times, elapsed=%lums", selectedSSID.c_str(),
@@ -918,6 +913,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
   const bool laterAutoAttempt = autoConnecting && autoAttemptedSsids.size() > 1;
   const unsigned long timeoutMs = laterAutoAttempt ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
   if (millis() - connectionStartTime > timeoutMs) {
+    WifiChannelHint::failed();
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_CONNECTION_TIMEOUT);
     LOG_INF("WIFI", "Connection timed out: ssid=%s elapsed=%lums lastStatus=%d/%s", selectedSSID.c_str(),

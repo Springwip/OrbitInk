@@ -17,6 +17,8 @@ The development line that preceded OrbitInk is archived in
 - **BookOrbit sync** starts up to five seconds sooner, 2.6 on average in the EEGO A4 logs: the reader
   no longer asks for the time again when its clock was set less than six hours ago. It meant to skip
   this step already, but forgot it at every restart, so before every sync.
+- **Wi-Fi** looks for the network on its last channel first, then on the others. Searching every
+  channel took about three seconds at each connection. The gain is not measured on a reader yet.
 
 ### 1.0.0 (2026-12-27)
 

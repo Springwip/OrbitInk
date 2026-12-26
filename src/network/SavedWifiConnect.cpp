@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "WifiChannelHint.h"
 #include "WifiCredentialStore.h"
 
 namespace {
@@ -40,13 +41,7 @@ bool join(const WifiCredential& credential, const SavedWifiConnect::StopCheck sh
     LOG_DBG("WIFI", "Disconnect before begin timed out; continuing with begin");
   }
   delay(100);
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
-  if (credential.password.empty()) {
-    WiFi.begin(credential.ssid.c_str());
-  } else {
-    WiFi.begin(credential.ssid.c_str(), credential.password.c_str());
-  }
+  WifiChannelHint::begin(credential.ssid, credential.password);
 
   const unsigned long start = millis();
   wl_status_t status = WiFi.status();
@@ -54,6 +49,7 @@ bool join(const WifiCredential& credential, const SavedWifiConnect::StopCheck sh
     status = WiFi.status();
     if (status == WL_CONNECTED) {
       LOG_INF("WIFI", "Joined %s (rssi=%d)", credential.ssid.c_str(), WiFi.RSSI());
+      WifiChannelHint::joined(credential.ssid);
       // Next time, the network that answered here is the first one tried.
       WIFI_STORE.setLastConnectedSsid(credential.ssid);
       return true;
@@ -66,6 +62,7 @@ bool join(const WifiCredential& credential, const SavedWifiConnect::StopCheck sh
   } else {
     LOG_INF("WIFI", "Could not join %s (status=%d, %lums)", credential.ssid.c_str(), static_cast<int>(status),
             millis() - start);
+    WifiChannelHint::failed();
   }
   WiFi.disconnect();
   return false;
