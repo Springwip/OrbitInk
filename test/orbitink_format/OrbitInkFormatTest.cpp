@@ -31,13 +31,14 @@ TEST(OrbitInkFormatTest, AverageSessionSecondsRoundToTheNearestMinute) {
   EXPECT_EQ(durationSeconds(1409), "23 min");
 }
 
-TEST(OrbitInkFormatTest, BatterySegmentsFollowTheR3Thresholds) {
+TEST(OrbitInkFormatTest, BatterySegmentsEmptyAtTenPercent) {
   EXPECT_EQ(OrbitInkFormat::batterySegments(0), 0);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(1), 1);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(33), 1);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(34), 2);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(66), 2);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(67), 3);
+  EXPECT_EQ(OrbitInkFormat::batterySegments(10), 0);
+  EXPECT_EQ(OrbitInkFormat::batterySegments(11), 1);
+  EXPECT_EQ(OrbitInkFormat::batterySegments(40), 1);
+  EXPECT_EQ(OrbitInkFormat::batterySegments(41), 2);
+  EXPECT_EQ(OrbitInkFormat::batterySegments(70), 2);
+  EXPECT_EQ(OrbitInkFormat::batterySegments(71), 3);
   EXPECT_EQ(OrbitInkFormat::batterySegments(100), 3);
 }
 

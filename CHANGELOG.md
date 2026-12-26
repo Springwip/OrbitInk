@@ -12,11 +12,18 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 1.0.1 (not yet released)
+
 #### Fixed
 
 - **BookOrbit sync** starts up to five seconds sooner, 2.6 on average in the EEGO A4 logs: the reader
   no longer asks for the time again when its clock was set less than six hours ago. It meant to skip
   this step already, but forgot it at every restart, so before every sync.
+- **Battery icon**: the menus and the reading page now empty it at the same levels, losing a bar at
+  70, 40 and 10 %, so an empty icon means a low battery. The menus kept a bar down to 1 %.
+
+#### Changed
+
 - **Wi-Fi** looks for the network on its last channel first, then on the others. Searching every
   channel took about three seconds at each connection. The gain is not measured on a reader yet.
 

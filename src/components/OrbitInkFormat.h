@@ -7,10 +7,11 @@
 // The R3 rules for the values the OrbitInk screens print, apart from any drawing so the
 // native tests can check them.
 namespace OrbitInkFormat {
-// The battery's filled segments (design assets/icons/battery.md): 0 % none, 1-33 % one,
-// 34-66 % two, 67-100 % three. A reading above 100 is unknown and has no level.
+// The battery's filled segments, the same in the menus and in the reader's status bar
+// (docs/interface-concept/icons/battery.md): up to 10 % none, 11-40 % one, 41-70 % two,
+// 71-100 % three. An empty shell means a low battery. A reading above 100 is unknown.
 constexpr int batterySegments(const int percent) {
-  return percent <= 0 ? 0 : percent <= 33 ? 1 : percent <= 66 ? 2 : 3;
+  return percent <= 10 ? 0 : percent <= 40 ? 1 : percent <= 70 ? 2 : 3;
 }
 constexpr bool batteryKnown(const int percent) { return percent >= 0 && percent <= 100; }
 

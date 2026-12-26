@@ -23,6 +23,7 @@
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "components/HeaderDate.h"
+#include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
@@ -84,14 +85,9 @@ void BaseTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t
     renderer.fillRect(rect.x + 2, rect.y + 2, rect.width - 5, rect.height - 4, foregroundBlack);
     drawBatteryLightningBolt(renderer, rect.x + 4, rect.y + 2, !foregroundBlack);
   } else {
-    if (percentage > 10) {
-      renderer.fillRect(rect.x + 2, rect.y + 2, 3, rect.height - 4, foregroundBlack);
-    }
-    if (percentage > 40) {
-      renderer.fillRect(rect.x + 6, rect.y + 2, 3, rect.height - 4, foregroundBlack);
-    }
-    if (percentage > 70) {
-      renderer.fillRect(rect.x + 10, rect.y + 2, 3, rect.height - 4, foregroundBlack);
+    const int count = OrbitInkFormat::batterySegments(percentage);
+    for (int i = 0; i < count; ++i) {
+      renderer.fillRect(rect.x + 2 + 4 * i, rect.y + 2, 3, rect.height - 4, foregroundBlack);
     }
   }
 }
