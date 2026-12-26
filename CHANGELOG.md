@@ -12,6 +12,31 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 1.0.0-rc.1
+
+#### Changed
+
+- **Font downloads**: Manage Fonts now takes its 24 families from the new
+  [OrbitInk-Assets](https://github.com/Springwip/OrbitInk-Assets) repository, no longer from the
+  CrossInk project. They are outline files (`.ttf`, `.otf`), like the built-in Lexend
+  Deca: every size from 8 to 22 pt, and 23 MB for all of them instead of 150. A font downloaded
+  before keeps working and shows an update; the update replaces its files, the text may look
+  slightly different and open books are laid out again. Not tried on a reader yet.
+- **Dictionary downloads**: the list now comes from OrbitInk-Assets with the files, so a dictionary
+  can be added or replaced there without a new version. It opens after the Wi-Fi connection. A
+  dictionary replaced since you downloaded it shows "Update"; one installed by an older version
+  shows "Installed", and downloading it again replaces it.
+- **Hyphenation downloads**: the same files, now from OrbitInk-Assets too. What is already installed
+  does not change, and older versions keep their own address.
+
+#### Fixed
+
+- **Bitter**: Manage Fonts downloaded it in a format that never showed in the font list. It now
+  installs the files the reader opens, with nothing to copy to the SD card. Deleting it goes back
+  to Lexend Deca.
+- **Italics**: an outline font whose italic files only say so in their name, such as OpenDyslexic,
+  now gets its italics.
+
 ### 2.1.0-beta.10 (2026-12-25)
 
 The last beta before the 1.0 release candidate: plugins, copy-protected books and the interface

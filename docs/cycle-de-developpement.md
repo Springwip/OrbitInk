@@ -19,8 +19,10 @@ mainteneur a supprimé `main` : `develop` est la seule branche permanente
 | --- | --- | --- |
 | `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique. Branche par défaut du dépôt. | `vX.Y.Z-beta.N` (bêtas), `vX.Y.Z-rc.N` (candidates) : préversions ; `vX.Y.Z` (stable), sur le code de la candidate validée |
 
-- La branche `gh-pages` n'est pas une branche de développement : elle publie les paquets de
-  césure signés (section 8).
+- La branche `gh-pages` n'est pas une branche de développement : elle publie le site
+  et garde les fichiers que téléchargent les versions jusqu'à la 2.1.0-beta.10. Les polices, les
+  dictionnaires et les paquets de césure des versions suivantes sont dans le dépôt
+  [OrbitInk-Assets](https://github.com/Springwip/OrbitInk-Assets).
 - **Aucune nouvelle branche sans l'autorisation explicite du mainteneur.** Le travail est
   organisé en commits, lots, tickets et tags. Une règle GitHub interdit la création de
   branches à tout autre que le mainteneur.
@@ -185,8 +187,8 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 - `metalio.yml` : galerie du simulateur Metalio et tests de fumée sur son écran pour les
   validations complètes sur `develop` et sur demande.
 - `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
-- `release.yml` (section 8, publie aussi les paquets de césure signés sur gh-pages
-  quand la clé de signature existe), `build-firmware.yml` (build de test manuel, A4 ou Metalio avec son image factory).
+- `release.yml` (section 8, vérifie aussi que les paquets de césure en ligne dans
+  OrbitInk-Assets sont à jour), `build-firmware.yml` (build de test manuel, A4 ou Metalio avec son image factory).
 
 ## 12. Documentation
 

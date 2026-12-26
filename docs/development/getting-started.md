@@ -78,14 +78,13 @@ set `s3_debug_log_level = 2` under `[orbitink]` in `platformio.local.ini`.
 ### Font download hosting
 
 Font downloads accept a `ORBITINK_FONT_BASE_URL` build environment
-variable to use a custom host. When it is unset, font downloads use the matching
-versioned GitHub release in `uxjulia/crossink-fonts`, including its individual
-font files.
+variable to use a custom host. When it is unset, font downloads use
+`https://springwip.github.io/OrbitInk-Assets/fonts/`. `scripts/build_font_catalog.py`
+makes that folder: the catalog, the outline files (`.ttf`, `.otf`) and their
+licences. Put it online before the firmware that needs it.
 
-Use an HTTP or HTTPS URL ending in `/`. Firmware appends
-`sd-fonts-m<manifest-version>-b<font-version>/fonts.json`, so point the variable
-at the parent directory of those versioned folders. The catalog's `baseUrl`
-should also point at your own font files.
+Use an HTTP or HTTPS URL ending in `/`. The firmware reads
+`fonts.json` there; the font files, outlines or `.cpfont`, sit beside it.
 
 For GitHub release and release-candidate builds, add `ORBITINK_FONT_BASE_URL`
 under **Settings → Secrets and variables → Actions → Variables**. For local
@@ -100,10 +99,13 @@ files are validated by CRC before installation.
 
 ### Language and hyphenation download hosting
 
-The release workflows publish language and hyphenation packs to this fork's
-GitHub Pages site with `scripts/export_pages_language_assets.py`, which signs
-every catalog with the `ASSET_CATALOG_SIGNING_KEY` repository secret (a PEM
-P-256 private key). The firmware refuses an unsigned catalog. The EEGO A4
+Hyphenation packs are served by the `hyphenation/` folder of the
+[OrbitInk-Assets](https://github.com/Springwip/OrbitInk-Assets) repository. The
+release workflow makes them again with `scripts/export_pages_language_assets.py`,
+which signs every catalog with the `ASSET_CATALOG_SIGNING_KEY` repository secret (a PEM
+P-256 private key), and stops when the packs online are not the same. After a change
+to the packs, add the files of its `hyphenation-downloads` artifact to OrbitInk-Assets,
+then run the release again. The firmware refuses an unsigned catalog. The EEGO A4
 downloads these assets over a certificate-checked connection, and the
 signature and the SHA-256 digests the catalog lists authenticate them as well.
 
