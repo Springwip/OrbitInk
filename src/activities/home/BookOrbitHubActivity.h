@@ -21,6 +21,7 @@ class BookOrbitHubActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(menu.isActive()); }
 
   static constexpr int MAX_DOWNLOADS = ORBITINK_UI_DENSITY_HIGH ? 3 : 5;
 

@@ -1900,6 +1900,11 @@ std::string BookOrbitCatalogBrowserActivity::headerTitle() const {
   return title;
 }
 
+uint32_t BookOrbitCatalogBrowserActivity::screenKey() const {
+  return screenKeyOf(listOptions && listOptions->isActive(), static_cast<uint32_t>(state),
+                     static_cast<uint32_t>(navLevel), topIndex);
+}
+
 void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   renderer.clearScreen();
   if (r3RootShown()) {

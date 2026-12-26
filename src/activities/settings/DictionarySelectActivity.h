@@ -24,6 +24,7 @@ class DictionarySelectActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(optionPopup.isActive(), topIndex); }
 
  private:
   // Active SD card root directory for dictionaries (resolved in scanDictionaries()).

@@ -23,6 +23,7 @@ class FontSelectionActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(topIndex_); }
 
  private:
 #ifdef SIMULATOR

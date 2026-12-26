@@ -58,6 +58,7 @@ class BookSheetActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(page); }
 
  private:
   // The blocks of the scroll flow after the card, each kept whole on one page.

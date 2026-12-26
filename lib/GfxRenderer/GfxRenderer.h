@@ -155,6 +155,8 @@ class GfxRenderer {
   mutable bool grayPairTainted_ = false;
 #endif
   mutable bool toneText_ = true;  // smooth interface text, where the panel has 16 levels
+  HalDisplay::RefreshMode (*refreshPolicy_)(void* ctx, HalDisplay::RefreshMode asked) = nullptr;
+  void* refreshPolicyCtx_ = nullptr;
 #if ORBITINK_UI_TONES
   mutable ToneLayer tones_;
   mutable uint32_t shownTones_ = 0;  // signature of the greys on the panel, 0 for none
@@ -295,6 +297,12 @@ class GfxRenderer {
   int getScreenHeight() const;
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH, bool turnOffScreen = false) const;
+  // Lets the app choose the refresh of each displayBuffer() above from the one asked for.
+  using RefreshPolicy = HalDisplay::RefreshMode (*)(void* ctx, HalDisplay::RefreshMode asked);
+  void setRefreshPolicy(RefreshPolicy policy, void* ctx) {
+    refreshPolicy_ = policy;
+    refreshPolicyCtx_ = ctx;
+  }
   // idleWork: as for displayGrayBuffer() below.
   bool displayBuffer(HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx), void* ctx) const;
   // See HalDisplay::displayProgressFrame().

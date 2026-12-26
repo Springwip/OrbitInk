@@ -57,6 +57,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override;
   bool preventAutoSleep() override;
 
  private:

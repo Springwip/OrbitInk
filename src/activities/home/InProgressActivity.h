@@ -28,6 +28,7 @@ class InProgressActivity final : public Activity, private BookActionFlow::Host {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(page); }
 
  private:
   struct Entry {

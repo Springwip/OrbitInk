@@ -492,6 +492,10 @@ bool applyTwoFingerRotation(Activity& activity, MappedInputManager& mappedInput)
 void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
   touchHardwareAvailable = mappedInput.hasTouchHardware();
   ScalableFontAccess::configure(renderingMutex);
+#if FREEINK_DEVICE_EEGO_A4
+  // The other panels keep their fast refreshes until a reader shows they need this.
+  renderer.setRefreshPolicy(&ActivityManager::menuRefreshPolicy, this);
+#endif
 #if defined(configNUM_CORES) && configNUM_CORES > 1
   constexpr BaseType_t renderTaskCore = 1;
 #else
@@ -693,6 +697,7 @@ void ActivityManager::processPendingActivities() {
         Trace::setInputMasked(currentActivity->masksTraceInputs());
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
+        menuRefresh.activityChanged();
 
         if (closedFrontlightPanel) currentActivity->onFrontlightPanelClosed();
 
@@ -948,9 +953,21 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
   }
 }
 
+HalDisplay::RefreshMode ActivityManager::menuRefreshPolicy(void* ctx, const HalDisplay::RefreshMode asked) {
+  auto& self = *static_cast<ActivityManager*>(ctx);
+  if (!self.currentActivity || self.currentActivity->isBookReaderActivity()) {
+    // Books count their own pages, with the same setting.
+    if (asked != HalDisplay::FAST_REFRESH) self.menuRefresh.reset();
+    return asked;
+  }
+  return self.menuRefresh.modeFor(asked, self.currentActivity->screenKey(), SETTINGS.getRefreshFrequency());
+}
+
 void ActivityManager::enterCurrentActivity() {
   {
     RenderLock lock;
+    menuRefresh.activityChanged();
+    if (currentActivity->isBookReaderActivity()) menuRefresh.reset();
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   }
 #if ORBITINK_PERF_TRACE

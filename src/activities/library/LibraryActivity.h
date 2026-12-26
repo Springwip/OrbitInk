@@ -32,6 +32,9 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override {
+    return screenKeyOf(actionPopup.isActive(), static_cast<uint32_t>(view), gridPageStart, topIndex);
+  }
   void onFrontlightPanelClosed() override;
   bool blocksGlobalInput() const override { return actionPopup.isActive(); }
 

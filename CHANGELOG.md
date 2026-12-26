@@ -14,6 +14,13 @@ The development line that preceded OrbitInk is archived in
 
 ### 1.0.0-rc.2 (not yet released)
 
+#### Changed
+
+- **Refresh Frequency on the EEGO A4** now covers the menus too. They only used fast refreshes, so
+  pages opened before showed through until a book was opened. The screen is now cleaned after as
+  many menu screens as the pages chosen in that setting (15 by default), which adds about 0.2 s and
+  one flash each time. Not tried on a reader yet.
+
 #### Fixed
 
 - **Header icons**: the "…", the search icon and the back arrow sit at the same height on every

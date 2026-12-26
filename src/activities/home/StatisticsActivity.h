@@ -54,6 +54,7 @@ class StatisticsActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(static_cast<uint32_t>(period)); }
 
  private:
   // What the shown period adds up to.

@@ -149,6 +149,7 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(quickActionsPopup.isActive()); }
   bool isHomeActivity() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return quickActionsPopup.isActive(); }
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }

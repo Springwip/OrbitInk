@@ -36,6 +36,9 @@ class StatusBarSettingsActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override {
+    return screenKeyOf(optionPopup.isActive(), static_cast<uint32_t>(view), topIndex);
+  }
   bool allowGlobalHomeSwipeGesture() const override { return !optionPopup.isActive(); }
   bool handleHomeGesture() override;
 

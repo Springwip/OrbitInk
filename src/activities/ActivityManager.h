@@ -14,6 +14,7 @@
 #include "CrossPointSettings.h"
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "MenuRefreshCadence.h"
 #include "util/QuickLockTrigger.h"
 #include "util/ScreenshotInfo.h"
 
@@ -79,6 +80,9 @@ class ActivityManager {
   LiveLightSwipeState twoFingerLightSwipe;
 
   void exitActivity(const RenderLock& lock);
+  // Guarded by RenderLock. See MenuRefreshCadence.
+  MenuRefreshCadence menuRefresh;
+  static HalDisplay::RefreshMode menuRefreshPolicy(void* ctx, HalDisplay::RefreshMode asked);
   // Apply navigation and render requests without polling the outgoing activity.
   void processPendingActivities();
 

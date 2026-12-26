@@ -20,6 +20,7 @@ class SyncHistoryActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(topIndex); }
 
   static constexpr int MAX_ENTRIES = 60;
 

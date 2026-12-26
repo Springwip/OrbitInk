@@ -24,6 +24,7 @@ class ReleaseNotesActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(page); }
   // Vertical swipes page the notes, including swipes that start on the bottom actions.
   bool allowGlobalHomeSwipeGesture() const override { return false; }
 

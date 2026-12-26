@@ -424,4 +424,8 @@ class SettingsActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override {
+    return screenKeyOf(optionPopup.isActive() | (r3RootShown ? 2 : 0), selectedCategoryIndex,
+                       static_cast<uint32_t>(activeSubmenu), r3RootShown ? r3RootScroll : topIndex);
+  }
 };

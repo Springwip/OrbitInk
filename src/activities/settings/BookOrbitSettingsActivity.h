@@ -29,6 +29,7 @@ class BookOrbitSettingsActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(topIndex); }
 #ifdef SIMULATOR
   int simulatorTopIndex() const { return topIndex; }
   // More rows than one page shows (the A4; the Metalio's taller screen holds them all).

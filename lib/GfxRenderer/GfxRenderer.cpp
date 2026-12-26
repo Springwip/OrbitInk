@@ -2954,7 +2954,8 @@ void GfxRenderer::drawIconLevels(const uint8_t*, int, int, int, int, bool) const
 bool GfxRenderer::displayTones(HalDisplay::RefreshMode, bool) const { return false; }
 #endif
 
-void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, const bool turnOffScreen) const {
+void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode asked, const bool turnOffScreen) const {
+  const HalDisplay::RefreshMode refreshMode = refreshPolicy_ ? refreshPolicy_(refreshPolicyCtx_, asked) : asked;
   if (displayTones(refreshMode, turnOffScreen)) return;
   display.displayBuffer(refreshMode, turnOffScreen);
 }

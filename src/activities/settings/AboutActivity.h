@@ -15,6 +15,7 @@ class AboutActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override { return screenKeyOf(scopePopup.isActive(), topIndex); }
   bool allowGlobalHomeSwipeGesture() const override { return !scopePopup.isActive(); }
 #ifdef SIMULATOR
   int simulatorVisibleRows() const { return visibleRows; }

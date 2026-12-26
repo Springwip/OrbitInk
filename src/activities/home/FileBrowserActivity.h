@@ -193,4 +193,7 @@ class FileBrowserActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  uint32_t screenKey() const override {
+    return screenKeyOf(static_cast<uint32_t>(std::hash<std::string>{}(basepath)), topIndex);
+  }
 };

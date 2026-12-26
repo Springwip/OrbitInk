@@ -43,6 +43,14 @@ class Activity {
 
   virtual void render(RenderLock&&) {}
 
+  // Tells the pages of this activity apart (tab, list page, open menu): when it changes between two
+  // frames, a new screen is shown. Read while a frame goes to the panel. See MenuRefreshCadence.
+  virtual uint32_t screenKey() const { return 0; }
+  static constexpr uint32_t screenKeyOf(uint32_t a, uint32_t b = 0, uint32_t c = 0, uint32_t d = 0) {
+    constexpr uint32_t PRIME = 1000003;
+    return ((a * PRIME + b) * PRIME + c) * PRIME + d;
+  }
+
   // Let activities that need more than a framebuffer refresh prepare a full redraw.
   virtual bool prepareManualRefresh() { return false; }
 
