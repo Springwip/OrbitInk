@@ -264,14 +264,14 @@ void drawChapterRow(const GfxRenderer& renderer, const int slot, const char* tit
   char pageText[12] = {};
   if (page > 0) snprintf(pageText, sizeof(pageText), "%lu", static_cast<unsigned long>(page));
   const int pageWidth = pageText[0] ? renderer.getTextWidth(UI_12_FONT_ID, pageText) : 0;
-  const int indent = r3(8) + (level > 1 ? (level - 1) * r3(16) : 0);
+  const int indent = level > 1 ? (level - 1) * r3(16) : 0;
   const auto style = current ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
                        Rect{kMargin + indent, top, width - 2 * kMargin - indent - pageWidth - r3(16), height}, baseline,
                        title, Align::Start, style);
   if (pageText[0]) {
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{width - kMargin - pageWidth - r3(4), top, pageWidth, height},
-                         baseline, pageText, Align::End, style);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{width - kMargin - pageWidth, top, pageWidth, height}, baseline,
+                         pageText, Align::End, style);
   }
   // The current chapter: bold, with a bar in the margin.
   if (current)
