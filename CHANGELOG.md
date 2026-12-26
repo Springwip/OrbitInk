@@ -12,10 +12,17 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 1.0.0 (not yet released)
+### 1.0.0-rc.3 (2026-12-26)
+
+The third release candidate for 1.0: the last display defects before the stable version. Long
+titles keep one line on every page, lists opened with a finger no longer gray their first row, and
+the Library keeps apart authors whose names start alike. No entry was tried on a reader before
+publication.
 
 #### Fixed
 
+- **Library**: two authors whose names start alike, such as Christopher Paolini and Christopher
+  Priest, no longer share one name. Adapted from CrossInk.
 - **Long page titles**: a title too long for its line now takes the smaller size on every page. Some
   pages shrank it and others wrapped it on two lines, over the tabs of the contents page on the
   Metalio 4 Plus.
