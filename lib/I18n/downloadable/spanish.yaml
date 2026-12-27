@@ -341,7 +341,7 @@ STR_UPDATE_NO_FINAL_RELEASE_HINT: "Para recibir las betas, pon el canal de actua
 STR_UPDATE_FAILED: "Error al actualizar"
 STR_UPDATE_HASH_MISMATCH: "El archivo de actualización no coincide"
 STR_UPDATE_COMPLETE: "Actualización completada"
-STR_POWER_ON_HINT: "Mantén pulsado el botón de encendido para volver a encender"
+STR_UPDATE_RESTARTING: "El lector se está reiniciando."
 STR_RESTARTING_HINT: "Reiniciando... Si el dispositivo no se reinicia, mantén pulsado el botón de encendido unos segundos."
 STR_NO_ENTRIES: "No se encontraron entradas"
 STR_DOWNLOADING: "Descargando..."

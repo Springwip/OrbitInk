@@ -341,7 +341,7 @@ STR_UPDATE_NO_FINAL_RELEASE_HINT: "Um Betas zu erhalten, stellen Sie den Update-
 STR_UPDATE_FAILED: "Update fehlgeschlagen"
 STR_UPDATE_HASH_MISMATCH: "Update-Datei stimmt nicht überein"
 STR_UPDATE_COMPLETE: "Update abgeschlossen"
-STR_POWER_ON_HINT: "Zum Einschalten die Ein/Aus-Taste gedrückt halten"
+STR_UPDATE_RESTARTING: "Der Reader startet neu."
 STR_RESTARTING_HINT: "Neustart... Startet das Gerät nicht neu, halten Sie die Ein/Aus-Taste einige Sekunden gedrückt."
 STR_NO_ENTRIES: "Keine Einträge gefunden"
 STR_DOWNLOADING: "Wird heruntergeladen..."

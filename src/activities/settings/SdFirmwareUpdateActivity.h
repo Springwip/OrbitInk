@@ -54,6 +54,7 @@ class SdFirmwareUpdateActivity : public Activity {
   firmware_flash::Result errorResult = firmware_flash::Result::OK;
 
   void launchPicker();
+  void renderUpdatesPage();
   void onPickerResult(const ActivityResult& result);
   bool validateFirmware();
   void setError(firmware_flash::Result result);

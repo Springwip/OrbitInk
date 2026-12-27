@@ -44,6 +44,7 @@ constexpr int kBusyHeight = 104;
 constexpr int kBusyInset = 22;
 constexpr int kBusyTitleBase = 57;
 constexpr int kBusyBar = 79;
+constexpr int kBusyNoteBase = 144;
 #else
 constexpr int kRowsTop = 134;
 constexpr int kRowStep = 74;
@@ -60,6 +61,7 @@ constexpr int kBusyHeight = 52;
 constexpr int kBusyInset = 0;
 constexpr int kBusyTitleBase = 28;
 constexpr int kBusyBar = 40;
+constexpr int kBusyNoteBase = 78;
 #endif
 constexpr int kPanelTextLines = 3;
 
@@ -196,6 +198,7 @@ void drawPanel(const GfxRenderer& renderer, const Panel& panel) {
     OrbitInkUi::drawProgress(renderer, Rect{inner.x, frame.y + kBusyBar, inner.width, kTrack}, panel.permille);
     if (panel.text)
       OrbitInkUi::drawText(renderer, OrbitInkType::meta(), inner, frame.y + kBusyTitleBase, panel.text, Align::End);
+    if (panel.note) OrbitInkUi::drawText(renderer, OrbitInkType::meta(), frame, frame.y + kBusyNoteBase, panel.note);
     return;
   }
 #if ORBITINK_UI_DENSITY_HIGH
@@ -238,6 +241,10 @@ void draw(const GfxRenderer& renderer, const char* channel, const Panel* panel, 
   for (int row = 0; row < kEntryCount; row++)
     MenuPage::drawRow(renderer, rowRect(renderer, top, row), rowFor(kEntries[row], channel), kEntries[row] == focus);
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Settings);
+}
+
+void drawFinished(const GfxRenderer& renderer) {
+  OrbitInkUi::drawBrandScreen(renderer, tr(STR_UPDATE_RESTARTING), tr(STR_UPDATE_COMPLETE));
 }
 
 Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const Panel* panel) {

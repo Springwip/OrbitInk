@@ -341,7 +341,7 @@ STR_UPDATE_NO_FINAL_RELEASE_HINT: "Per ricevere le beta, imposta il canale di ag
 STR_UPDATE_FAILED: "Aggiornamento non riuscito"
 STR_UPDATE_HASH_MISMATCH: "Il file di aggiornamento non corrisponde"
 STR_UPDATE_COMPLETE: "Aggiornamento completato"
-STR_POWER_ON_HINT: "Tieni premuto il tasto di accensione per riaccendere"
+STR_UPDATE_RESTARTING: "Il lettore si riavvia."
 STR_RESTARTING_HINT: "Riavvio... Se il dispositivo non si riavvia, tieni premuto il tasto di accensione per qualche secondo."
 STR_NO_ENTRIES: "Nessuna voce trovata"
 STR_DOWNLOADING: "Download..."

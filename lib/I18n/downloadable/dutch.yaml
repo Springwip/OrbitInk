@@ -341,7 +341,7 @@ STR_UPDATE_NO_FINAL_RELEASE_HINT: "Kies Bèta als updatekanaal om bètaversies t
 STR_UPDATE_FAILED: "Update mislukt"
 STR_UPDATE_HASH_MISMATCH: "Het updatebestand komt niet overeen"
 STR_UPDATE_COMPLETE: "Update voltooid"
-STR_POWER_ON_HINT: "Houd de aan/uit-knop ingedrukt om weer aan te zetten"
+STR_UPDATE_RESTARTING: "De reader start opnieuw op."
 STR_RESTARTING_HINT: "Opnieuw starten... Als het apparaat niet herstart, houd dan de aan/uit-knop een paar seconden ingedrukt."
 STR_NO_ENTRIES: "Geen items gevonden"
 STR_DOWNLOADING: "Downloaden..."

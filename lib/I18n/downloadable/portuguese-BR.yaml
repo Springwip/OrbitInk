@@ -341,7 +341,7 @@ STR_UPDATE_NO_FINAL_RELEASE_HINT: "Para receber as betas, escolha Beta como cana
 STR_UPDATE_FAILED: "Falha na atualização"
 STR_UPDATE_HASH_MISMATCH: "O arquivo de atualização não corresponde"
 STR_UPDATE_COMPLETE: "Atualização concluída"
-STR_POWER_ON_HINT: "Mantenha pressionado o botão liga/desliga para ligar de novo"
+STR_UPDATE_RESTARTING: "O leitor está reiniciando."
 STR_RESTARTING_HINT: "Reiniciando... Se o dispositivo não reiniciar, mantenha pressionado o botão liga/desliga por alguns segundos."
 STR_NO_ENTRIES: "Nenhuma entrada encontrada"
 STR_DOWNLOADING: "Baixando..."

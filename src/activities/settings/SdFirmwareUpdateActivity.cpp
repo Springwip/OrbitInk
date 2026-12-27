@@ -7,7 +7,11 @@
 #include <Logging.h>
 #include <esp_ota_ops.h>
 
+#include <algorithm>
+#include <cstdio>
+
 #include "MappedInputManager.h"
+#include "UpdatesR3.h"
 #include "activities/home/FileBrowserActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/TouchHeaderBackButton.h"
@@ -244,7 +248,57 @@ void SdFirmwareUpdateActivity::loop() {
   }
 }
 
+// The Update page, with where the install is in place of its rows, as for an online update.
+void SdFirmwareUpdateActivity::renderUpdatesPage() {
+  char text[128] = "";
+  UpdatesR3::Panel panel;
+  panel.text = text;
+  switch (state) {
+    case State::VALIDATING:
+      panel.title = tr(STR_VALIDATING_FIRMWARE);
+      panel.permille = 520;  // the check reports no progress: the fixed bar of the online check
+      break;
+    case State::UPDATING: {
+      const unsigned int percent = firmwareSize > 0 ? static_cast<unsigned int>(writtenBytes * 100 / firmwareSize) : 0;
+      if (percent == lastRenderedPercent) return;
+      lastRenderedPercent = percent;
+      panel.title = tr(STR_UPDATING);
+      panel.permille = static_cast<int>(percent * 10);
+      // Never 100 before the end.
+      snprintf(text, sizeof(text), tr(STR_MENU_PERCENT_FORMAT), static_cast<int>(std::min(percent, 99u)));
+      panel.note = tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF);
+      break;
+    }
+    case State::FAILED:
+      panel.title = tr(STR_UPDATE_FAILED);
+      // The identifier is not translated: a photo carries the same reason as the log.
+      snprintf(text, sizeof(text), "%s (%s)", errorMessage.c_str(), firmware_flash::resultName(errorResult));
+      break;
+    default:
+      break;
+  }
+  renderer.clearScreen();
+  if (state == State::SUCCESS) {
+    UpdatesR3::drawFinished(renderer);
+  } else {
+    // PICKING / CONFIRMING: a sub-activity is on top, the page alone.
+    const bool shown = panel.title[0] != '\0';
+    UpdatesR3::draw(renderer, "", shown ? &panel : nullptr, UpdatesR3::Hit::None, false);
+  }
+  const auto mode = screenTransitionRefresh.modeFor(static_cast<uint8_t>(state));
+  if (state == State::UPDATING && mode == HalDisplay::FAST_REFRESH) {
+    renderer.displayProgressFrame();
+  } else {
+    renderer.displayBuffer(mode);
+  }
+}
+
 void SdFirmwareUpdateActivity::render(RenderLock&&) {
+  // The rescue mode keeps its own plain screens.
+  if (!recoveryMode && UpdatesR3::applies(renderer, mappedInput)) {
+    renderUpdatesPage();
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();

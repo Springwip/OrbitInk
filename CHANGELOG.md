@@ -17,6 +17,8 @@ The development line that preceded OrbitInk is archived in
 - **Downloads**: dictionaries, interface languages, hyphenation packs, fonts and OPDS books show
   their progress on the same page as the BookOrbit Catalog, and sizes follow the interface
   language ("21,0 / 48,3 Mo" in French).
+- **End of an update**: the reader shows the OrbitInk start screen and says that it restarts, instead
+  of asking to hold the power button. An install from the SD card uses the Update page.
 
 #### Fixed
 

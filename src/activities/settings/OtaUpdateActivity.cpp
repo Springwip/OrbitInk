@@ -170,6 +170,7 @@ UpdatesR3::Panel OtaUpdateActivity::panel(char* buffer, const size_t size) const
       // Never 100 before the end.
       snprintf(buffer, size, tr(STR_MENU_PERCENT_FORMAT), std::min(panel.permille / 10, 99));
       panel.text = buffer;
+      panel.note = tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF);
       break;
     }
     case NO_UPDATE:
@@ -187,11 +188,6 @@ UpdatesR3::Panel OtaUpdateActivity::panel(char* buffer, const size_t size) const
         panel.text = tr(STR_UPDATES_R3_FAILED_HINT);
       }
       break;
-    case FINISHED:
-    case SHUTTING_DOWN:
-      panel.title = tr(STR_UPDATE_COMPLETE);
-      panel.text = tr(STR_POWER_ON_HINT);
-      break;
     default:
       panel.title = tr(STR_CHECKING_UPDATE);
       panel.permille = kCheckingPermille;
@@ -201,6 +197,11 @@ UpdatesR3::Panel OtaUpdateActivity::panel(char* buffer, const size_t size) const
 }
 
 void OtaUpdateActivity::renderUpdatesPage() {
+  if (state == FINISHED || state == SHUTTING_DOWN) {
+    UpdatesR3::drawFinished(renderer);
+    renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+    return;
+  }
   char buffer[96] = "";
   const UpdatesR3::Panel shown = panel(buffer, sizeof(buffer));
   if (state == UPDATE_IN_PROGRESS) {
@@ -214,7 +215,7 @@ void OtaUpdateActivity::renderUpdatesPage() {
   const char* channel = SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_BETA
                             ? tr(STR_UPDATE_CHANNEL_BETA)
                             : tr(STR_UPDATE_CHANNEL_STABLE);
-  const bool rows = state != UPDATE_IN_PROGRESS && state != FINISHED && state != SHUTTING_DOWN;
+  const bool rows = state != UPDATE_IN_PROGRESS;
   UpdatesR3::draw(renderer, channel, &shown, UpdatesR3::Hit::None, rows);
   // Progress frames only move the bar: keep the unchanged title from being re-driven (A4).
   const auto mode = screenTransitionRefresh.modeFor(static_cast<uint8_t>(state));
@@ -359,7 +360,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
     const int hintY = top + height + metrics.verticalSpacing;
     const Rect hintBounds{safe.x + metrics.contentSidePadding, hintY, pageWidth - metrics.contentSidePadding * 2,
                           safe.y + pageHeight - hintY};
-    UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, hintY, tr(STR_POWER_ON_HINT), 3);
+    UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, hintY, tr(STR_UPDATE_RESTARTING), 3);
   }
 
   // Progress frames only move the bar: keep the unchanged title from being re-driven (A4).

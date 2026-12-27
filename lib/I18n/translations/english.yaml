@@ -351,7 +351,7 @@ STR_UPDATE_NO_FINAL_RELEASE_HINT: "To get the betas, set the update channel to B
 STR_UPDATE_FAILED: "Update failed"
 STR_UPDATE_HASH_MISMATCH: "Update file did not match"
 STR_UPDATE_COMPLETE: "Update complete"
-STR_POWER_ON_HINT: "Press and hold power button to turn back on"
+STR_UPDATE_RESTARTING: "The reader is restarting."
 STR_RESTARTING_HINT: "Restarting... If device does not restart, hold the power button for a few seconds."
 STR_NO_ENTRIES: "No entries found"
 STR_DOWNLOADING: "Downloading..."
