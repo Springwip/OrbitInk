@@ -84,7 +84,7 @@ bool recoverQueue(const std::string& path) {
 // `existingCount` it holds) followed by `events` from `firstEvent`, then swaps it in: the
 // previous queue stays whole (as <path>.bak during the swap) until the new one is, so a
 // power cut never costs the events it was keeping. The kept records are copied a block at a
-// time instead of being read whole into the heap (32 KB for a full queue).
+// time instead of being read whole into the heap (128 KB for a full queue).
 bool rebuildQueue(const std::string& path, const size_t existingCount, const size_t firstKept,
                   const std::vector<BookOrbitStatEvent>& events, const size_t firstEvent) {
   const std::string stage = path + ".tmp";
@@ -180,7 +180,7 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
     const size_t dropped = total > MAX_QUEUED_EVENTS ? total - MAX_QUEUED_EVENTS : 0;
     const size_t firstKept = std::min(dropped, existingCount);
     const size_t firstEvent = dropped - firstKept;
-    if (dropped > 0) LOG_INF("BOQ", "Stats queue over cap; dropping %u oldest events", (unsigned)dropped);
+    if (dropped > 0) LOG_ERR("BOQ", "Stats queue over cap; dropping %u oldest events", (unsigned)dropped);
     if (torn)
       LOG_ERR("BOQ", "Stats queue ends inside a record; rebuilding it from its %u whole events",
               (unsigned)existingCount);
@@ -368,7 +368,7 @@ bool BookOrbitStatsQueue::captureNow(uint32_t& outEpochSeconds, bool& outApproxi
 
 namespace {
 // Batches the card refused, oldest first, waiting for a retry. Process-wide so they
-// outlive the reader that recorded them; bounded by MAX_QUEUED_EVENTS events in all.
+// outlive the reader that recorded them; bounded by MAX_HELD_EVENTS events in all.
 struct HeldBatch {
   std::string bookCachePath;
   std::vector<BookOrbitStatEvent> events;
@@ -391,9 +391,9 @@ void hold(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent
   batch->events.insert(batch->events.end(), events.begin() + static_cast<std::ptrdiff_t>(first), events.end());
   heldEvents += events.size() - first;
   // Over the cap the oldest go, as in the queue itself.
-  while (heldEvents > BookOrbitStatsQueue::MAX_QUEUED_EVENTS && !held.empty()) {
+  while (heldEvents > BookOrbitStatsQueue::MAX_HELD_EVENTS && !held.empty()) {
     auto& oldest = held.front().events;
-    const size_t drop = std::min(oldest.size(), heldEvents - BookOrbitStatsQueue::MAX_QUEUED_EVENTS);
+    const size_t drop = std::min(oldest.size(), heldEvents - BookOrbitStatsQueue::MAX_HELD_EVENTS);
     oldest.erase(oldest.begin(), oldest.begin() + static_cast<std::ptrdiff_t>(drop));
     heldEvents -= drop;
     lostEvents += drop;

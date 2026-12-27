@@ -162,9 +162,8 @@ void ReaderStatsSession::captureBookOrbitPageEvent(const uint32_t dwellSeconds, 
   if (!BOOKORBIT_STORE.hasCredentials()) {
     return;
   }
-  // Hard bound on session RAM (16 bytes per event); the SD queue applies the same
-  // cap with drop-oldest on flush.
-  if (pendingBookOrbitEvents.size() >= BookOrbitStatsQueue::MAX_QUEUED_EVENTS) {
+  // Hard bound on session RAM (16 bytes per event); the SD queue has its own, larger cap.
+  if (pendingBookOrbitEvents.size() >= BookOrbitStatsQueue::MAX_HELD_EVENTS) {
     return;
   }
 

@@ -44,9 +44,12 @@ class BookOrbitStatsQueue {
   static constexpr uint16_t PROGRESS_SCALE = 10000;
 
   // Bounds the queue file so a never-synced device cannot grow it unbounded
-  // (2000 events = 32KB on SD). On overflow the OLDEST events are dropped: recent
-  // reading is worth more than old backlog.
-  static constexpr size_t MAX_QUEUED_EVENTS = 2000;
+  // (8000 events = 128KB on SD, some 8000 pages of one book read without a sync). On
+  // overflow the OLDEST events are dropped: recent reading is worth more than old backlog.
+  static constexpr size_t MAX_QUEUED_EVENTS = 8000;
+  // Bounds what stays in RAM (32KB): a session's events before they are queued, and the
+  // batches the card refused (see queueSession()).
+  static constexpr size_t MAX_HELD_EVENTS = 2000;
 
   // Appends a batch of events to <bookCachePath>/bookorbit_stats.bin, dropping the
   // oldest queued events if the cap would be exceeded. Returns false on storage
@@ -62,7 +65,7 @@ class BookOrbitStatsQueue {
 
   // Queues a reading session's events for upload, and keeps whatever the card refused for a
   // later attempt instead of dropping it: the events outlive the reader that recorded them,
-  // in a process-wide hold of at most MAX_QUEUED_EVENTS events (oldest dropped first). The
+  // in a process-wide hold of at most MAX_HELD_EVENTS events (oldest dropped first). The
   // hold is retried first by every later call, by flushDeferred() and therefore before an
   // upload, a deep sleep or a silent restart. RAM only: a power loss, or a card that still
   // refuses at deep sleep or restart, loses them; each loss is logged and counted
@@ -84,7 +87,7 @@ class BookOrbitStatsQueue {
   // Reads every queued event. Returns false, and keeps the file, when the card fails to
   // open it or to return every record it holds; an absent file (or a discarded queue of
   // another format) yields true with an empty vector.
-  // Costs 16 bytes of heap per queued event, so a full queue is 32KB: prefer
+  // Costs 16 bytes of heap per queued event, so a full queue is 128KB: prefer
   // readRange() for anything that runs beside a TLS session.
   static bool readAll(const std::string& bookCachePath, std::vector<BookOrbitStatEvent>& outEvents);
 

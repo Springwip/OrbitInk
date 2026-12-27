@@ -1217,7 +1217,7 @@ be uploaded to a BookOrbit server's page-stats endpoint
 time/streak/pace stats). The reader buffers one record per qualifying forward
 page read in RAM and appends them as a single batch when the session ends;
 BookOrbitSyncActivity uploads and deletes the file on the next successful
-BookOrbit sync of that book. The queue is capped at 2000 records; on overflow
+BookOrbit sync of that book. The queue is capped at 8000 records; on overflow
 the oldest records are dropped.
 
 Each record carries the WallClock power era its timestamp was taken in, plus a

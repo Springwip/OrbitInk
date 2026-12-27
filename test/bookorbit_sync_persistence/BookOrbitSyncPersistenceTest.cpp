@@ -168,6 +168,20 @@ TEST_F(StatsQueue, AnAppendAfterACutOneKeepsRecordsAligned) {
   EXPECT_EQ(all[4].durationSeconds, 30u);
 }
 
+// A long book read without a sync for months: every page of it still waits for the upload.
+TEST_F(StatsQueue, ThousandsOfPagesReadOfflineAreAllKept) {
+  constexpr size_t kSessions = 60;
+  constexpr size_t kPages = 100;
+  for (size_t i = 0; i < kSessions; i++) {
+    ASSERT_TRUE(BookOrbitStatsQueue::queueSession(kDir, events(kPages, 1'800'000'000 + i * 86'400)));
+  }
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), kSessions * kPages);
+  std::vector<BookOrbitStatEvent> first;
+  ASSERT_TRUE(BookOrbitStatsQueue::readRange(kDir, 0, 1, first));
+  ASSERT_EQ(first.size(), 1u);
+  EXPECT_EQ(first[0].startTime, 1'800'000'000u);
+}
+
 // At the cap, the oldest go whatever the split between the queue and the new session.
 TEST_F(StatsQueue, TheCapDropsTheOldestEvents) {
   constexpr size_t kCap = BookOrbitStatsQueue::MAX_QUEUED_EVENTS;
@@ -324,7 +338,7 @@ TEST_F(StatsQueue, ABookIsRetriedAloneBeforeItsUpload) {
 }
 
 TEST_F(StatsQueue, TheHoldIsBoundedAndEveryLossIsCounted) {
-  constexpr size_t kCap = BookOrbitStatsQueue::MAX_QUEUED_EVENTS;
+  constexpr size_t kCap = BookOrbitStatsQueue::MAX_HELD_EVENTS;
   cardFaults.failOpenPath = kQueue;
   Storage.files[kQueue] = std::make_shared<std::vector<uint8_t>>();
   const size_t lostBefore = BookOrbitStatsQueue::lostEventCount();
