@@ -179,3 +179,29 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     } finally { await browser.close(); }
   });
 }
+
+// The French text of an installed font ("10 pt · …") matches its own English pattern ("{}pt · {}").
+test('the French fonts page settles with an installed font', { timeout: 60000 }, async () => {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    await page.route('http://reader.test/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      const names = { '/fonts': 'FontsPageHtml', '/style.css': 'StyleCss', '/i18n.js': 'PortalI18nJs', '/lang/fr.json': 'PortalFrJson' };
+      const types = { '/fonts': 'text/html', '/style.css': 'text/css', '/i18n.js': 'application/javascript', '/lang/fr.json': 'application/json' };
+      if (names[path]) return route.fulfill({ contentType: types[path], body: asset(names[path]) });
+      if (path === '/api/status') return route.fulfill({ json: { language: 'fr' } });
+      if (path === '/api/fonts') return route.fulfill({ json: { ttfSupported: true, families: [{ name: 'Literata', sizes: [10, 12], files: [{ size: 1048576 }] }] } });
+      return route.fulfill({ body: '' });
+    });
+    await page.goto('http://reader.test/fonts');
+    await page.waitForFunction(() => document.querySelector('.family button')?.textContent === 'Supprimer');
+    assert.equal(await page.textContent('.family .family-meta'), '10, 12 pt · 1.0 Mo');
+    // Texts that scripts change later are still translated.
+    await page.evaluate(() => { document.querySelector('.family button').firstChild.nodeValue = 'Cancel'; });
+    await page.waitForFunction(() => document.querySelector('.family button').textContent === 'Annuler');
+  } finally {
+    await browser.close();
+  }
+});

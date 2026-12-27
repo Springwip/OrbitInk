@@ -21,6 +21,7 @@ The development line that preceded OrbitInk is archived in
   this step already, but forgot it at every restart, so before every sync.
 - **Battery icon**: the menus and the reading page now empty it at the same levels, losing a bar at
   70, 40 and 10 %, so an empty icon means a low battery. The menus kept a bar down to 1 %.
+- **Web portal**: the Fonts page in French no longer freezes the browser when a font is installed.
 
 #### Changed
 

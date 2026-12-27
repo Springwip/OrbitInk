@@ -29,21 +29,38 @@ window.portalI18n = (() => {
     return text.slice(0, at) + out + text.slice(at + key.length);
   }
 
+  // What was last written on each node. The observer reports our own writes too, and some French
+  // texts match an English pattern again ("10 pt · 1 Mo" and "{}pt · {}"): translating them
+  // a second time would write, and be reported, without end.
+  const written = new WeakMap();
+  function translated(node, name, value) {
+    let last = written.get(node);
+    if (last && last[name] === value) return value;
+    const out = t(value);
+    if (out !== value) {
+      if (!last) written.set(node, last = {});
+      last[name] = out;
+    }
+    return out;
+  }
+
   function labels(el) {
     for (const name of LABELS) {
       const value = el.getAttribute(name);
       if (value) {
-        const out = t(value);
+        const out = translated(el, name, value);
         if (out !== value) el.setAttribute(name, out);
       }
     }
-    if (el.tagName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && el.value) el.value = t(el.value);
+    if (el.tagName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && el.value) {
+      el.value = translated(el, 'value', el.value);
+    }
   }
 
   function text(node) {
     const parent = node.parentElement;
     if (parent && (SKIP.has(parent.tagName) || parent.closest('[translate="no"]'))) return;
-    const out = t(node.nodeValue);
+    const out = translated(node, 'text', node.nodeValue);
     if (out !== node.nodeValue) node.nodeValue = out;
   }
 
