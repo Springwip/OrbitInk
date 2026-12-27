@@ -5,6 +5,7 @@
 #include <Memory.h>
 #include <StoragePaths.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace LanguagePacks {
@@ -13,7 +14,8 @@ const char* const EXTENSION = ".lang";
 
 std::string path(const Language language) {
   std::string name = LANGUAGE_CODES[static_cast<uint8_t>(language)];
-  for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  std::transform(name.begin(), name.end(), name.begin(),
+                 [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
   return std::string(FOLDER) + "/" + name + EXTENSION;
 }
 
