@@ -177,16 +177,13 @@ class ActivityManager {
   void goToLibraryTab();
   void goToBrowser();
   bool goToOpdsServer(uint32_t serverIndex, bool networkBootReady = false);
-  // networkBootReady: called from the catalog's own minimal network boot; otherwise the
-  // X3 and X4 restart into one first. resumeDownload: the BOOKORBIT_DOWNLOAD boot, running
-  // the download the catalog restarted for. False only when the browser could not be
-  // allocated.
   // The BookOrbit tab: the hub page (account, books to download, progress, catalog). Without the
   // OrbitInk chrome the tab is the catalog itself.
   void goToBookOrbitHub();
-  bool goToBookOrbitCatalog(bool networkBootReady = false, bool resumeDownload = false);
-  // Enters the catalog at one book, which it downloads, or at a drill-down section. On the
-  // X3 and X4 the link waits on the SD card through the catalog's network boot.
+  // networkBootReady: called from the catalog's own minimal network boot, which leaving it
+  // must restart out of. False only when the browser could not be allocated.
+  bool goToBookOrbitCatalog(bool networkBootReady = false);
+  // Enters the catalog at one book, which it downloads, or at a drill-down section.
   bool goToBookOrbitCatalog(BookOrbitCatalogLink link);
   void goToBookOrbitAuth();
   void goToReader(std::string path, bool suppressBackRelease = false, bool allowFastInitialRefresh = false,

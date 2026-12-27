@@ -150,7 +150,6 @@ const char* silentRestartRouteName(const uint32_t target) {
       return "RestartDownloads";
     case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC):
       return "RestartSync";
-    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD):
     case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG):
       return "RestartCatalog";
     case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH):

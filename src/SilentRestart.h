@@ -24,13 +24,9 @@ enum class NetworkBootTarget : uint32_t {
   // The BookOrbit sync that runs behind the sleep screen before deep sleep (see
   // enterDeepSleep()). Its payload holds the BOOKORBIT_SLEEP_SYNC_PAYLOAD_* bits.
   BOOKORBIT_SLEEP_SYNC = 33,
-  // A BookOrbit catalog download, restarted into so its TLS session gets a heap that
-  // browsing has not fragmented. What to fetch, and the listing to return to, wait
-  // on the SD card (BookOrbitCatalogListCache::saveDownloadResume()).
-  BOOKORBIT_DOWNLOAD = 34,
-  // The BookOrbit catalog itself on the X3 and X4, as OPDS has its own boot: every
-  // listing it loads is a TLS session that needs a 16 KB record buffer in one block,
-  // which the rest of the app's heap no longer has after a few pages (issue #96).
+  // 34 was the BookOrbit catalog download, which now runs in place.
+  // The BookOrbit catalog, restarted into by a sync that has a book to download again: what
+  // to download waits on the SD card (BookOrbitCatalogListCache::saveEntryLink()).
   BOOKORBIT_CATALOG = 35,
   // The BookOrbit Home's own sync: replaces its snapshot, then restarts to Home.
   BOOKORBIT_HOME_REFRESH = 36,
@@ -78,7 +74,6 @@ constexpr bool isNetworkBootTargetValue(const uint32_t value) {
     case NetworkBootTarget::DOWNLOAD_ASSETS:
     case NetworkBootTarget::BOOKORBIT_SYNC:
     case NetworkBootTarget::BOOKORBIT_SLEEP_SYNC:
-    case NetworkBootTarget::BOOKORBIT_DOWNLOAD:
     case NetworkBootTarget::BOOKORBIT_CATALOG:
     case NetworkBootTarget::BOOKORBIT_HOME_REFRESH:
     case NetworkBootTarget::DOWNLOAD_DICTIONARY:
@@ -95,7 +90,6 @@ static_assert(isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_ASSETS)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC)) &&
-                  isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_DICTIONARY)) &&

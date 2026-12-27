@@ -1144,12 +1144,11 @@ void ActivityManager::goToBookOrbitHub() {
   replaceActivity(std::move(hub));
 }
 
-bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bool resumeDownload) {
+bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady) {
   // Replace (not push): clearing the activity stack under the browser frees the
   // 15-20KB of headroom the TLS session needs on the C3 (see docs/development/firmware-notes.md).
   // The browser exits via goHome, so there is no stack to return to.
-  auto browser =
-      makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, networkBootReady, resumeDownload);
+  auto browser = makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, networkBootReady);
   if (!browser) {
     LOG_ERR("ACT", "OOM: BookOrbit catalog (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
     return false;
@@ -1159,8 +1158,7 @@ bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bo
 }
 
 bool ActivityManager::goToBookOrbitCatalog(BookOrbitCatalogLink link) {
-  auto browser =
-      makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, false, false, std::move(link));
+  auto browser = makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, false, std::move(link));
   if (!browser) {
     LOG_ERR("ACT", "OOM: BookOrbit catalog (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
     return false;

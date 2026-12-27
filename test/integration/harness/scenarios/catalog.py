@@ -452,7 +452,6 @@ def scenario_catalog_download_naming() -> None:
         started = DOWNLOAD_STARTED.search(output)
         assert started, "the download did not start"
         assert "Downloading file" in output[started.end():], "the download did not run the transfer"
-        assert not (fs.orbitink / "bookorbit_download.json").exists(), "the download was left to resume"
 
         # The book that was downloaded is the first row of the listing the browser
         # cached, so the expectation follows the device's own view of the catalog

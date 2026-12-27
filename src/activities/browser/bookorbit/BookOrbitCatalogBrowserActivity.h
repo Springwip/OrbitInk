@@ -18,7 +18,6 @@
 #include "util/ButtonNavigator.h"
 
 class OptionPopup;
-struct BookOrbitDownloadResume;
 
 /**
  * Activity for browsing and downloading books from BookOrbit's catalog.
@@ -44,13 +43,10 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   static constexpr uint16_t ACTION_ID_ROW = 1;
   static constexpr uint16_t ACTION_ID_CONTROL = 2;
   static constexpr uint16_t ACTION_ID_GRID_BUTTON = 3;
-  // networkBoot: launched by a minimal network boot (BOOKORBIT_CATALOG or
-  // BOOKORBIT_DOWNLOAD), which leaving the catalog must restart out of.
-  // resumeDownload: the BOOKORBIT_DOWNLOAD boot, to run the download saved before the
-  // restart (see downloadBook()).
+  // networkBoot: launched by the minimal BOOKORBIT_CATALOG boot, which leaving the catalog
+  // must restart out of.
   explicit BookOrbitCatalogBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                           bool networkBoot = false, bool resumeDownload = false,
-                                           BookOrbitCatalogLink link = {});
+                                           bool networkBoot = false, BookOrbitCatalogLink link = {});
   ~BookOrbitCatalogBrowserActivity() override;  // defined where OptionPopup is complete
 
   void onEnter() override;
@@ -108,23 +104,12 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
     int topIndex = 0;
   };
 
-  // The transfer a BOOKORBIT_DOWNLOAD boot runs once Wi-Fi is up; fileId 0 when none.
-  struct PendingDownload {
-    int64_t bookId = 0;
-    int64_t fileId = 0;
-    std::string title;
-    std::string path;
-    std::string variant;  // the file's downloadVariant
-  };
-
   // --- Session --------------------------------------------------------------------
   // A minimal network boot never brought up the rest of the app, so leaving the
   // catalog from one restarts even when Wi-Fi never came up.
   const bool networkBoot;
-  const bool resumeDownload;
   // Where the BookOrbit Home sent this session; consumed once Wi-Fi is up.
   BookOrbitCatalogLink entryLink;
-  PendingDownload pendingDownload;
   // The series and volume BookOrbit gives the book being downloaded, kept for the Library.
   std::string downloadSeries;
   std::string downloadVolume;
@@ -291,7 +276,6 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void startChild(std::unique_ptr<Activity>&& child, ActivityResultHandler handler);
   void openAccountSetup();
   void onWifiSelectionComplete(bool connected);
-  void restoreFromResume(BookOrbitDownloadResume& resume);
   void leaveToHub();
   void leaveCatalog();
   void openLocalBook(const std::string& path);
@@ -403,12 +387,6 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void downloadBook(int64_t bookId, const std::string& title, const std::string& replacePath = "",
                     bool openExisting = false);
   void showDownloadScreen(const std::string& title);
-  // Saves the download and the listing, then restarts into the BOOKORBIT_DOWNLOAD
-  // boot. False when the download runs in place instead: on S3 boards, and for a
-  // BookOrbit Home shelf book in the catalog's network boot.
-  bool restartForDownload(int64_t bookId, const BookOrbitCatalogFile& file, const std::string& title,
-                          const std::string& path);
-  void runPendingDownload(bool wifiConnected);
   // The transfer itself, then the listing it freed is rebuilt. variant: the file's downloadVariant.
   void transferBook(int64_t bookId, int64_t fileId, const std::string& variant, const std::string& finalPath);
   // Download missing books: every book of the listing that is not on the card, one after

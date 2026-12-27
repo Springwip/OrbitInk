@@ -100,11 +100,9 @@ void addListHeaderControls(Screen& screen, const GfxRenderer& renderer, const bo
 }  // namespace
 
 BookOrbitCatalogBrowserActivity::BookOrbitCatalogBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                                                 const bool networkBoot, const bool resumeDownload,
-                                                                 BookOrbitCatalogLink link)
+                                                                 const bool networkBoot, BookOrbitCatalogLink link)
     : Activity("BookOrbitCatalogBrowser", renderer, mappedInput),
-      networkBoot(networkBoot || resumeDownload),
-      resumeDownload(resumeDownload),
+      networkBoot(networkBoot),
       entryLink(std::move(link)),
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
@@ -153,19 +151,11 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
   longPressFired = false;
   errorMessage.clear();
   statusMessage = tr(STR_CHECKING_WIFI);
-  pendingDownload = PendingDownload{};
 
-  // A download boot comes back to the listing it left, whose pages are still in the
-  // list cache; any other entry starts a fresh catalog session.
-  BookOrbitDownloadResume resume;
-  if (resumeDownload && BookOrbitCatalogListCache::takeDownloadResume(resume)) {
-    restoreFromResume(resume);
-  } else {
-    BookOrbitCatalogListCache::clear();
-    // A BOOKORBIT_CATALOG boot the BookOrbit Home asked for brings its link on the SD card.
-    if (networkBoot && entryLink.bookId == 0 && entryLink.sectionId.empty()) {
-      BookOrbitCatalogListCache::takeEntryLink(entryLink);
-    }
+  BookOrbitCatalogListCache::clear();
+  // The restart a sync asked for brings the book to download on the SD card.
+  if (networkBoot && entryLink.bookId == 0 && entryLink.sectionId.empty()) {
+    BookOrbitCatalogListCache::takeEntryLink(entryLink);
   }
 
   if (!BOOKORBIT_STORE.hasCredentials()) {
@@ -196,26 +186,6 @@ void BookOrbitCatalogBrowserActivity::onExit() {
   } else if (networkBoot) {
     silentRestartToLanding(landing);
   }
-}
-
-// The listing a download boot comes back to, and the download it runs once Wi-Fi is up.
-void BookOrbitCatalogBrowserActivity::restoreFromResume(BookOrbitDownloadResume& resume) {
-  navLevel = NavLevel::Books;
-  bookList.query = std::move(resume.listQuery);
-  bookList.defaultReadStatus = std::move(resume.listDefaultReadStatus);
-  bookList.title = std::move(resume.listTitle);
-  bookList.page = resume.listPage;
-  bookList.fromFacet = resume.booksFromFacet;
-  selectorIndex = resume.selectorIndex;
-  topIndex = resume.topIndex;
-  facetList.sectionId = std::move(resume.facetSectionId);
-  facetList.title = std::move(resume.facetTitle);
-  facetList.page = resume.facetPage;
-  facetList.selectorIndex = resume.facetSelectorIndex;
-  facetList.topIndex = resume.facetTopIndex;
-  downloadFromHome = resume.fromHome;
-  pendingDownload = {resume.bookId, resume.fileId, std::move(resume.title), std::move(resume.path),
-                     std::move(resume.fileVariant)};
 }
 
 void BookOrbitCatalogBrowserActivity::checkAndConnectWifi() {
@@ -258,10 +228,6 @@ void BookOrbitCatalogBrowserActivity::launchWifiSelection() {
 }
 
 void BookOrbitCatalogBrowserActivity::onWifiSelectionComplete(const bool connected) {
-  if (pendingDownload.fileId != 0) {
-    runPendingDownload(connected);
-    return;
-  }
   if (!connected) {
     leaveCatalog();
     return;
@@ -1482,9 +1448,8 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   // Kept for the Library once the book is on the card (transferBook()).
   downloadSeries = detail.series;
   downloadVolume = detail.seriesIndex;
-  // A copy already at that path opens instead of downloading again (on the X3/X4, a
-  // restart too), and the index records it for the next listings. A different size
-  // downloads, and the update replaces it.
+  // A copy already at that path opens instead of downloading again, and the index records it
+  // for the next listings. A different size downloads, and the update replaces it.
   if (openExisting && BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
     LOG_INF("BookOrbit", "Book %lld is already at %s, opening it", static_cast<long long>(bookId), finalPath.c_str());
     BookOrbitDownloadIndex::record(bookId, finalPath);
@@ -1504,39 +1469,9 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
     return;
   }
 
-  if (restartForDownload(bookId, epubFile, title, finalPath)) return;
   LOG_INF("BookOrbit", "Downloading book %lld in place (row %d, top %d, page %d)", static_cast<long long>(bookId),
           selectorIndex, topIndex, bookList.page);
   transferBook(bookId, epubFile.id, epubFile.downloadVariant, finalPath);
-}
-
-bool BookOrbitCatalogBrowserActivity::restartForDownload(const int64_t bookId, const BookOrbitCatalogFile& file,
-                                                         const std::string& title, const std::string& path) {
-  (void)bookId;
-  (void)file;
-  (void)title;
-  (void)path;
-  return false;
-}
-
-void BookOrbitCatalogBrowserActivity::runPendingDownload(const bool wifiConnected) {
-  const PendingDownload job = std::move(pendingDownload);
-  pendingDownload = PendingDownload{};
-  // A download resumed after a restart no longer has the book's details: its EPUB decides.
-  downloadSeries.clear();
-  downloadVolume.clear();
-  if (!wifiConnected) {
-    // Backing out of Wi-Fi cancels the download: back to where it was started.
-    if (downloadFromHome) {
-      leaveCatalog();
-      return;
-    }
-    restoreBookListAfterDownload();
-    requestUpdate();
-    return;
-  }
-  showDownloadScreen(job.title);
-  transferBook(job.bookId, job.fileId, job.variant, job.path);
 }
 
 // "Download without opening": the listing back, then the book's details, now on the card.

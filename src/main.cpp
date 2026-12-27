@@ -589,7 +589,6 @@ static void loadBootStores(const bool isNetworkResume, const uint32_t snapshotTa
     // Network sessions load the stores they read before Wi-Fi claims the heap.
     if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC) ||
         snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD) ||
         snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG) ||
         snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH) ||
         snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) {
@@ -672,9 +671,6 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
       break;
     case NetworkBootTarget::BOOKORBIT_SLEEP_SYNC:
       launched = startBookOrbitSleepSync(snapshotPayload);
-      break;
-    case NetworkBootTarget::BOOKORBIT_DOWNLOAD:
-      launched = activityManager.goToBookOrbitCatalog(/*networkBootReady=*/true, /*resumeDownload=*/true);
       break;
     case NetworkBootTarget::BOOKORBIT_CATALOG:
       launched = activityManager.goToBookOrbitCatalog(/*networkBootReady=*/true);
