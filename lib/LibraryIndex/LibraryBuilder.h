@@ -129,6 +129,10 @@ void resetLibraryPathRevision();
 // Boot-only: called after validating a clean scan retained across deep sleep.
 void restoreLibraryIndexAfterSleep();
 
+// Whether the card surely holds no book: an up-to-date index says so, or else a look at the card
+// that stops at the first book. False when in doubt (a read error, too much to look through).
+bool cardHasNoBook();
+
 // Live index path, shared by the builder and activity.
 const char* libraryIndexPath();
 

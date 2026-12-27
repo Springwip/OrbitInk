@@ -359,6 +359,32 @@ bool isHiddenOrSidecar(const char* name) { return name[0] == '.'; }
 
 bool isSystemDirectory(const char* name) { return FsHelpers::isSystemDirectoryName(name); }
 
+// An entry the scan passes over on its name alone, or an empty book file.
+bool isScanNoise(HalFile& entry, const char* name, const bool isDir) {
+  if (name[0] == '\0' || isHiddenOrSidecar(name)) return true;
+  return isDir ? isSystemDirectory(name) : !isBookName(name) || entry.fileSize() == 0;
+}
+
+// True once `dir` and its folders are read to the end without a book, by the scan's own rules.
+// `budget` bounds the entries looked at, over all folders.
+bool holdsNoBook(HalFile& dir, const std::string& path, const int depth, char* nameBuf, uint32_t& budget) {
+  for (HalFile entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
+    if (budget-- == 0) return false;
+    nameBuf[0] = '\0';
+    entry.getName(nameBuf, NAME_BUF_SIZE);
+    const bool isDir = entry.isDirectory();
+    if (isScanNoise(entry, nameBuf, isDir)) continue;
+    const std::string child = joinLibraryPath(path, nameBuf);
+    if (!isDir) {
+      if (depth == 0 && FsHelpers::isFirmwareWrittenFile(child)) continue;
+      return false;
+    }
+    if (depth >= LIBRARY_MAX_DEPTH || isLibraryResourceDirectory(child)) continue;
+    if (!holdsNoBook(entry, child, depth + 1, nameBuf, budget)) return false;
+  }
+  return !FsHelpers::directoryIterationFailed(dir);
+}
+
 std::string stemOf(const std::string& name) {
   const size_t dot = name.find_last_of('.');
   return (dot == std::string::npos || dot == 0) ? name : name.substr(0, dot);
@@ -1937,6 +1963,20 @@ void invalidateLibraryIndex() {
 }
 
 bool libraryIndexNeedsRefresh() { return indexDirty.load(std::memory_order_relaxed); }
+
+bool cardHasNoBook() {
+  if (!libraryIndexNeedsRefresh()) {
+    LibraryIndexFile index;
+    if (index.open(INDEX_PATH)) return index.bookCount() == 0;
+  }
+  // Home waits for this: a card with that many other files keeps its usual page.
+  uint32_t budget = 500;
+  auto nameBuf = makeUniqueNoThrow<char[]>(NAME_BUF_SIZE);
+  HalFile root = Storage.open("/");
+  if (!nameBuf || !root || !root.isDirectory()) return false;
+  root.rewindDirectory();
+  return holdsNoBook(root, "/", 0, nameBuf.get(), budget);
+}
 
 uint32_t libraryPathRevision() { return std::atomic_ref(pathRevision).load(std::memory_order_relaxed); }
 

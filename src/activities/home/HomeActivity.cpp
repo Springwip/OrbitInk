@@ -784,6 +784,9 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     case BookOrbitHomeUi::Action::OpenLibrary:
       onLibraryOpen();
       break;
+    case BookOrbitHomeUi::Action::OpenFileTransfer:
+      onFileTransferOpen();
+      break;
     case BookOrbitHomeUi::Action::OpenStatistics:
       onStatisticsOpen();
       break;

@@ -27,6 +27,7 @@ class BookOrbitHomeStops {
     OpenInProgress,  // the In progress list (local and cached BookOrbit books)
     OpenSyncHistory,
     OpenMenu,  // the header's "…": files, transfers, annotations
+    OpenFileTransfer,
   };
   // The saved pages' numbers run from 0, Home, to MAX_PAGES - 1.
   static constexpr int MAX_PAGES = 5;

@@ -169,6 +169,8 @@ void drawHeaderActionIcon(const GfxRenderer& renderer, const Rect& box, const fr
 // Where drawEmptyState() puts its primary button for a symbol at `top` and these texts (for hit
 // tests).
 Rect emptyStateButtonRect(const GfxRenderer& renderer, int top, const char* heading, const char* explanation);
+// And its secondary one, under that primary button.
+Rect emptyStateSecondaryRect(const Rect& primary);
 // The common empty / offline / error template (beta4.json `empty`): symbol, title, at most
 // four lines of explanation, a primary action and an optional secondary one, all from the left
 // margin. Returns the

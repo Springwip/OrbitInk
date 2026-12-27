@@ -88,6 +88,7 @@ class BookOrbitHomeModel {
   BookOrbitHomeSource data;
   bool showStats = false;
   bool hasAccount = false;
+  bool cardEmpty = false;  // no current book, and none on the card to start
   bool hasToday = false;
   ReadingStatsDateTime today;
   BookOrbitHomeReadingData reading;

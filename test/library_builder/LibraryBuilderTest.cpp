@@ -160,6 +160,28 @@ TEST_F(LibraryBuilderTest, LeavesOutTextFilesTheFirmwareWritesAtTheRoot) {
   EXPECT_TRUE(recordAtPath(index, "/notes.txt", record));
 }
 
+TEST_F(LibraryBuilderTest, CardHasNoBookFollowsTheScanRules) {
+  fake::reset();
+  for (const char* path : {"/crash_report.txt", "/.hidden/book.epub", "/firmware.bin", "/photos/cover.jpg"})
+    fake::add(path);
+  EXPECT_TRUE(cardHasNoBook());
+  fake::add("/books/series/first.epub");
+  EXPECT_FALSE(cardHasNoBook());
+}
+
+TEST_F(LibraryBuilderTest, CardHasNoBookIsFalseWhenTheCardCannotBeRead) {
+  fake::reset();
+  fake::add("/firmware.bin");
+  fake::failDirectoryIterationPath = "/";
+  EXPECT_FALSE(cardHasNoBook());
+}
+
+TEST_F(LibraryBuilderTest, CardHasNoBookStopsLookingOnACrowdedCard) {
+  fake::reset();
+  for (unsigned i = 0; i < 600; i++) fake::add("/photos/" + numbered("p", i) + ".jpg");
+  EXPECT_FALSE(cardHasNoBook());
+}
+
 TEST_F(LibraryBuilderTest, PreviousScanPolicyRebuildPreservesArrivalAndSourceFiles) {
   // Build the old index with an included folder, then give its on-disk folder
   // entry the system name. V6 and V7 share the same layout.

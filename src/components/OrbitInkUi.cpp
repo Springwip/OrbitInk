@@ -938,6 +938,10 @@ Rect emptyStateButtonRect(const GfxRenderer& renderer, const int top, const char
   return Rect{kMargin, last + kEmptyButtonGap, width, kEmptyButton};
 }
 
+Rect emptyStateSecondaryRect(const Rect& primary) {
+  return Rect{primary.x, primary.y + primary.height + kEmptyActionGap, primary.width, primary.height};
+}
+
 Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::Icon& icon, const char* heading,
                     const char* explanation, const char* action, const char* secondary, Rect* secondaryRect) {
   const int width = renderer.getScreenWidth() - 2 * kMargin;
@@ -953,7 +957,7 @@ Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::I
   const Rect button = emptyStateButtonRect(renderer, top, heading, explanation);
   drawEmptyAction(renderer, button, action, true);
   if (secondary && secondary[0]) {
-    const Rect second{kMargin, button.y + button.height + kEmptyActionGap, width, button.height};
+    const Rect second = emptyStateSecondaryRect(button);
     drawEmptyAction(renderer, second, secondary, false);
     if (secondaryRect) *secondaryRect = second;
   }

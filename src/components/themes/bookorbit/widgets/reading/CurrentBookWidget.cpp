@@ -482,6 +482,12 @@ int focusEmptyTop(const Rect& tile) {
 #endif
 }
 
+// The card holds no book: two ways to bring one. Without an account, the catalog's first screen
+// sets it up.
+const char* emptyCardText(const BookOrbitHomeModel& model) {
+  return model.hasAccount ? tr(STR_HOME_FIRST_BOOK_HINT) : tr(STR_HOME_FIRST_BOOK_CONNECT_HINT);
+}
+
 Rect coverRect(const BookOrbitHomeTile& at) {
   if (at.focus) return BookOrbitHomeLayout::focusCoverRect(at.rect, at.focusLong);
   // R3 active-cover-illustration: 120 x 182 at (44, 161), the cover fitted inside.
@@ -502,6 +508,14 @@ void CurrentBookWidget::draw(const BookOrbitHomePageContext& context, const Book
   const Rect& tile = at.rect;
   if (!at.editorial) context.tiles.drawTileFrame(tile);
   if (at.focus) {
+    if (context.model.cardEmpty) {
+      OrbitInkUi::drawEmptyState(
+          context.renderer, focusEmptyTop(tile), ORBITINK_LARGE_ICON(book), tr(STR_HOME_NO_BOOK_ON_CARD),
+          emptyCardText(context.model),
+          context.model.hasAccount ? tr(STR_LIBRARY_BROWSE_CATALOG) : tr(STR_HOME_CONNECT_BOOKORBIT),
+          tr(STR_FILE_TRANSFER));
+      return;
+    }
     if (!context.model.hasCurrentBook()) {
       OrbitInkUi::drawEmptyState(context.renderer, focusEmptyTop(tile), ORBITINK_LARGE_ICON(book), tr(STR_NO_OPEN_BOOK),
                                  tr(STR_HOME_CHOOSE_BOOK), tr(STR_HOME_OPEN_LIBRARY));
@@ -534,6 +548,13 @@ void CurrentBookWidget::addStops(const BookOrbitHomePageContext& context, const 
                                  BookOrbitHomeStops& stops) const {
   // The current book is what Confirm reopens straight away on the page that shows it first.
   if (at.focus) {
+    if (context.model.cardEmpty) {
+      const Rect button = OrbitInkUi::emptyStateButtonRect(context.renderer, focusEmptyTop(at.rect),
+                                                           tr(STR_HOME_NO_BOOK_ON_CARD), emptyCardText(context.model));
+      stops.add(button, OrbitInkTokens::kButtonRadius, kRingOutset, Action::OpenCatalog);
+      return stops.add(OrbitInkUi::emptyStateSecondaryRect(button), OrbitInkTokens::kButtonRadius, kRingOutset,
+                       Action::OpenFileTransfer);
+    }
     if (!context.model.hasCurrentBook()) {
       return stops.add(OrbitInkUi::emptyStateButtonRect(context.renderer, focusEmptyTop(at.rect), tr(STR_NO_OPEN_BOOK),
                                                         tr(STR_HOME_CHOOSE_BOOK)),

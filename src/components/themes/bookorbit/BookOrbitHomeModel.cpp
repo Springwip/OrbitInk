@@ -114,6 +114,7 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
   data = source;
   showStats = trackedStats;
   hasAccount = BOOKORBIT_STORE.hasCredentials();
+  cardEmpty = !hasCurrentBook() && library::cardHasNoBook();
   hasToday = getCurrentLocalReadingStatsDateTimeAnyClock(today);
 
   snapshot.reset();
