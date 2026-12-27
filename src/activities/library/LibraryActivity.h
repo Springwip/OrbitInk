@@ -16,6 +16,7 @@
 #include "activities/Activity.h"
 #include "activities/home/BookActionFlow.h"
 #include "activities/home/FinishedBookCache.h"
+#include "activities/home/RecentBookProgress.h"
 #include "components/CoverRegionCache.h"
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
@@ -36,9 +37,14 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
     return screenKeyOf(actionPopup.isActive(), static_cast<uint32_t>(view), gridPageStart, topIndex);
   }
   void onFrontlightPanelClosed() override;
+  // Drops what the last visit left for the next one (KeptPage). Called for every screen that
+  // could change a book, its reading state or the index, or that needs the memory.
+  static void forgetKeptPage();
   bool blocksGlobalInput() const override { return actionPopup.isActive(); }
 
 #ifdef SIMULATOR
+  // Whether this visit found the page the last one left.
+  bool simulatorPageRestored() const { return simPageRestored; }
   size_t simulatorPendingInputs() const { return pendingInput.size(); }
   int simulatorSelection() const { return selection; }
   int simulatorSelectedRow() const { return selection - CONTROL_COUNT; }
@@ -92,6 +98,7 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   int topIndex = 0;
 #ifdef SIMULATOR
   SimulatorRowRects simRowRects;
+  bool simPageRestored = false;
 #endif
   View view = View::Books;
   // The All and Books tabs' sort, kept while a grouped tab reads the index in series order.
@@ -125,10 +132,9 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   bool gridCoverAdded = false;
   int16_t gridCoverWidth = 0;
   int16_t gridCoverHeight = 0;
-  // The grid page's drawn covers, so moving the selection does not decode up to nine BMPs
-  // again. PSRAM boards only; read and written by the render task.
+  // The covers of the last pages drawn, so a repaint or a page turned back does not decode
+  // their BMPs again. PSRAM boards only; read and written by the render task.
   std::unique_ptr<CoverRegionCache> gridCovers;
-  int gridCoversPageStart = -1;
   // Set by the main loop when it wrote a thumbnail; the render task then drops its copies.
   std::atomic<bool> gridCoversStale{false};
   int gridProgressRow = -1;
@@ -140,7 +146,7 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   static constexpr int GRID_PAGE_MAX = 9;
   float gridPercents[GRID_PAGE_MAX]{};
   // "Finished" or "Abandoned" for a closed book of the page, in place of its progress bar.
-  const char* gridClosed[GRID_PAGE_MAX]{};
+  RecentBookProgress::Closed gridClosed[GRID_PAGE_MAX]{};
   int gridPercentPage = -1;
   // The list view's progress on the rows in view (Monoleaf-style "42 %" at the row's end),
   // read once per page like the grid's: one small progress record per book, never the book.
@@ -331,6 +337,14 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   void latchInput();
   void queueInput(LibraryInputBuffer::Type type, int x = -1, int y = -1);
   void handleInput(const LibraryInputBuffer::Event& input);
+  // The rows and covers of the last visit. Going to another tab and back found them unchanged
+  // but read them all again: 1.4 s of card on the A4 for 127 books.
+  struct KeptPage;
+  static std::unique_ptr<KeptPage> keptPage;
+  // A dialog opened since the rows were filtered: they are not worth keeping.
+  bool rowsStale = false;
+  void keepPage();
+  bool restoreKeptPage();
   void refreshIndexIfNeeded(bool showScanning = false);
   bool rebuildIndex(bool showScanning);
   void drawScanScreen(const char* message) const;

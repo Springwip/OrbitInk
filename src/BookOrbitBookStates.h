@@ -55,6 +55,16 @@ void onFinishedChanged(const std::string& bookPath);
 // This reader's abandoned mark and rating. Setting one records when.
 bool isAbandoned(const std::string& bookPath);
 bool setAbandoned(const std::string& bookPath, bool abandoned);
+// The abandoned marks for a page of books: the file is read once, for the first of them, and
+// the download index only while some book is abandoned.
+class AbandonedBooks {
+ public:
+  bool contains(const std::string& bookPath);
+
+ private:
+  bool loaded = false;
+  std::vector<int64_t> bookIds;
+};
 uint8_t rating(const std::string& bookPath);
 bool setRating(const std::string& bookPath, uint8_t rating);
 // Whether the book is one BookOrbit knows (in the download index): the actions above apply.

@@ -16,7 +16,6 @@
 #include <cstring>
 #include <string>
 
-#include "BookOrbitBookStates.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "reading/BookReadingStats.h"
@@ -123,6 +122,18 @@ float loadEpubSizeProgressPercentFromCachePath(const std::string& cachePath) {
   }
   // Browsing computes a missing percentage in memory; the reader persists it on save.
   return progressPercent;
+}
+
+// The percentage and the finished flag, without opening the book.
+RecentBookProgress::ListState loadEpubListState(const RecentBook& book) {
+  const std::string cachePath =
+      book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR) : book.cachePath;
+  if (BookReadingStats::peekCompleted(cachePath)) {
+    return {RecentBookProgress::shownBookPercent(-1.0f, true), RecentBookProgress::Closed::Finished};
+  }
+  const float cachedProgress = loadCachedEpubPercentFromCachePath(cachePath);
+  return {cachedProgress >= 0.0f ? cachedProgress : loadEpubSizeProgressPercentFromCachePath(cachePath),
+          RecentBookProgress::Closed::No};
 }
 
 float loadEpubProgressPercent(const RecentBook& book) {
@@ -238,22 +249,26 @@ float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
   if (!FsHelpers::hasEpubExtension(book.path)) {
     return -1.0f;
   }
-  const std::string cachePath =
-      book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR) : book.cachePath;
-  if (BookReadingStats::peekCompleted(cachePath)) return shownBookPercent(-1.0f, true);
-  const float cachedProgress = loadCachedEpubPercentFromCachePath(cachePath);
-  if (cachedProgress >= 0.0f) {
-    return cachedProgress;
-  }
-  return loadEpubSizeProgressPercentFromCachePath(cachePath);
+  return loadEpubListState(book).percent;
 }
 
-const char* RecentBookProgress::closedLabel(const RecentBook& book) {
-  if (!FsHelpers::hasEpubExtension(book.path)) return nullptr;
-  const std::string cachePath =
-      book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR) : book.cachePath;
-  if (BookReadingStats::peekCompleted(cachePath)) return tr(STR_COMPLETE);
-  if (BookOrbitBookStates::isAbandoned(book.path)) return tr(STR_BOOK_ABANDONED);
+RecentBookProgress::ListState RecentBookProgress::loadListState(const RecentBook& book,
+                                                                BookOrbitBookStates::AbandonedBooks& abandoned) {
+  if (!FsHelpers::hasEpubExtension(book.path)) return {loadPercent(book), Closed::No};
+  ListState state = loadEpubListState(book);
+  if (state.closed == Closed::No && abandoned.contains(book.path)) state.closed = Closed::Abandoned;
+  return state;
+}
+
+const char* RecentBookProgress::closedLabel(const Closed closed) {
+  switch (closed) {
+    case Closed::Finished:
+      return tr(STR_COMPLETE);
+    case Closed::Abandoned:
+      return tr(STR_BOOK_ABANDONED);
+    case Closed::No:
+      break;
+  }
   return nullptr;
 }
 

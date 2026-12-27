@@ -229,8 +229,6 @@ void LibraryActivity::onEnter() {
     app.on(ACTION_RESUME, &LibraryActivity::onResumeEvent, this);
     if (app.handlerOverflowed()) LOG_ERR("LIB", "Touch handler table overflowed; a control's action is silently dead");
     app.setScreen(&LibraryActivity::listScreen, this);
-    if (psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
-    gridCoversPageStart = -1;
     // The index survives a firmware reflash, but its first boot reconciliation
     // can still take time. Show feedback whenever that scan is due.
     scanCancelledThisVisit = false;
@@ -247,9 +245,16 @@ void LibraryActivity::onEnter() {
 
   {
     RenderLock lock;
-    refreshIndexIfNeeded();
+    const bool kept = restoreKeptPage();
+    if (!kept) refreshIndexIfNeeded();
+    if (!gridCovers && psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
     initialScanPending = false;
+#ifdef SIMULATOR
+    simPageRestored = kept;
+#endif
+    const int percentPage = kept ? gridPercentPage : -1;
     resetViewport();
+    gridPercentPage = percentPage;
     if (!pendingSeries.empty()) {
       openSeriesNamed(pendingSeries);
       pendingSeries.clear();
@@ -262,6 +267,7 @@ void LibraryActivity::onEnter() {
 void LibraryActivity::onExit() {
   recentBadgeWork.reset();
   pendingInput.clear();
+  keepPage();
   index.close();
   filterBits.reset();
   filterRanks.reset();
@@ -271,6 +277,125 @@ void LibraryActivity::onExit() {
   entryCount = 0;
   gridCovers.reset();  // ActivityManager calls onExit() with the RenderLock held
   Activity::onExit();
+}
+
+struct LibraryActivity::KeptPage {
+  // What the rows were computed from; anything else they depend on changes only under a
+  // screen that forgets the page (forgetKeptPage()).
+  struct Key {
+    uint32_t pathRevision = 0;
+    uint32_t recents = 0;
+    Sort sort = Sort::RecentlyRead;  // the chosen one, also on a grouped tab
+    View view = View::Books;
+    bool descending = false;
+    uint8_t fileTypes = 0;
+    uint8_t statusFilter = 0;
+    uint8_t metadata = 0;
+    int pageSize = 0;
+    bool operator==(const Key&) const = default;
+  };
+  static Key keyOf(const LibraryActivity& activity);
+  Key key;
+  uint16_t bookCount = 0;
+  std::unique_ptr<CoverRegionCache> covers;
+  std::unique_ptr<uint8_t[]> filterBits;
+  std::unique_ptr<uint16_t[]> filterRanks;
+  std::unique_ptr<uint8_t[]> completionKnown;
+  std::unique_ptr<uint8_t[]> completionDone;
+  uint16_t completionCount = 0;
+  library::SortOrder filterOrder = library::SortOrder::TitleAsc;
+  uint16_t filterSourceCount = 0;
+  uint16_t filteredCount = 0;
+  std::unique_ptr<uint16_t[]> entryFirst;
+  std::unique_ptr<uint16_t[]> entryLength;
+  uint16_t entryCount = 0;
+  decltype(LibraryActivity::recentRows) recentRows;
+  size_t recentCount = 0;
+  bool percentsKnown = false;
+  decltype(LibraryActivity::gridPercents) gridPercents;
+  decltype(LibraryActivity::gridClosed) gridClosed;
+  decltype(LibraryActivity::gridFinished) gridFinished;
+};
+
+std::unique_ptr<LibraryActivity::KeptPage> LibraryActivity::keptPage;
+
+void LibraryActivity::forgetKeptPage() { keptPage.reset(); }
+
+LibraryActivity::KeptPage::Key LibraryActivity::KeptPage::keyOf(const LibraryActivity& activity) {
+  uint32_t recents = 2166136261u;
+  for (const RecentBook& book : RECENT_BOOKS.getBooks())
+    recents = (recents ^ CoverRegionCache::fileKey(book.path.c_str())) * 16777619u;
+  return {library::libraryPathRevision(),
+          recents,
+          activity.grouped() ? activity.booksSort : activity.sort,
+          activity.view,
+          activity.grouped() ? activity.booksDescending : activity.descending,
+          visibleLibraryFileTypes(),
+          SETTINGS.libraryStatusFilter,
+          SETTINGS.libraryUseMetadata,
+          activity.gridPageSize()};
+}
+
+void LibraryActivity::keepPage() {
+  keptPage.reset();
+  const bool indexed = sort != Sort::RecentlyRead;
+  if (rowsStale || seriesOpen || !query.empty() || initialScanPending || scanFailed || scanCancelledThisVisit ||
+      filterFailed || groupFailed || library::libraryIndexNeedsRefresh() || (indexed && !index.isOpen())) {
+    return;
+  }
+  auto page = makeUniqueNoThrow<KeptPage>();
+  if (!page) return;  // the next visit reads the card again
+  page->key = KeptPage::keyOf(*this);
+  page->bookCount = indexed ? index.bookCount() : 0;
+  if (gridCovers && gridCoversStale) gridCovers->invalidate();
+  page->covers = std::move(gridCovers);
+  page->filterBits = std::move(filterBits);
+  page->filterRanks = std::move(filterRanks);
+  page->completionKnown = std::move(completionKnown);
+  page->completionDone = std::move(completionDone);
+  page->completionCount = completionCount;
+  page->filterOrder = filterOrder;
+  page->filterSourceCount = filterSourceCount;
+  page->filteredCount = filteredCount;
+  page->entryFirst = std::move(entryFirst);
+  page->entryLength = std::move(entryLength);
+  page->entryCount = entryCount;
+  std::copy(std::begin(recentRows), std::end(recentRows), page->recentRows);
+  page->recentCount = recentCount;
+  page->percentsKnown = gridPercentPage == 0;  // a visit starts on the first page
+  std::copy(std::begin(gridPercents), std::end(gridPercents), page->gridPercents);
+  std::copy(std::begin(gridClosed), std::end(gridClosed), page->gridClosed);
+  std::copy(std::begin(gridFinished), std::end(gridFinished), page->gridFinished);
+  keptPage = std::move(page);
+}
+
+bool LibraryActivity::restoreKeptPage() {
+  const std::unique_ptr<KeptPage> page = std::move(keptPage);
+  if (!page || library::libraryIndexNeedsRefresh() || !(page->key == KeptPage::keyOf(*this))) return false;
+  if (sort != Sort::RecentlyRead &&
+      (!index.open(library::libraryIndexPath()) || index.bookCount() != page->bookCount ||
+       index.header().metadataEnabled != static_cast<uint8_t>(SETTINGS.libraryUseMetadata != 0))) {
+    return false;
+  }
+  gridCovers = std::move(page->covers);
+  filterBits = std::move(page->filterBits);
+  filterRanks = std::move(page->filterRanks);
+  completionKnown = std::move(page->completionKnown);
+  completionDone = std::move(page->completionDone);
+  completionCount = page->completionCount;
+  filterOrder = page->filterOrder;
+  filterSourceCount = page->filterSourceCount;
+  filteredCount = page->filteredCount;
+  entryFirst = std::move(page->entryFirst);
+  entryLength = std::move(page->entryLength);
+  entryCount = page->entryCount;
+  std::copy(std::begin(page->recentRows), std::end(page->recentRows), recentRows);
+  recentCount = page->recentCount;
+  gridPercentPage = page->percentsKnown ? 0 : -1;
+  std::copy(std::begin(page->gridPercents), std::end(page->gridPercents), gridPercents);
+  std::copy(std::begin(page->gridClosed), std::end(page->gridClosed), gridClosed);
+  std::copy(std::begin(page->gridFinished), std::end(page->gridFinished), gridFinished);
+  return true;
 }
 
 void LibraryActivity::refreshIndexIfNeeded(const bool showScanning) {
@@ -713,7 +838,8 @@ void LibraryActivity::setGridView(const bool grid) {
 
 void LibraryActivity::loadGridProgress() {
   const int row = selection - CONTROL_COUNT;
-  if (!paged() || row < 0 || row >= rowCount()) {
+  // Only the legacy grid shows it, on its selected book's line.
+  if (r3Layout || !gridEnabled() || row < 0 || row >= rowCount()) {
     gridProgressRow = -1;
     gridProgress = -1.0f;
     return;
@@ -1138,6 +1264,7 @@ int LibraryActivity::gridTop() const {
 }
 
 void LibraryActivity::applyFilter() {
+  rowsStale = false;
   filterRows();
   buildEntries();
 }
@@ -1343,6 +1470,7 @@ void LibraryActivity::openDialog(std::unique_ptr<Activity>&& child, ActivityResu
   }
   pendingInput.clear();
   touchTracking = false;
+  rowsStale = true;  // it may change a book's status
   app.clearTapFlash();
   recentBadgeWork.reset();
   startActivityForResult(std::move(child), [this, handler = std::move(handler)](const ActivityResult& result) {
@@ -1549,11 +1677,9 @@ void LibraryActivity::onNavEvent(const fui::ActionEvent& event, void* user) {
       self->onGoHome();
       break;
     case OrbitNavBar::Destination::Catalog:
-      self->index.close();
       activityManager.goToBookOrbitHub();
       break;
     case OrbitNavBar::Destination::Settings:
-      self->index.close();
       activityManager.goToSettings();
       break;
     case OrbitNavBar::Destination::Library:
@@ -1985,6 +2111,7 @@ void LibraryActivity::onFrontlightPanelClosed() {
   // ActivityManager calls this while it already holds the render lock.
   recentBadgeWork.reset();
   finishedCache.clear();
+  rowsStale = true;
   if (sort == Sort::RecentlyRead && SETTINGS.libraryStatusFilter) {
     reloadAfterBookAction();
     return;
@@ -2583,9 +2710,10 @@ void LibraryActivity::loadGridPercents() {
   gridPercentPage = gridPageStart;
   const int visible = std::min(gridPageSize(), rowCount() - gridPageStart);
   RecentBook book;
+  BookOrbitBookStates::AbandonedBooks abandoned;
   for (int slot = 0; slot < GRID_PAGE_MAX; ++slot) {
     gridPercents[slot] = -1.0f;
-    gridClosed[slot] = nullptr;
+    gridClosed[slot] = RecentBookProgress::Closed::No;
     gridFinished[slot] = -1;
     if (slot < visible && isStack(gridPageStart + slot)) {
       // A stack shows its read volumes instead of a progress bar.
@@ -2593,10 +2721,10 @@ void LibraryActivity::loadGridPercents() {
       continue;
     }
     if (slot >= visible || !readBook(gridPageStart + slot, book)) continue;
-    // Both read one small progress record; neither opens the book.
-    gridPercents[slot] = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                                : RecentBookProgress::loadPercent(book);
-    gridClosed[slot] = RecentBookProgress::closedLabel(book);
+    // Small records only; the book is not opened.
+    const auto state = RecentBookProgress::loadListState(book, abandoned);
+    gridPercents[slot] = state.percent;
+    gridClosed[slot] = state.closed;
   }
 }
 
@@ -2687,9 +2815,10 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     loadedGridPageStart = -1;
     nextGridCoverRow = -1;
   }
-  if (gridCovers && (gridCoversPageStart != gridPageStart || gridCoversStale.exchange(false))) {
-    gridCovers->invalidate();
-    gridCoversPageStart = gridPageStart;
+  if (gridCovers) {
+    // A cover is known by its file and its place: those of the last pages stay valid.
+    if (gridCoversStale.exchange(false)) gridCovers->invalidate();
+    gridCovers->beginPaint();
   }
   loadGridPercents();
   const int selectedRow = showSelection ? selection - CONTROL_COUNT : -1;
@@ -2778,10 +2907,10 @@ void LibraryActivity::drawTileState(const Rect& line, const int baseline, const 
   using namespace OrbitInkTokens;
   // One centred group: the author, then "· Finished" or a mini track and its percentage. The
   // author gives way; the state is never cut.
-  const bool closed = gridClosed[slot] != nullptr;
+  const char* const closed = RecentBookProgress::closedLabel(gridClosed[slot]);
   const bool reading = !closed && RecentBookProgress::hasPercent(gridPercents[slot]);
   std::string state;
-  if (closed) state = gridClosed[slot];
+  if (closed) state = closed;
   if (reading) state = RecentBookProgress::formatPercent(gridPercents[slot]);
   const std::string& author = rowScratch.author;
 #if ORBITINK_UI_DENSITY_HIGH
@@ -2916,9 +3045,10 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
     loadedGridPageStart = -1;
     nextGridCoverRow = -1;
   }
-  if (gridCovers && (gridCoversPageStart != gridPageStart || gridCoversStale.exchange(false))) {
-    gridCovers->invalidate();
-    gridCoversPageStart = gridPageStart;
+  if (gridCovers) {
+    // A cover is known by its file and its place: those of the last pages stay valid.
+    if (gridCoversStale.exchange(false)) gridCovers->invalidate();
+    gridCovers->beginPaint();
   }
   loadGridPercents();
   const int selectedRow = showSelection ? selection - CONTROL_COUNT : -1;
@@ -2956,8 +3086,9 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
       subtitle = subtitleScratch.c_str();
     }
     std::string state;
-    if (!stack && !missing && gridClosed[slot] && !(seriesOpen && finishedBaseRow(baseRowFor(row)))) {
-      state = gridClosed[slot];
+    const char* const closed = RecentBookProgress::closedLabel(gridClosed[slot]);
+    if (!stack && !missing && closed && !(seriesOpen && finishedBaseRow(baseRowFor(row)))) {
+      state = closed;
     } else if (seriesOpen && !missing) {
       // The volumes of a series all tell how far they were read, from 0 to 100 %.
       const bool finished = finishedBaseRow(baseRowFor(row));
@@ -3206,9 +3337,10 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
           subtitleScratch.c_str(), style);
   }
 
-  if (gridCovers && (gridCoversPageStart != gridPageStart || gridCoversStale.exchange(false))) {
-    gridCovers->invalidate();
-    gridCoversPageStart = gridPageStart;
+  if (gridCovers) {
+    // A cover is known by its file and its place: those of the last pages stay valid.
+    if (gridCoversStale.exchange(false)) gridCovers->invalidate();
+    gridCovers->beginPaint();
   }
   const int visible = std::min(gridPageSize(), count - gridPageStart);
   for (int slot = 0; slot < visible; ++slot) {

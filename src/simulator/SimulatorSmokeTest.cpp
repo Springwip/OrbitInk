@@ -11790,6 +11790,9 @@ class SimulatorSmokeTest {
         if (!populated) fail("Library did not publish a readable populated index");
         constexpr char REFRESH_FIXTURE[] = "/books/library-refresh-smoke.txt";
         if (library::libraryIndexNeedsRefresh()) fail("Successful Library scan stayed dirty");
+        const bool pageRestored =
+            static_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity())->simulatorPageRestored();
+        if (pageRestored && libraryRefreshPass != 1) fail("Library showed the rows of an older index");
         if (libraryRefreshPass == 0) {
           libraryBaselineBooks = books;
           auto* libraryActivity = static_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
@@ -11841,6 +11844,7 @@ class SimulatorSmokeTest {
             fail("Cannot create Library fixture");
         } else if (libraryRefreshPass == 1) {
           if (books != libraryBaselineBooks) fail("Library rescanned an unchanged session");
+          if (!pageRestored) fail("Library read its rows again on an unchanged return");
           library::invalidateLibraryIndex();
         } else if (libraryRefreshPass == 2) {
           if (books != libraryBaselineBooks + 1) fail("Library missed an invalidated addition");

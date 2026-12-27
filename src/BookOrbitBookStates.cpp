@@ -11,6 +11,7 @@
 #include <TrustedTime.h>
 #include <uzlib.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "BookOrbitDownloadIndex.h"
@@ -199,6 +200,20 @@ bool BookOrbitBookStates::setAbandoned(const std::string& bookPath, const bool a
     record.abandoned = abandoned;
     record.statusAt = now;
   });
+}
+
+bool BookOrbitBookStates::AbandonedBooks::contains(const std::string& bookPath) {
+  if (!loaded) {
+    loaded = true;
+    std::vector<Record> records;
+    load(records);  // empty when unreadable
+    for (const Record& record : records) {
+      if (record.abandoned) bookIds.push_back(record.bookId);
+    }
+  }
+  int64_t bookId = 0;
+  return !bookIds.empty() && BookOrbitDownloadIndex::bookIdForPath(bookPath, bookId) &&
+         std::find(bookIds.begin(), bookIds.end(), bookId) != bookIds.end();
 }
 
 uint8_t BookOrbitBookStates::rating(const std::string& bookPath) {

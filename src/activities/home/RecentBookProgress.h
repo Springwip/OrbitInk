@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
+
+#include "BookOrbitBookStates.h"
 
 class Epub;
 struct RecentBook;
@@ -24,10 +27,17 @@ void saveCachedEpubPercent(const std::string& cachePath, float progress);
 void clearCachedEpubPercent(const std::string& cachePath);
 // Calculates and saves cached EPUB progress from a reader position.
 void saveCachedEpubPercent(const Epub& epub, int spineIndex, int currentPage, int pageCount);
+// What a list or a grid shows of a book: its percentage, and whether it is closed.
+enum class Closed : uint8_t { No, Finished, Abandoned };
+struct ListState {
+  float percent = -1.0f;
+  Closed closed = Closed::No;
+};
+// Reads the statistics flag once for both. One AbandonedBooks serves the whole page.
+ListState loadListState(const RecentBook& book, BookOrbitBookStates::AbandonedBooks& abandoned);
 // The word a finished or abandoned EPUB shows in place of its progress bar ("Finished",
-// "Abandoned"); nullptr while it is being read. Reads the statistics flag and, for a
-// BookOrbit book, its abandoned mark.
-const char* closedLabel(const RecentBook& book);
+// "Abandoned"); nullptr while it is being read.
+const char* closedLabel(Closed closed);
 // Returns true when progress contains a known 0-100 percentage.
 bool hasPercent(float progress);
 // Formats progress as a rounded percentage string such as "42%".

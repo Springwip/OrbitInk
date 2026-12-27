@@ -966,6 +966,10 @@ HalDisplay::RefreshMode ActivityManager::menuRefreshPolicy(void* ctx, const HalD
 void ActivityManager::enterCurrentActivity() {
   {
     RenderLock lock;
+    // The tabs change no book; any other screen might, or needs the memory.
+    const std::string& name = currentActivity->name;
+    if (name != "Library" && name != "Home" && name != "BookOrbitHub" && name != "Settings")
+      LibraryActivity::forgetKeptPage();
     menuRefresh.activityChanged();
     if (currentActivity->isBookReaderActivity()) menuRefresh.reset();
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());

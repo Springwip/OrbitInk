@@ -132,15 +132,16 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
   bookProgress.fill(-1.0f);
   bookClosed.fill(false);
   if (data.books != nullptr) {
+    BookOrbitBookStates::AbandonedBooks abandoned;
     const size_t count = std::min<size_t>(data.books->size(), bookProgress.size());
     for (size_t i = 0; i < count; i++) {
       const RecentBook& book = (*data.books)[i];
       if (i == 0) {
         bookProgress[i] = data.currentBookProgress;
       } else {
-        bookProgress[i] = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                                 : RecentBookProgress::loadPercent(book);
-        bookClosed[i] = RecentBookProgress::closedLabel(book) != nullptr;
+        const auto state = RecentBookProgress::loadListState(book, abandoned);
+        bookProgress[i] = state.percent;
+        bookClosed[i] = state.closed != RecentBookProgress::Closed::No;
       }
     }
   }
