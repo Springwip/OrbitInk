@@ -1,10 +1,10 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <ScreenInsets.h>
 
 #include "activities/Activity.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 class ScreenCalibrationActivity final : public Activity {
@@ -23,7 +23,7 @@ class ScreenCalibrationActivity final : public Activity {
 #endif
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<21, 1>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   ButtonNavigator navigator;

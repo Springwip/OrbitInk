@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
 
@@ -13,6 +12,7 @@
 #include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
 #include "components/UiAppHelpers.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -44,7 +44,7 @@ class TtfRenderOptionsActivity final : public Activity {
   bool changed_ = false;
   bool reloadHandled_ = false;
 
-  using UiApp = freeink::ui::FreeInkApp<12, 4>;
+  using UiApp = ScreenUiApp;
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   freeink::ui::GfxRendererTarget uiTarget_;
   UiApp app_;

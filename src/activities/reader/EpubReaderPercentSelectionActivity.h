@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -8,6 +7,7 @@
 #include "MappedInputManager.h"
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 class EpubReaderPercentSelectionActivity final : public Activity {
@@ -31,8 +31,8 @@ class EpubReaderPercentSelectionActivity final : public Activity {
  private:
   // FreeInkApp hosts the 4x3 numeric keypad (touch always; non-touch once the user
   // holds Confirm to enter it) and its backspace icon. The shared OrbitInk back
-  // header stays separate. 12 grid keys + 1 backspace, one spare slot; 2 handlers.
-  using UiApp = freeink::ui::FreeInkApp<14, 2>;
+  // header stays separate.
+  using UiApp = ScreenUiApp;
 
   static void percentScreen(UiApp::ScreenType& screen, void* user);
   static void onKeypadKeyEvent(const freeink::ui::ActionEvent& event, void* user);

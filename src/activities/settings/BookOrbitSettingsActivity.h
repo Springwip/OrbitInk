@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -8,6 +7,7 @@
 
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 /**
@@ -39,7 +39,7 @@ class BookOrbitSettingsActivity final : public Activity {
  private:
   // FreeInkApp hosts the settings list (themed rows, touch routing); the
   // header stays on GUI.drawHeader for the battery indicator.
-  using UiApp = freeink::ui::FreeInkApp<12, 4>;
+  using UiApp = ScreenUiApp;
 
   ButtonNavigator buttonNavigator;
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <SdCardFontRegistry.h>
 
@@ -11,6 +10,7 @@
 
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
@@ -59,7 +59,7 @@ class FontSelectionActivity final : public Activity {
   int bottomReserved = 0;
   int usableHeight = 0;
   int previewHeight = 0;
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget_;
   UiApp app_;
   std::atomic<bool> uiReady_{false};

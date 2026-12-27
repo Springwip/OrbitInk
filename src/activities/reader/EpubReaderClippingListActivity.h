@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <array>
@@ -11,6 +10,7 @@
 #include "ClippingStore.h"
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -33,7 +33,7 @@ class EpubReaderClippingListActivity final : public Activity {
   bool longPressConfirmHandled = false;
   bool detailMode = false;
   bool initialListRender = true;
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   // Caps the rendered row window: the label buffers below are fixed size, so the
   // visible-row count from the theme geometry must never exceed them.
   static constexpr size_t CLIPPING_WINDOW_SIZE = 20;

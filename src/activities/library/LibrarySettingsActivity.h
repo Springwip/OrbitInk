@@ -1,10 +1,10 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 class LibrarySettingsActivity final : public Activity {
@@ -15,7 +15,7 @@ class LibrarySettingsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<16, 2>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   ButtonNavigator buttonNavigator;

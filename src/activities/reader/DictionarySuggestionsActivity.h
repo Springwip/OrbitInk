@@ -1,5 +1,4 @@
 #pragma once
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <string>
@@ -7,6 +6,7 @@
 
 #include "../Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ListFocus.h"
 
 class DictionarySuggestionsActivity final : public Activity {
@@ -19,7 +19,7 @@ class DictionarySuggestionsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
 
   static void suggestionsScreen(UiApp::ScreenType& screen, void* user);

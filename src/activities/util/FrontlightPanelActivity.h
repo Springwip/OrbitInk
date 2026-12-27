@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <Icon.h>
 
@@ -10,6 +9,7 @@
 #include "FrontlightPanelModel.h"
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
@@ -20,9 +20,7 @@
 // the content underneath stays on screen below the panel, and a tap there
 // dismisses it. State is persisted once on exit (SPIFFS write throttling).
 class FrontlightPanelActivity final : public Activity {
-  // The sun toggle, two sliders, and four -/+ targets need seven interaction
-  // slots. Keep small headroom for the panel's fixed controls.
-  using UiApp = freeink::ui::FreeInkApp<20, 7>;
+  using UiApp = ScreenUiApp;
 
   ButtonNavigator buttonNavigator;
 
@@ -83,7 +81,7 @@ class FrontlightPanelActivity final : public Activity {
   // content margin, and dismiss threshold all agree.
   int computePanelBottom();
   void prepareReaderDetailsLayout();
-  void drawReaderDetails(freeink::ui::Screen<20>& screen);
+  void drawReaderDetails(UiApp::ScreenType& screen);
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
   void toggleLight();

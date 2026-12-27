@@ -1,24 +1,21 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
 
 #include "RedrawTouchQueue.h"
 #include "UiAppHelpers.h"
+#include "UiAppSizes.h"
 
 class GfxRenderer;
 class MappedInputManager;
 
-// Owns the small protocol shared by FreeInkUI activities.  Capacity remains a
-// property of the activity so a simple screen does not pay the RAM cost of a
-// larger interaction table on ESP32-C3.
-template <size_t MaxInteractions, size_t MaxHandlers>
+// Owns the small protocol shared by FreeInkUI activities.
 class UiAppHost {
  public:
-  using App = freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>;
-  using Screen = typename App::ScreenType;
+  using App = ScreenUiApp;
+  using Screen = App::ScreenType;
 
   explicit UiAppHost(const GfxRenderer& renderer)
       : target(makeUiTarget(renderer)), app(target, target.deviceContext()) {}

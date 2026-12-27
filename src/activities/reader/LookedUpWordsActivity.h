@@ -1,5 +1,4 @@
 #pragma once
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <cstring>
@@ -8,6 +7,7 @@
 
 #include "../Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/DictionaryLookupController.h"
 #include "util/ListFocus.h"
@@ -24,7 +24,7 @@ class LookedUpWordsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
 
   static void historyScreen(UiApp::ScreenType& screen, void* user);

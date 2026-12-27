@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <LibraryBuilder.h>
 #include <LibraryGroups.h>
@@ -20,6 +19,7 @@
 #include "components/CoverRegionCache.h"
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
+#include "components/UiAppSizes.h"
 #include "simulator/SimulatorRowRects.h"
 #include "util/ButtonNavigator.h"
 #include "util/ReadingStatus.h"
@@ -83,7 +83,7 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   // Touch header controls precede the book rows; button-only navigation visits books directly.
   static constexpr int CONTROL_COUNT = 5;
   // One handler per ACTION_* registered in onEnter() (row, delete, control, status, nav, empty, resume).
-  using UiApp = freeink::ui::FreeInkApp<32, 7>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   SwipeDeleteRow swipeDelete;

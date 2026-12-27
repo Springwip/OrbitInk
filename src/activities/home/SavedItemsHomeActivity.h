@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -9,6 +8,7 @@
 
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -42,7 +42,7 @@ class SavedItemsHomeActivity final : public Activity {
   ButtonNavigator buttonNavigator;
   int selectedIndex = 0;
   bool longPressOpenHandled = false;
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -8,6 +7,7 @@
 #include "activities/Activity.h"
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -15,7 +15,7 @@ class KeyboardLayoutsActivity final : public Activity {
 #ifdef SIMULATOR
   friend struct ListFocusSmokeTest;
 #endif
-  using UiApp = freeink::ui::FreeInkApp<16, 4>;
+  using UiApp = ScreenUiApp;
 
  public:
   KeyboardLayoutsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);

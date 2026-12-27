@@ -1,7 +1,6 @@
 #pragma once
 
 #include <AppCapabilities.h>
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
 
@@ -14,6 +13,7 @@
 #include "activities/Activity.h"
 #include "activities/reader/TouchReaderPreviewModel.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
@@ -78,7 +78,7 @@ class IntervalSelectionActivity final : public Activity {
   bool draggingBar = false;
   ButtonNavigator buttonNavigator;
 
-  using UiApp = freeink::ui::FreeInkApp<8, 3>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};

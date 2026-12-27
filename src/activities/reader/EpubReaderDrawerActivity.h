@@ -3,7 +3,6 @@
 #include <AppCapabilities.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
 
@@ -24,6 +23,7 @@
 #include "components/MenuPage.h"
 #include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 class EpubReaderDrawerActivity final : public Activity {
@@ -123,7 +123,7 @@ class EpubReaderDrawerActivity final : public Activity {
  private:
   using RowId = ReaderDrawerCatalogItem;
 
-  using UiApp = freeink::ui::FreeInkApp<48, 12>;
+  using UiApp = DenseUiApp;
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   static constexpr freeink::ui::ActionId ACTION_TAB = 2;
   static constexpr freeink::ui::ActionId ACTION_DISMISS = 3;

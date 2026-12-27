@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -8,6 +7,7 @@
 #include "OpdsServerStore.h"
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -37,7 +37,7 @@ class OpdsSettingsActivity final : public Activity {
 #endif
   // FreeInkApp hosts the field list (themed rows, touch routing); the header
   // stays on GUI.drawHeader for the battery indicator.
-  using UiApp = freeink::ui::FreeInkApp<12, 4>;
+  using UiApp = ScreenUiApp;
 
   ButtonNavigator buttonNavigator;
 

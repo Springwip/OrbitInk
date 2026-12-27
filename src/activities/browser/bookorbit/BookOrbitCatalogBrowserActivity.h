@@ -1,5 +1,4 @@
 #pragma once
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -13,6 +12,7 @@
 #include "BookOrbitCatalogWindow.h"
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "components/themes/BaseTheme.h"
 #include "network/BookOrbitCatalogClient.h"
 #include "util/ButtonNavigator.h"
@@ -68,10 +68,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
 
   // FreeInkApp hosts the entry list (themed rows, touch routing); the compact
   // header keeps its own painter so the catalog's chrome stays as it was.
-  // 24 interaction slots cover the densest page at the smallest UI scale, plus the
-  // header's sort and filter controls on touch builds. Button-only builds keep 24: the
-  // FreeInkApp<24> code is shared with other screens, a second size would cost ~7 KB.
-  using UiApp = freeink::ui::FreeInkApp<26, 4>;
+  using UiApp = ScreenUiApp;
 
   // NOTICE: a message over the listing (the outcome of Download missing books); Back or
   // Confirm returns to the listing.

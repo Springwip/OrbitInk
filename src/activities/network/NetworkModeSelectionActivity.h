@@ -30,15 +30,14 @@ class NetworkModeSelectionActivity final : public Activity {
 #endif
   // FreeInkApp hosts the mode list (themed rows, icons, touch routing); the
   // header stays on GUI.drawHeader for the battery indicator.
-  using UiHost = UiAppHost<14, 4>;
-  using UiApp = UiHost::App;
+  using UiApp = UiAppHost::App;
 
   ButtonNavigator buttonNavigator;
 
   int selectedIndex = 0;
   bool buttonSelectionActive = false;
 
-  UiHost ui;
+  UiAppHost ui;
   int visibleRows = 1;  // rows per page at the current scale; set by the screen builder
   int topIndex = 0;     // viewport scroll position, decoupled from the selection
   freeink::ui::ListNav listNav;

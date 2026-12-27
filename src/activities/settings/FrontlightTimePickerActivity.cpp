@@ -367,7 +367,7 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
     const fui::DeviceContext device = target.deviceContext();
     const fui::InputSnapshot noInput{};
     keyboardInteractions.beginPublishCycle();
-    fui::Frame<48> frame(target, device, noInput, keyboardInteractions);
+    fui::Frame<56> frame(target, device, noInput, keyboardInteractions);
     fui::ButtonProps backspace;
     backspace.icon = fui::bitmapFromIcon(icon_backspace_28);
     backspace.action = kKeyboardAction;

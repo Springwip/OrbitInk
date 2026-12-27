@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <SyncLogEntry.h>
 
@@ -8,6 +7,7 @@
 
 #include "activities/Activity.h"
 #include "components/MenuPage.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 // Settings > System > Diagnostics > Sync History: the last BookOrbit sync
@@ -25,7 +25,7 @@ class SyncHistoryActivity final : public Activity {
   static constexpr int MAX_ENTRIES = 60;
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<1, 1>;
+  using UiApp = ScreenUiApp;
   ButtonNavigator buttonNavigator;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;

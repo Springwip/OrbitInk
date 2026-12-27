@@ -1,5 +1,4 @@
 #pragma once
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
 
@@ -10,6 +9,7 @@
 #include "../Activity.h"
 #include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 #include "util/Dictionary.h"
@@ -63,7 +63,7 @@ class DictionarySelectActivity final : public Activity {
   void renderNoneInstalled();
 
   ButtonNavigator buttonNavigator;
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};

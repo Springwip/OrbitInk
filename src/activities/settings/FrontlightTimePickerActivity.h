@@ -34,7 +34,7 @@ class FrontlightTimePickerActivity final : public Activity {
   bool use24h = true;
   Field activeField = Field::Hour;
   ButtonNavigator buttonNavigator;
-  freeink::ui::InteractionBuffer<48> keyboardInteractions;
+  freeink::ui::InteractionBuffer<56> keyboardInteractions;
   freeink::ui::TouchHoldRouter keyboardTouchRouter;
   std::atomic<bool> keyboardInteractionsReady{false};
   uint8_t numericEntry = 0;

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
 #include "components/UITheme.h"
+#include "components/UiAppSizes.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/ButtonNavigator.h"
 
@@ -31,7 +31,7 @@ class DiagnosticsActivity final : public Activity {
 #endif
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<1, 1>;
+  using UiApp = ScreenUiApp;
   ButtonNavigator buttonNavigator;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;

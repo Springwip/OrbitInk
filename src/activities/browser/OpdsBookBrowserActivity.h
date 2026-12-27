@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <OpdsParser.h>
 
@@ -15,6 +14,7 @@
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "network/HttpDownloader.h"
 #include "network/OpdsCatalogClient.h"
 #include "util/ButtonNavigator.h"
@@ -60,9 +60,8 @@ class OpdsBookBrowserActivity final : public Activity {
 
   // FreeInkUI app runtime for the browsing screen: owns the interaction table,
   // routes touch snapshots, and dispatches row/search actions to the static
-  // handlers below. 24 interaction slots cover the densest page (Small scale,
-  // ~12 rows) plus the header's search button, with headroom.
-  using UiApp = freeink::ui::FreeInkApp<24, 6>;
+  // handlers below.
+  using UiApp = ScreenUiApp;
 
   ButtonNavigator buttonNavigator;
   BrowserState state = BrowserState::LOADING;

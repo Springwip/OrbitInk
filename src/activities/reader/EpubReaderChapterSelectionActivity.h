@@ -1,6 +1,5 @@
 #pragma once
 #include <Epub.h>
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <array>
@@ -10,10 +9,11 @@
 
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 
 class EpubReaderChapterSelectionActivity final : public Activity {
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   static constexpr size_t CHAPTER_WINDOW_SIZE = 20;
 
   std::shared_ptr<Epub> epub;

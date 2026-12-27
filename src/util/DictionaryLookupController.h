@@ -1,5 +1,4 @@
 #pragma once
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -9,6 +8,7 @@
 #include "Dictionary.h"
 #include "LookupHistory.h"
 #include "WordSelectNavigator.h"
+#include "components/UiAppSizes.h"
 
 class Activity;
 class DictionaryLookupWorker;
@@ -131,7 +131,7 @@ class DictionaryLookupController {
   bool canCreateClipping() const { return allowCreateClipping_; }
 
  private:
-  using AltFormUiApp = freeink::ui::FreeInkApp<3, 1>;
+  using AltFormUiApp = ScreenUiApp;
   static constexpr freeink::ui::ActionId ACTION_ALT_FORM_NO = 1;
   static constexpr freeink::ui::ActionId ACTION_ALT_FORM_YES = 2;
   static constexpr freeink::ui::ActionId ACTION_CREATE_CLIPPING = 3;

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include <atomic>
@@ -10,6 +9,7 @@
 #include "BookmarkStore.h"
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -37,7 +37,7 @@ class EpubReaderBookmarkListActivity final : public Activity {
   ButtonNavigator buttonNavigator;
   ListFocus focus;  // no focus ring until a button is used on a touch device
   OptionPopup confirmPopup;
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   SwipeDeleteRow swipeDelete;

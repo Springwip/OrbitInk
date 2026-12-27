@@ -1,5 +1,4 @@
 #pragma once
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -12,6 +11,7 @@
 #include "components/RedrawTouchQueue.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "components/UiAppSizes.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 #include "util/ReaderStatusBarConfig.h"
@@ -54,7 +54,7 @@ class StatusBarSettingsActivity final : public Activity {
   bool displayContext = false;
   View view = View::Root;
 
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  using UiApp = ScreenUiApp;
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   freeink::ui::GfxRendererTarget uiTarget;  // Must precede app: the app holds a reference to it.
   UiApp app;

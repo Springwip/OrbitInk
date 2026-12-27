@@ -1,7 +1,6 @@
 #pragma once
 
 #include <FileIndex.h>
-#include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
 
@@ -17,6 +16,7 @@
 #include "activities/Activity.h"
 #include "components/RedrawTouchQueue.h"
 #include "components/SwipeDeleteRow.h"
+#include "components/UiAppSizes.h"
 #include "simulator/SimulatorRowRects.h"
 #include "util/ButtonNavigator.h"
 #include "util/FileBatchOps.h"
@@ -30,7 +30,7 @@ class FileBrowserActivity final : public Activity {
   // FreeInkApp hosts the file list (themed rows, icons, touch routing); the
   // header stays on GUI.drawHeader for the battery indicator. Four of the
   // interactions and one handler belong to the OrbitInk navigation bar.
-  using UiApp = freeink::ui::FreeInkApp<28, 6>;
+  using UiApp = ScreenUiApp;
 
   // Deletion
   bool deleteFileNow(const std::string& fullPath);
