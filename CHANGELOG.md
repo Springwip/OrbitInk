@@ -21,6 +21,7 @@ The development line that preceded OrbitInk is archived in
   of asking to hold the power button. An install from the SD card uses the Update page.
 - **Home without a book**: when the card holds no book, Home says so and offers two ways to bring
   one, the BookOrbit Catalog (or its set-up) and File Transfer.
+- **Memory**: the EEGO A4 has 25 KB more free memory, and the firmware is smaller on both readers.
 
 #### Fixed
 
