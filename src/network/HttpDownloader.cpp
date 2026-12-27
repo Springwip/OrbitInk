@@ -30,6 +30,7 @@
 #include "network/HttpRedirectPolicy.h"
 #include "network/HttpSessionFraming.h"
 #include "network/TlsChainLog.h"
+#include "network/TlsMemoryLog.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "util/CardSpace.h"
 #include "util/UrlUtils.h"
@@ -382,6 +383,23 @@ void logConnectionTiming(const std::string& host, const char* dropReason, const 
   }
 }
 
+// GET with the connection opened ahead of it, so that the memory line covers the handshake
+// alone. SecureHttpClient would open it in the same way and finds it done; when it cannot be
+// opened, the request is not sent, or it would wait for the same server a second time.
+// Plain http has nothing to measure and keeps its single step.
+int openThenGet(freeink::SecureHttpClient& http, const bool https,
+                const std::function<bool(const uint8_t*, size_t)>& onData, const std::function<bool()>& shouldAbort) {
+  if (https) {
+    [[maybe_unused]] const uint32_t chainsBefore = tls_chain_log::verifiedChains();
+    [[maybe_unused]] tls_memory_log::Probe probe;
+    if (!http.connect(shouldAbort)) return -1;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+    if (tls_chain_log::verifiedChains() != chainsBefore) probe.log(http.tlsVersion(), http.tlsCipher());
+#endif
+  }
+  return http.GET(onData, shouldAbort);
+}
+
 HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::string& username,
                                             const std::string& password,
                                             const HttpRedirectPolicy::Url& credentialOrigin, const bool hasCredentials,
@@ -447,7 +465,8 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
     const uint32_t chainsBefore = tls_chain_log::verifiedChains();
     const uint32_t requestStarted = millis();
     uint32_t firstByteMs = 0;
-    const int status = http.GET(
+    const int status = openThenGet(
+        http, currentOrigin.https,
         [&http, &sink, &progressNotifier, &prepared, &challengeBytes, &challengeRejected, &firstByteMs, requestStarted](
             const uint8_t* data, const size_t len) {
           if (firstByteMs == 0) firstByteMs = std::max<uint32_t>(1, millis() - requestStarted);

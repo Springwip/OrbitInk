@@ -197,6 +197,7 @@ struct Reply {
   std::string authenticate;
   std::vector<std::string> extraAuthenticate;
   std::string transferEncoding;
+  bool connectionRefused = false;
 };
 inline std::vector<Reply> replies;
 inline size_t nextReply = 0;
@@ -275,6 +276,7 @@ inline int esp_http_client_get_and_clear_last_tls_error(FakeHttp*, int*, int*) {
 inline size_t secureLive = 0, secureNextId = 0;
 inline std::vector<size_t> secureIds;
 inline std::vector<bool> reuseRequests;
+inline size_t secureGets = 0;
 namespace freeink {
 class SecureHttpClient {
   size_t id = ++secureNextId;
@@ -305,7 +307,15 @@ class SecureHttpClient {
     return true;
   }
   void addHeader(const std::string& k, const std::string& v) { requests[index][k] = v; }
+  bool connect(const std::function<bool()>& abort) {
+    if (abort && abort()) {
+      wasAborted = true;
+      return false;
+    }
+    return !reply.connectionRefused;
+  }
   int GET(const std::function<bool(const uint8_t*, size_t)>& write, const std::function<bool()>& abort) {
+    ++secureGets;
     if (abort && abort()) {
       wasAborted = true;
       return reply.status;

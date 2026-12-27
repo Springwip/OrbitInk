@@ -133,6 +133,20 @@ int main() {
     assert(http.begin("https://fixture/b") && http.GET() == 200 && http.getString() == "clean");
     assert(FakeNet::hosts().size() == 2);
   }
+  // HttpDownloader opens the connection ahead of the request (TlsMemoryLog): the request uses
+  // it, the next one keeps it, and one the server closed meanwhile is still replaced.
+  reset({fixed("one") + fixed("two"), fixed("three")});
+  {
+    freeink::SecureHttpClient http;
+    http.setReuse(true);
+    assert(http.begin("https://fixture/a") && http.connect() && http.GET() == 200 && http.getString() == "one");
+    finish(http);
+    assert(http.begin("https://fixture/b") && http.connect() && http.GET() == 200 && http.getString() == "two");
+    assert(FakeNet::hosts().size() == 1);
+    finish(http);
+    assert(http.begin("https://fixture/c") && http.connect() && http.GET() == 200 && http.getString() == "three");
+    assert(FakeNet::hosts().size() == 2);
+  }
   // The J3-1 log line says why a connection was not kept (A4 logs N1: "kept" was printed
   // for chunked replies that were then dropped).
   assert(httpSessionDropReason(true, true, true, "") == nullptr);

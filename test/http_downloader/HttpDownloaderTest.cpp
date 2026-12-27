@@ -15,6 +15,7 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
     heapFree = heapLargest = 100000;
     secureIds.clear();
     reuseRequests.clear();
+    secureGets = 0;
     replies.clear();
     requests.clear();
     requestUrls.clear();
@@ -458,6 +459,21 @@ TEST_P(HttpDownloaderTest, ServerErrorsAndEmptyBodiesDoNotReplaceOrRemoveExistin
   EXPECT_EQ(files["/Books/Server_Name.epub"], "old");
   EXPECT_EQ(files["/Books/Author - Title.epub"], "fallback");
 }
+// The connection is opened ahead of the request to measure it alone: a server that does not
+// answer must not be waited for a second time by the request itself.
+TEST_P(HttpDownloaderTest, ARefusedConnectionIsNotTriedAgainByTheRequest) {
+  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
+  Reply refused{200, "abc", 3, "", true};
+  refused.connectionRefused = true;
+  replies = {refused};
+  HttpDownloader::DownloadOptions options;
+  options.transport = GetParam();
+  const auto result = HttpDownloader::streamUrl(
+      "https://example.com/feed", [](const uint8_t*, size_t) { return true; }, nullptr, "", "", options);
+  EXPECT_EQ(result, HttpDownloader::HTTP_ERROR);
+  EXPECT_EQ(secureGets, 0u);
+}
+
 TEST(HttpDownloadFilenameTest, QuotedSemicolonsAndUtf8AreExact) {
   std::string name;
   ASSERT_TRUE(HttpDownloadFilename::parse("attachment; FILENAME = \"The Guest List_ A Novel; Lucy.epub\"", name));
