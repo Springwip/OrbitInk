@@ -647,10 +647,6 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadFile(const int64_t
                                                                    bool* cancelFlag,
                                                                    HttpDownloader::DownloadOptions options) {
   if (!BOOKORBIT_STORE.hasCredentials()) return HttpDownloader::HTTP_ERROR;
-  // A book transfer opens its own connection: the screen's kept one would only hold its
-  // heap meanwhile.
-  releaseConnection();
-
   // Without a variant the server streams the file whole and with no validator, so a dropped
   // transfer can only start over. Naming the variant it would deliver anyway sends the same
   // bytes through its delivery route, which honours Range under a strong ETag. Servers before
@@ -662,5 +658,11 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadFile(const int64_t
   // Same transport and trust as the JSON endpoints: this request carries the same
   // credentials, and mbedTLS cannot complete the handshake on this hardware.
   options.transport = HttpDownloader::Transport::WOLFSSL;
-  return HttpDownloader::downloadToFile(url, destPath, std::move(progress), cancelFlag, "", "", std::move(options));
+  // The book travels on the connection its details came on, and leaves it to the next request:
+  // a new one costs the reader over 2 s. The transfer holds no more than a connection of its own.
+  options.session = ConnectionScope::use(millis());
+  const auto result =
+      HttpDownloader::downloadToFile(url, destPath, std::move(progress), cancelFlag, "", "", std::move(options));
+  ConnectionScope::touch(millis());
+  return result;
 }

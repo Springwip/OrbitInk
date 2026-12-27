@@ -19,7 +19,8 @@ from pathlib import Path
 
 from formats import read_progress_bin
 from kosync import BASE_URL
-from server import load_seed, peer_device
+from scenarios.catalog import BATCH_END, DOWNLOAD_MISSING
+from server import load_seed, peer_device, server_listing_copies
 from sim import POWER_PRESS, SIM_DEVICE_ID, run_simulator, sd_card
 
 
@@ -53,7 +54,7 @@ class TlsFront:
     swapped between runs so the reader keeps one server URL. It counts the connections
     that carried a request and forwards their bytes to the plain test server."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, server_url: str) -> None:
         trusted_ca = _make_ca(folder, "trusted-ca")
         stranger_ca = _make_ca(folder, "stranger-ca")
         self.trusted_roots = trusted_ca[0]
@@ -63,7 +64,7 @@ class TlsFront:
             "unknown_authority": _make_leaf(folder, "unknown-authority", stranger_ca,
                                             "DNS:localhost,IP:127.0.0.1"),
         }
-        upstream = urllib.parse.urlsplit(BASE_URL)
+        upstream = urllib.parse.urlsplit(server_url)
         self.upstream = (upstream.hostname or "127.0.0.1", upstream.port or 80)
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.url = f"https://localhost:{self.listener.getsockname()[1]}"
@@ -127,9 +128,9 @@ class TlsFront:
 
 
 @contextlib.contextmanager
-def tls_front():
+def tls_front(server_url: str = BASE_URL):
     with tempfile.TemporaryDirectory(prefix="orbitink-tls-") as tmp:
-        front = TlsFront(Path(tmp))
+        front = TlsFront(Path(tmp), server_url)
         try:
             yield front
         finally:
@@ -193,3 +194,21 @@ def scenario_tls_trusted_certificate_without_extra_root_is_refused() -> None:
         fs.open_book(seeded, progress=(3, 0, 1))
         _sync_through(fs, front, "sync without the test root", refused=True, trust_test_root=False)
         assert front.forwarded == 0, f"{front.forwarded} connection(s) reached the server"
+
+
+def scenario_tls_book_downloads_share_connections() -> None:
+    """A run of Download missing books fetches each book's file on the connection its details came
+    on, and goes on to the next book with it: opening one costs a reader more than 2 s, and each
+    book used to open two. Ten books are twenty requests, at most eight to a connection."""
+    manifest, _ = load_seed()
+    count = 10
+    with server_listing_copies(count) as (url, _), tls_front(url) as front, sd_card(manifest) as fs:
+        fs.update_bookorbit(serverUrl=front.url)
+        roots = str(front.trusted_roots)
+        output = run_simulator(fs, input_script=";".join([*DOWNLOAD_MISSING, "40000:QUIT"]), choice="apply",
+                               timeout_s=90, extra_env={"CURL_CA_BUNDLE": roots, "ORBITINK_SIM_TRUSTED_ROOTS": roots})
+        end = BATCH_END.search(output)
+        assert end and end.groups() == (str(count), "0", ""), f"ended with {end}"
+        assert len(list((fs.fs / "Copies").glob("*.epub"))) == count, "a book is missing from the card"
+        # The catalog's own screens and listing pages open a few more than the three of the books.
+        assert front.forwarded < count, f"{front.forwarded} connections for {count} books"

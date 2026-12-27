@@ -156,13 +156,13 @@ struct BookOrbitCatalogCounts {
 class BookOrbitCatalogClient {
  public:
   /**
-   * Keeps one https connection to the server for the catalog's JSON requests and cover
-   * downloads made on this task while the scope lives (beta.4 J3-2): one certificate check
+   * Keeps one https connection to the server for the catalog's JSON requests, covers and
+   * book files fetched on this task while the scope lives (beta.4 J3-2): one certificate check
    * per screen rather than one per request, each costing seconds on the device. A sync holds
    * one on its stack; the catalog screen holds one for its visit and calls
    * releaseIdleConnection() from its loop, so an idle screen keeps no connection. The
    * connection opens at the first request and is dropped after 8 requests or 30 s, when the
-   * heap is short, on any failure, or on release. Book file downloads keep their own.
+   * heap is short, on any failure, or on release.
    */
   struct ConnectionTag;
   using ConnectionScope = SessionScope<HttpDownloader::Session, ConnectionTag>;

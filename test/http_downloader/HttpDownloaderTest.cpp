@@ -1425,6 +1425,45 @@ TEST_P(HttpDownloaderTest, ScopedSessionIsOptInBoundedAndOriginScoped) {
   EXPECT_FALSE(reuseRequests.back());
   EXPECT_EQ(secureLive, 0u);
 }
+// A catalog visit: a book's details, its file, resumed after a cut, then the next book's details.
+TEST_P(HttpDownloaderTest, BookFilesShareTheScopedSessionWithTheOtherRequests) {
+  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
+  replies = {{200, "{}", 2}, {200, "abc", 6, "", false}, {206, "def", 3, "bytes 3-5/6"}, {200, "{}", 2}};
+  HttpDownloader::Session session;
+  const std::vector<HttpDownloader::Header> headers{{"x-auth-key", "secret"}};
+  HttpDownloader::DownloadOptions request;
+  request.transport = GetParam();
+  request.session = &session;
+  request.headers = &headers;
+  std::string validator;
+  HttpDownloader::DownloadOptions book = request;
+  book.stageAsPart = true;
+  book.preservePartial = true;
+  book.maxAttempts = 1;
+  book.resumeValidator = &validator;
+  book.reserveFullRecord = true;
+  const auto details = [&] {
+    return HttpDownloader::streamUrl(
+        "https://example.com/details", [](const uint8_t*, size_t) { return true; }, nullptr, "", "", request);
+  };
+  const auto file = [&] {
+    return HttpDownloader::downloadToFile("https://example.com/file", "/book", nullptr, nullptr, "", "", book);
+  };
+  ASSERT_EQ(details(), HttpDownloader::OK);
+  EXPECT_EQ(file(), HttpDownloader::HTTP_ERROR);
+  EXPECT_EQ(secureLive, 0u);  // a cut transfer leaves no connection behind
+  book.resumePartial = true;
+  ASSERT_EQ(file(), HttpDownloader::OK);
+  EXPECT_EQ(files["/book"], "abcdef");
+  ASSERT_EQ(details(), HttpDownloader::OK);
+  ASSERT_EQ(secureIds.size(), 4u);
+  EXPECT_EQ(secureIds[0], secureIds[1]);
+  EXPECT_NE(secureIds[1], secureIds[2]);
+  EXPECT_EQ(secureIds[2], secureIds[3]);
+  EXPECT_EQ(requests[2]["Range"], "bytes=3-");
+  EXPECT_EQ(requests[3].count("Range"), 0u);
+}
+
 TEST_P(HttpDownloaderTest, ScopedSessionClosesOnFailureCancellationAndLowHeap) {
   if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
   replies.assign(10, Reply{200, "ok", 2});

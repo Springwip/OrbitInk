@@ -48,6 +48,9 @@ The development line that preceded OrbitInk is archived in
 - **Files**: Select all takes up to 2,000 items instead of 256, and a folder of up to 2,000 entries can
   be moved instead of 512.
 - **Page Overlay**: PNG drawings saved with 2, 4 or 16 colors are drawn properly.
+- **BookOrbit downloads** no longer open a second secure connection for each book. The file comes on the
+  connection its details came on, and the next book uses it too. On the EEGO A4 a connection takes over
+  2 s to open. Tried in the simulator, not on a reader yet.
 
 ### 1.1.0 (2026-12-27)
 
