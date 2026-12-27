@@ -1,9 +1,14 @@
 #include "BookOrbitKeySet.h"
 
+#include <Arduino.h>
+
 #include <algorithm>
 
 namespace BookOrbitKeySet {
 namespace {
+// Left beside the set when it is built.
+constexpr size_t HEAP_MARGIN = 4096;
+
 bool appendKey(std::vector<BookOrbitAnnotationKey>& keys, const uint32_t identityEpoch, const std::string& pos) {
   BookOrbitAnnotationKey key;
   if (!bookOrbitFormatDatetime(identityEpoch, key.dt) || !bookOrbitAnnotationKey(key.dt, pos.c_str(), key.k)) {
@@ -13,6 +18,10 @@ bool appendKey(std::vector<BookOrbitAnnotationKey>& keys, const uint32_t identit
   return true;
 }
 }  // namespace
+
+bool fitsHeap(const size_t rows) {
+  return ESP.getMaxAllocHeap() >= rows * sizeof(BookOrbitAnnotationKey) + HEAP_MARGIN;
+}
 
 bool build(const std::vector<BookOrbitAnnotationRecord>& records, std::vector<BookOrbitAnnotationKey>& keys) {
   keys.reserve(records.size());

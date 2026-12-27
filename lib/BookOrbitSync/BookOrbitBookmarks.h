@@ -58,3 +58,7 @@ struct BookOrbitBookmarkAck {
 
 // Bookmarks carry no text, so entries are small; the byte budget still bounds the body.
 inline constexpr size_t BOOKORBIT_BOOKMARK_BATCH = 16;
+
+// The most keys BookOrbit takes in one bookmark exchange: a longer set is refused with HTTP 400,
+// and the server's own working set for a book stops there too.
+inline constexpr size_t BOOKORBIT_BOOKMARK_MAX_KEYS = 500;

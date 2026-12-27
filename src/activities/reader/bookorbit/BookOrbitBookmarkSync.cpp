@@ -2,6 +2,7 @@
 
 #include <Epub.h>
 #include <GfxRenderer.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <WallClock.h>
 
@@ -10,6 +11,7 @@
 #include "BookOrbitBookmarkStore.h"
 #include "BookOrbitKeySet.h"
 #include "BookOrbitSyncClient.h"
+#include "BookOrbitSyncReporter.h"
 #include "BookmarkStore.h"
 #include "CrossPointSettings.h"
 #include "ProgressMapper.h"
@@ -86,6 +88,55 @@ uint32_t freeBookmarkTimestamp(const uint32_t now, const std::vector<BookOrbitBo
   return timestamp;
 }
 
+/** The bookmark a record uploads (BOOKMARKS must be loaded), or nullptr once deleted here. */
+const Bookmark* sendableBookmark(const BookOrbitBookmarkRecord& record) {
+  const auto& bookmarks = BOOKMARKS.getBookmarks();
+  const auto bookmark = std::find_if(bookmarks.begin(), bookmarks.end(), [&record](const Bookmark& candidate) {
+    return candidate.timestamp == record.timestamp && candidate.spineIndex == record.spineIndex;
+  });
+  return bookmark == bookmarks.end() ? nullptr : &*bookmark;
+}
+
+/**
+ * Copies the next upload batch out of the stores (BOOKMARKS must be loaded): the bookmarks above
+ * `watermark`, oldest identity first, and those sharing a datetime together.
+ *
+ * An accepted batch moves the watermark to its newest datetime, so whatever it leaves behind has
+ * to be newer: taken in the store's order, an older bookmark further down was never sent (see
+ * collectAnnotationBatch in BookOrbitHighlightSync.cpp).
+ *
+ * @return true when the batch stopped on its bound with records still above it
+ */
+bool collectBookmarkBatch(const std::vector<BookOrbitBookmarkRecord>& records, const uint32_t watermark,
+                          std::vector<BookOrbitBookmark>& out, uint32_t& outWatermark) {
+  uint32_t datetime = watermark;
+  for (;;) {
+    // The next datetime above the last one taken: one scan per datetime rather than a sort.
+    bool found = false;
+    uint32_t next = 0;
+    for (const BookOrbitBookmarkRecord& record : records) {
+      if (record.identityEpoch > datetime && (!found || record.identityEpoch < next)) {
+        next = record.identityEpoch;
+        found = true;
+      }
+    }
+    if (!found) return false;
+    if (out.size() >= BOOKORBIT_BOOKMARK_BATCH) return true;
+    datetime = next;
+
+    for (const BookOrbitBookmarkRecord& record : records) {
+      if (record.identityEpoch != datetime) continue;
+      const Bookmark* bookmark = sendableBookmark(record);
+      BookOrbitBookmark entry;
+      if (!bookmark || !bookOrbitFormatDatetime(record.identityEpoch, entry.datetime)) continue;
+      entry.pos = record.pos;
+      entry.chapter = bookmark->chapterTitle;
+      out.push_back(std::move(entry));
+      outWatermark = datetime;
+    }
+  }
+}
+
 /**
  * Places again a bookmark the server offers back that still sits at its chapter's very start,
  * where the builds before #120's fix put every bookmark they received (BOOKMARKS must be loaded).
@@ -112,6 +163,8 @@ void BookOrbitBookmarkSync::prepare(const bool serverAcceptsSidecar) {
   if (s_bookmarkRouteUnsupported) return;
   pendingBookmarks.clear();
   pendingBookmarkWatermark = 0;
+  moreBookmarksToSend = false;
+  bookmarksToSend = 0;
   pendingBookmarkKeys.clear();
   pendingBookmarkKeysComplete = false;
   pendingBookmarkSidecar = BookOrbitSidecarState::Unstated;
@@ -158,22 +211,11 @@ void BookOrbitBookmarkSync::prepare(const bool serverAcceptsSidecar) {
                   records.end());
   }
 
-  for (const BookOrbitBookmarkRecord& record : records) {
-    if (pendingBookmarks.size() >= BOOKORBIT_BOOKMARK_BATCH) break;
-    if (record.identityEpoch <= watermark) continue;
-
-    const auto bookmark = std::find_if(bookmarks.begin(), bookmarks.end(), [&record](const Bookmark& candidate) {
-      return candidate.timestamp == record.timestamp && candidate.spineIndex == record.spineIndex;
-    });
-    if (bookmark == bookmarks.end()) continue;  // deleted locally; the key set will tell the server
-
-    BookOrbitBookmark entry;
-    if (!bookOrbitFormatDatetime(record.identityEpoch, entry.datetime)) continue;
-    entry.pos = record.pos;
-    entry.chapter = bookmark->chapterTitle;
-    pendingBookmarks.push_back(std::move(entry));
-    pendingBookmarkWatermark = std::max(pendingBookmarkWatermark, record.identityEpoch);
-  }
+  bookmarksToSend = static_cast<size_t>(
+      std::count_if(records.begin(), records.end(), [watermark](const BookOrbitBookmarkRecord& record) {
+        return record.identityEpoch > watermark && sendableBookmark(record);
+      }));
+  moreBookmarksToSend = collectBookmarkBatch(records, watermark, pendingBookmarks, pendingBookmarkWatermark);
 
   BOOKMARKS.unload();
 
@@ -189,11 +231,17 @@ void BookOrbitBookmarkSync::prepare(const bool serverAcceptsSidecar) {
     LOG_INF("BookOrbit", "Bookmark store predates the received-bookmark fix; asking the server for every bookmark");
   } else if (!syncedHereBefore) {
     LOG_INF("BookOrbit", "No bookmark sync history for this book; deletions will not propagate this sync");
-  } else if (records.size() <= MAX_KEYS_PER_SYNC && everyBookmarkHasAPosition) {
-    pendingBookmarkKeysComplete = BookOrbitKeySet::build(records, pendingBookmarkKeys);
-  } else if (!everyBookmarkHasAPosition && syncableCount > 0) {
+  } else if (!everyBookmarkHasAPosition) {
     LOG_INF("BookOrbit", "%u of %u bookmarks carry a position; deletions will not propagate yet",
             (unsigned)records.size(), (unsigned)syncableCount);
+  } else if (records.size() > BOOKORBIT_BOOKMARK_MAX_KEYS) {
+    LOG_ERR("BookOrbit", "%u bookmarks, and the server takes %u keys; deletions will not propagate",
+            (unsigned)records.size(), (unsigned)BOOKORBIT_BOOKMARK_MAX_KEYS);
+  } else if (!BookOrbitKeySet::fitsHeap(records.size())) {
+    LOG_ERR("BookOrbit", "No heap for a key set of %u bookmarks; deletions will not propagate this sync",
+            (unsigned)records.size());
+  } else {
+    pendingBookmarkKeysComplete = BookOrbitKeySet::build(records, pendingBookmarkKeys);
   }
 
   // The server applies the same lost-copy rule to bookmarks (see BookOrbitHighlightSync::prepare).
@@ -204,12 +252,12 @@ void BookOrbitBookmarkSync::prepare(const bool serverAcceptsSidecar) {
                          : bookOrbitSidecarState(syncedHereBefore, watermark, localBookmarkCount, serverAcceptsSidecar);
   bookmarkStoreUnmarked = syncedHereBefore && watermark == 0;
 
-  LOG_INF("BookOrbit", "Prepared %u bookmark(s) for upload, %u key(s) (watermark=%lu, sidecar=%d)",
-          (unsigned)pendingBookmarks.size(), (unsigned)pendingBookmarkKeys.size(),
-          static_cast<unsigned long>(watermark), static_cast<int>(pendingBookmarkSidecar));
+  LOG_INF("BookOrbit", "%u bookmark(s) to send, %u key(s) (watermark=%lu, sidecar=%d)", (unsigned)bookmarksToSend,
+          (unsigned)pendingBookmarkKeys.size(), static_cast<unsigned long>(watermark),
+          static_cast<int>(pendingBookmarkSidecar));
 }
 
-void BookOrbitBookmarkSync::exchange() {
+void BookOrbitBookmarkSync::exchange(BookOrbitSyncReporter& reporter) {
   if (s_bookmarkRouteUnsupported) return;
 
   // Never skipped otherwise: this request is what brings the server's bookmark changes down.
@@ -217,9 +265,21 @@ void BookOrbitBookmarkSync::exchange() {
   bool morePending = false;
   const BookOrbitAnnotationKeys keys{pendingBookmarkKeys.empty() ? nullptr : pendingBookmarkKeys.data(),
                                      pendingBookmarkKeys.size(), pendingBookmarkKeysComplete, pendingBookmarkSidecar};
-  const BookOrbitSyncClient::Error result = BookOrbitSyncClient::exchangeBookmarks(
+  BookOrbitSyncClient::Error result = BookOrbitSyncClient::exchangeBookmarks(
       documentHash, SETTINGS.getEffectiveDeviceName(), keys, pendingBookmarks.data(), pendingBookmarks.size(),
       unmatched, &incomingBookmarks, &morePending);
+  if (result == BookOrbitSyncClient::LOW_MEMORY && keys.count > 0) {
+    // As for the highlights: without the key set, only the deletions made here wait.
+    LOG_ERR("BookOrbit", "No heap for a %u-key bookmark exchange; exchanging without the key set",
+            (unsigned)keys.count);
+    const BookOrbitAnnotationKeys withoutKeys{nullptr, 0, false, pendingBookmarkSidecar};
+    result = BookOrbitSyncClient::exchangeBookmarks(documentHash, SETTINGS.getEffectiveDeviceName(), withoutKeys,
+                                                    pendingBookmarks.data(), pendingBookmarks.size(), unmatched,
+                                                    &incomingBookmarks, &morePending);
+  }
+  // The key set goes out with the first request only.
+  pendingBookmarkKeys.clear();
+  pendingBookmarkKeys.shrink_to_fit();
   incompatibleDocument = BookOrbitSyncClient::lastPositionIncompatible;
   LOG_INF("BookOrbit", "Bookmark upload result=%d (http=%d, unmatched=%d, incompatible=%d)", static_cast<int>(result),
           BookOrbitSyncClient::lastHttpCode, unmatched ? 1 : 0, incompatibleDocument ? 1 : 0);
@@ -230,6 +290,15 @@ void BookOrbitBookmarkSync::exchange() {
   }
   if (result != BookOrbitSyncClient::OK || unmatched) return;  // retried on the next sync
 
+  receiveConverted(morePending);
+  recordExchange();
+  bookmarksSent = static_cast<uint16_t>(pendingBookmarks.size());
+  if (moreBookmarksToSend) sendBacklog(reporter);
+  pendingBookmarks.clear();
+  pendingBookmarks.shrink_to_fit();
+}
+
+void BookOrbitBookmarkSync::receiveConverted(bool morePending) {
   // Same lazy-conversion story as annotations: a web bookmark converted during this request
   // only ships on the next one, with no signal, so the first extra round is unconditional.
   const BookOrbitAnnotationKeys noKeys{nullptr, 0, false};
@@ -244,7 +313,9 @@ void BookOrbitBookmarkSync::exchange() {
       break;
     }
   }
+}
 
+void BookOrbitBookmarkSync::recordExchange() const {
   const std::string stateDir = BookContentId::bookStateDir(epubPath);
   if (pendingBookmarkWatermark > 0) {
     if (!BookOrbitBookmarkStore::advanceWatermark(stateDir, pendingBookmarkWatermark)) {
@@ -258,8 +329,54 @@ void BookOrbitBookmarkSync::exchange() {
   if (firstVersionStore && !BookOrbitBookmarkStore::moveToCurrentVersion(stateDir)) {
     LOG_ERR("BookOrbit", "Bookmark store not moved to the current version; the next sync asks for everything again");
   }
-  bookmarksSent = static_cast<uint16_t>(pendingBookmarks.size());
+}
+
+void BookOrbitBookmarkSync::sendBacklog(BookOrbitSyncReporter& reporter) {
+  // As the highlights' (see BookOrbitHighlightSync::sendBacklog): each accepted batch moves the
+  // watermark, so a failure or a wake leaves the rest to the next sync.
+  const std::string stateDir = BookContentId::bookStateDir(epubPath);
+  const BookOrbitAnnotationKeys noKeys{nullptr, 0, false};
+  uint32_t sentUpTo = pendingBookmarkWatermark;
+  reporter.beginPhase(tr(STR_SYNCING_BOOKMARKS), bookmarksToSend);
+  reporter.reportProgress(bookmarksSent, bookmarksToSend);
+  while (moreBookmarksToSend && !reporter.wakeRequested()) {
+    moreBookmarksToSend = prepareNextBookmarkBatch(sentUpTo);
+    if (pendingBookmarks.empty()) break;
+    bool unmatched = false;
+    const BookOrbitSyncClient::Error result =
+        BookOrbitSyncClient::exchangeBookmarks(documentHash, SETTINGS.getEffectiveDeviceName(), noKeys,
+                                               pendingBookmarks.data(), pendingBookmarks.size(), unmatched);
+    if (result != BookOrbitSyncClient::OK || unmatched) {
+      LOG_ERR("BookOrbit", "Bookmark batch failed (result=%d, http=%d); the rest follows on the next sync",
+              static_cast<int>(result), BookOrbitSyncClient::lastHttpCode);
+      break;
+    }
+    bookmarksSent = static_cast<uint16_t>(bookmarksSent + pendingBookmarks.size());
+    LOG_INF("BookOrbit", "Bookmark batch accepted: %u of %u sent", (unsigned)bookmarksSent, (unsigned)bookmarksToSend);
+    reporter.reportProgress(bookmarksSent, bookmarksToSend);
+    if (!BookOrbitBookmarkStore::advanceWatermark(stateDir, pendingBookmarkWatermark)) {
+      LOG_ERR("BookOrbit", "Bookmarks uploaded but the watermark did not advance; they will be re-sent");
+      break;
+    }
+    sentUpTo = pendingBookmarkWatermark;
+  }
+  reporter.endPhase();
+}
+
+bool BookOrbitBookmarkSync::prepareNextBookmarkBatch(const uint32_t watermark) {
   pendingBookmarks.clear();
+  pendingBookmarkWatermark = 0;
+
+  // Read for each batch rather than kept: neither store may stay resident beside the session.
+  std::vector<BookOrbitBookmarkRecord> records;
+  if (!BookOrbitBookmarkStore::readAll(BookContentId::bookStateDir(epubPath), records) ||
+      !BOOKMARKS.loadForBook(epubPath, "", "", "epub")) {
+    LOG_ERR("BookOrbit", "Could not read the bookmarks again; the rest follows on the next sync");
+    return false;
+  }
+  const bool more = collectBookmarkBatch(records, watermark, pendingBookmarks, pendingBookmarkWatermark);
+  BOOKMARKS.unload();
+  return more;
 }
 
 void BookOrbitBookmarkSync::applyIncoming(const std::shared_ptr<Epub>& epub, GfxRenderer& renderer) {

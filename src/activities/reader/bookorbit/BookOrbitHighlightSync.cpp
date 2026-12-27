@@ -219,8 +219,7 @@ void BookOrbitHighlightSync::prepare(const bool serverAcceptsSidecar) {
   // only a server that accepts it and a book with no highlight left here can use. Deletion
   // reporting resumes on its own once highlights sync again.
   const bool everyClippingHasAPosition = records.size() + orphansWithoutPosition >= localClippingCount;
-  const bool keySetFits =
-      ESP.getMaxAllocHeap() >= records.size() * sizeof(BookOrbitAnnotationKey) + KEY_SET_HEAP_MARGIN;
+  const bool keySetFits = BookOrbitKeySet::fitsHeap(records.size());
   if (!syncedHereBefore) {
     LOG_INF("BookOrbit", "No highlight sync history for this book; deletions will not propagate this sync");
   } else if (everyClippingHasAPosition && keySetFits) {

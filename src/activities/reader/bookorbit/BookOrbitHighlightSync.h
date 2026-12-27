@@ -100,6 +100,4 @@ class BookOrbitHighlightSync {
   // A readable store whose watermark is still 0: the exchange that goes through marks it (see
   // BookOrbitAnnotationStore::markExchanged), so the next sync can report it as known.
   bool annotationStoreUnmarked = false;
-  // Left beside the key set when it is built (see prepare).
-  static constexpr size_t KEY_SET_HEAP_MARGIN = 4096;
 };

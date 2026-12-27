@@ -300,7 +300,7 @@ class JsonBody {
   size_t capacity_ = 0;
 };
 
-// An annotation exchange's key set, written straight into its body rather than built as JSON
+// An exchange's key set (highlights or bookmarks), written straight into its body rather than built as JSON
 // nodes: those cost ~100 bytes a key on top of the ~70 each serializes to, which held a key set
 // to 64 keys beside a TLS session, and a book with more never told the server what it deleted.
 // It goes last in the book object, so it is inserted before the body's closing "}]}" (the
@@ -1806,6 +1806,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeBookmarks(
     return LOW_MEMORY;
   }
 
+  const size_t keySetLength = keySetJsonLength(keys);
   JsonBody body;
   {
     JsonDocument doc;
@@ -1818,12 +1819,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeBookmarks(
     book["hash"] = documentHash;
     book["keysComplete"] = keys.complete;
     if (const char* sidecar = sidecarStateName(keys.sidecar)) book["sidecarState"] = sidecar;
-    JsonArray jsonKeys = book["keys"].to<JsonArray>();
-    for (size_t i = 0; keys.rows && i < keys.count; i++) {
-      JsonObject key = jsonKeys.add<JsonObject>();
-      key["k"] = keys.rows[i].k;
-      key["dt"] = keys.rows[i].dt;
-    }
+    // "keys" is added to the serialized body below (see writeKeySet).
 
     JsonArray jsonChanges = book["changes"].to<JsonArray>();
     for (size_t i = 0; changes && i < changeCount; i++) {
@@ -1834,8 +1830,9 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeBookmarks(
       if (!bookmark.chapter.empty()) entry["chapter"] = bookmark.chapter;
       if (bookmark.pageno > 0) entry["pageno"] = bookmark.pageno;
     }
-    if (!body.build(doc)) return LOW_MEMORY;
+    if (!body.build(doc, keySetLength)) return LOW_MEMORY;
   }
+  if (!writeKeySet(body, keys, keySetLength)) return LOW_MEMORY;
 
 #ifdef SIMULATOR
   trace::Span traceNetwork(trace::Phase::Network);

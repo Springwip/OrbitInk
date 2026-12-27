@@ -534,7 +534,7 @@ bool BookOrbitSyncActivity::exchangeReadingData() {
   }
   if (stopIfWoken()) return false;
   setStatus(tr(STR_SYNCING_BOOKMARKS));
-  bookmarks.exchange();
+  bookmarks.exchange(*this);
   if (stopIfWoken()) return false;
   if (bookmarks.hasIncoming()) {
     ensureEpubLoaded();

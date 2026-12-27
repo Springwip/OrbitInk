@@ -125,6 +125,59 @@ def scenario_bookmark_delete_all_propagates() -> None:
         f"deleted bookmarks still on server: {[a['pos'] for a in adds]}"
 
 
+def scenario_bookmark_many() -> None:
+    """A book with more than 64 bookmarks (80 here) sends them all in one sync, whatever
+    order its store holds them in, and still tells the server what was deleted on the device.
+    Sixteen used to go per sync in the store's order, and the upload mark then passed the
+    older ones, which never went; above 64 the key set stayed behind, and with it every
+    deletion."""
+    manifest, books = load_seed()
+    book = books[FRESH_BOOK["bookmark_many"]]
+    # Chapters 2 to 4 of the template hold 11 paragraphs or more; the server places
+    # nothing in the 11th of chapter 2 and the 8th of chapter 3, which have no text of their
+    # own. Fixed identities across runs (see BOOKMARK_PUSH_EPOCH).
+    places = [(spine, paragraph, offset) for spine in (1, 2, 3) for paragraph in range(2, 12)
+              for offset in (0, 4, 8) if (spine, paragraph) not in ((1, 11), (2, 8))][:80]
+    records = [{"timestamp": BOOKMARK_PUSH_EPOCH + i * 60, "identityEpoch": BOOKMARK_PUSH_EPOCH + i * 60,
+                "spine": spine, "pos": f"/body/DocFragment[{spine + 1}]/body/p[{paragraph}]/text().{offset}"}
+               for i, (spine, paragraph, offset) in enumerate(places)]
+    bookmarks = [{"spine": spine, "progress": (paragraph * 30 + offset) / 1000, "timestamp": record["timestamp"],
+                  "chapter": f"Chapter {spine + 1}", "paragraph": paragraph, "snippet": f"Bookmark {i}"}
+                 for i, ((spine, paragraph, offset), record) in enumerate(zip(places, records))]
+    count = len(records)
+    assert count == 80, "setup: not enough places"
+    doomed = {records[3]["pos"], records[41]["pos"]}
+    reset_sim_bookmarks(manifest, book["hash"])
+
+    with sd_card(manifest) as fs:
+        sim_path = fs.open_book(book)
+        write_bookmark_store(fs.bookmarks_store(book["hash"]), "", "", sim_path, bookmarks)
+        # Newest first: the order the store was filled in must not decide what goes up.
+        write_bob_store(fs.bookmark_sync_store(book["hash"]), 0, records[::-1])
+
+        output = sync(fs, "upload", timeout_s=150, what="first sync")
+        offered = {a["pos"] for a in bookmark_adds(verify_device(manifest, "bmmany"), book["hash"])}
+        missing = {r["pos"] for r in records} - offered
+        assert not missing, f"{len(missing)} of {count} bookmarks never reached the server: {sorted(missing)[:5]}"
+        assert f"{count} key(s)" in output, "the first sync did not build its whole key set"
+        watermark, _ = read_bob_store(fs.bookmark_sync_store(book["hash"]))
+        assert watermark == records[-1]["identityEpoch"], f"the upload mark is not the newest bookmark: {watermark}"
+
+        held = read_bookmark_store(fs.bookmarks_store(book["hash"]))
+        assert len(held) == count, f"the first sync changed the local bookmarks: {len(held)} of {count}"
+        doomed_timestamps = {r["timestamp"] for r in records if r["pos"] in doomed}
+        write_bookmark_store(fs.bookmarks_store(book["hash"]), "", "", sim_path,
+                             [b for b in bookmarks if b["timestamp"] not in doomed_timestamps])
+        sync(fs, "upload", what="second sync")
+        held = read_bookmark_store(fs.bookmarks_store(book["hash"]))
+        assert len(held) == count - 2, f"the second sync changed the local bookmarks: {len(held)}"
+
+    offered = {a["pos"] for a in bookmark_adds(verify_device(manifest, "bmmanydel"), book["hash"])}
+    assert not doomed & offered, f"deleted bookmarks still on the server: {sorted(doomed & offered)}"
+    missing = {r["pos"] for r in records} - doomed - offered
+    assert not missing, f"{len(missing)} kept bookmarks missing from the server: {sorted(missing)[:5]}"
+
+
 def scenario_bookmark_pull_same_chapter() -> None:
     """Several bookmarks another reader made in ONE chapter all arrive, each at its own
     place, and survive the next sync on the server too (issue #120). They used to land at

@@ -8,6 +8,7 @@
 
 #include "BookOrbitBookmarks.h"
 
+class BookOrbitSyncReporter;
 class Epub;
 class GfxRenderer;
 
@@ -25,10 +26,10 @@ class BookOrbitBookmarkSync {
   BookOrbitBookmarkSync(const std::string& epubPath, const std::string& documentHash)
       : epubPath(epubPath), documentHash(documentHash) {}
 
-  // Copies the batch to upload and builds the key set, before the exchange.
+  // Copies the first batch to upload and builds the key set, before the exchange.
   void prepare(bool serverAcceptsSidecar);
-  // Uploads the batch and brings the server's changes down.
-  void exchange();
+  // Brings the server's changes down and uploads every bookmark waiting, one batch per request.
+  void exchange(BookOrbitSyncReporter& reporter);
 
   bool hasIncoming() const { return !incomingBookmarks.empty(); }
   // Streams each received bookmark's chapter to place it, in the lent framebuffer (see
@@ -43,11 +44,23 @@ class BookOrbitBookmarkSync {
   bool documentIncompatible() const { return incompatibleDocument; }
 
  private:
+  // The web bookmarks the server converts only once asked, on the session already open.
+  void receiveConverted(bool morePending);
+  // Writes down that the server holds the first batch.
+  void recordExchange() const;
+  bool prepareNextBookmarkBatch(uint32_t watermark);
+  // The batches after the first, on the session already open.
+  void sendBacklog(BookOrbitSyncReporter& reporter);
+
   const std::string& epubPath;
   const std::string& documentHash;
 
   std::vector<BookOrbitBookmark> pendingBookmarks;
   uint32_t pendingBookmarkWatermark = 0;
+  // Whether records are left above the batch in hand.
+  bool moreBookmarksToSend = false;
+  // Every bookmark waiting to go, counted by prepare() for the progress shown.
+  size_t bookmarksToSend = 0;
   std::vector<BookOrbitAnnotationKey> pendingBookmarkKeys;
   bool pendingBookmarkKeysComplete = false;
   BookOrbitSidecarState pendingBookmarkSidecar = BookOrbitSidecarState::Unstated;
@@ -61,9 +74,4 @@ class BookOrbitBookmarkSync {
   uint16_t bookmarksAdded = 0;
   uint16_t bookmarksRemoved = 0;
   bool incompatibleDocument = false;
-  // Their exchange still builds its key set as JSON nodes, and above this the set and its
-  // JSON stop fitting beside a TLS session, so it is not sent and the server is told the set
-  // is incomplete instead of being left to infer deletions. The highlight key set is written
-  // straight into its request body and bounded by the heap instead.
-  static constexpr size_t MAX_KEYS_PER_SYNC = 64;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 #include "BookOrbitAnnotationStore.h"
@@ -15,6 +16,10 @@
  * files, GCC inlined a copy of it into each.
  */
 namespace BookOrbitKeySet {
+
+// Whether the heap holds a set of this many rows with room to spare. A set that does not fit is
+// not sent: the server is told it is incomplete instead of reading the gap as deletions.
+bool fitsHeap(size_t rows);
 
 // False, with keys left empty, when a row cannot be built: the set then goes out as incomplete.
 bool build(const std::vector<BookOrbitAnnotationRecord>& records, std::vector<BookOrbitAnnotationKey>& keys);
