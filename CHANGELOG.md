@@ -27,6 +27,8 @@ The development line that preceded OrbitInk is archived in
 
 - **Wi-Fi** looks for the network on its last channel first, then on the others. Searching every
   channel took about three seconds at each connection. The gain is not measured on a reader yet.
+- **Library**: going to another tab and back no longer reads the books again. On the EEGO A4 with 127
+  books, the card took 1.4 s of each 2.3 to 2.7 s return. The gain is not measured on a reader yet.
 
 ### 1.0.0 (2026-12-27)
 
