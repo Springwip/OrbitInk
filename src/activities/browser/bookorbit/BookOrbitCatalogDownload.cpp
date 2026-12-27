@@ -23,7 +23,6 @@
 
 namespace BookOrbitCatalogDownload {
 namespace {
-constexpr size_t BOOKORBIT_DOWNLOAD_BUFFER_SIZE = 2048;
 constexpr char READ_FOLDER_PREFIX[] = "/Read";
 constexpr int DOWNLOAD_PROGRESS_STEP_PERCENT = 5;
 constexpr unsigned long DOWNLOAD_PROGRESS_MIN_UPDATE_MS = 1000;
@@ -207,9 +206,7 @@ HttpDownloader::DownloadError transfer(const int64_t bookId, const int64_t fileI
 
   HttpDownloader::DownloadOptions downloadOptions;
   downloadOptions.shouldCancel = pollCancel;
-  downloadOptions.bufferSize = BOOKORBIT_DOWNLOAD_BUFFER_SIZE;
-  // TLS runs with a few KB of headroom on the C3 and reads can drop mid-transfer;
-  // keep the partial file and resume instead of restarting a multi-MB download.
+  // Reads can drop mid-transfer: keep the partial file and resume instead of restarting a multi-MB download.
   downloadOptions.preservePartial = true;
   // One request per attempt: the loop below owns the retries, so every attempt counts toward
   // its rule, whether the connection dropped or the server answered with an error.
@@ -219,10 +216,6 @@ HttpDownloader::DownloadError transfer(const int64_t bookId, const int64_t fileI
   // instead of splicing two versions. Empty: nothing to resume, the next attempt starts over.
   std::string validator;
   downloadOptions.resumeValidator = &validator;
-  // A book spans many TLS records: once the request is out, the SDK grows the
-  // connection's input buffer to a full record while the heap still has the block
-  // (skipped when the server agreed to small records, issue #96).
-  downloadOptions.reserveFullRecord = true;
   // OrbitInk's download safeguards, as its OPDS browser uses them: stage the file in the
   // private transfer directory, refuse a book the card cannot hold before writing any of it, and
   // only put the file in place once it opens as an EPUB. A body cut short without a

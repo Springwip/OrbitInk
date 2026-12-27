@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
-#include <wolfssl/wolfcrypt/ecc.h>
-#include <wolfssl/wolfcrypt/hash.h>
-#include <wolfssl/wolfcrypt/random.h>
+#include <openssl/ec.h>
+#include <openssl/evp.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -41,28 +40,22 @@ std::string signedLines(const char* kind = "hyphenation") {
 }
 
 struct TestKey {
-  WC_RNG rng{};
-  ecc_key key{};
+  EVP_PKEY* key = EVP_EC_gen("P-256");
   uint8_t publicKey[AssetCatalogSignature::PUBLIC_KEY_BYTES] = {};
 
   TestKey() {
-    EXPECT_EQ(wc_InitRng(&rng), 0);
-    EXPECT_EQ(wc_ecc_init(&key), 0);
-    EXPECT_EQ(wc_ecc_make_key_ex(&rng, 32, &key, ECC_SECP256R1), 0);
-    word32 length = sizeof(publicKey);
-    EXPECT_EQ(wc_ecc_export_x963(&key, publicKey, &length), 0);
+    size_t length = 0;
+    EXPECT_EQ(EVP_PKEY_get_octet_string_param(key, "pub", publicKey, sizeof(publicKey), &length), 1);
     EXPECT_EQ(length, sizeof(publicKey));
   }
-  ~TestKey() {
-    wc_ecc_free(&key);
-    wc_FreeRng(&rng);
-  }
+  ~TestKey() { EVP_PKEY_free(key); }
   std::string sign(const std::string& lines) {
-    uint8_t digest[32];
-    EXPECT_EQ(wc_Sha256Hash(reinterpret_cast<const byte*>(lines.data()), lines.size(), digest), 0);
     uint8_t der[80];
-    word32 length = sizeof(der);
-    EXPECT_EQ(wc_ecc_sign_hash(digest, sizeof(digest), der, &length, &rng, &key), 0);
+    size_t length = sizeof(der);
+    EVP_MD_CTX* context = EVP_MD_CTX_new();
+    EXPECT_EQ(EVP_DigestSignInit(context, nullptr, EVP_sha256(), nullptr, key), 1);
+    EXPECT_EQ(EVP_DigestSign(context, der, &length, reinterpret_cast<const uint8_t*>(lines.data()), lines.size()), 1);
+    EVP_MD_CTX_free(context);
     return lines + "signature=" + hex(der, length) + "\n";
   }
   const char* verify(const std::string& text, Envelope& out) const {
@@ -134,6 +127,7 @@ TEST(AssetCatalogSignature, RefusesMalformedEnvelopes) {
   }
 }
 
+#ifdef SIMULATOR
 TEST(AssetCatalogSignature, SimulatorAlsoTrustsTheSmokeTestKey) {
   TestKey smoke;
   const std::string text = smoke.sign(signedLines("hyphenation"));
@@ -145,3 +139,4 @@ TEST(AssetCatalogSignature, SimulatorAlsoTrustsTheSmokeTestKey) {
   EXPECT_EQ(verifyBuiltIn(RELEASE_ENVELOPE, out), nullptr) << "the release key still holds";
   unsetenv("ORBITINK_SIM_ASSET_CATALOG_KEY");
 }
+#endif

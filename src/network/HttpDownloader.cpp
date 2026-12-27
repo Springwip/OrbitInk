@@ -1,21 +1,16 @@
 #include "HttpDownloader.h"
 
 #include <Arduino.h>
+#include <DownloadFileSwap.h>
+#include <FilePublication.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <MemoryGuard.h>
+#include <SecureHttpClient.h>
 #include <TraceTiming.h>
+#include <TransferWriteCheckpoint.h>
 #include <WiFi.h>
 #include <base64.h>
-#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
-#include <SecureHttpClient.h>
-#endif
-#include <DownloadFileSwap.h>
-#include <FilePublication.h>
-#include <TransferWriteCheckpoint.h>
-#include <esp_crt_bundle.h>
-#include <esp_http_client.h>
-#include <strings.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -36,9 +31,7 @@
 #include "util/UrlUtils.h"
 
 struct HttpDownloader::Session::State {
-#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
   freeink::SecureHttpClient client;
-#endif
   HttpRedirectPolicy::Url origin;
   uint32_t started = 0;
   unsigned requests = 0;
@@ -47,7 +40,6 @@ HttpDownloader::Session::Session() = default;
 HttpDownloader::Session::~Session() = default;
 void HttpDownloader::Session::reset() { state_.reset(); }
 freeink::SecureHttpClient* HttpDownloader::Session::acquire(const std::string& url) {
-#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
   // Arduino-ESP32's heap APIs use MALLOC_CAP_INTERNAL, not PSRAM. Require
   // headroom for subsequent parsing and a contiguous TLS-sized working block;
   // low-memory callers still use the existing one-shot transport unchanged.
@@ -81,10 +73,6 @@ freeink::SecureHttpClient* HttpDownloader::Session::acquire(const std::string& u
   }
   ++state_->requests;
   return &state_->client;
-#else
-  (void)url;
-  return nullptr;
-#endif
 }
 
 namespace {
@@ -101,12 +89,7 @@ struct SessionGuard {
 };
 constexpr size_t PROGRESS_UPDATE_BYTES = 64 * 1024;
 constexpr uint32_t PROGRESS_UPDATE_MS = 250;
-constexpr int HTTP_RX_BUF = 4096;
-constexpr int HTTP_TX_BUF = 1024;
 constexpr int HTTP_TIMEOUT_MS = 60000;
-constexpr int HTTP_READ_POLL_TIMEOUT_MS = 5000;
-constexpr uint32_t DOWNLOAD_IDLE_TIMEOUT_MS = 30000;
-constexpr size_t DEFAULT_DOWNLOAD_BUFFER_SIZE = 2048;
 // Received bytes are written to the card in blocks of this size: each checkpoint also
 // rewrites the folder entry, so one per 2 KB network read cost five to ten times the write
 // commands. A power cut loses one block more at most, and a resumed download fetches it again.
@@ -116,12 +99,6 @@ constexpr size_t TIMED_DOWNLOAD_BYTES = 256 * 1024;  // smaller ones are not wor
 void logNetworkState(const char* phase) {
   LOG_DBG("HTTP", "%s: heap free=%u maxAlloc=%u wifi=%d rssi=%d", phase, ESP.getFreeHeap(), ESP.getMaxAllocHeap(),
           static_cast<int>(WiFi.status()), WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0);
-}
-
-void logDownloadState(const char* phase, const size_t downloaded, const size_t total, const uint32_t idleMs) {
-  LOG_ERR("HTTP", "%s after %zu/%zu bytes (idle=%lu ms, timeout=%lu ms)", phase, downloaded, total,
-          static_cast<unsigned long>(idleMs), static_cast<unsigned long>(DOWNLOAD_IDLE_TIMEOUT_MS));
-  logNetworkState(phase);
 }
 
 bool isRedirect(const int status) {
@@ -163,44 +140,6 @@ bool isBasicChallenge(std::string_view value) {
       return true;
   }
   return false;
-}
-
-struct ResponseHeaders {
-  bool basicChallenge = false;
-  std::string location;
-  std::string range;
-  std::string validator;
-  std::string disposition;
-  bool sawDisposition = false;
-  bool captureDisposition = false;
-};
-
-esp_err_t captureLocationHeader(esp_http_client_event_t* evt) {
-  auto* headers = static_cast<ResponseHeaders*>(evt->user_data);
-  if (evt->event_id == HTTP_EVENT_ON_HEADER && headers && evt->header_key && evt->header_value) {
-    if (strcasecmp(evt->header_key, "WWW-Authenticate") == 0)
-      headers->basicChallenge |= isBasicChallenge(evt->header_value);
-    if (strcasecmp(evt->header_key, "Location") == 0) headers->location.assign(evt->header_value);
-    if (strcasecmp(evt->header_key, "ETag") == 0 && strncmp(evt->header_value, "W/", 2) != 0 &&
-        strlen(evt->header_value) <= 128)
-      headers->validator.assign(evt->header_value);
-    if (strcasecmp(evt->header_key, "Last-Modified") == 0 && headers->validator.empty() &&
-        strlen(evt->header_value) <= 128)
-      headers->validator.assign(evt->header_value);
-    if (headers->captureDisposition && strcasecmp(evt->header_key, "Content-Disposition") == 0) {
-      // Bound extra header storage to 1 KB; duplicate headers are ambiguous.
-      const size_t length = strnlen(evt->header_value, HttpDownloadFilename::MAX_HEADER_BYTES + 1);
-      if (!headers->sawDisposition && length <= HttpDownloadFilename::MAX_HEADER_BYTES)
-        headers->disposition.assign(evt->header_value, length);
-      else
-        headers->disposition.clear();
-      headers->sawDisposition = true;
-    }
-    // Range headers are tiny; malformed oversized values must not grow RAM.
-    if (strcasecmp(evt->header_key, "Content-Range") == 0)
-      headers->range.assign(evt->header_value, strnlen(evt->header_value, 96));
-  }
-  return ESP_OK;
 }
 
 bool isCancelRequested(bool* cancelFlag, const HttpDownloader::CancelCallback& shouldCancel) {
@@ -320,34 +259,6 @@ bool prepareResponse(Sink& sink, int status, std::string_view range, bool hasLen
   return true;
 }
 
-void setRequestHeaders(esp_http_client_handle_t client, const std::string& username, const std::string& password,
-                       size_t resumeOffset, bool sendAuthorization) {
-  esp_http_client_set_header(client, "User-Agent", AppVersion::userAgent());
-  esp_http_client_set_header(client, "Connection", "close");
-  if (resumeOffset > 0) {
-    char rangeHeader[40];
-    snprintf(rangeHeader, sizeof(rangeHeader), "bytes=%zu-", resumeOffset);
-    esp_http_client_set_header(client, "Range", rangeHeader);
-    LOG_DBG("HTTP", "Resuming download at byte %zu", resumeOffset);
-  }
-  if (sendAuthorization) {
-    const std::string credentials = username + ":" + password;
-    const String header = "Basic " + base64::encode(credentials.c_str());
-    esp_http_client_set_header(client, "Authorization", header.c_str());
-  }
-}
-
-void logTlsError(esp_http_client_handle_t client, const char* phase) {
-  int tlsError = 0;
-  int tlsFlags = 0;
-  const esp_err_t err = esp_http_client_get_and_clear_last_tls_error(client, &tlsError, &tlsFlags);
-  if (err != ESP_OK || tlsError != 0 || tlsFlags != 0) {
-    const int tlsCode = tlsError < 0 ? -tlsError : tlsError;
-    LOG_ERR("HTTP", "%s TLS error: err=%s mbedtls=0x%x flags=0x%x", phase, esp_err_to_name(err), tlsCode, tlsFlags);
-  }
-}
-
-#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
 std::string_view responseDisposition(const freeink::SecureHttpClient& http, const Sink& sink) {
   if (!sink.prepareDestination) return {};
   const auto* header = http.getUniqueHeader("content-disposition");
@@ -360,9 +271,7 @@ std::string responseValidator(const freeink::SecureHttpClient& http) {
   if (value.size() > 128) value.clear();
   return value;
 }
-#endif
 
-#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
 // One INF line per new https connection (beta.4 J3-1): how long the request took to its
 // first body byte, the key types of the chain the server sent, and whether the connection
 // is kept for the next request or why not (A4 logs N1). A reused connection stays at DBG level.
@@ -400,12 +309,247 @@ int openThenGet(freeink::SecureHttpClient& http, const bool https,
   return http.GET(onData, shouldAbort);
 }
 
-HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::string& username,
-                                            const std::string& password,
-                                            const HttpRedirectPolicy::Url& credentialOrigin, const bool hasCredentials,
-                                            Sink& sink, const size_t bufferSize) {
-  SessionGuard sessionGuard{sink.options->session};
-  (void)bufferSize;  // SecureHttpClient owns one fixed 1024-byte streaming buffer.
+struct Credentials {
+  const std::string& username;
+  const std::string& password;
+  HttpRedirectPolicy::Url origin;  // the only one they are sent to
+  bool present = false;
+};
+
+// One request of a download: the URL asked for, or the one a redirect led to.
+struct Hop {
+  const std::string& url;
+  HttpRedirectPolicy::Url origin;
+  bool parsed = false;
+  bool sendAuthorization = false;
+};
+
+// What the body callback keeps from one chunk to the next, for one request.
+struct BodyState {
+  ProgressNotifier& progress;
+  bool prepared = false;  // the response was accepted, the output is ready
+  size_t challengeBytes = 0;
+  bool challengeRejected = false;
+  uint32_t requestStarted = 0;
+  uint32_t firstByteMs = 0;
+};
+
+Hop describeHop(const std::string& url, const Credentials& credentials) {
+  Hop hop{url};
+  hop.parsed = HttpRedirectPolicy::parseUrl(url, hop.origin);
+  hop.sendAuthorization =
+      hop.parsed && HttpRedirectPolicy::shouldSendAuthorization(hop.origin, credentials.origin, credentials.present);
+  return hop;
+}
+
+// Cross-origin hops get neither the caller's headers nor the Basic credentials.
+void addRequestHeaders(freeink::SecureHttpClient& http, const Sink& sink, const Hop& hop,
+                       const Credentials& credentials) {
+  // Replace SecureHttpClient's built-in User-Agent so strict servers receive
+  // exactly one header while retaining OrbitInk's device/version identity.
+  http.setUserAgent(AppVersion::userAgent());
+  if (sink.headers && hop.parsed && HttpRedirectPolicy::shouldSendAuthorization(hop.origin, credentials.origin, true)) {
+    for (const auto& h : *sink.headers) http.addHeader(h.first, h.second);
+  }
+  if (sink.resumeOffset > 0) {
+    char rangeHeader[40];
+    snprintf(rangeHeader, sizeof(rangeHeader), "bytes=%zu-", sink.resumeOffset);
+    http.addHeader("Range", rangeHeader);
+    if (!sink.validator.empty()) http.addHeader("If-Range", sink.validator);
+    LOG_DBG("HTTP", "Resuming download at byte %zu", sink.resumeOffset);
+  }
+  if (hop.sendAuthorization) {
+    const std::string pair = credentials.username + ":" + credentials.password;
+    const String encoded = base64::encode(pair.c_str());
+    http.addHeader("Authorization", std::string("Basic ") + encoded.c_str());
+  }
+}
+
+bool prepareFromHeaders(Sink& sink, const int status, const freeink::SecureHttpClient& http) {
+  return prepareResponse(sink, status, http.getHeader("content-range"), http.hasContentLength(),
+                         http.getContentLength(), responseValidator(http), responseDisposition(http, sink));
+}
+
+bool receiveChallenge(const Sink& sink, BodyState& body, const uint8_t* data, const size_t len) {
+  if (len > 8192 - body.challengeBytes || !sink.options->authChallenge(data, len)) {
+    body.challengeRejected = true;
+    return false;
+  }
+  body.challengeBytes += len;
+  return true;
+}
+
+// One chunk of the response; false ends the transfer. Other statuses are read and dropped.
+bool receiveBody(const freeink::SecureHttpClient& http, Sink& sink, BodyState& body, const uint8_t* data,
+                 const size_t len) {
+  if (body.firstByteMs == 0) body.firstByteMs = std::max<uint32_t>(1, millis() - body.requestStarted);
+  const int status = http.getStatus();
+  if (status == 401 && sink.options->authChallenge) return receiveChallenge(sink, body, data, len);
+  if (status != 200 && status != 206) return true;
+  if (!body.prepared) {
+    if (!prepareFromHeaders(sink, status, http)) return false;
+    body.prepared = true;
+    body.progress.setTotal(sink.total);
+  }
+  if (!acceptsBody(sink, len)) {
+    LOG_ERR("HTTP", "Response exceeds download size policy");
+    sink.invalidResponse = true;
+    return false;
+  }
+  if (!sink.write(data, len)) {
+    if (sink.diagnostics) sink.diagnostics->callbackRejected = true;
+    return false;
+  }
+  sink.downloaded += len;
+  body.progress.notify(sink.downloaded, false);
+  return true;
+}
+
+// The GET itself, with the log line of its connection.
+int sendRequest(freeink::SecureHttpClient& http, Sink& sink, const Hop& hop, BodyState& body, const bool reuseOffered) {
+  LOG_DBG("HTTP", "GET: %s", UrlUtils::forLog(hop.url).c_str());
+  // J3-1: a verified chain during this GET means it opened a new connection; the time to
+  // the first body byte is then mostly the TLS handshake.
+  const uint32_t chainsBefore = tls_chain_log::verifiedChains();
+  body.requestStarted = millis();
+  const int status = openThenGet(
+      http, hop.origin.https,
+      [&http, &sink, &body](const uint8_t* data, const size_t len) { return receiveBody(http, sink, body, data, len); },
+      [&sink]() { return isCancelRequested(sink.cancelFlag, sink.shouldCancel); });
+  // Decided as runHop() decides it (a later failure still drops it).
+  logConnectionTiming(hop.origin.host,
+                      httpSessionDropReason(reuseOffered, http.responseComplete(), http.hasContentLength(),
+                                            http.getHeader("transfer-encoding")),
+                      chainsBefore, body.requestStarted, body.firstByteMs);
+  return status;
+}
+
+bool offersBasic(const freeink::SecureHttpClient& http) {
+  const auto* unique = http.getUniqueHeader("www-authenticate");
+  if (unique) return isBasicChallenge(*unique);
+  if (ESP.getFreeHeap() < 24 * 1024 || ESP.getMaxAllocHeap() < 12 * 1024) return false;
+  // The pinned SDK exposes repeated fields only as a copy: at most
+  // 8192 header bytes + 64 pairs, only on this cold 401 path, released
+  // before retrying. Do not copy headers for successful feed requests.
+  const auto headers = http.getHeaders();
+  return std::any_of(headers.begin(), headers.end(), [](const auto& header) {
+    return header.first == "www-authenticate" && isBasicChallenge(header.second);
+  });
+}
+
+void noteRequest(HttpRequestDiagnostics& diagnostics, const Hop& hop, const Credentials& credentials) {
+  diagnostics.attempted = true;
+  diagnostics.authorizationOriginMatched = hop.parsed && HttpRedirectPolicy::sameOrigin(hop.origin, credentials.origin);
+  diagnostics.authorizationWithheld = credentials.present && !hop.sendAuthorization;
+}
+
+void noteAnswer(HttpRequestDiagnostics& diagnostics, const freeink::SecureHttpClient& http, const int status,
+                const bool challengeRejected) {
+  diagnostics.status = http.getStatus();
+  if (http.getStatus() == 401 && offersBasic(http)) diagnostics.basicChallenge = true;
+  diagnostics.challengeComplete = status == 401 && !challengeRejected && http.responseComplete();
+}
+
+// The answers that end a download whatever their body holds; OK for the others.
+HttpDownloader::DownloadError checkAnswer(const freeink::SecureHttpClient& http, Sink& sink, const Hop& hop,
+                                          const int status) {
+  if (http.aborted()) return HttpDownloader::ABORTED;
+  if (status == 401 || status == 403) return HttpDownloader::UNAUTHORIZED;
+  if (sink.rangeIgnored) {
+    LOG_DBG("HTTP", "Server ignored range request; restarting download");
+    return HttpDownloader::HTTP_ERROR;
+  }
+  if (sink.invalidResponse) return HttpDownloader::HTTP_ERROR;
+  if (status < 0) {
+    sink.retryable = !http.callbackAborted();
+    LOG_ERR("HTTP", "Request failed: %s", UrlUtils::forLog(hop.url).c_str());
+    logNetworkState("Request failure");
+    return HttpDownloader::HTTP_ERROR;
+  }
+  return HttpDownloader::OK;
+}
+
+// The URL a redirect leads to, false when it must not be followed.
+bool redirectTarget(const freeink::SecureHttpClient& http, const Hop& hop, std::string& target) {
+  const std::string location = http.getHeader("location");
+  if (location.empty()) {
+    LOG_ERR("HTTP", "Redirect missing Location header");
+    return false;
+  }
+  target = HttpRedirectPolicy::buildRedirectUrl(hop.url, location);
+  HttpRedirectPolicy::Url redirect;
+  if (!HttpRedirectPolicy::parseUrl(target, redirect)) {
+    LOG_ERR("HTTP", "Rejected redirect with unsupported Location");
+    return false;
+  }
+  if (hop.parsed && !HttpRedirectPolicy::isAllowedRedirect(hop.origin, redirect)) {
+    LOG_ERR("HTTP", "Rejected HTTPS downgrade: host=%s", redirect.host.c_str());
+    return false;
+  }
+  LOG_DBG("HTTP", "Redirecting to: %s", redirect.host.c_str());
+  return true;
+}
+
+// Whether the body was received whole, as announced and written.
+HttpDownloader::DownloadError completeBody(const freeink::SecureHttpClient& http, Sink& sink, const BodyState& body,
+                                           const int status) {
+  if (!body.prepared && !prepareFromHeaders(sink, status, http)) {
+    LOG_ERR("HTTP", "Rejected response: %d", status);
+    return HttpDownloader::HTTP_ERROR;
+  }
+  if (http.callbackAborted()) {
+    LOG_ERR("HTTP", "Write failed after %zu/%zu bytes", sink.downloaded, sink.total);
+    return HttpDownloader::FILE_ERROR;
+  }
+  if (!http.responseComplete() || (sink.total && sink.downloaded != sink.total)) {
+    sink.retryable = true;
+    LOG_ERR("HTTP", "Incomplete: got %zu of %zu bytes", sink.downloaded, sink.total);
+    return HttpDownloader::HTTP_ERROR;
+  }
+  if (!hasExpectedSize(sink)) return HttpDownloader::HTTP_ERROR;
+  body.progress.notify(sink.downloaded, true);
+  return isCancelRequested(sink.cancelFlag, sink.shouldCancel) ? HttpDownloader::ABORTED : HttpDownloader::OK;
+}
+
+// One request and its answer. OK with an empty redirectUrl once the body is complete, OK with the
+// URL to ask for next after a redirect.
+HttpDownloader::DownloadError runHop(const Hop& hop, const Credentials& credentials, Sink& sink,
+                                     ProgressNotifier& progress, std::string& redirectUrl) {
+  HttpDownloader::Session* const session = sink.options->session;
+  freeink::SecureHttpClient localHttp;
+  auto* retained = session ? session->acquire(hop.url) : nullptr;
+  auto& http = retained ? *retained : localHttp;
+  http.setReuse(retained != nullptr);
+  http.setTimeout(HTTP_TIMEOUT_MS);
+  // The server's certificate is verified (default trust).
+  if (!http.begin(hop.url)) {
+    LOG_ERR("HTTP", "Rejected URL: %s", UrlUtils::forLog(hop.url).c_str());
+    return HttpDownloader::HTTP_ERROR;
+  }
+  addRequestHeaders(http, sink, hop, credentials);
+  if (sink.diagnostics) noteRequest(*sink.diagnostics, hop, credentials);
+
+  BodyState body{progress};
+  const int status = sendRequest(http, sink, hop, body, retained != nullptr);
+  // GET can fail after receiving headers (including a truncated 200).
+  HttpDownloader::lastHttpStatus = http.getStatus();
+  if (sink.diagnostics) noteAnswer(*sink.diagnostics, http, status, body.challengeRejected);
+  const auto refused = checkAnswer(http, sink, hop, status);
+  if (refused != HttpDownloader::OK) return refused;
+
+  if (isRedirect(status)) {
+    if (!redirectTarget(http, hop, redirectUrl)) return HttpDownloader::HTTP_ERROR;
+    if (session) session->reset();
+    return HttpDownloader::OK;
+  }
+  const auto result = completeBody(http, sink, body, status);
+  if (result == HttpDownloader::OK && session &&
+      !retainHttpSessionFraming(http.hasContentLength(), http.getHeader("transfer-encoding")))
+    session->reset();
+  return result;
+}
+
+HttpDownloader::DownloadError followRedirects(const std::string& url, const Credentials& credentials, Sink& sink) {
   std::string currentUrl = url;
   ProgressNotifier progressNotifier(sink.progress);
 
@@ -413,436 +557,32 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
     if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) return HttpDownloader::ABORTED;
     if (!acceptsUrl(sink, currentUrl)) return HttpDownloader::HTTP_ERROR;
     if (sink.diagnostics) *sink.diagnostics = {};
-    HttpRedirectPolicy::Url currentOrigin;
-    const bool currentParsed = HttpRedirectPolicy::parseUrl(currentUrl, currentOrigin);
-    const bool sendAuthorization =
-        currentParsed && HttpRedirectPolicy::shouldSendAuthorization(currentOrigin, credentialOrigin, hasCredentials);
-
-    freeink::SecureHttpClient localHttp;
-    auto* retained = sink.options->session ? sink.options->session->acquire(currentUrl) : nullptr;
-    auto& http = retained ? *retained : localHttp;
-    http.setReuse(retained != nullptr);
-    http.setTimeout(HTTP_TIMEOUT_MS);
-    http.setReserveFullRecord(sink.options->reserveFullRecord);
-    // The server's certificate is verified (default trust); cross-origin hops omit Basic
-    // credentials.
-    if (!http.begin(currentUrl)) {
-      LOG_ERR("HTTP", "wolfSSL rejected URL: %s", UrlUtils::forLog(currentUrl).c_str());
-      return HttpDownloader::HTTP_ERROR;
+    std::string redirectUrl;
+    const auto result = runHop(describeHop(currentUrl, credentials), credentials, sink, progressNotifier, redirectUrl);
+    if (result != HttpDownloader::OK) return result;
+    if (redirectUrl.empty()) {
+      if (sink.options->finalUrl) *sink.options->finalUrl = currentUrl;
+      return HttpDownloader::OK;
     }
-    // Replace SecureHttpClient's built-in User-Agent so strict servers receive
-    // exactly one header while retaining OrbitInk's device/version identity.
-    http.setUserAgent(AppVersion::userAgent());
-    if (sink.headers && currentParsed &&
-        HttpRedirectPolicy::shouldSendAuthorization(currentOrigin, credentialOrigin, true)) {
-      for (const auto& h : *sink.headers) http.addHeader(h.first, h.second);
-    }
-    if (sink.resumeOffset > 0) {
-      char rangeHeader[40];
-      snprintf(rangeHeader, sizeof(rangeHeader), "bytes=%zu-", sink.resumeOffset);
-      http.addHeader("Range", rangeHeader);
-      if (!sink.validator.empty()) http.addHeader("If-Range", sink.validator);
-      LOG_DBG("HTTP", "Resuming download at byte %zu", sink.resumeOffset);
-    }
-    if (sendAuthorization) {
-      const std::string credentials = username + ":" + password;
-      const String encoded = base64::encode(credentials.c_str());
-      http.addHeader("Authorization", std::string("Basic ") + encoded.c_str());
-    }
-
-    LOG_DBG("HTTP", "wolfSSL GET: %s", UrlUtils::forLog(currentUrl).c_str());
-    bool prepared = false;
-    size_t challengeBytes = 0;
-    bool challengeRejected = false;
-    if (sink.diagnostics) {
-      sink.diagnostics->attempted = true;
-      sink.diagnostics->authorizationOriginMatched =
-          currentParsed && HttpRedirectPolicy::sameOrigin(currentOrigin, credentialOrigin);
-      sink.diagnostics->authorizationWithheld = hasCredentials && !sendAuthorization;
-    }
-    // J3-1: a verified chain during this GET means it opened a new connection; the time to
-    // the first body byte is then mostly the TLS handshake.
-    const uint32_t chainsBefore = tls_chain_log::verifiedChains();
-    const uint32_t requestStarted = millis();
-    uint32_t firstByteMs = 0;
-    const int status = openThenGet(
-        http, currentOrigin.https,
-        [&http, &sink, &progressNotifier, &prepared, &challengeBytes, &challengeRejected, &firstByteMs, requestStarted](
-            const uint8_t* data, const size_t len) {
-          if (firstByteMs == 0) firstByteMs = std::max<uint32_t>(1, millis() - requestStarted);
-          const int responseStatus = http.getStatus();
-          if (responseStatus == 401 && sink.options->authChallenge) {
-            if (len > 8192 - challengeBytes || !sink.options->authChallenge(data, len)) {
-              challengeRejected = true;
-              return false;
-            }
-            challengeBytes += len;
-            return true;
-          }
-          if (responseStatus != 200 && responseStatus != 206) return true;
-          if (!prepared) {
-            if (!prepareResponse(sink, responseStatus, http.getHeader("content-range"), http.hasContentLength(),
-                                 http.getContentLength(), responseValidator(http), responseDisposition(http, sink)))
-              return false;
-            prepared = true;
-            progressNotifier.setTotal(sink.total);
-          }
-          if (!acceptsBody(sink, len)) {
-            LOG_ERR("HTTP", "Response exceeds download size policy");
-            sink.invalidResponse = true;
-            return false;
-          }
-          if (!sink.write(data, len)) {
-            if (sink.diagnostics) sink.diagnostics->callbackRejected = true;
-            return false;
-          }
-          sink.downloaded += len;
-          progressNotifier.notify(sink.downloaded, false);
-          return true;
-        },
-        [&sink]() { return isCancelRequested(sink.cancelFlag, sink.shouldCancel); });
-
-    // Decided as the end of this function decides it (a later failure still drops it).
-    logConnectionTiming(currentOrigin.host,
-                        httpSessionDropReason(retained != nullptr, http.responseComplete(), http.hasContentLength(),
-                                              http.getHeader("transfer-encoding")),
-                        chainsBefore, requestStarted, firstByteMs);
-    // GET can fail after receiving headers (including a truncated 200).
-    HttpDownloader::lastHttpStatus = http.getStatus();
-    if (sink.diagnostics) {
-      sink.diagnostics->status = http.getStatus();
-      if (http.getStatus() == 401) {
-        const auto* unique = http.getUniqueHeader("www-authenticate");
-        if (unique)
-          sink.diagnostics->basicChallenge = isBasicChallenge(*unique);
-        else if (ESP.getFreeHeap() >= 24 * 1024 && ESP.getMaxAllocHeap() >= 12 * 1024) {
-          // The pinned SDK exposes repeated fields only as a copy: at most
-          // 8192 header bytes + 64 pairs, only on this cold 401 path, released
-          // before retrying. Do not copy headers for successful feed requests.
-          const auto headers = http.getHeaders();
-          if (std::any_of(headers.begin(), headers.end(), [](const auto& header) {
-                return header.first == "www-authenticate" && isBasicChallenge(header.second);
-              })) {
-            sink.diagnostics->basicChallenge = true;
-          }
-        }
-      }
-      sink.diagnostics->challengeComplete = status == 401 && !challengeRejected && http.responseComplete();
-    }
-    if (http.aborted()) return HttpDownloader::ABORTED;
-    if (status == 401 || status == 403) return HttpDownloader::UNAUTHORIZED;
-    if (sink.rangeIgnored) {
-      LOG_DBG("HTTP", "Server ignored range request; restarting download");
-      return HttpDownloader::HTTP_ERROR;
-    }
-    if (sink.invalidResponse) return HttpDownloader::HTTP_ERROR;
-    if (status < 0) {
-      sink.retryable = !http.callbackAborted();
-      LOG_ERR("HTTP", "wolfSSL request failed: %s", UrlUtils::forLog(currentUrl).c_str());
-      logNetworkState("wolfSSL request failure");
-      return HttpDownloader::HTTP_ERROR;
-    }
-
-    if (isRedirect(status)) {
-      const std::string location = http.getHeader("location");
-      if (location.empty()) {
-        LOG_ERR("HTTP", "Redirect missing Location header");
-        return HttpDownloader::HTTP_ERROR;
-      }
-
-      const std::string redirectUrl = HttpRedirectPolicy::buildRedirectUrl(currentUrl, location);
-      HttpRedirectPolicy::Url redirect;
-      if (!HttpRedirectPolicy::parseUrl(redirectUrl, redirect)) {
-        LOG_ERR("HTTP", "Rejected redirect with unsupported Location");
-        return HttpDownloader::HTTP_ERROR;
-      }
-      if (currentParsed && !HttpRedirectPolicy::isAllowedRedirect(currentOrigin, redirect)) {
-        LOG_ERR("HTTP", "Rejected HTTPS downgrade: host=%s", redirect.host.c_str());
-        return HttpDownloader::HTTP_ERROR;
-      }
-      if (sink.options->session) sink.options->session->reset();
-      currentUrl = redirectUrl;
-      LOG_DBG("HTTP", "Redirecting to: %s", redirect.host.c_str());
-      continue;
-    }
-
-    if (!prepared &&
-        !prepareResponse(sink, status, http.getHeader("content-range"), http.hasContentLength(),
-                         http.getContentLength(), responseValidator(http), responseDisposition(http, sink))) {
-      LOG_ERR("HTTP", "Rejected response: %d", status);
-      return HttpDownloader::HTTP_ERROR;
-    }
-    if (http.callbackAborted()) {
-      LOG_ERR("HTTP", "Write failed after %zu/%zu bytes", sink.downloaded, sink.total);
-      return HttpDownloader::FILE_ERROR;
-    }
-    if (!http.responseComplete() || (sink.total && sink.downloaded != sink.total)) {
-      sink.retryable = true;
-      LOG_ERR("HTTP", "Incomplete: got %zu of %zu bytes", sink.downloaded, sink.total);
-      return HttpDownloader::HTTP_ERROR;
-    }
-
-    if (!hasExpectedSize(sink)) return HttpDownloader::HTTP_ERROR;
-    progressNotifier.notify(sink.downloaded, true);
-    if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) return HttpDownloader::ABORTED;
-    if (sink.options->finalUrl) *sink.options->finalUrl = currentUrl;
-    if (sink.options->session &&
-        !retainHttpSessionFraming(http.hasContentLength(), http.getHeader("transfer-encoding")))
-      sink.options->session->reset();
-    sessionGuard.success = true;
-    return HttpDownloader::OK;
+    currentUrl = std::move(redirectUrl);
   }
 
   LOG_ERR("HTTP", "Redirect limit exceeded");
-  return HttpDownloader::HTTP_ERROR;
-}
-#endif
-
-HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::string& username,
-                                            const std::string& password,
-                                            const HttpRedirectPolicy::Url& credentialOrigin, const bool hasCredentials,
-                                            Sink& sink, const size_t bufferSize) {
-  // Allocate the transfer buffer before the TLS session comes up: the handshake can leave
-  // only a few KB of headroom on the ESP32-C3, and grabbing even 2KB at that point is
-  // exactly the allocation that used to fail on catalog fetches.
-  auto preTlsBuffer = makeUniqueNoThrow<char[]>(bufferSize);
-  if (!preTlsBuffer) {
-    LOG_ERR("HTTP", "Failed to allocate %zu byte download buffer", bufferSize);
-    logNetworkState("Download buffer allocation failure");
-    return HttpDownloader::HTTP_ERROR;
-  }
-  std::string currentUrl = url;
-
-  for (uint16_t hop = 0; hop <= sink.options->maxRedirects; ++hop) {
-    if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) return HttpDownloader::ABORTED;
-    if (!acceptsUrl(sink, currentUrl)) return HttpDownloader::HTTP_ERROR;
-    if (sink.diagnostics) *sink.diagnostics = {};
-    HttpRedirectPolicy::Url currentOrigin;
-    const bool currentParsed = HttpRedirectPolicy::parseUrl(currentUrl, currentOrigin);
-    const bool sendAuthorization =
-        currentParsed && HttpRedirectPolicy::shouldSendAuthorization(currentOrigin, credentialOrigin, hasCredentials);
-    ResponseHeaders responseHeaders;
-    responseHeaders.captureDisposition = static_cast<bool>(sink.prepareDestination);
-
-    esp_http_client_config_t config = {};
-    config.url = currentUrl.c_str();
-    config.buffer_size = sink.options->httpReceiveBufferSize ? sink.options->httpReceiveBufferSize : HTTP_RX_BUF;
-    config.buffer_size_tx = HTTP_TX_BUF;
-    config.timeout_ms = HTTP_TIMEOUT_MS;
-    config.crt_bundle_attach = esp_crt_bundle_attach;
-    config.keep_alive_enable = false;
-    config.event_handler = captureLocationHeader;
-    config.user_data = &responseHeaders;
-
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    if (!client) {
-      LOG_ERR("HTTP", "Client init failed");
-      logNetworkState("Client init failure");
-      return HttpDownloader::HTTP_ERROR;
-    }
-
-    setRequestHeaders(client, username, password, sink.resumeOffset, sendAuthorization);
-    if (sink.headers && currentParsed &&
-        HttpRedirectPolicy::shouldSendAuthorization(currentOrigin, credentialOrigin, true)) {
-      for (const auto& h : *sink.headers) esp_http_client_set_header(client, h.first.c_str(), h.second.c_str());
-    }
-    if (sink.resumeOffset && !sink.validator.empty())
-      esp_http_client_set_header(client, "If-Range", sink.validator.c_str());
-
-    if (sink.diagnostics) {
-      sink.diagnostics->attempted = true;
-      sink.diagnostics->authorizationOriginMatched =
-          currentParsed && HttpRedirectPolicy::sameOrigin(currentOrigin, credentialOrigin);
-      sink.diagnostics->authorizationWithheld = hasCredentials && !sendAuthorization;
-    }
-    esp_err_t err = esp_http_client_open(client, 0);
-    if (err != ESP_OK) {
-      LOG_ERR("HTTP", "Open failed: %s", esp_err_to_name(err));
-      sink.retryable = true;
-      logTlsError(client, "Open failure");
-      logNetworkState("Open failure");
-      esp_http_client_cleanup(client);
-      return HttpDownloader::HTTP_ERROR;
-    }
-
-    int64_t responseLength = esp_http_client_fetch_headers(client);
-    const int status = esp_http_client_get_status_code(client);
-    HttpDownloader::lastHttpStatus = status;
-    if (sink.diagnostics) sink.diagnostics->status = status;
-    if (responseLength < 0) {
-      LOG_ERR("HTTP", "Fetch headers failed: %lld", static_cast<long long>(responseLength));
-      sink.retryable = true;
-      logNetworkState("Fetch headers failure");
-      esp_http_client_cleanup(client);
-      return HttpDownloader::HTTP_ERROR;
-    }
-
-    if (status == 401 || status == 403) {
-      if (sink.diagnostics) sink.diagnostics->basicChallenge = responseHeaders.basicChallenge;
-      if (status == 401 && sink.options->authChallenge) {
-        // Small fixed chunk; a hostile authentication document cannot grow RAM.
-        uint8_t challenge[128];
-        size_t received = 0;
-        bool accepted = true;
-        while (accepted && !esp_http_client_is_complete_data_received(client)) {
-          if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) {
-            esp_http_client_cleanup(client);
-            return HttpDownloader::ABORTED;
-          }
-          const int count = esp_http_client_read(client, reinterpret_cast<char*>(challenge), sizeof(challenge));
-          if (count <= 0) break;
-          accepted = size_t(count) <= 8192 - received && sink.options->authChallenge(challenge, size_t(count));
-          received += size_t(count);
-        }
-        if (sink.diagnostics)
-          sink.diagnostics->challengeComplete = accepted && esp_http_client_is_complete_data_received(client);
-      }
-      esp_http_client_cleanup(client);
-      return HttpDownloader::UNAUTHORIZED;
-    }
-    if (isRedirect(status)) {
-      if (responseHeaders.location.empty()) {
-        LOG_ERR("HTTP", "Redirect missing Location header");
-        logNetworkState("Redirect missing Location");
-        esp_http_client_cleanup(client);
-        return HttpDownloader::HTTP_ERROR;
-      }
-
-      const std::string redirectUrl = HttpRedirectPolicy::buildRedirectUrl(currentUrl, responseHeaders.location);
-      HttpRedirectPolicy::Url redirect;
-      if (!HttpRedirectPolicy::parseUrl(redirectUrl, redirect)) {
-        LOG_ERR("HTTP", "Rejected redirect with unsupported Location");
-        esp_http_client_cleanup(client);
-        return HttpDownloader::HTTP_ERROR;
-      }
-      if (currentParsed && !HttpRedirectPolicy::isAllowedRedirect(currentOrigin, redirect)) {
-        LOG_ERR("HTTP", "Rejected HTTPS downgrade: host=%s", redirect.host.c_str());
-        esp_http_client_cleanup(client);
-        return HttpDownloader::HTTP_ERROR;
-      }
-      currentUrl = redirectUrl;
-      LOG_DBG("HTTP", "Redirecting to: %s", redirect.host.c_str());
-      esp_http_client_cleanup(client);
-      continue;
-    }
-
-    if (static_cast<uint64_t>(responseLength) > std::numeric_limits<size_t>::max() ||
-        !prepareResponse(sink, status, responseHeaders.range, responseLength > 0, static_cast<size_t>(responseLength),
-                         responseHeaders.validator, responseHeaders.disposition)) {
-      LOG_ERR("HTTP", "Rejected response: %d", status);
-      esp_http_client_cleanup(client);
-      return HttpDownloader::HTTP_ERROR;
-    }
-#ifdef ESP_ERR_HTTP_EAGAIN
-    err = esp_http_client_set_timeout_ms(client, HTTP_READ_POLL_TIMEOUT_MS);
-    if (err != ESP_OK) {
-      LOG_ERR("HTTP", "Failed to set read timeout: %s", esp_err_to_name(err));
-      esp_http_client_cleanup(client);
-      return HttpDownloader::HTTP_ERROR;
-    }
-#endif
-
-    // Borrowed, not moved: this loop runs once per redirect hop, and moving would leave
-    // later hops with nothing. One allocation covers the whole request.
-    char* buffer = preTlsBuffer.get();
-
-    ProgressNotifier progressNotifier(sink.progress);
-    progressNotifier.setTotal(sink.total);
-#ifdef ESP_ERR_HTTP_EAGAIN
-    uint32_t lastReadMs = millis();
-#endif
-    while (true) {
-      if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) {
-        esp_http_client_cleanup(client);
-        return HttpDownloader::ABORTED;
-      }
-
-      const int bytesRead = esp_http_client_read(client, buffer, bufferSize);
-      if (bytesRead < 0) {
-#ifdef ESP_ERR_HTTP_EAGAIN
-        if (bytesRead == -ESP_ERR_HTTP_EAGAIN) {
-          const uint32_t idleMs = millis() - lastReadMs;
-          if (idleMs >= DOWNLOAD_IDLE_TIMEOUT_MS) {
-            sink.retryable = true;
-            logDownloadState("Read timed out", sink.downloaded, sink.total, idleMs);
-            esp_http_client_cleanup(client);
-            return HttpDownloader::HTTP_ERROR;
-          }
-          delay(1);
-          continue;
-        }
-#endif
-        LOG_ERR("HTTP", "Read error after %zu/%zu bytes", sink.downloaded, sink.total);
-        sink.retryable = true;
-        logNetworkState("Read error");
-        esp_http_client_cleanup(client);
-        return HttpDownloader::HTTP_ERROR;
-      }
-      if (bytesRead == 0) break;
-
-      if (!acceptsBody(sink, static_cast<size_t>(bytesRead))) {
-        LOG_ERR("HTTP", "Response exceeds download size policy");
-        sink.invalidResponse = true;
-        esp_http_client_cleanup(client);
-        return HttpDownloader::HTTP_ERROR;
-      }
-      if (!sink.write(reinterpret_cast<const uint8_t*>(buffer), static_cast<size_t>(bytesRead))) {
-        if (sink.diagnostics) sink.diagnostics->callbackRejected = true;
-        LOG_ERR("HTTP", "Write failed after %zu/%zu bytes", sink.downloaded, sink.total);
-        logNetworkState("Write failure");
-        esp_http_client_cleanup(client);
-        return HttpDownloader::FILE_ERROR;
-      }
-
-      sink.downloaded += static_cast<size_t>(bytesRead);
-#ifdef ESP_ERR_HTTP_EAGAIN
-      lastReadMs = millis();
-#endif
-      if (sink.total > 0 && sink.total <= PROGRESS_UPDATE_BYTES) {
-      }
-      progressNotifier.notify(sink.downloaded, false);
-      if (sink.total > 0 && sink.downloaded >= sink.total) break;
-      delay(0);
-    }
-
-    const bool complete = esp_http_client_is_complete_data_received(client);
-    esp_http_client_cleanup(client);
-    progressNotifier.notify(sink.downloaded, true);
-    if (!complete || (sink.total && sink.downloaded != sink.total)) {
-      sink.retryable = true;
-      LOG_ERR("HTTP", "Incomplete: got %zu of %zu bytes", sink.downloaded, sink.total);
-      logNetworkState("Incomplete transfer");
-      return HttpDownloader::HTTP_ERROR;
-    }
-
-    if (!hasExpectedSize(sink)) return HttpDownloader::HTTP_ERROR;
-    if (isCancelRequested(sink.cancelFlag, sink.shouldCancel)) return HttpDownloader::ABORTED;
-    if (sink.options->finalUrl) *sink.options->finalUrl = currentUrl;
-    return HttpDownloader::OK;
-  }
-
-  LOG_ERR("HTTP", "Redirect limit exceeded");
-  logNetworkState("Redirect limit exceeded");
   return HttpDownloader::HTTP_ERROR;
 }
 
 HttpDownloader::DownloadError runGet(const std::string& url, const std::string& username, const std::string& password,
-                                     const std::string_view authorizationOrigin, Sink& sink, const size_t bufferSize,
-                                     const HttpDownloader::Transport transport) {
+                                     const std::string_view authorizationOrigin, Sink& sink) {
   trace::Span traceNetwork(trace::Phase::Network);
   HttpDownloader::lastHttpStatus = 0;
-  HttpRedirectPolicy::Url credentialOrigin;
+  Credentials credentials{username, password};
   const std::string_view credentialUrl = authorizationOrigin.empty() ? std::string_view(url) : authorizationOrigin;
-  const bool originValid = HttpRedirectPolicy::parseUrl(credentialUrl, credentialOrigin);
-  const bool hasCredentials = !username.empty() && !password.empty() && originValid;
-#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
-  if (transport == HttpDownloader::Transport::WOLFSSL) {
-    return runGetWolfSsl(url, username, password, credentialOrigin, hasCredentials, sink, bufferSize);
-  }
-#else
-  (void)transport;
-#endif
-  return runGetDefault(url, username, password, credentialOrigin, hasCredentials, sink, bufferSize);
+  const bool originValid = HttpRedirectPolicy::parseUrl(credentialUrl, credentials.origin);
+  credentials.present = !username.empty() && !password.empty() && originValid;
+  const auto result = followRedirects(url, credentials, sink);
+  // Any failure drops the kept connection.
+  if (result != HttpDownloader::OK && sink.options->session) sink.options->session->reset();
+  return result;
 }
 }  // namespace
 
@@ -879,7 +619,6 @@ HttpDownloader::DownloadError HttpDownloader::streamUrl(const std::string& url, 
   if (diagnostics) *diagnostics = {};
   if (options.finalUrl) options.finalUrl->clear();
   SessionGuard sessionGuard{options.session, options.finalUrl};
-  if (options.transport != Transport::WOLFSSL && options.session) options.session->reset();
   WifiPowerSaveGuard wifiPowerSaveGuard;
   (void)wifiPowerSaveGuard;
 
@@ -895,8 +634,7 @@ HttpDownloader::DownloadError HttpDownloader::streamUrl(const std::string& url, 
   sink.write = onData;
   sink.progress = std::move(progress);
   sink.shouldCancel = std::move(options.shouldCancel);
-  const size_t bufferSize = options.bufferSize > 0 ? options.bufferSize : DEFAULT_DOWNLOAD_BUFFER_SIZE;
-  const auto result = runGet(url, username, password, options.authorizationOrigin, sink, bufferSize, options.transport);
+  const auto result = runGet(url, username, password, options.authorizationOrigin, sink);
   // The guard reads success in its destructor to discard failed sessions and their final URLs.
   // cppcheck-suppress unreadVariable
   sessionGuard.success = result == OK;
@@ -909,11 +647,9 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
                                                              DownloadOptions options) {
   if (options.finalUrl) options.finalUrl->clear();
   SessionGuard sessionGuard{options.session, options.finalUrl};
-  if (options.transport != Transport::WOLFSSL && options.session) options.session->reset();
   WifiPowerSaveGuard wifiPowerSaveGuard;
   (void)wifiPowerSaveGuard;
 
-  const size_t bufferSize = options.bufferSize > 0 ? options.bufferSize : DEFAULT_DOWNLOAD_BUFFER_SIZE;
   if (options.useServerFilename && !options.stageAsPart) {
     LOG_ERR("HTTP", "Server filenames require staged replacement");
     return FILE_ERROR;
@@ -1096,7 +832,7 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     sink.downloaded = before;
     sink.rangeIgnored = sink.retryable = sink.invalidResponse = false;
     sink.responseEnd = 0;
-    result = runGet(url, username, password, options.authorizationOrigin, sink, bufferSize, options.transport);
+    result = runGet(url, username, password, options.authorizationOrigin, sink);
     if (sink.destinationError != OK) result = sink.destinationError;
     if (fileOpen) {
       // Before any retry: it resumes at sink.downloaded, which counts the pending bytes.

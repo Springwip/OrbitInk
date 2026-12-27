@@ -22,7 +22,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include "FirmwareFlasher.h"
 #include "FirmwareVersion.h"
 #include "OtaUpdater.h"
-#include "esp_http_client.h"
 #include "esp_ota_ops.h"
 #include "mbedtls/sha256.h"
 #include "network/HttpDownloader.h"
@@ -113,17 +112,6 @@ bool isMatchingFirmwareAssetName(const char* assetName) {
   return endsWith(assetName, binSuffix);
 }
 
-/*
- * When esp_crt_bundle.h included, it is pointing wrong header file
- * which is something under WifiClientSecure because of our framework based on arduno platform.
- * To manage this obstacle, don't include anything, just extern and it will point correct one.
- */
-extern "C" {
-extern esp_err_t esp_crt_bundle_attach(void* conf);
-}
-
-size_t totalBytesReceived = 0;
-
 struct OtaInstallContext {
   size_t* processedSize = nullptr;
   size_t totalSize = 0;
@@ -141,21 +129,6 @@ int listedMinimumRank = firmware_version::RANK_ALPHA;
 
 void keepNewestListedRelease(void* ctx, const ReleaseJsonParser::Release& release) {
   ota_release::keepNewest(*static_cast<ReleaseJsonParser::Release*>(ctx), release, listedMinimumRank);
-}
-
-esp_err_t release_manifest_event_handler(esp_http_client_event_t* event) {
-  if (event->event_id != HTTP_EVENT_ON_DATA) return ESP_OK;
-  if (event->data_len <= 0) return ESP_OK;
-
-  auto* parser = static_cast<ReleaseJsonParser*>(event->user_data);
-  if (parser == nullptr) {
-    LOG_ERR("OTA", "HTTP client parser missing");
-    return ESP_ERR_INVALID_ARG;
-  }
-
-  totalBytesReceived += static_cast<size_t>(event->data_len);
-  parser->feed(static_cast<const char*>(event->data), event->data_len);
-  return ESP_OK;
 }
 
 void notifyOtaProgress(OtaInstallContext* ctx, const bool force) {
@@ -252,54 +225,23 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   }
 
   listedMinimumRank = minimumReleaseRank;
-  esp_err_t esp_err;
   ReleaseJsonParser releaseParser(isMatchingFirmwareAssetName, newestListed ? keepNewestListedRelease : nullptr,
                                   newestListed.get());
 
-  esp_http_client_config_t client_config = {
-      .url = includePrereleases ? releaseListUrl : latestReleaseUrl,
-      .event_handler = release_manifest_event_handler,
-      // 4096 holds the API response headers; the 32KB body streams through the
-      // parser in chunks so RX needn't be larger. TX only carries our GET.
-      // Both free before installUpdate, so smaller leaves it less fragmentation.
-      .buffer_size = 4096,
-      .buffer_size_tx = 1024,
-      .user_data = &releaseParser,
-      .crt_bundle_attach = esp_crt_bundle_attach,
-      .keep_alive_enable = true,
-  };
-
-  totalBytesReceived = 0;
   LOG_DBG("OTA", "Checking for update (current: %s, pre-releases: %s, from rank %d)", AppVersion::version(),
           includePrereleases ? "yes" : "no", minimumReleaseRank);
 
-  esp_http_client_handle_t client_handle = esp_http_client_init(&client_config);
-  if (!client_handle) {
-    LOG_ERR("OTA", "HTTP Client Handle Failed");
-    return INTERNAL_UPDATE_ERROR;
-  }
-
-  esp_err = esp_http_client_set_header(client_handle, "User-Agent", AppVersion::userAgent());
-  if (esp_err != ESP_OK) {
-    LOG_ERR("OTA", "esp_http_client_set_header Failed : %s", esp_err_to_name(esp_err));
-    esp_http_client_cleanup(client_handle);
-    return INTERNAL_UPDATE_ERROR;
-  }
-
-  esp_err = esp_http_client_perform(client_handle);
-  if (esp_err != ESP_OK) {
-    LOG_ERR("OTA", "esp_http_client_perform Failed : %s", esp_err_to_name(esp_err));
-    esp_http_client_cleanup(client_handle);
-    return HTTP_ERROR;
-  }
+  const auto fetched = HttpDownloader::streamUrl(includePrereleases ? releaseListUrl : latestReleaseUrl,
+                                                 [&releaseParser](const uint8_t* data, const size_t size) {
+                                                   releaseParser.feed(reinterpret_cast<const char*>(data), size);
+                                                   return true;
+                                                 });
   // GitHub answers /releases/latest with 404 while the repository has published only
   // pre-releases: on Stable that means "no final release yet", not a failed check.
-  const int httpStatus = esp_http_client_get_status_code(client_handle);
-
-  esp_err = esp_http_client_cleanup(client_handle);
-  if (esp_err != ESP_OK) {
-    LOG_ERR("OTA", "esp_http_client_cleanup Failed : %s", esp_err_to_name(esp_err));
-    return INTERNAL_UPDATE_ERROR;
+  const int httpStatus = HttpDownloader::lastHttpStatus;
+  if (fetched != HttpDownloader::OK && (httpStatus == 0 || httpStatus == 200)) {
+    LOG_ERR("OTA", "Release check failed: no complete answer");
+    return HTTP_ERROR;
   }
   switch (ota_release::classify(httpStatus, includePrereleases)) {
     case ota_release::Answer::Release:
@@ -312,8 +254,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
       LOG_ERR("OTA", "Release check failed: HTTP %d", httpStatus);
       return HTTP_ERROR;
   }
-
-  LOG_DBG("OTA", "Response received: %zu bytes total", totalBytesReceived);
 
   // A list leaves the parser on its last release; the one to offer is the newest kept above.
   // Any other answer to the list request (GitHub's rate-limit message, say) is an object and
@@ -428,10 +368,6 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
 
   HttpDownloader::DownloadOptions downloadOptions;
   downloadOptions.shouldCancel = isCancellationRequested;
-  // wolfSSL currently has no CA bundle, so only use it when the trusted release
-  // manifest supplied a digest that pins the firmware bytes. Older HTTPS
-  // releases without a digest retain the verified esp_http_client path.
-  if (hasManifestSha256) downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
   LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u", otaUrl.c_str(), ESP.getFreeHeap(),
           ESP.getMaxAllocHeap());
   const auto transferResult = HttpDownloader::downloadToFile(

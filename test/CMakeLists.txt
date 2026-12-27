@@ -43,8 +43,9 @@ include(GoogleTest)
 # native tests compile a patched copy in the build folder, never the submodule as checked out.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ORBITINK_PATCHED_SDK "${CMAKE_BINARY_DIR}/patched-sdk")
-set(ORBITINK_PATCHED_SDK_LIBS libs/assets/ProgressiveJpeg libs/assets/ImageToneMapper)
-set(ORBITINK_PATCHED_SDK_PATCHES 0008-progressive-jpeg-reduced-scale.patch 0009-tone-mapper-panel-levels.patch)
+set(ORBITINK_PATCHED_SDK_LIBS libs/assets/ProgressiveJpeg libs/assets/ImageToneMapper libs/network/SecureNet)
+set(ORBITINK_PATCHED_SDK_PATCHES 0006-default-certificate-trust.patch 0007-chunked-trailer-strict.patch
+    0008-progressive-jpeg-reduced-scale.patch 0009-tone-mapper-panel-levels.patch)
 execute_process(
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/sdk_patched_copy.py ${ORBITINK_PATCHED_SDK}
           --libs ${ORBITINK_PATCHED_SDK_LIBS} --patches ${ORBITINK_PATCHED_SDK_PATCHES}
@@ -57,6 +58,7 @@ foreach(patch ${ORBITINK_PATCHED_SDK_PATCHES})
 endforeach()
 set(SDK_PROGRESSIVE_JPEG_DIR ${ORBITINK_PATCHED_SDK}/libs/assets/ProgressiveJpeg)
 set(SDK_IMAGE_TONE_MAPPER_DIR ${ORBITINK_PATCHED_SDK}/libs/assets/ImageToneMapper)
+set(SDK_SECURE_NET_DIR ${ORBITINK_PATCHED_SDK}/libs/network/SecureNet)
 
 # lib/StoragePaths names the SD folders for firmware code compiled by every test.
 include_directories(${REPO_ROOT}/lib/StoragePaths)
@@ -307,10 +309,6 @@ if(NODE_EXECUTABLE)
 endif()
 add_test(NAME WebDavCredentialsRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_webdav_credentials.py)
-add_test(NAME TlsFragmentConfigRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/test_tls_fragment_config.py)
-# Skipped, not failed, on a machine without the PlatformIO CLI (CI requires it).
-set_tests_properties(TlsFragmentConfigRegression PROPERTIES SKIP_RETURN_CODE 77)
 add_subdirectory(bookorbit_download_index)
 add_subdirectory(synopsis_cache)
 add_subdirectory(bookorbit_home_pages)

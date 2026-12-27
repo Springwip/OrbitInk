@@ -121,8 +121,8 @@ bool load(BookOrbitHomeSnapshot& out);
 // books' upload queues, becomes the pending time of ReadingDailyMinutes.
 bool refresh(StopCheck shouldStop, const CoverPlan& plan);
 
-// Whether the heap now holds what a request to the server takes: wolfSSL's handshake,
-// which churns through tens of KB, and the SDK's response headers.
+// Whether the heap now holds what a request to the server takes: the TLS
+// handshake and the SDK's response headers.
 bool hasHeapForFetch();
 
 // The snapshot's shelf listing that source; null when no sync fetched it yet.

@@ -17,8 +17,9 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   already could during a gray one. 0011 is kept for a pending patch.
 
 - both: SecureClient verifies server certificates by default, against the trust the
-  application sets (0006, beta.3 n° 2; src/network/ServerTrust.cpp). 0015 names the TLS version
-  and cipher suite of a connection, for the logs. 0013 is kept for a pending patch.
+  application sets (0006, beta.3 n° 2; src/network/ServerTrust.cpp). It also names the
+  TLS version and cipher suite of a connection, for the logs (0015 until then, do not reuse
+  that number). 0013 is kept for a pending patch.
 
 - both and the simulator: progressive JPEGs decoded at the scale the target needs (0008)
   and the image tone mapper's panel levels, Sierra Lite and paper snap (0009), beta.6

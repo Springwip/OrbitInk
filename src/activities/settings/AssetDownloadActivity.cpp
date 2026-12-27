@@ -19,7 +19,6 @@
 #include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "network/AssetCatalogSignature.h"
-#include "network/AssetDownloadTransport.h"
 #include "network/HttpDownloader.h"
 #include "util/ProgressFramePacer.h"
 
@@ -231,7 +230,6 @@ bool AssetDownloadActivity::verifySignature(const char* catalogRelative, const u
   options.maxRedirects = 2;
   options.allowUrl = AssetDownloadService::allowUrl;
   options.urlContext = &catalogEndpoints_;
-  options.transport = AssetDownloadService::transport();
   options.shouldCancel = [this] { return pollCancel(); };
   const auto result = HttpDownloader::streamUrl(
       url_,
@@ -296,12 +294,10 @@ void AssetDownloadActivity::fetch() {
   if (valid) {
     LOG_DBG("ASSET", "Fetching catalog: %s", url_);
     HttpDownloader::DownloadOptions options;
-    options.httpReceiveBufferSize = 1024;
     options.maxBytes = AssetCatalog::MAX_CATALOG_BYTES;
     options.maxRedirects = 2;
     options.allowUrl = AssetDownloadService::allowUrl;
     options.urlContext = &catalogEndpoints_;
-    options.transport = AssetDownloadService::transport();
     options.shouldCancel = [this] { return pollCancel(); };
     const auto result = HttpDownloader::streamUrl(
         url_,

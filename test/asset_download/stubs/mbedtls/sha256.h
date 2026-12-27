@@ -10,3 +10,6 @@ inline int mbedtls_sha256_update(mbedtls_sha256_context* ctx, const void* bytes,
 inline int mbedtls_sha256_finish(mbedtls_sha256_context* ctx, unsigned char* digest) {
   return SHA256_Final(digest, ctx) == 1 ? 0 : -1;
 }
+inline int mbedtls_sha256(const unsigned char* bytes, size_t count, unsigned char* digest, int) {
+  return SHA256(bytes, count, digest) ? 0 : -1;
+}

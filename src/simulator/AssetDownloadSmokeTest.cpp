@@ -352,8 +352,9 @@ struct AssetDownloadSmokeTest {
     require(bool(catalog), "fixture catalog allocation failed");
     AssetCatalog::Options options;
     options.expectedChannel = activity.selection_.channel;
-    std::ifstream input(std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "hyphenation.json",
-                        std::ios::binary);
+    std::ifstream input(
+        std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "catalogs/stable/hyphenation.json",
+        std::ios::binary);
     require(bool(input), "fixture catalog absent");
     AssetCatalog::Parser parser(*catalog, options);
     std::array<char, 1024> bytes;
@@ -361,8 +362,9 @@ struct AssetDownloadSmokeTest {
       require(parser.feed(bytes.data(), size_t(input.gcount())), "fixture catalog parse failed");
     require(parser.finish(), "fixture catalog incomplete");
     // The companion indexes are trusted through the signed envelope, as in the real flow.
-    std::ifstream signature(std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "hyphenation.json.sig",
-                            std::ios::binary);
+    std::ifstream signature(
+        std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "catalogs/stable/hyphenation.json.sig",
+        std::ios::binary);
     char text[AssetCatalogSignature::MAX_ENVELOPE_BYTES];
     signature.read(text, sizeof(text));
     AssetCatalogSignature::Envelope envelope;

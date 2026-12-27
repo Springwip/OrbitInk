@@ -44,9 +44,6 @@
    "pin": {"platformio.ini": "links2004/WebSockets @ 2.7.3"},
    "nvd": ["arduinoWebSockets"],
    "git": "https://github.com/Links2004/arduinoWebSockets", "since": "1c8b8deaca30b36494a4f6ea4df23ae862b21662"},
-  {"name": "wolfSSL", "version": "5.7.2", "shipped": true,
-   "pin": {"platformio.ini": "wolfssl/Arduino-wolfSSL @ 5.7.2"},
-   "osv": {"commit": "00e42151ca061463ba6a95adb2290f678cbca472"}},
 
   {"name": "pioarduino platform (EEGO A4)", "version": "55.03.311", "shipped": true,
    "pin": {"platformio.ini": "releases/download/55.03.311/platform-espressif32.zip"},
@@ -56,7 +53,7 @@
    "osv": {"commit": "189089bb76e74978dc95abebefdad42b0d421ba9"}, "nvd": ["arduino-esp32"]},
   {"name": "ESP-IDF (EEGO A4)", "version": "5.5.5", "shipped": true,
    "osv": {"commit": "b774170ff46c393eeb5e495ea37936038d3f4f4f"}, "nvd": ["esp-idf", "lwip"],
-   "note": "Holds lwIP, Mbed TLS 3.6.6, wpa_supplicant, FreeRTOS and mDNS as prebuilt libraries."},
+   "note": "Holds lwIP, Mbed TLS 3.6.6, wpa_supplicant and FreeRTOS, rebuilt with the [mbedtls] options of platformio.ini, and mDNS (scripts/pin_mdns.py)."},
   {"name": "Mbed TLS (EEGO A4)", "version": "3.6.6", "shipped": true,
    "osv": {"git": "https://github.com/Mbed-TLS/mbedtls", "tag": "v3.6.6"}, "nvd": ["mbed tls"]},
   {"name": "pioarduino platform (4 Plus)", "version": "61.04.00", "shipped": true,

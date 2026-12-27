@@ -321,12 +321,7 @@ bool FontDownloadActivity::fetchAndParseManifest() {
   // retry delays do not swallow the press.
   HttpDownloader::DownloadOptions manifestOptions;
   manifestOptions.shouldCancel = [this]() { return pollCancelInput(false); };
-  // GitHub releases require HTTPS; use the existing streaming TLS transport
-  // rather than esp_http_client, which has stalled on C3 font downloads.
   const std::string manifestUrl = catalogBaseUrl() + "fonts.json";
-  if (std::string_view(manifestUrl).starts_with("https://")) {
-    manifestOptions.transport = HttpDownloader::Transport::WOLFSSL;
-  }
   // The font list is fetched again after individual updates. Release registry
   // memory on every manifest load, not only when entering Manage Fonts.
   sdFontSystem.releaseForNetwork(renderer);
@@ -895,12 +890,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     HttpDownloader::DownloadOptions downloadOptions;
     downloadOptions.preservePartial = true;
     downloadOptions.resumePartial = true;
-    if (std::string_view(url).starts_with("https://")) {
-      downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
-      // Reuse a full TLS record buffer for bulk font payloads, as OPDS does.
-      // The SDK falls back to normal growth if the reservation cannot fit.
-      downloadOptions.reserveFullRecord = true;
-    }
     // Poll Back and the touch Cancel controls from shouldCancel, which
     // HttpDownloader checks at the top of every read-loop iteration. The
     // progress callback is throttled to every 64KB / 250ms, so polling input

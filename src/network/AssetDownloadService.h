@@ -6,7 +6,6 @@
 #include "AssetCatalog.h"
 
 // Catalog selection and SD sources. Activation remains an explicit installer action.
-// The download transport lives in AssetDownloadTransport.h.
 namespace AssetDownloadService {
 // Local builds may select a catalog channel without changing their version label.
 constexpr AssetCatalog::Channel channelForVersion([[maybe_unused]] std::string_view version) {

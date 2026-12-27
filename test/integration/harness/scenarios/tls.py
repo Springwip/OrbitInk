@@ -3,8 +3,8 @@ cannot trust without sending it anything, keeping its own position for the next 
 
 The simulator's HTTP client is curl, which checks certificates the way the device does
 (the issuer must be trusted, the name must match); CURL_CA_BUNDLE stands in for the
-firmware's root list. The device's own wolfSSL path is covered by the native
-TlsTrustDeviceTest, which runs the firmware's exact wolfSSL build."""
+firmware's root list. The readers' own path is covered by the native tests of
+test/tls_trust, which run the Mbed TLS release of each reader."""
 
 from __future__ import annotations
 

@@ -9,7 +9,7 @@
 #include "TestPlatform.h"
 #include "util/OpdsFeedError.h"
 
-class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transport> {
+class HttpDownloaderTest : public testing::Test {
   void SetUp() override {
     files.clear();
     heapFree = heapLargest = 100000;
@@ -19,8 +19,6 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
     replies.clear();
     requests.clear();
     requestUrls.clear();
-    httpReceiveBuffers.clear();
-    recordReservations.clear();
     nextReply = 0;
     failWrite = failSync = failClose = failDirectoryIteration = false;
     failFilesystemSync = false;
@@ -44,7 +42,6 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
                                                HttpDownloader::CancelCallback cancel = nullptr,
                                                bool (*validate)(const std::string&) = nullptr) {
     HttpDownloader::DownloadOptions options;
-    options.transport = GetParam();
     options.stageAsPart = true;
     options.useServerFilename = true;
     options.overwriteApprovedPath = approved;
@@ -62,7 +59,6 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
   }
   HttpDownloader::DownloadError download(HttpDownloader::CancelCallback cancel = nullptr, bool strictCleanup = false) {
     HttpDownloader::DownloadOptions options;
-    options.transport = GetParam();
     options.stageAsPart = true;
     options.shouldCancel = cancel;
     options.requireBackupCleanup = strictCleanup;
@@ -70,49 +66,20 @@ class HttpDownloaderTest : public testing::TestWithParam<HttpDownloader::Transpo
                                           options);
   }
 };
-TEST_P(HttpDownloaderTest, EspReceiveBufferIsOptInAndIndependentOfBodyChunks) {
-  if (GetParam() != HttpDownloader::Transport::ESP_HTTP) GTEST_SKIP();
-  Reply redirect{302, "", 0, "", true};
-  redirect.location = "https://example.com/next";
-  const std::string body(2049, 'x');
-  replies = {{200, "abc", 3, "", true}, redirect, {200, body, body.size(), "", true}};
-  HttpDownloader::DownloadOptions options;
-  std::string received;
-  size_t largestChunk = 0;
-  auto receive = [&](const uint8_t* bytes, size_t count) {
-    largestChunk = std::max(largestChunk, count);
-    received.append(reinterpret_cast<const char*>(bytes), count);
-    return true;
-  };
-  ASSERT_EQ(HttpDownloader::streamUrl("https://example.com/file", receive, nullptr, "", "", options),
-            HttpDownloader::OK);
-  EXPECT_EQ(httpReceiveBuffers, std::vector<int>({4096}));
-  EXPECT_EQ(received, "abc");
-  received.clear();
-  largestChunk = 0;
-  options.httpReceiveBufferSize = 1024;
-  options.bufferSize = 512;
-  ASSERT_EQ(HttpDownloader::streamUrl("https://example.com/file", receive, nullptr, "", "", options),
-            HttpDownloader::OK);
-  EXPECT_EQ(httpReceiveBuffers, std::vector<int>({4096, 1024, 1024}));
-  EXPECT_EQ(received, body);
-  EXPECT_EQ(largestChunk, 512u);
-}
-
-TEST_P(HttpDownloaderTest, ReconnectsAtLastWrittenByte) {
+TEST_F(HttpDownloaderTest, ReconnectsAtLastWrittenByte) {
   replies = {{200, "abc", 6, "", false}, {206, "def", 3, "bytes 3-5/6", true}};
   ASSERT_EQ(download(), HttpDownloader::OK);
   EXPECT_EQ(files["/book"], "abcdef");
   EXPECT_EQ(requests[1]["Range"], "bytes=3-");
 }
-TEST_P(HttpDownloaderTest, IgnoredRangeRestartsWithoutDuplicateBytes) {
+TEST_F(HttpDownloaderTest, IgnoredRangeRestartsWithoutDuplicateBytes) {
   replies = {{200, "abc", 6, "", false}, {200, "abcdef", 6}, {200, "abcdef", 6}};
   ASSERT_EQ(download(), HttpDownloader::OK);
   EXPECT_EQ(files["/book"], "abcdef");
   EXPECT_EQ(requests.size(), 3u);
   EXPECT_EQ(requests[2].count("Range"), 0u);
 }
-TEST_P(HttpDownloaderTest, RejectsWrongOffsetsAndChangedSizes) {
+TEST_F(HttpDownloaderTest, RejectsWrongOffsetsAndChangedSizes) {
   for (const auto* range : {"bytes 2-4/6", "bytes 3-5/7", "bytes 3-9/6", "bytes 3-5/*"}) {
     replies = {{200, "abc", 6, "", false}, {206, "def", 3, range, true}};
     nextReply = 0;
@@ -124,22 +91,22 @@ TEST_P(HttpDownloaderTest, RejectsWrongOffsetsAndChangedSizes) {
     EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/book"));
   }
 }
-TEST_P(HttpDownloaderTest, PartialRangeRequiresAnotherRequest) {
+TEST_F(HttpDownloaderTest, PartialRangeRequiresAnotherRequest) {
   replies = {{200, "ab", 6, "", false}, {206, "cd", 2, "bytes 2-3/6", true}, {206, "ef", 2, "bytes 4-5/6", true}};
   EXPECT_EQ(download(), HttpDownloader::OK);
   EXPECT_EQ(files["/book"], "abcdef");
 }
-TEST_P(HttpDownloaderTest, EmptyIgnoredRangeStillRestarts) {
+TEST_F(HttpDownloaderTest, EmptyIgnoredRangeStillRestarts) {
   replies = {{200, "ab", 6, "", false}, {200, "", 6}, {200, "abcdef", 6}};
   EXPECT_EQ(download(), HttpDownloader::OK);
   EXPECT_EQ(files["/book"], "abcdef");
 }
-TEST_P(HttpDownloaderTest, StopsAfterThreeStalls) {
+TEST_F(HttpDownloaderTest, StopsAfterThreeStalls) {
   replies = {{200, "", 6, "", false}, {200, "", 6, "", false}, {200, "", 6, "", false}, {200, "abcdef", 6}};
   EXPECT_EQ(download(), HttpDownloader::HTTP_ERROR);
   EXPECT_EQ(nextReply, 3u);
 }
-TEST_P(HttpDownloaderTest, CancellationAndSdFailureNeverRetry) {
+TEST_F(HttpDownloaderTest, CancellationAndSdFailureNeverRetry) {
   replies = {{200, "abc", 6, "", false}, {206, "def", 3, "bytes 3-5/6", true}};
   EXPECT_EQ(download([] { return true; }), HttpDownloader::ABORTED);
   EXPECT_EQ(nextReply, 0u);
@@ -147,7 +114,7 @@ TEST_P(HttpDownloaderTest, CancellationAndSdFailureNeverRetry) {
   EXPECT_EQ(download(), HttpDownloader::FILE_ERROR);
   EXPECT_EQ(nextReply, 1u);
 }
-TEST_P(HttpDownloaderTest, FlushFailureKeepsOriginal) {
+TEST_F(HttpDownloaderTest, FlushFailureKeepsOriginal) {
   files["/book"] = "old";
   replies = {{200, "abcdef", 6}};
   failSync = true;
@@ -163,7 +130,7 @@ std::string longBody() {
   return body;
 }
 
-TEST_P(HttpDownloaderTest, WritesReceivedBuffersToTheCardInCheckpointedBlocks) {
+TEST_F(HttpDownloaderTest, WritesReceivedBuffersToTheCardInCheckpointedBlocks) {
   const std::string staged = "/.orbitink/xfer/http-download/book";
   files["/book"] = "original";
   Reply reply{200, longBody(), 40000};
@@ -177,7 +144,7 @@ TEST_P(HttpDownloaderTest, WritesReceivedBuffersToTheCardInCheckpointedBlocks) {
   EXPECT_EQ(fileSyncCallsByPath[FilePublication::JOURNAL], 1u);
 }
 
-TEST_P(HttpDownloaderTest, WithoutABlockEachReceivedBufferIsCheckpointed) {
+TEST_F(HttpDownloaderTest, WithoutABlockEachReceivedBufferIsCheckpointed) {
   psramAvailable = false;
   files["/book"] = "original";
   Reply reply{200, std::string(6144, 'x'), 6144};
@@ -189,7 +156,7 @@ TEST_P(HttpDownloaderTest, WithoutABlockEachReceivedBufferIsCheckpointed) {
   EXPECT_EQ(fileSyncCallsByPath["/.orbitink/xfer/http-download/book"], 4u);
 }
 
-TEST_P(HttpDownloaderTest, ReconnectWritesPendingBytesBeforeResuming) {
+TEST_F(HttpDownloaderTest, ReconnectWritesPendingBytesBeforeResuming) {
   const std::string body = longBody();
   Reply first{200, body.substr(0, 20000), 40000, "", false};
   Reply second{206, body.substr(20000), 20000, "bytes 20000-39999/40000", true};
@@ -201,7 +168,7 @@ TEST_P(HttpDownloaderTest, ReconnectWritesPendingBytesBeforeResuming) {
   EXPECT_EQ(requests[1]["Range"], "bytes=20000-");
 }
 
-TEST_P(HttpDownloaderTest, IgnoredRangeDropsPendingBytesWithTheFile) {
+TEST_F(HttpDownloaderTest, IgnoredRangeDropsPendingBytesWithTheFile) {
   const std::string body = longBody();
   Reply first{200, body.substr(0, 20000), 40000, "", false};
   Reply whole{200, body, 40000};
@@ -212,7 +179,7 @@ TEST_P(HttpDownloaderTest, IgnoredRangeDropsPendingBytesWithTheFile) {
   EXPECT_EQ(files["/book"], body);
 }
 
-TEST_P(HttpDownloaderTest, FailedBlockWriteKeepsOriginalAndNeverRetries) {
+TEST_F(HttpDownloaderTest, FailedBlockWriteKeepsOriginalAndNeverRetries) {
   // The second full block, then the last one, written once the response has ended.
   for (const size_t failing : {2u, 3u}) {
     files.clear();
@@ -231,7 +198,7 @@ TEST_P(HttpDownloaderTest, FailedBlockWriteKeepsOriginalAndNeverRetries) {
   }
 }
 
-TEST_P(HttpDownloaderTest, RejectsHttpsDowngradeAndOmitsCrossOriginCredentials) {
+TEST_F(HttpDownloaderTest, RejectsHttpsDowngradeAndOmitsCrossOriginCredentials) {
   replies = {{302, "", 0, "", true, "http://example.com/book"}};
   EXPECT_EQ(download(), HttpDownloader::HTTP_ERROR);
   EXPECT_EQ(nextReply, 1u);
@@ -242,7 +209,7 @@ TEST_P(HttpDownloaderTest, RejectsHttpsDowngradeAndOmitsCrossOriginCredentials) 
   EXPECT_TRUE(requests[0].count("Authorization"));
   EXPECT_FALSE(requests[1].count("Authorization"));
 }
-TEST_P(HttpDownloaderTest, DoesNotRetryHttpErrorsOrOversizedBody) {
+TEST_F(HttpDownloaderTest, DoesNotRetryHttpErrorsOrOversizedBody) {
   replies = {{404, "missing", 7}};
   EXPECT_EQ(download(), HttpDownloader::HTTP_ERROR);
   EXPECT_EQ(nextReply, 1u);
@@ -251,7 +218,7 @@ TEST_P(HttpDownloaderTest, DoesNotRetryHttpErrorsOrOversizedBody) {
   EXPECT_EQ(download(), HttpDownloader::HTTP_ERROR);
 }
 
-TEST_P(HttpDownloaderTest, MissingValidatorRestartsFromZero) {
+TEST_F(HttpDownloaderTest, MissingValidatorRestartsFromZero) {
   replies = {{200, "abc", 6, "", false, "", ""}, {200, "UVWXYZ", 6, "", true, "", ""}};
   EXPECT_EQ(download(), HttpDownloader::OK);
   EXPECT_EQ(files["/book"], "UVWXYZ");
@@ -259,13 +226,13 @@ TEST_P(HttpDownloaderTest, MissingValidatorRestartsFromZero) {
   EXPECT_EQ(requests[1].count("Range"), 0u);
 }
 
-TEST_P(HttpDownloaderTest, SendsIfRangeAndRejectsChangedRepresentation) {
+TEST_F(HttpDownloaderTest, SendsIfRangeAndRejectsChangedRepresentation) {
   replies = {{200, "abc", 6, "", false, "", "\"v1\""}, {206, "XYZ", 3, "bytes 3-5/6", true, "", "\"v2\""}};
   EXPECT_EQ(download(), HttpDownloader::HTTP_ERROR);
   EXPECT_EQ(requests[1]["If-Range"], "\"v1\"");
   EXPECT_FALSE(files.count("/book"));
 }
-TEST_P(HttpDownloaderTest, CancelsBetweenRetryAttempts) {
+TEST_F(HttpDownloaderTest, CancelsBetweenRetryAttempts) {
   files["/book"] = "old";
   replies = {{200, "abc", 6, "", false}, {206, "def", 3, "bytes 3-5/6", true}};
   EXPECT_EQ(download([] { return files["/.orbitink/xfer/http-download/book"].size() == 3; }), HttpDownloader::ABORTED);
@@ -274,18 +241,17 @@ TEST_P(HttpDownloaderTest, CancelsBetweenRetryAttempts) {
   EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/book"));
 }
 
-TEST_P(HttpDownloaderTest, RetriesTransportFailureWithoutLosingPartialBytes) {
+TEST_F(HttpDownloaderTest, RetriesTransportFailureWithoutLosingPartialBytes) {
   replies = {{200, "abc", 6, "", false}, {-1, "", 0}, {206, "def", 3, "bytes 3-5/6", true}};
   EXPECT_EQ(download(), HttpDownloader::OK);
   EXPECT_EQ(files["/book"], "abcdef");
   EXPECT_EQ(requests[2]["Range"], "bytes=3-");
 }
 
-TEST_P(HttpDownloaderTest, NextCallResumesAPartialUnderItsValidator) {
+TEST_F(HttpDownloaderTest, NextCallResumesAPartialUnderItsValidator) {
   const std::string staged = "/.orbitink/xfer/http-download/book";
   std::string validator;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = true;
   options.preservePartial = true;
   options.maxAttempts = 1;
@@ -308,11 +274,10 @@ TEST_P(HttpDownloaderTest, NextCallResumesAPartialUnderItsValidator) {
   EXPECT_EQ(requests[0]["If-Range"], "\"v1\"");
 }
 
-TEST_P(HttpDownloaderTest, NextCallNeverAppendsAnotherVersion) {
+TEST_F(HttpDownloaderTest, NextCallNeverAppendsAnotherVersion) {
   const std::string staged = "/.orbitink/xfer/http-download/book";
   std::string validator = "\"v1\"";
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = true;
   options.preservePartial = true;
   options.resumePartial = true;
@@ -334,7 +299,7 @@ TEST_P(HttpDownloaderTest, NextCallNeverAppendsAnotherVersion) {
   EXPECT_FALSE(files.count("/book"));
 }
 
-TEST_P(HttpDownloaderTest, ServerFilenameUsesFinalResponseAndKeepsGeneratedFile) {
+TEST_F(HttpDownloaderTest, ServerFilenameUsesFinalResponseAndKeepsGeneratedFile) {
   files["/Books/Author - Title.epub"] = "unrelated";
   Reply redirect = named("Wrong.epub", "", 302, 0);
   redirect.location = "https://other.example/download";
@@ -346,7 +311,7 @@ TEST_P(HttpDownloaderTest, ServerFilenameUsesFinalResponseAndKeepsGeneratedFile)
   EXPECT_FALSE(files.count("/Books/Wrong.epub"));
   EXPECT_FALSE(requests[1].count("Authorization"));
 }
-TEST_P(HttpDownloaderTest, ServerFilenameToggleKeepsSelectedTemplateAsFallback) {
+TEST_F(HttpDownloaderTest, ServerFilenameToggleKeepsSelectedTemplateAsFallback) {
   const std::string fallback = "/Books/Title - Author.epub";
   for (const bool enabled : {false, true}) {
     for (const char* name : {"From_Server.epub", "../unsafe.epub", ""}) {
@@ -355,7 +320,6 @@ TEST_P(HttpDownloaderTest, ServerFilenameToggleKeepsSelectedTemplateAsFallback) 
       nextReply = 0;
       replies = {named(name)};
       HttpDownloader::DownloadOptions options;
-      options.transport = GetParam();
       options.stageAsPart = true;
       options.useServerFilename = enabled;
       options.resolvedPath = &resolved;
@@ -367,7 +331,7 @@ TEST_P(HttpDownloaderTest, ServerFilenameToggleKeepsSelectedTemplateAsFallback) 
   }
 }
 
-TEST_P(HttpDownloaderTest, ServerNameFallbacksAndCollisionApproval) {
+TEST_F(HttpDownloaderTest, ServerNameFallbacksAndCollisionApproval) {
   for (const auto* header : {"", "attachment; filename=../escape.epub", "attachment; filename*=UTF-8''%00.epub"}) {
     files.clear();
     requests.clear();
@@ -397,7 +361,7 @@ TEST_P(HttpDownloaderTest, ServerNameFallbacksAndCollisionApproval) {
   EXPECT_EQ(files[resolved + ".part"], "personal");
   EXPECT_EQ(files[resolved + ".old"], "archived");
 }
-TEST_P(HttpDownloaderTest, ServerNameResumesSameIdentityWhenHeaderIsOmitted) {
+TEST_F(HttpDownloaderTest, ServerNameResumesSameIdentityWhenHeaderIsOmitted) {
   auto first = named("Exact.epub", "abc", 200, 6, false);
   Reply second{206, "def", 3, "bytes 3-5/6"};
   replies = {first, second};
@@ -407,13 +371,13 @@ TEST_P(HttpDownloaderTest, ServerNameResumesSameIdentityWhenHeaderIsOmitted) {
   EXPECT_EQ(requests[1]["Range"], "bytes=3-");
   EXPECT_EQ(requests[1]["If-Range"], "\"v1\"");
 }
-TEST_P(HttpDownloaderTest, ServerNameChangeDuringResumeNeverWritesAnotherBook) {
+TEST_F(HttpDownloaderTest, ServerNameChangeDuringResumeNeverWritesAnotherBook) {
   replies = {named("Exact.epub", "abc", 200, 6, false), named("Other.epub", "def", 206, 3, true, "bytes 3-5/6")};
   EXPECT_EQ(serverDownload(), HttpDownloader::HTTP_ERROR);
   EXPECT_EQ(resolved, "/Books/Exact.epub");
   EXPECT_TRUE(files.empty());
 }
-TEST_P(HttpDownloaderTest, ApprovedReplacementPreservesOriginalOnSdOrValidationFailure) {
+TEST_F(HttpDownloaderTest, ApprovedReplacementPreservesOriginalOnSdOrValidationFailure) {
   files["/Books/Server_Name.epub"] = "old";
   replies = {named()};
   failWrite = true;
@@ -426,7 +390,7 @@ TEST_P(HttpDownloaderTest, ApprovedReplacementPreservesOriginalOnSdOrValidationF
   EXPECT_EQ(files["/Books/Server_Name.epub"], "old");
   EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/Books/Server_Name.epub"));
 }
-TEST_P(HttpDownloaderTest, ServerNameCancellationDeletesOnlyItsPartial) {
+TEST_F(HttpDownloaderTest, ServerNameCancellationDeletesOnlyItsPartial) {
   files["/Books/Server_Name.epub"] = "old";
   replies = {named("Server_Name.epub", "abc", 200, 6, false)};
   EXPECT_EQ(serverDownload("/Books/Server_Name.epub",
@@ -438,7 +402,7 @@ TEST_P(HttpDownloaderTest, ServerNameCancellationDeletesOnlyItsPartial) {
   EXPECT_EQ(files["/Books/Server_Name.epub"], "old");
   EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/Books/Server_Name.epub"));
 }
-TEST_P(HttpDownloaderTest, Utf8ExtendedNameAndExtensionCaseArePreserved) {
+TEST_F(HttpDownloaderTest, Utf8ExtendedNameAndExtensionCaseArePreserved) {
   auto reply = named();
   reply.disposition = "attachment; filename=Fallback.epub; filename*=UTF-8'en'%E6%97%A5%E6%9C%AC%20%F0%9F%93%9A.EPUB";
   replies = {reply};
@@ -446,7 +410,7 @@ TEST_P(HttpDownloaderTest, Utf8ExtendedNameAndExtensionCaseArePreserved) {
   EXPECT_EQ(resolved, "/Books/日本 📚.EPUB");
   EXPECT_EQ(files[resolved], "abc");
 }
-TEST_P(HttpDownloaderTest, ServerErrorsAndEmptyBodiesDoNotReplaceOrRemoveExistingBooks) {
+TEST_F(HttpDownloaderTest, ServerErrorsAndEmptyBodiesDoNotReplaceOrRemoveExistingBooks) {
   files["/Books/Author - Title.epub"] = "fallback";
   files["/Books/Server_Name.epub"] = "old";
   replies = {named("Server_Name.epub", "error", 401, 5)};
@@ -461,13 +425,11 @@ TEST_P(HttpDownloaderTest, ServerErrorsAndEmptyBodiesDoNotReplaceOrRemoveExistin
 }
 // The connection is opened ahead of the request to measure it alone: a server that does not
 // answer must not be waited for a second time by the request itself.
-TEST_P(HttpDownloaderTest, ARefusedConnectionIsNotTriedAgainByTheRequest) {
-  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
+TEST_F(HttpDownloaderTest, ARefusedConnectionIsNotTriedAgainByTheRequest) {
   Reply refused{200, "abc", 3, "", true};
   refused.connectionRefused = true;
   replies = {refused};
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   const auto result = HttpDownloader::streamUrl(
       "https://example.com/feed", [](const uint8_t*, size_t) { return true; }, nullptr, "", "", options);
   EXPECT_EQ(result, HttpDownloader::HTTP_ERROR);
@@ -516,8 +478,6 @@ TEST(HttpDownloadFilenameTest, LengthLimitsDoNotSilentlyTruncateIdentity) {
   EXPECT_FALSE(HttpDownloadFilename::parse(std::string(1025, 'a'), name));
 }
 
-INSTANTIATE_TEST_SUITE_P(Transports, HttpDownloaderTest,
-                         testing::Values(HttpDownloader::Transport::ESP_HTTP, HttpDownloader::Transport::WOLFSSL));
 TEST(HttpDownloadResumeTest, OverflowAndRetryBackstop) {
   size_t total = 0, end = 0;
   EXPECT_FALSE(HttpDownloadResume::range("bytes 0-999999999999999999999999/9999999999999999999999999", 0, 0, false, 0,
@@ -528,7 +488,7 @@ TEST(HttpDownloadResumeTest, OverflowAndRetryBackstop) {
   EXPECT_FALSE(budget.again(19, 20));
 }
 
-TEST_P(HttpDownloaderTest, DuplicateDispositionHeadersUseGeneratedFallback) {
+TEST_F(HttpDownloaderTest, DuplicateDispositionHeadersUseGeneratedFallback) {
   auto reply = named("First.epub");
   reply.extraDispositions = {"attachment; filename=Second.epub"};
   replies = {reply};
@@ -539,9 +499,8 @@ TEST_P(HttpDownloaderTest, DuplicateDispositionHeadersUseGeneratedFallback) {
   EXPECT_FALSE(files.count("/Books/Second.epub"));
 }
 
-TEST_P(HttpDownloaderTest, DeclaredLimitRejectsBeforeOpeningFileOrCallingSink) {
+TEST_F(HttpDownloaderTest, DeclaredLimitRejectsBeforeOpeningFileOrCallingSink) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = true;
   options.maxBytes = 3;
   files["/book"] = "original";
@@ -563,9 +522,8 @@ TEST_P(HttpDownloaderTest, DeclaredLimitRejectsBeforeOpeningFileOrCallingSink) {
   EXPECT_EQ(received, 0u);
 }
 
-TEST_P(HttpDownloaderTest, UnknownLengthLimitChecksEveryChunkBeforeDelivery) {
+TEST_F(HttpDownloaderTest, UnknownLengthLimitChecksEveryChunkBeforeDelivery) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.maxBytes = 3;
   options.stageAsPart = true;
   options.preservePartial = true;
@@ -592,9 +550,8 @@ TEST_P(HttpDownloaderTest, UnknownLengthLimitChecksEveryChunkBeforeDelivery) {
   EXPECT_EQ(nextReply, 1u);
 }
 
-TEST_P(HttpDownloaderTest, ExpectedSizeAcceptsExactAndRejectsShortOrLongBodies) {
+TEST_F(HttpDownloaderTest, ExpectedSizeAcceptsExactAndRejectsShortOrLongBodies) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.expectedBytes = 3;
   for (size_t declared : {0u, 2u, 3u, 4u}) {
     for (const std::string body : {"ab", "abc", "abcd"}) {
@@ -616,9 +573,8 @@ TEST_P(HttpDownloaderTest, ExpectedSizeAcceptsExactAndRejectsShortOrLongBodies) 
   }
 }
 
-TEST_P(HttpDownloaderTest, LimitsIncludeResumedBytesAndTotalFromContentRange) {
+TEST_F(HttpDownloaderTest, LimitsIncludeResumedBytesAndTotalFromContentRange) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.maxBytes = 6;
   options.expectedBytes = 6;
   options.stageAsPart = true;
@@ -637,9 +593,8 @@ TEST_P(HttpDownloaderTest, LimitsIncludeResumedBytesAndTotalFromContentRange) {
   EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/book"));
 }
 
-TEST_P(HttpDownloaderTest, UrlPolicyAppliesBeforeInitialAndEachRedirectConnection) {
+TEST_F(HttpDownloaderTest, UrlPolicyAppliesBeforeInitialAndEachRedirectConnection) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   std::vector<std::string> checked;
   options.urlContext = &checked;
   options.allowUrl = [](std::string_view url, void* context) {
@@ -663,9 +618,8 @@ TEST_P(HttpDownloaderTest, UrlPolicyAppliesBeforeInitialAndEachRedirectConnectio
   EXPECT_EQ(checked[2], "https://unapproved.example/book");
 }
 
-TEST_P(HttpDownloaderTest, RedirectBudgetCountsRedirectsAndAllowsZero) {
+TEST_F(HttpDownloaderTest, RedirectBudgetCountsRedirectsAndAllowsZero) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   const auto sink = [](const uint8_t*, size_t) { return true; };
   options.maxRedirects = 0;
   replies = {{200, "abc", 3}};
@@ -681,9 +635,8 @@ TEST_P(HttpDownloaderTest, RedirectBudgetCountsRedirectsAndAllowsZero) {
   EXPECT_EQ(nextReply, 2u);
 }
 
-TEST_P(HttpDownloaderTest, ContextValidatorChecksStagedFileBeforePublication) {
+TEST_F(HttpDownloaderTest, ContextValidatorChecksStagedFileBeforePublication) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = true;
   std::string expected = "wrong";
   options.validationContext = &expected;
@@ -705,7 +658,7 @@ TEST_P(HttpDownloaderTest, ContextValidatorChecksStagedFileBeforePublication) {
   EXPECT_EQ(files["/book"], "abc");
 }
 
-TEST_P(HttpDownloaderTest, PublicationCleanupFailureReportsFailureAndRecoversWithoutLosingSource) {
+TEST_F(HttpDownloaderTest, PublicationCleanupFailureReportsFailureAndRecoversWithoutLosingSource) {
   files["/book"] = "original";
   replies = {{200, "abc", 3}};
   failRemovePaths.insert(FilePublication::BACKUP);
@@ -720,7 +673,7 @@ TEST_P(HttpDownloaderTest, PublicationCleanupFailureReportsFailureAndRecoversWit
   EXPECT_FALSE(files.count(FilePublication::BACKUP));
 }
 
-TEST_P(HttpDownloaderTest, FailedPublishAndRollbackLeaveRecoverableOriginal) {
+TEST_F(HttpDownloaderTest, FailedPublishAndRollbackLeaveRecoverableOriginal) {
   files["/book"] = "original";
   replies = {{200, "abc", 3}};
   failRenameSources.insert("/.orbitink/xfer/http-download/book");
@@ -734,9 +687,8 @@ TEST_P(HttpDownloaderTest, FailedPublishAndRollbackLeaveRecoverableOriginal) {
   EXPECT_FALSE(files.count(FilePublication::BACKUP));
 }
 
-TEST_P(HttpDownloaderTest, ExactSizeMismatchNeverValidatesOrPublishesStagedFile) {
+TEST_F(HttpDownloaderTest, ExactSizeMismatchNeverValidatesOrPublishesStagedFile) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = true;
   options.expectedBytes = 3;
   bool validated = false;
@@ -755,9 +707,8 @@ TEST_P(HttpDownloaderTest, ExactSizeMismatchNeverValidatesOrPublishesStagedFile)
   EXPECT_EQ(nextReply, 1u);
 }
 
-TEST_P(HttpDownloaderTest, UnknownLengthBodyAtMaximumIsAccepted) {
+TEST_F(HttpDownloaderTest, UnknownLengthBodyAtMaximumIsAccepted) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.maxBytes = 3;
   Reply reply{200, "abc", 0};
   reply.chunkSize = 1;
@@ -774,7 +725,7 @@ TEST_P(HttpDownloaderTest, UnknownLengthBodyAtMaximumIsAccepted) {
   EXPECT_EQ(received, 3u);
 }
 
-TEST_P(HttpDownloaderTest, LegacyPublicationCleanupFailureStillReportsSuccess) {
+TEST_F(HttpDownloaderTest, LegacyPublicationCleanupFailureStillReportsSuccess) {
   files["/book"] = "original";
   replies = {{200, "abc", 3}};
   failRemovePaths.insert(FilePublication::BACKUP);
@@ -787,7 +738,7 @@ TEST_P(HttpDownloaderTest, LegacyPublicationCleanupFailureStillReportsSuccess) {
   EXPECT_FALSE(files.count(FilePublication::BACKUP));
 }
 
-TEST_P(HttpDownloaderTest, BootRecoveryRemovesOnlyFixedNonresumableStages) {
+TEST_F(HttpDownloaderTest, BootRecoveryRemovesOnlyFixedNonresumableStages) {
   files["/book.epub"] = "complete new book";
   files[FilePublication::JOURNAL] = "/book.epub";
   files[FilePublication::BACKUP] = "previous book";
@@ -819,7 +770,7 @@ TEST_P(HttpDownloaderTest, BootRecoveryRemovesOnlyFixedNonresumableStages) {
 #endif
 }
 
-TEST_P(HttpDownloaderTest, BootCleanupWaitsForSuccessfulJournalRecovery) {
+TEST_F(HttpDownloaderTest, BootCleanupWaitsForSuccessfulJournalRecovery) {
   files[FilePublication::JOURNAL] = "relative-path";
   files[FilePublication::BACKUP] = "previous book";
   files[FilePublication::HTTP_STAGE] = "partial upload";
@@ -831,7 +782,7 @@ TEST_P(HttpDownloaderTest, BootCleanupWaitsForSuccessfulJournalRecovery) {
   EXPECT_EQ(filesystemSyncCalls, 0u);
 }
 
-TEST_P(HttpDownloaderTest, BootCleanupReportsFailedFilesystemSync) {
+TEST_F(HttpDownloaderTest, BootCleanupReportsFailedFilesystemSync) {
   files[FilePublication::HTTP_STAGE] = "partial upload";
   failFilesystemSync = true;
 
@@ -845,7 +796,7 @@ TEST_P(HttpDownloaderTest, BootCleanupReportsFailedFilesystemSync) {
   EXPECT_FALSE(files.count(FilePublication::HTTP_STAGE));
 }
 
-TEST_P(HttpDownloaderTest, DirectoryLookupFailureRetainsJournalAndPreviousFile) {
+TEST_F(HttpDownloaderTest, DirectoryLookupFailureRetainsJournalAndPreviousFile) {
   files[FilePublication::JOURNAL] = "/book";
   files[FilePublication::BACKUP] = "original";
   failDirectoryIteration = true;
@@ -861,7 +812,7 @@ TEST_P(HttpDownloaderTest, DirectoryLookupFailureRetainsJournalAndPreviousFile) 
   EXPECT_FALSE(files.count(FilePublication::BACKUP));
 }
 
-TEST_P(HttpDownloaderTest, FailedNameReadForPreviousKeepsRecoveryJournal) {
+TEST_F(HttpDownloaderTest, FailedNameReadForPreviousKeepsRecoveryJournal) {
   files[FilePublication::JOURNAL] = "/book";
   files[FilePublication::BACKUP] = "original";
   failGetNamePaths.insert(FilePublication::BACKUP);
@@ -871,7 +822,7 @@ TEST_P(HttpDownloaderTest, FailedNameReadForPreviousKeepsRecoveryJournal) {
   EXPECT_FALSE(files.count("/book"));
 }
 
-TEST_P(HttpDownloaderTest, MissingBackupIsConfirmedByCompleteDirectoryScan) {
+TEST_F(HttpDownloaderTest, MissingBackupIsConfirmedByCompleteDirectoryScan) {
   files[FilePublication::JOURNAL] = "/book";
   files["/book"] = "original";
   failDirectoryIterationPaths.insert(FilePublication::DIRECTORY);
@@ -885,7 +836,7 @@ TEST_P(HttpDownloaderTest, MissingBackupIsConfirmedByCompleteDirectoryScan) {
   EXPECT_EQ(files["/book"], "original");
 }
 
-TEST_P(HttpDownloaderTest, FailedJournalWritesNeverMoveExistingDestination) {
+TEST_F(HttpDownloaderTest, FailedJournalWritesNeverMoveExistingDestination) {
   for (const int failure : {0, 1, 2, 3}) {
     files.clear();
     failWrite = failure == 0;
@@ -909,7 +860,7 @@ TEST_P(HttpDownloaderTest, FailedJournalWritesNeverMoveExistingDestination) {
   }
 }
 
-TEST_P(HttpDownloaderTest, RejectsDestinationAliasesAndPathsInsideTransactionDirectory) {
+TEST_F(HttpDownloaderTest, RejectsDestinationAliasesAndPathsInsideTransactionDirectory) {
   for (const char* path : {"/.orbitink/xfer", "/.orbitink/xfer/book", "/.orbitink./xfer/book", "/ORBITI~1/xfer/book",
                            "/ORB~ABCD/xfer/previous", "/.orbitink/xfer/../book", "/.orbitink/xfer/destination"}) {
     EXPECT_FALSE(FilePublication::isSafeDestination(path)) << path;
@@ -918,14 +869,14 @@ TEST_P(HttpDownloaderTest, RejectsDestinationAliasesAndPathsInsideTransactionDir
   EXPECT_TRUE(FilePublication::isSafeDestination("/books/one.epub"));
 }
 
-TEST_P(HttpDownloaderTest, DirectoryCannotBePublishedAsAFile) {
+TEST_F(HttpDownloaderTest, DirectoryCannotBePublishedAsAFile) {
   files["/book.epub"] = "original";
   files["/folder/child"] = "data";
   EXPECT_FALSE(FilePublication::publish("/folder", "/book.epub"));
   EXPECT_EQ(files["/book.epub"], "original");
 }
 
-TEST_P(HttpDownloaderTest, LongUnrelatedNamesDoNotBlockTransactionRecovery) {
+TEST_F(HttpDownloaderTest, LongUnrelatedNamesDoNotBlockTransactionRecovery) {
   files["/A Very Long Book Title With A Hundred Characters In The Filename 0123456789.epub"] = "book";
   EXPECT_TRUE(FilePublication::recover());
 
@@ -942,9 +893,8 @@ TEST_P(HttpDownloaderTest, LongUnrelatedNamesDoNotBlockTransactionRecovery) {
   EXPECT_EQ(files["/book.epub"], "replacement");
 }
 
-TEST_P(HttpDownloaderTest, FontStyleUnstagedDownloadKeepsResumablePartialOnTransportFailure) {
+TEST_F(HttpDownloaderTest, FontStyleUnstagedDownloadKeepsResumablePartialOnTransportFailure) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.preservePartial = options.resumePartial = true;
   replies = {{200, "abc", 9, "", false}, {206, "def", 3, "bytes 3-5/9", false}, {500, "", 0}};
   EXPECT_EQ(HttpDownloader::downloadToFile("https://example.com/font", "/font.tmp", nullptr, nullptr, "", "", options),
@@ -958,9 +908,8 @@ TEST_P(HttpDownloaderTest, FontStyleUnstagedDownloadKeepsResumablePartialOnTrans
 }
 
 #ifndef SIMULATOR
-TEST_P(HttpDownloaderTest, ExpectedSizePreflightsUnknownLengthBeforeOpeningOrWriting) {
+TEST_F(HttpDownloaderTest, ExpectedSizePreflightsUnknownLengthBeforeOpeningOrWriting) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 6;
   files["/book"] = "original";
@@ -976,9 +925,8 @@ TEST_P(HttpDownloaderTest, ExpectedSizePreflightsUnknownLengthBeforeOpeningOrWri
   EXPECT_EQ(nextReply, 1u);
 }
 
-TEST_P(HttpDownloaderTest, ExactFreeSpaceAllowsUnknownLengthReplacementWithOldSourceRetained) {
+TEST_F(HttpDownloaderTest, ExactFreeSpaceAllowsUnknownLengthReplacementWithOldSourceRetained) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 6;
   files["/book"] = "original";
@@ -995,9 +943,8 @@ TEST_P(HttpDownloaderTest, ExactFreeSpaceAllowsUnknownLengthReplacementWithOldSo
   EXPECT_EQ(capacityChecks, 1u);
 }
 
-TEST_P(HttpDownloaderTest, ResumedPreflightRequiresOnlyRemainingBytes) {
+TEST_F(HttpDownloaderTest, ResumedPreflightRequiresOnlyRemainingBytes) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = options.resumePartial = true;
   options.expectedBytes = 6;
   files["/book"] = "original";
@@ -1011,9 +958,8 @@ TEST_P(HttpDownloaderTest, ResumedPreflightRequiresOnlyRemainingBytes) {
   EXPECT_EQ(capacityChecks, 1u);
 }
 
-TEST_P(HttpDownloaderTest, DeclaredLengthStillPreflightsLegacyBookDownloads) {
+TEST_F(HttpDownloaderTest, DeclaredLengthStillPreflightsLegacyBookDownloads) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   files["/book"] = "original";
   cardCapacity = cardUsedBytes = 8;
@@ -1024,9 +970,8 @@ TEST_P(HttpDownloaderTest, DeclaredLengthStillPreflightsLegacyBookDownloads) {
   EXPECT_EQ(files["/book"], "original");
 }
 
-TEST_P(HttpDownloaderTest, UnknownCapacityFallsBackToSdWriteError) {
+TEST_F(HttpDownloaderTest, UnknownCapacityFallsBackToSdWriteError) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 3;
   files["/book"] = "original";
@@ -1040,9 +985,8 @@ TEST_P(HttpDownloaderTest, UnknownCapacityFallsBackToSdWriteError) {
   EXPECT_FALSE(files.count("/.orbitink/xfer/http-download/book"));
 }
 
-TEST_P(HttpDownloaderTest, UsedCapacityAboveTotalSaturatesWithoutUnsignedWrap) {
+TEST_F(HttpDownloaderTest, UsedCapacityAboveTotalSaturatesWithoutUnsignedWrap) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 3;
   cardCapacity = 4;
@@ -1055,9 +999,8 @@ TEST_P(HttpDownloaderTest, UsedCapacityAboveTotalSaturatesWithoutUnsignedWrap) {
 
 // Counting a FAT32 card's used space can take minutes (#110): the download starts without
 // it, and only a failed write asks the card how full it is.
-TEST_P(HttpDownloaderTest, Fat32CardDownloadsWithoutCountingUsedSpace) {
+TEST_F(HttpDownloaderTest, Fat32CardDownloadsWithoutCountingUsedSpace) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 6;
   cardQuickToCount = false;
@@ -1070,9 +1013,8 @@ TEST_P(HttpDownloaderTest, Fat32CardDownloadsWithoutCountingUsedSpace) {
   EXPECT_EQ(usedSpaceCounts, 0u);
 }
 
-TEST_P(HttpDownloaderTest, Fat32FullCardIsReportedOnceTheWriteFails) {
+TEST_F(HttpDownloaderTest, Fat32FullCardIsReportedOnceTheWriteFails) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 3;
   files["/book"] = "original";
@@ -1086,9 +1028,8 @@ TEST_P(HttpDownloaderTest, Fat32FullCardIsReportedOnceTheWriteFails) {
   EXPECT_EQ(files["/book"], "original");
 }
 
-TEST_P(HttpDownloaderTest, Fat32WriteErrorWithRoomLeftStaysAFileError) {
+TEST_F(HttpDownloaderTest, Fat32WriteErrorWithRoomLeftStaysAFileError) {
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = options.checkFreeSpace = true;
   options.expectedBytes = 3;
   files["/book"] = "original";
@@ -1101,7 +1042,7 @@ TEST_P(HttpDownloaderTest, Fat32WriteErrorWithRoomLeftStaysAFileError) {
             HttpDownloader::FILE_ERROR);
 }
 #endif
-TEST_P(HttpDownloaderTest, FeedDiagnosticsFollowFinalResponseAndAuthorization) {
+TEST_F(HttpDownloaderTest, FeedDiagnosticsFollowFinalResponseAndAuthorization) {
   for (const auto* destination : {"https://example.com/feed", "https://other.example/feed"}) {
     for (const bool credentials : {false, true}) {
       replies = {{302, "", 0, "", true, destination}, {401, "", 0}};
@@ -1109,7 +1050,6 @@ TEST_P(HttpDownloaderTest, FeedDiagnosticsFollowFinalResponseAndAuthorization) {
       requests.clear();
       HttpRequestDiagnostics diagnostic;
       HttpDownloader::DownloadOptions options;
-      options.transport = GetParam();
       auto result = HttpDownloader::streamUrl(
           "https://example.com/start", [](const uint8_t*, size_t) { return true; }, nullptr, credentials ? "user" : "",
           credentials ? "pass" : "", options, &diagnostic);
@@ -1126,10 +1066,9 @@ TEST_P(HttpDownloaderTest, FeedDiagnosticsFollowFinalResponseAndAuthorization) {
   }
 }
 
-TEST_P(HttpDownloaderTest, FeedDiagnosticsResetAcrossRequestsAndKeep200FailuresGeneric) {
+TEST_F(HttpDownloaderTest, FeedDiagnosticsResetAcrossRequestsAndKeep200FailuresGeneric) {
   HttpRequestDiagnostics diagnostic;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   for (int status : {401, 500, 503, 530, 599, 403, 404, 600, -1, 200}) {
     replies = {{status, "", 4, "", false}};
     nextReply = 0;
@@ -1164,11 +1103,10 @@ TEST_P(HttpDownloaderTest, FeedDiagnosticsResetAcrossRequestsAndKeep200FailuresG
   EXPECT_EQ(classifyFeedFailure(diagnostic, false), OpdsFeedError::Other);
 }
 
-TEST_P(HttpDownloaderTest, FeedDiagnosticsDiscardRedirectStatusWhenNextConnectionFails) {
+TEST_F(HttpDownloaderTest, FeedDiagnosticsDiscardRedirectStatusWhenNextConnectionFails) {
   replies = {{302, "", 0, "", true, "https://other.example/feed"}, {-1, "", 0}};
   HttpRequestDiagnostics diagnostic;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   EXPECT_EQ(HttpDownloader::streamUrl(
                 "https://example.com/feed", [](const uint8_t*, size_t) { return true; }, nullptr, "user", "pass",
                 options, &diagnostic),
@@ -1178,11 +1116,10 @@ TEST_P(HttpDownloaderTest, FeedDiagnosticsDiscardRedirectStatusWhenNextConnectio
   EXPECT_EQ(classifyFeedFailure(diagnostic, true), OpdsFeedError::Unreachable);
 }
 
-TEST_P(HttpDownloaderTest, FeedDiagnosticsRespectSavedOriginAndHttpUpgrade) {
+TEST_F(HttpDownloaderTest, FeedDiagnosticsRespectSavedOriginAndHttpUpgrade) {
   replies = {{302, "", 0, "", true, "https://example.com/feed"}, {401, "", 0}};
   HttpRequestDiagnostics diagnostic;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   EXPECT_EQ(HttpDownloader::streamUrl(
                 "http://example.com/feed", [](const uint8_t*, size_t) { return true; }, nullptr, "user", "pass",
                 options, &diagnostic),
@@ -1199,10 +1136,9 @@ TEST_P(HttpDownloaderTest, FeedDiagnosticsRespectSavedOriginAndHttpUpgrade) {
   EXPECT_EQ(classifyFeedFailure(diagnostic, true), OpdsFeedError::Redirected);
 }
 
-TEST_P(HttpDownloaderTest, FeedDiagnosticsMissingCallbackAndSuccessAreGeneric) {
+TEST_F(HttpDownloaderTest, FeedDiagnosticsMissingCallbackAndSuccessAreGeneric) {
   HttpRequestDiagnostics diagnostic{401, true, true, true};
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   EXPECT_EQ(HttpDownloader::streamUrl("https://example.com/feed", nullptr, nullptr, "", "", options, &diagnostic),
             HttpDownloader::HTTP_ERROR);
   EXPECT_FALSE(diagnostic.attempted);
@@ -1217,11 +1153,10 @@ TEST_P(HttpDownloaderTest, FeedDiagnosticsMissingCallbackAndSuccessAreGeneric) {
   EXPECT_EQ(classifyFeedFailure(diagnostic, false), OpdsFeedError::Other);
 }
 
-TEST_P(HttpDownloaderTest, FeedInFlightCancellationIsNotConnectivityFailure) {
+TEST_F(HttpDownloaderTest, FeedInFlightCancellationIsNotConnectivityFailure) {
   replies = {{200, "abc", 3}};
   HttpRequestDiagnostics diagnostic;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   int checks = 0;
   options.shouldCancel = [&checks] { return ++checks > 1; };
   auto result = HttpDownloader::streamUrl(
@@ -1233,14 +1168,12 @@ TEST_P(HttpDownloaderTest, FeedInFlightCancellationIsNotConnectivityFailure) {
       OpdsFeedError::Other);
 }
 
-TEST_P(HttpDownloaderTest, FeedNegativeGetRetainsHeadersAndDoesNotReportConnectivity) {
-  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP() << "wolfSSL GET contract";
+TEST_F(HttpDownloaderTest, FeedNegativeGetRetainsHeadersAndDoesNotReportConnectivity) {
   Reply reply{200, "abc", 6, "", false};
   reply.transportFailureAfterHeaders = true;
   replies = {reply};
   HttpRequestDiagnostics diagnostic;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   auto result = HttpDownloader::streamUrl(
       "https://example.com/feed", [](const uint8_t*, size_t) { return true; }, nullptr, "", "", options, &diagnostic);
   EXPECT_EQ(result, HttpDownloader::HTTP_ERROR);
@@ -1255,7 +1188,7 @@ TEST_P(HttpDownloaderTest, FeedNegativeGetRetainsHeadersAndDoesNotReportConnecti
       OpdsFeedError::Other);
 }
 
-TEST_P(HttpDownloaderTest, MalformedAndUnfinishedFeedsAreNotConnectivityFailures) {
+TEST_F(HttpDownloaderTest, MalformedAndUnfinishedFeedsAreNotConnectivityFailures) {
   for (const std::string body : {"<feed></wrong>", "<feed>"}) {
     OpdsEntry entry[1];
     OpdsParser parser(entry);
@@ -1263,7 +1196,6 @@ TEST_P(HttpDownloaderTest, MalformedAndUnfinishedFeedsAreNotConnectivityFailures
     nextReply = 0;
     HttpRequestDiagnostics diagnostic;
     HttpDownloader::DownloadOptions options;
-    options.transport = GetParam();
     auto result = HttpDownloader::streamUrl(
         "https://example.com/feed",
         [&parser](const uint8_t* data, size_t size) { return parser.write(data, size) == size; }, nullptr, "", "",
@@ -1277,10 +1209,9 @@ TEST_P(HttpDownloaderTest, MalformedAndUnfinishedFeedsAreNotConnectivityFailures
         OpdsFeedError::Other);
   }
 }
-TEST_P(HttpDownloaderTest, ExtraHeadersStayOnTheOriginalOrigin) {
+TEST_F(HttpDownloaderTest, ExtraHeadersStayOnTheOriginalOrigin) {
   const std::vector<HttpDownloader::Header> headers{{"Authorization", "Bearer test-token"}, {"X-Api-Key", "secret"}};
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.stageAsPart = true;
   options.headers = &headers;
   replies = {{302, "", 0, "", true, "https://example.com/next"},
@@ -1296,40 +1227,12 @@ TEST_P(HttpDownloaderTest, ExtraHeadersStayOnTheOriginalOrigin) {
   EXPECT_EQ(files["/book"], "abc");
 }
 
-TEST_P(HttpDownloaderTest, BulkReservationFollowsRedirectAndResumeAttempts) {
-  replies = {{302, "", 0, "", true, "https://example.com/book"},
-             {200, "abc", 6, "", false},
-             {206, "def", 3, "bytes 3-5/6", true}};
-  replies[1].etag = replies[2].etag = "\"book-v1\"";
-  HttpDownloader::DownloadOptions o;
-  o.transport = GetParam();
-  o.reserveFullRecord = true;
-  o.stageAsPart = true;
-  EXPECT_EQ(HttpDownloader::downloadToFile("https://example.com/start", "/book.epub", nullptr, nullptr, "", "", o),
-            HttpDownloader::OK);
-  EXPECT_EQ(files["/book.epub"], "abcdef");
-  if (GetParam() == HttpDownloader::Transport::WOLFSSL)
-    EXPECT_EQ(recordReservations, (std::vector<bool>{true, true, true}));
-  else
-    EXPECT_TRUE(recordReservations.empty());
-}
-
-TEST_P(HttpDownloaderTest, SmallRequestsDoNotReserveTlsRecordsByDefault) {
-  replies = {{200, "abc", 3}};
-  HttpDownloader::DownloadOptions o;
-  o.transport = GetParam();
-  EXPECT_EQ(HttpDownloader::downloadToFile("https://example.com/book", "/book.epub", nullptr, nullptr, "", "", o),
-            HttpDownloader::OK);
-  if (GetParam() == HttpDownloader::Transport::WOLFSSL) EXPECT_EQ(recordReservations, (std::vector<bool>{false}));
-}
-
 #include "network/OpdsCatalogClient.h"
-TEST_P(HttpDownloaderTest, NegotiatesBasicOnceWithoutLeakingChallengeToFeed) {
+TEST_F(HttpDownloaderTest, NegotiatesBasicOnceWithoutLeakingChallengeToFeed) {
   const std::string auth = R"({"authentication":[{"type":"http://opds-spec.org/auth/basic"}]})";
   replies = {{401, auth, auth.size()}, {200, "feed", 4}, {200, "next", 4}};
   OpdsCatalogClient client;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.authorizationOrigin = "https://example.com/catalog";
   std::string body;
   auto sink = [&](const uint8_t* data, size_t n) {
@@ -1344,7 +1247,7 @@ TEST_P(HttpDownloaderTest, NegotiatesBasicOnceWithoutLeakingChallengeToFeed) {
   EXPECT_EQ(client.get("https://example.com/next", sink, "synthetic", "fixture", options), HttpDownloader::OK);
   EXPECT_TRUE(requests[2].count("Authorization"));
 }
-TEST_P(HttpDownloaderTest, RejectsUnsupportedMalformedAndForeignChallenges) {
+TEST_F(HttpDownloaderTest, RejectsUnsupportedMalformedAndForeignChallenges) {
   for (const auto& auth :
        {std::string(R"({"authentication":[{"type":"http://opds-spec.org/auth/oauth/implicit"}]})"),
         std::string(R"({"authentication":[{"type":"http://opds-spec.org/auth/basic"}] )"), std::string(8193, 'x')}) {
@@ -1353,7 +1256,6 @@ TEST_P(HttpDownloaderTest, RejectsUnsupportedMalformedAndForeignChallenges) {
     requests.clear();
     OpdsCatalogClient client;
     HttpDownloader::DownloadOptions options;
-    options.transport = GetParam();
     options.authorizationOrigin = "https://example.com/";
     EXPECT_NE(client.get(
                   "https://example.com/",
@@ -1372,7 +1274,6 @@ TEST_P(HttpDownloaderTest, RejectsUnsupportedMalformedAndForeignChallenges) {
   requests.clear();
   OpdsCatalogClient client;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.authorizationOrigin = "https://example.com/";
   EXPECT_EQ(client.get(
                 "https://example.com/", [](const uint8_t*, size_t) { return true; }, "synthetic", "fixture", options),
@@ -1380,7 +1281,7 @@ TEST_P(HttpDownloaderTest, RejectsUnsupportedMalformedAndForeignChallenges) {
   EXPECT_EQ(nextReply, 2u);
   for (const auto& request : requests) EXPECT_FALSE(request.count("Authorization"));
 }
-TEST_P(HttpDownloaderTest, BasicHeaderHasTokenBoundaryAndFailedRetryStops) {
+TEST_F(HttpDownloaderTest, BasicHeaderHasTokenBoundaryAndFailedRetryStops) {
   for (const std::string value : {"Basic realm=\"fixture\"", "basic", "BasicOther", "Bearer test"}) {
     Reply challenge{401, "", 0};
     challenge.authenticate = value;
@@ -1389,7 +1290,6 @@ TEST_P(HttpDownloaderTest, BasicHeaderHasTokenBoundaryAndFailedRetryStops) {
     requests.clear();
     OpdsCatalogClient client;
     HttpDownloader::DownloadOptions options;
-    options.transport = GetParam();
     options.authorizationOrigin = "https://example.com/";
     EXPECT_EQ(client.get(
                   "https://example.com/", [](const uint8_t*, size_t) { return true; }, "synthetic", "fixture", options),
@@ -1398,11 +1298,9 @@ TEST_P(HttpDownloaderTest, BasicHeaderHasTokenBoundaryAndFailedRetryStops) {
   }
 }
 
-TEST_P(HttpDownloaderTest, ScopedSessionIsOptInBoundedAndOriginScoped) {
-  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
+TEST_F(HttpDownloaderTest, ScopedSessionIsOptInBoundedAndOriginScoped) {
   replies.assign(14, Reply{200, "ok", 2});
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   auto sink = [](const uint8_t*, size_t) { return true; };
   {
     HttpDownloader::Session session;
@@ -1425,51 +1323,10 @@ TEST_P(HttpDownloaderTest, ScopedSessionIsOptInBoundedAndOriginScoped) {
   EXPECT_FALSE(reuseRequests.back());
   EXPECT_EQ(secureLive, 0u);
 }
-// A catalog visit: a book's details, its file, resumed after a cut, then the next book's details.
-TEST_P(HttpDownloaderTest, BookFilesShareTheScopedSessionWithTheOtherRequests) {
-  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
-  replies = {{200, "{}", 2}, {200, "abc", 6, "", false}, {206, "def", 3, "bytes 3-5/6"}, {200, "{}", 2}};
-  HttpDownloader::Session session;
-  const std::vector<HttpDownloader::Header> headers{{"x-auth-key", "secret"}};
-  HttpDownloader::DownloadOptions request;
-  request.transport = GetParam();
-  request.session = &session;
-  request.headers = &headers;
-  std::string validator;
-  HttpDownloader::DownloadOptions book = request;
-  book.stageAsPart = true;
-  book.preservePartial = true;
-  book.maxAttempts = 1;
-  book.resumeValidator = &validator;
-  book.reserveFullRecord = true;
-  const auto details = [&] {
-    return HttpDownloader::streamUrl(
-        "https://example.com/details", [](const uint8_t*, size_t) { return true; }, nullptr, "", "", request);
-  };
-  const auto file = [&] {
-    return HttpDownloader::downloadToFile("https://example.com/file", "/book", nullptr, nullptr, "", "", book);
-  };
-  ASSERT_EQ(details(), HttpDownloader::OK);
-  EXPECT_EQ(file(), HttpDownloader::HTTP_ERROR);
-  EXPECT_EQ(secureLive, 0u);  // a cut transfer leaves no connection behind
-  book.resumePartial = true;
-  ASSERT_EQ(file(), HttpDownloader::OK);
-  EXPECT_EQ(files["/book"], "abcdef");
-  ASSERT_EQ(details(), HttpDownloader::OK);
-  ASSERT_EQ(secureIds.size(), 4u);
-  EXPECT_EQ(secureIds[0], secureIds[1]);
-  EXPECT_NE(secureIds[1], secureIds[2]);
-  EXPECT_EQ(secureIds[2], secureIds[3]);
-  EXPECT_EQ(requests[2]["Range"], "bytes=3-");
-  EXPECT_EQ(requests[3].count("Range"), 0u);
-}
-
-TEST_P(HttpDownloaderTest, ScopedSessionClosesOnFailureCancellationAndLowHeap) {
-  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
+TEST_F(HttpDownloaderTest, ScopedSessionClosesOnFailureCancellationAndLowHeap) {
   replies.assign(10, Reply{200, "ok", 2});
   HttpDownloader::Session session;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.session = &session;
   std::string finalUrl;
   options.finalUrl = &finalUrl;
@@ -1502,10 +1359,9 @@ TEST_P(HttpDownloaderTest, ScopedSessionClosesOnFailureCancellationAndLowHeap) {
   EXPECT_EQ(secureLive, 0u);
   EXPECT_TRUE(finalUrl.empty());
 }
-TEST_P(HttpDownloaderTest, FinalUrlResolvesRedirectsAndClearsOnPublicationFailure) {
+TEST_F(HttpDownloaderTest, FinalUrlResolvesRedirectsAndClearsOnPublicationFailure) {
   replies = {{302, "", 0, "", true, "https://example.com/final/search.xml"}, {200, "doc", 3}};
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   std::string finalUrl = "stale";
   options.finalUrl = &finalUrl;
   EXPECT_EQ(HttpDownloader::streamUrl(
@@ -1518,12 +1374,11 @@ TEST_P(HttpDownloaderTest, FinalUrlResolvesRedirectsAndClearsOnPublicationFailur
             HttpDownloader::OK);
   EXPECT_TRUE(finalUrl.empty());
 }
-TEST_P(HttpDownloaderTest, TruncatedChallengeNeverAuthorizesRetry) {
+TEST_F(HttpDownloaderTest, TruncatedChallengeNeverAuthorizesRetry) {
   const std::string auth = R"({"authentication":[{"type":"http://opds-spec.org/auth/basic"}]})";
   replies = {{401, auth, auth.size() + 1, "", false}, {200, "bad", 3}};
   OpdsCatalogClient client;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.authorizationOrigin = "https://example.com/";
   EXPECT_NE(client.get(
                 "https://example.com/", [](const uint8_t*, size_t) { return true; }, "synthetic", "fixture", options),
@@ -1531,7 +1386,7 @@ TEST_P(HttpDownloaderTest, TruncatedChallengeNeverAuthorizesRetry) {
   EXPECT_EQ(nextReply, 1u);
 }
 
-TEST_P(HttpDownloaderTest, NegotiatesRepeatedAndCombinedBasicChallenges) {
+TEST_F(HttpDownloaderTest, NegotiatesRepeatedAndCombinedBasicChallenges) {
   for (const bool combined : {false, true}) {
     Reply challenge{401, "", 0};
     challenge.authenticate = combined ? "Bearer realm=\"a,b\", Basic realm=\"local\"" : "Bearer realm=\"a,b\"";
@@ -1541,7 +1396,6 @@ TEST_P(HttpDownloaderTest, NegotiatesRepeatedAndCombinedBasicChallenges) {
     requests.clear();
     OpdsCatalogClient client;
     HttpDownloader::DownloadOptions options;
-    options.transport = GetParam();
     options.authorizationOrigin = "https://example.com/";
     EXPECT_EQ(client.get(
                   "https://example.com/", [](const uint8_t*, size_t) { return true; }, "synthetic", "fixture", options),
@@ -1554,7 +1408,6 @@ TEST_P(HttpDownloaderTest, NegotiatesRepeatedAndCombinedBasicChallenges) {
   nextReply = 0;
   OpdsCatalogClient client;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.authorizationOrigin = "https://example.com/";
   EXPECT_EQ(client.get(
                 "https://example.com/", [](const uint8_t*, size_t) { return true; }, "synthetic", "fixture", options),
@@ -1562,14 +1415,12 @@ TEST_P(HttpDownloaderTest, NegotiatesRepeatedAndCombinedBasicChallenges) {
   EXPECT_EQ(nextReply, 1u);
 }
 
-TEST_P(HttpDownloaderTest, ScopedSessionNeverRetainsChunkedFraming) {
-  if (GetParam() != HttpDownloader::Transport::WOLFSSL) GTEST_SKIP();
+TEST_F(HttpDownloaderTest, ScopedSessionNeverRetainsChunkedFraming) {
   Reply chunked{200, "ok", 2};
   chunked.transferEncoding = "chunked";
   replies = {chunked, {200, "ok", 2}};
   HttpDownloader::Session session;
   HttpDownloader::DownloadOptions options;
-  options.transport = GetParam();
   options.session = &session;
   auto run = [&]() {
     return HttpDownloader::streamUrl(

@@ -4,15 +4,20 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import functools
 import hashlib
+import http.server
 import json
 import os
 import re
 import shutil
+import ssl
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import zipfile
 import zlib
 from pathlib import Path
@@ -130,7 +135,8 @@ def prepare_asset_mock(temp_root: Path, snapshot: str | None) -> Path:
     the supplied snapshot and never qualify TLS/publication with this transport.
     """
     mock = temp_root / "asset-http-mock"
-    mock.mkdir()
+    catalogs = mock / "catalogs" / "stable"
+    catalogs.mkdir(parents=True)
     if snapshot:
         source = Path(snapshot).resolve()
         if source.is_file():
@@ -151,7 +157,7 @@ def prepare_asset_mock(temp_root: Path, snapshot: str | None) -> Path:
                 destination = mock / "snapshots" / catalog["revision"] / kind / payload.name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(payload, destination)
-            shutil.copy2(catalog_file, mock / catalog_file.name)
+            shutil.copy2(catalog_file, catalogs / catalog_file.name)
         # Derive each recipient closure from both exact indexes, including
         # opaque source archives. This fixture validator never approves a release.
         indexes = {}
@@ -161,7 +167,7 @@ def prepare_asset_mock(temp_root: Path, snapshot: str | None) -> Path:
                 raise ValueError("Companion index exceeds bound")
             indexes[name] = json.loads(raw)
         for kind, _ in kinds:
-            catalog = json.loads((mock / f"{kind}.json").read_bytes())
+            catalog = json.loads((catalogs / f"{kind}.json").read_bytes())
             prefix = f"snapshots/{catalog['revision']}/"
             for name in indexes:
                 target = mock / prefix / name
@@ -214,7 +220,7 @@ def prepare_asset_mock(temp_root: Path, snapshot: str | None) -> Path:
             digest = hashlib.sha256(data).hexdigest()
             (mock / f"{digest}.cphyph").write_bytes(data)
             hyphenation["entries"].append({"code": code, "bytes": len(data), "sha256": digest})
-        (mock / "hyphenation.json").write_text(json.dumps(hyphenation, ensure_ascii=False, separators=(",", ":")))
+        (catalogs / "hyphenation.json").write_text(json.dumps(hyphenation, ensure_ascii=False, separators=(",", ":")))
         revision = common["revision"]
         prefix = f"snapshots/{revision}/"
         notice = b"TEST-ONLY functional fixture; not a distributable source/license arrangement.\n"
@@ -248,10 +254,7 @@ def sign_asset_mock(mock: Path, temp_root: Path) -> str:
     key = temp_root / "asset-catalog-key.pem"
     subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(key)],
                    check=True, capture_output=True)
-    catalogs = [mock / "hyphenation.json", *(mock / "catalogs").rglob("*.json")]
-    for path in catalogs:
-        if not path.is_file():
-            continue
+    for path in (mock / "catalogs").rglob("*.json"):
         data = path.read_bytes()
         catalog = json.loads(data)
         snapshot = mock / "snapshots" / catalog["revision"]
@@ -261,6 +264,50 @@ def sign_asset_mock(mock: Path, temp_root: Path) -> str:
             catalog["kind"], data, (snapshot / "notices.json").read_bytes(),
             (snapshot / "sources.json").read_bytes(), key))
     return public_key_hex(key)
+
+
+ASSET_HOST = "springwip.github.io"  # ASSET_DOWNLOAD_BASE_URL in AssetDownloadActivity.cpp
+ASSET_PATH = "/OrbitInk-Assets/hyphenation/"
+
+
+class AssetMockHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves the mock as the asset site serves the hyphenation folder; any other URL is a 404."""
+
+    protocol_version = "HTTP/1.1"  # connections are kept, as on the real site
+
+    def send_head(self):
+        if not self.path.startswith(ASSET_PATH) or self.path.endswith("/"):
+            self.send_error(404)
+            return None
+        self.path = self.path.removeprefix(ASSET_PATH.rstrip("/"))
+        return super().send_head()
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+@contextlib.contextmanager
+def serve_asset_mock(mock: Path, temp_root: Path):
+    """Serve the mock over https on a local port, with a throwaway certificate for the asset host.
+
+    Yields the environment that sends every https connection of the simulator there, so a run never
+    reaches the Internet: a host other than ASSET_HOST fails the certificate check.
+    """
+    key, certificate = temp_root / "asset-server-key.pem", temp_root / "asset-server.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+                    "-keyout", str(key), "-out", str(certificate), "-days", "2", "-subj", f"/CN={ASSET_HOST}",
+                    "-addext", f"subjectAltName=DNS:{ASSET_HOST}"], check=True, capture_output=True)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certificate, key)
+    handler = functools.partial(AssetMockHandler, directory=str(mock))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        # The handshake runs in the connection's own thread, at its first read.
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield {"ORBITINK_SIM_HTTPS_PORT": str(server.server_port), "ORBITINK_SIM_TRUSTED_ROOTS": str(certificate)}
+        finally:
+            server.shutdown()
 
 
 def make_anchor_fixture(source: Path, out_dir: Path) -> Path:
@@ -400,7 +447,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             env.pop("ORBITINK_ASSET_SMOKE_EMPTY_CATALOG", None)
             env["CROSSINK_SIM_HTTP_MOCK_ROOT"] = str(prepare_asset_mock(temp_root, args.asset_snapshot))
             if args.asset_empty_catalog:
-                catalog_path = Path(env["CROSSINK_SIM_HTTP_MOCK_ROOT"]) / "hyphenation.json"
+                catalog_path = Path(env["CROSSINK_SIM_HTTP_MOCK_ROOT"]) / "catalogs/stable/hyphenation.json"
                 catalog = json.loads(catalog_path.read_bytes())
                 catalog["entries"] = []
                 catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")))
@@ -626,15 +673,19 @@ def run_smoke(args: argparse.Namespace) -> int:
             env.setdefault("SDL_VIDEODRIVER", "dummy")
 
         print(f"Running simulator smoke test with isolated fs_: {temp_root / 'fs_'}", flush=True)
-        proc = subprocess.run(
-            [str(program)],
-            cwd=temp_root,
-            env=env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=args.timeout if args.timeout is not None else (300 if args.asset_downloads or args.frontlight_layout else 180 if args.about or args.support_export else 120),
-        )
+        assets = contextlib.nullcontext({})
+        if args.asset_downloads:
+            assets = serve_asset_mock(Path(env["CROSSINK_SIM_HTTP_MOCK_ROOT"]), temp_root)
+        with assets as asset_env:
+            proc = subprocess.run(
+                [str(program)],
+                cwd=temp_root,
+                env=env | asset_env,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=args.timeout if args.timeout is not None else (300 if args.asset_downloads or args.frontlight_layout else 180 if args.about or args.support_export else 120),
+            )
 
         if factory_flash and factory_flash.read_bytes() != b"\xa5" * 0x14000:
             raise AssertionError("Factory partition was modified")

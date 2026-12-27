@@ -14,14 +14,11 @@
 #include <Memory.h>
 #include <SecureClient.h>
 #include <TlsTrust.h>
-#include <esp_attr.h>
-#include <wolfssl/error-ssl.h>
-#include <wolfssl/ssl.h>
-#include <wolfssl/wolfcrypt/error-crypt.h>
+#include <mbedtls/x509.h>
 
 #include <cstring>
 
-// ESP-IDF's root bundle, linked for the OTA (esp_crt_bundle), ~69 KB of names and keys.
+// ESP-IDF's root bundle, ~69 KB of names and keys.
 extern const uint8_t x509CrtBundleStart[] asm("_binary_x509_crt_bundle_start");
 extern const uint8_t x509CrtBundleEnd[] asm("_binary_x509_crt_bundle_end");
 #endif
@@ -30,32 +27,6 @@ namespace server_trust {
 namespace {
 
 #ifndef SIMULATOR
-// The roots learned by past connections survive deep sleep in RTC memory. Raw bytes, so
-// that no constructor clears them at boot; tls_trust checks the magic number and the CRC.
-RTC_NOINIT_ATTR alignas(4) uint8_t s_learnedRecord[sizeof(tls_trust::LearnedRootsRecord)];
-
-void saveLearned() {
-  tls_trust::LearnedRootsRecord record;
-  tls_trust::saveLearnedRoots(record);
-  memcpy(s_learnedRecord, &record, sizeof(record));
-}
-
-void prepareContext(WOLFSSL_CTX* ctx) {
-  tls_trust::loadLearnedAnchors(ctx);
-  tls_trust::loadExtraRoots(ctx);
-}
-
-bool learn(const void* note) {
-  static_assert(sizeof(tls_trust::MissingRoot) <= freeink::SecureClient::kTrustNoteSize,
-                "SecureClient's trust note is too small for tls_trust::MissingRoot");
-  tls_trust::MissingRoot missing;
-  memcpy(&missing, note, sizeof(missing));
-  if (!tls_trust::learn(missing)) return false;
-  saveLearned();
-  LOG_INF("TLS", "Learned a root of the bundle; connecting again");
-  return true;
-}
-
 bool endsWith(const char* name, const char* suffix) {
   const size_t length = strlen(name);
   const size_t suffixLength = strlen(suffix);
@@ -67,7 +38,7 @@ bool isRootFileName(const char* name) {
 }
 
 // Hands every certificate file of ORBITINK_CERTS_DIR to tls_trust, which keeps the
-// certificates wolfSSL accepts; one log line per file says what became of it.
+// certificates Mbed TLS can read; one log line per file says what became of it.
 void readExtraRoots() {
   if (!Storage.exists(ORBITINK_CERTS_DIR)) return;
   HalFile dir = Storage.open(ORBITINK_CERTS_DIR);
@@ -134,23 +105,15 @@ void begin() {
   const uintptr_t bundleStart = reinterpret_cast<uintptr_t>(x509CrtBundleStart);
   const uintptr_t bundleEnd = reinterpret_cast<uintptr_t>(x509CrtBundleEnd);
   tls_trust::setBundle({x509CrtBundleStart, static_cast<size_t>(bundleEnd - bundleStart)});
-  tls_trust::LearnedRootsRecord record;
-  memcpy(&record, s_learnedRecord, sizeof(record));
-  // A cold start leaves this memory random: the record is then refused, nothing is learned.
-  const bool restored = tls_trust::restoreLearnedRoots(record);
   readExtraRoots();
-  freeink::SecureClient::DefaultTrust trust;
-  trust.verify = tls_trust::verifyCallback;
-  trust.prepare = prepareContext;
-  trust.learn = learn;
-  freeink::SecureClient::setDefaultTrust(trust);
+  freeink::SecureClient::setDefaultTrust({tls_trust::trustedCa, tls_trust::verifyCertificate});
   network_error_hint::install([] { return refusalMessage(latestRefusal()); });
   // J3-1: HttpDownloader logs each new connection with the keys of its chain.
   tls_chain_log::install(
       [] { return tls_trust::lastChainKeys().serial; },
       [](char* out, const size_t capacity) { tls_trust::formatChainKeys(tls_trust::lastChainKeys(), out, capacity); });
-  LOG_INF("TLS", "Server certificates verified: %s roots kept, %u from the SD card",
-          restored ? "learned" : "no learned", static_cast<unsigned>(tls_trust::extraRoots()));
+  LOG_INF("TLS", "Server certificates verified: %u roots from the SD card",
+          static_cast<unsigned>(tls_trust::extraRoots()));
 #endif
 }
 
@@ -166,24 +129,16 @@ Refusal latestRefusal() {
 #ifdef SIMULATOR
   return Refusal::None;
 #else
-  switch (freeink::SecureClient::lastCertificateRefusal()) {
-    case 0:
-      return Refusal::None;
-    case ASN_NO_SIGNER_E:
-    case ASN_SELF_SIGNED_E:
-      return Refusal::UnknownAuthority;
-    case DOMAIN_NAME_MISMATCH:
-    case IPADDR_MISMATCH:
-      return Refusal::OtherHost;
-    case ASN_AFTER_DATE_E:
-    case ASN_BEFORE_DATE_E: {
-      // Before 2025 the clock was never set: every certificate looks invalid.
-      constexpr time_t kEarliestPlausible = 1735689600;  // 2025-01-01 UTC
-      return time(nullptr) < kEarliestPlausible ? Refusal::ClockNotSet : Refusal::Expired;
-    }
-    default:
-      return Refusal::Other;
+  const uint32_t flags = freeink::SecureClient::lastCertificateRefusal();
+  if (flags == 0) return Refusal::None;
+  if (flags & MBEDTLS_X509_BADCERT_NOT_TRUSTED) return Refusal::UnknownAuthority;
+  if (flags & MBEDTLS_X509_BADCERT_CN_MISMATCH) return Refusal::OtherHost;
+  if (flags & (MBEDTLS_X509_BADCERT_EXPIRED | MBEDTLS_X509_BADCERT_FUTURE)) {
+    // Before 2025 the clock was never set: every certificate looks invalid.
+    constexpr time_t kEarliestPlausible = 1735689600;  // 2025-01-01 UTC
+    return time(nullptr) < kEarliestPlausible ? Refusal::ClockNotSet : Refusal::Expired;
   }
+  return Refusal::Other;
 #endif
 }
 

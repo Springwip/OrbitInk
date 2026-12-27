@@ -2,11 +2,10 @@
 """beta.3 n° 2: the device never skips server certificate verification.
 
 Every https request of the device goes through SecureNet, which verifies the server
-against the default trust set at boot (src/network/ServerTrust.cpp), or through
-esp_http_client with ESP-IDF's root bundle (the OTA). This check fails on:
+against the default trust set at boot (src/network/ServerTrust.cpp). This check fails on:
 - in src/ and lib/, outside a `#ifdef SIMULATOR` branch: a setInsecure( call, a VERIFY_NONE
-  (wolfSSL or OpenSSL), skip_cert_common_name_check, or a file that fills an
-  esp_http_client_config_t without crt_bundle_attach;
+  or VERIFY_OPTIONAL, skip_cert_common_name_check, or any use of esp_http_client, a second
+  client that would not know the card's roots;
 - in the SDK libraries platformio.ini links (lib_deps symlink://freeink-sdk/...), at the
   pinned commit, and in the lines our SDK patches add: a setInsecure( call or a VERIFY_NONE
   that is not inside an `if (_insecure)` (the explicit opt-out the app never calls),
@@ -20,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CALL = re.compile(r"\bsetInsecure\s*\(|VERIFY_NONE\b|\bskip_cert_common_name_check\b")
+CALL = re.compile(r"\bsetInsecure\s*\(|VERIFY_(?:NONE|OPTIONAL)\b|\bskip_cert_common_name_check\b")
 SDK_DECLARATION = re.compile(r"\bvoid\s+(\w+::)?setInsecure\s*\(\s*\)")
 
 
@@ -49,10 +48,8 @@ def device_calls(text):
     return found
 
 
-def esp_http_without_bundle(text):
-    """True when the file fills an esp_http_client_config_t but never sets crt_bundle_attach."""
-    code = "\n".join(line.split("//", 1)[0] for line in text.splitlines())
-    return "esp_http_client_config_t" in code and not re.search(r"\bcrt_bundle_attach\s*=", code)
+def uses_esp_http(text):
+    return any(re.search(r"\besp_http_client", line.split("//", 1)[0]) for line in text.splitlines())
 
 
 def sdk_unguarded(lines):
@@ -103,16 +100,13 @@ def self_test():
     assert device_calls("#ifndef SIMULATOR\nh.setInsecure();\n#endif\n") == [2]
     assert device_calls("// never call setInsecure() here\n") == []
     assert device_calls("#ifdef SIMULATOR\n#if A\nc.setInsecure();\n#endif\n#endif\n") == []
-    assert device_calls("wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_NONE, nullptr);\n") == [1]
+    assert device_calls("mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_NONE);\n") == [1]
     assert device_calls("SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, nullptr);\n") == [1]
     assert device_calls("config.skip_cert_common_name_check = true;\n") == [1]
-    assert esp_http_without_bundle("esp_http_client_config_t c = {.url = u};\n")
-    assert not esp_http_without_bundle("esp_http_client_config_t c = {.crt_bundle_attach = a};\n")
-    assert not esp_http_without_bundle("esp_http_client_config_t c;\nc.crt_bundle_attach = esp_crt_bundle_attach;\n")
-    assert esp_http_without_bundle("extern int esp_crt_bundle_attach(void*);\nesp_http_client_config_t c = {};\n")
-    assert not esp_http_without_bundle("int x;\n")
-    assert sdk_unguarded(["  if (_insecure) {", "    set_verify(ctx, WOLFSSL_VERIFY_NONE, nullptr);"]) == []
-    assert sdk_unguarded(["  } else {", "    set_verify(ctx, WOLFSSL_VERIFY_NONE, nullptr);"]) == [1]
+    assert uses_esp_http("#include <esp_http_client.h>\n")
+    assert not uses_esp_http("// esp_http_client is gone\n")
+    assert sdk_unguarded(["  if (_insecure) {", "    set_verify(ctx, MBEDTLS_SSL_VERIFY_NONE, nullptr);"]) == []
+    assert sdk_unguarded(["  } else {", "    set_verify(ctx, MBEDTLS_SSL_VERIFY_NONE, nullptr);"]) == [1]
     assert sdk_unguarded(["  if (_insecure) _secure.setInsecure();"]) == []
     assert sdk_unguarded(["  http.setInsecure();"]) == [0]
     assert sdk_unguarded(["  void setInsecure() { _insecure = true; }", "void SecureClient::setInsecure() {}"]) == []
@@ -129,8 +123,8 @@ def main():
             text = path.read_text(errors="replace")
             for number in device_calls(text):
                 failures.append(f"{path.relative_to(ROOT)}:{number}")
-            if esp_http_without_bundle(text):
-                failures.append(f"{path.relative_to(ROOT)}: esp_http_client_config_t without crt_bundle_attach")
+            if uses_esp_http(text):
+                failures.append(f"{path.relative_to(ROOT)}: esp_http_client instead of SecureNet")
     failures += sdk_failures()
     if failures:
         print("Server certificate verification skipped in device code:")

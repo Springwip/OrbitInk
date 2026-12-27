@@ -23,10 +23,13 @@ runs:
     - name: Cache PlatformIO packages
       uses: actions/cache@v5
       with:
-        # The penv is tied to the runner's Python, so recreate it on each job.
+        # The penv is tied to the runner's Python, so recreate it on each job. The packages hold
+        # the ESP-IDF libraries rebuilt for custom_sdkconfig (several minutes); PlatformIO reuses
+        # them only next to the sdkconfig files they were built from.
         path: |
           ~/.platformio/packages
           ~/.platformio/platforms
+          sdkconfig.*
         key: ${{ runner.os }}-platformio-py3.14-core${{ inputs.core-version }}-penv-v2-${{ inputs.cache-scope }}-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
 
     - name: Install PlatformIO Core

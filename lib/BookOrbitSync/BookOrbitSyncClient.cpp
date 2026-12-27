@@ -21,9 +21,6 @@
 #include <WiFiClientSecure.h>
 #else
 #include <SecureHttpClient.h>
-#include <esp_crt_bundle.h>
-#include <esp_err.h>
-#include <esp_http_client.h>
 #endif
 
 #include <algorithm>
@@ -112,21 +109,7 @@ std::string networkErrorMessage() {
 #else
   // A refused server certificate says more than the transport's bare failure.
   if (std::string hint = network_error_hint::explain(); !hint.empty()) return hint;
-  switch (BookOrbitSyncClient::lastTransportError) {
-    case ESP_ERR_HTTP_CONNECT:
-    case ESP_ERR_HTTP_CONNECTING:
-    case ESP_ERR_HTTP_CONNECTION_CLOSED:
-      return tr(STR_KOREADER_SYNC_NETWORK_REFUSED);
-    case ESP_ERR_HTTP_FETCH_HEADER:
-    case ESP_ERR_HTTP_EAGAIN:
-    case ESP_ERR_HTTP_READ_TIMEOUT:
-    case ESP_ERR_HTTP_INCOMPLETE_DATA:
-      return tr(STR_KOREADER_SYNC_NETWORK_TIMEOUT);
-    case ESP_ERR_HTTP_INVALID_TRANSPORT:
-      return tr(STR_KOREADER_SYNC_NETWORK_TLS);
-    default:
-      return tr(STR_KOREADER_SYNC_NETWORK_ERROR);
-  }
+  return tr(STR_KOREADER_SYNC_NETWORK_ERROR);
 #endif
 }
 
@@ -216,8 +199,7 @@ BookOrbitSyncClient::Error transportFailure() {
   return BookOrbitSyncClient::NETWORK_ERROR;
 }
 
-// TLS handshakes on the ESP32-C3
-// collectively consume tens of KB of heap, so we refuse to even attempt one below this
+// TLS handshakes collectively consume tens of KB of heap, so we refuse to even attempt one below this
 // floor rather than risk an aggregate-exhaustion allocation failure mid-handshake.
 constexpr uint32_t MIN_HEAP_FOR_TLS = 55000;
 
@@ -236,7 +218,7 @@ constexpr uint32_t MIN_HEAP_FOR_KEPT_SESSION = 20000;
 // True from the first completed request on the shared session until the Session ends.
 // Never set on the simulator, which keeps the full floor. Blind spot: a server dropping
 // the keep-alive mid-session makes the next request re-handshake under the small floor;
-// wolfSSL fails an unaffordable handshake cleanly, so that degrades to NETWORK_ERROR
+// Mbed TLS fails an unaffordable handshake cleanly, so that degrades to NETWORK_ERROR
 // and a retry on the next sync rather than a crash.
 bool s_sessionHandshakePaid = false;
 
@@ -364,22 +346,11 @@ void addAuthHeaders(HTTPClient& http) {
 
 bool isHttpsUrl(const std::string& url) { return url.rfind("https://", 0) == 0; }
 #else
-// Small TLS buffers to fit in ESP32-C3's limited heap (~46KB free after WiFi).
-// Sync payloads are tiny JSON (<1KB), so 2KB buffers are sufficient.
-// Default 16KB buffers cause OOM during TLS handshake.
-constexpr int HTTP_BUF_SIZE = 2048;
-
 void logHeapStats(const char* phase, const char* url = nullptr) {
   LOG_DBG("BookOrbit", "%s%s%s heap: free=%u min=%u max_alloc=%u", phase, url ? " " : "", url ? url : "",
           (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
 }
 
-// Every BookOrbit request goes over wolfSSL rather than esp_http_client/mbedTLS. mbedTLS
-// cannot parse a modern certificate chain within the heap left after WiFi on this chip: it
-// fails the handshake with MBEDTLS_ERR_X509_FATAL_ERROR, which is what broke sync and the
-// catalog against servers on Let's Encrypt's four-certificate path. The catalog moved first
-// (see BookOrbitCatalogClient); this brings the sync endpoints across too.
-//
 // Returns the HTTP status, or a negative value when the transport itself failed. The
 // response body, if any, lands in outBody.
 //
@@ -394,7 +365,7 @@ constexpr int BODY_REFUSED = -2;
 constexpr size_t RESPONSE_GROWTH_STEP = 1024;
 // Left as one contiguous block after a growth step: room for a TLS record in flight. Kept
 // that small on purpose, so that a heap a short reply fitted in before still takes it.
-constexpr uint32_t RESPONSE_HEAP_MARGIN = HTTP_BUF_SIZE;
+constexpr uint32_t RESPONSE_HEAP_MARGIN = 2048;
 constexpr size_t NO_BODY_LIMIT = SIZE_MAX;
 // The auth reply is a small JSON object. Anything larger is an error page or the wrong server.
 constexpr size_t MAX_AUTH_RESPONSE_BYTES = 4096;

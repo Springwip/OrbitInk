@@ -12,7 +12,6 @@
 #include <cstdio>
 #include <cstring>
 
-#include "AssetDownloadTransport.h"
 #include "HttpDownloader.h"
 
 namespace AssetCompanionStore {
@@ -208,17 +207,14 @@ bool downloadOnce(Workspace& w, const char* relative, uint32_t expected, bool ve
     w.result = Result::Io;
     return false;
   }
-  HttpDownloader::DownloadOptions options(false, false, [&] { return stopped(w); }, 1024);
+  HttpDownloader::DownloadOptions options(false, false, [&] { return stopped(w); });
   options.maxAttempts = 3;
   options.stageAsPart = true;
   options.requireBackupCleanup = true;
   options.checkFreeSpace = true;
-  options.httpReceiveBufferSize = 1024;
   options.maxBytes = FILE_LIMIT;
   options.expectedBytes = expected;
   options.maxRedirects = 2;
-  options.transport = AssetDownloadService::transport();
-  options.reserveFullRecord = true;  // source files reach hundreds of KB
   options.allowUrl = AssetDownloadService::allowUrl;
   options.urlContext = const_cast<AssetDownloadService::Endpoints*>(w.endpoints);
   options.validateWithContext = verify ? validateFile : nullptr;
@@ -266,11 +262,9 @@ bool downloadIndexOnce(Workspace& w, size_t index) {
     w.result = Result::Io;
     return false;
   }
-  HttpDownloader::DownloadOptions options(false, false, [&] { return stopped(w); }, 1024);
-  options.httpReceiveBufferSize = 1024;
+  HttpDownloader::DownloadOptions options(false, false, [&] { return stopped(w); });
   options.maxBytes = FILE_LIMIT;
   options.maxRedirects = 2;
-  options.transport = AssetDownloadService::transport();
   options.allowUrl = AssetDownloadService::allowUrl;
   options.urlContext = const_cast<AssetDownloadService::Endpoints*>(w.endpoints);
   const auto result = HttpDownloader::streamUrl(

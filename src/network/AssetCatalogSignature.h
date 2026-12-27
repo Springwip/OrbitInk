@@ -16,8 +16,7 @@
 //   signature=<hex DER ECDSA P-256 over the SHA-256 of every line above>
 //
 // The catalog already pins each pack's SHA-256 and sources.json each companion's, so the
-// whole download is authenticated whatever the transport. On the C3 it arrives over wolfSSL,
-// which does not check the server's certificate (AssetDownloadService::transport()).
+// whole download is authenticated whatever the transport.
 namespace AssetCatalogSignature {
 constexpr size_t MAX_ENVELOPE_BYTES = 512;
 constexpr char SUFFIX[] = ".sig";

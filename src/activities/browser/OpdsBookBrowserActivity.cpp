@@ -48,7 +48,6 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr size_t OPDS_DOWNLOAD_BUFFER_SIZE = 2048;
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_SEARCH = 2;
 constexpr fui::ActionId ACTION_CANCEL = 3;
@@ -718,7 +717,6 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   auto result = HttpDownloader::OK;
   if (parser) {
     HttpDownloader::DownloadOptions downloadOptions;
-    downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
     downloadOptions.authorizationOrigin = authorizationOrigin;
     downloadOptions.session = &requestSession;
     downloadOptions.finalUrl = &finalFeedUrl;
@@ -782,7 +780,6 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
         HttpRedirectPolicy::isAllowedRedirect(feedOrigin, descriptionOrigin)) {
       OpenSearchDescParser description;
       HttpDownloader::DownloadOptions options;
-      options.transport = HttpDownloader::Transport::WOLFSSL;
       options.authorizationOrigin = authorizationOrigin;
       options.session = &requestSession;
       options.maxBytes = 16 * 1024;
@@ -902,7 +899,6 @@ bool OpdsBookBrowserActivity::loadPublication(OpdsEntry& book, const std::string
   }
   parser->setPreferredLanguage(I18n::getInstance().getCode());
   HttpDownloader::DownloadOptions options;
-  options.transport = HttpDownloader::Transport::WOLFSSL;
   const std::string authorizationOrigin = UrlUtils::ensureProtocol(server.url);
   options.authorizationOrigin = authorizationOrigin;
   size_t received = 0;
@@ -1117,9 +1113,6 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
   };
   HttpDownloader::DownloadOptions downloadOptions;
   downloadOptions.shouldCancel = pollCancel;
-  downloadOptions.bufferSize = OPDS_DOWNLOAD_BUFFER_SIZE;
-  downloadOptions.reserveFullRecord = true;
-  downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
   downloadOptions.authorizationOrigin = authorizationOrigin;
   downloadOptions.stageAsPart = true;
   std::string resolvedPath;

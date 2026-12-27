@@ -92,10 +92,9 @@ builds, export the same environment variable before running PlatformIO.
 The separate `ORBITINK_ASSET_BASE_URL` setting controls language and hyphenation
 downloads.
 
-HTTP remains supported for public font hosting. HTTPS font downloads use the
-streaming wolfSSL transport already used by other network features, avoiding
-the esp_http_client path, which has stalled on constrained devices. Downloaded font
-files are validated by CRC before installation.
+HTTP remains supported for public font hosting. HTTPS font downloads use the same
+streaming client as every other network feature. Downloaded font files are validated by
+CRC before installation.
 
 ### Language and hyphenation download hosting
 

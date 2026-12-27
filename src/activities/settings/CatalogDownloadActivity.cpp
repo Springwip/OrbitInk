@@ -16,7 +16,6 @@
 #include "components/DownloadPage.h"
 #include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
-#include "network/AssetDownloadTransport.h"
 #include "network/HttpDownloader.h"
 #include "util/ProgressFramePacer.h"
 
@@ -142,7 +141,6 @@ void CatalogDownloadActivity::loadList() {
   HttpDownloader::DownloadOptions options;
   options.shouldCancel = [this] { return pollCancel(); };
   options.maxBytes = DownloadCatalog::MAX_BYTES;
-  options.transport = AssetDownloadService::transport();
   std::string json;
   const auto result = HttpDownloader::streamUrl(
       baseUrl() + source_.list + ".json",
@@ -245,8 +243,6 @@ StrId CatalogDownloadActivity::download(const std::string& archive) {
   options.checkFreeSpace = true;
   options.expectedBytes = edition.bytes;
   options.maxBytes = edition.bytes;
-  options.transport = AssetDownloadService::transport();
-  options.reserveFullRecord = true;
   options.validateWithContext = matchesDigest;
   options.validationContext = this;
   const auto result = HttpDownloader::downloadToFile(

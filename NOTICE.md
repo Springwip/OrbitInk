@@ -67,15 +67,14 @@ published unmodified.
 
 Libraries fetched at build time by PlatformIO (Arduino-ESP32, ESP-IDF, SdFat, JPEGDEC,
 PNGdec, AnimatedGIF, ArduinoJson and others) keep their own licenses, listed in their
-packages. Two of them are linked into the published firmware under copyleft licenses:
+packages. One of them is linked into the published firmware under a copyleft license:
 
 | Library | License |
 | --- | --- |
-| [wolfSSL](https://github.com/wolfSSL/wolfssl) 5.7.2 | GPL-2.0-or-later (or a commercial license from wolfSSL) |
 | [WebSockets](https://github.com/Links2004/arduinoWebSockets) 2.7.3 | LGPL-2.1 |
 
-OrbitInk's own source stays under the MIT license; a firmware binary that contains these
-libraries is also subject to their terms. The matching source is this repository at the
+OrbitInk's own source stays under the MIT license; a firmware binary that contains this
+library is also subject to its terms. The matching source is this repository at the
 release tag, with the library versions set in `platformio.ini`.
 
 ## External services

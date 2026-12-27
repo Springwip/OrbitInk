@@ -761,6 +761,19 @@ def patch_env(env: str) -> None:
     ))):
         changed.append("SecureNet extra roots (ORBITINK_SIM_TRUSTED_ROOTS)")
 
+    #     ORBITINK_SIM_HTTPS_PORT sends every https connection of that client to this local
+    #     port, whatever the host: the smoke tests serve their asset files there and never
+    #     reach the Internet. The certificate is still checked against the host asked for.
+    if patch(src / "SecureClient.cpp", "ORBITINK_SIM_HTTPS_PORT", lambda t: replace_all(t, (
+            ("  if (!_transport.connect(host, port) || abortRequested()) {\n",
+             "  const char *localPort = std::getenv(\"ORBITINK_SIM_HTTPS_PORT\");\n"
+             "  const int opened =\n"
+             "      localPort ? _transport.connect(\"127.0.0.1\", static_cast<uint16_t>(std::atoi(localPort)))\n"
+             "                : _transport.connect(host, port);\n"
+             "  if (!opened || abortRequested()) {\n"),
+    ))):
+        changed.append("SecureNet local server (ORBITINK_SIM_HTTPS_PORT)")
+
     # 14. Scripted input that survives a frozen host (beta.3 FLK-1/FLK-2, under the
     #     controllers' conditions; tests test_sim_input_timing.py). The package
     #     delivered every due event in one frame, so a host stall dropped four presses into

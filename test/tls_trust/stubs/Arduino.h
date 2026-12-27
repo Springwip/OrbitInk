@@ -1,5 +1,5 @@
 #pragma once
-// Host stubs for SecureClientDeviceTest: a virtual clock, a silent Serial, a heap report.
+// Host stubs for TlsTrustTest: a virtual clock, a silent Serial, a heap report.
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>

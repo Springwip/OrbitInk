@@ -8,14 +8,6 @@
 #include <esp_mac.h>
 #endif
 
-#if !defined(SIMULATOR) && defined(FREEINK_WOLFSSL_DEBUG)
-// With FREEINK_WOLFSSL_DEBUG, wolfSSL is built with DEBUG_WOLFSSL, whose Arduino
-// backend expects the app to provide this print hook (the stock definition lives
-// in <wolfssl.h>, which no translation unit here includes). Route it through the firmware logger, same
-// as upstream CrossPoint's HttpDownloader.cpp.
-extern "C" void wolfSSL_Arduino_Serial_Print(const char* const msg) { LOG_DBG("WOLFSSL", "%s", msg); }
-#endif
-
 bool KOReaderSyncClient::readerId(char* out, const size_t capacity) {
 #ifdef SIMULATOR
   // Deliberately separate from hardware identities; never overwrite a reader.

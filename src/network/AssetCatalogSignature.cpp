@@ -1,8 +1,13 @@
 #include "AssetCatalogSignature.h"
 
-#include <Memory.h>
-#include <wolfssl/wolfcrypt/ecc.h>
-#include <wolfssl/wolfcrypt/hash.h>
+#include <mbedtls/sha256.h>
+#ifdef SIMULATOR
+#include <openssl/evp.h>
+#include <openssl/x509.h>
+#else
+#include <mbedtls/pk.h>
+#include <psa/crypto.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -65,15 +70,29 @@ bool readDigest(const char*& cursor, const char* end, const char* name, char (&o
 
 bool signatureHolds(const uint8_t* der, const size_t derLength, const uint8_t (&digest)[32],
                     const uint8_t (&publicKey)[PUBLIC_KEY_BYTES]) {
-  // ecc_key holds the curve point and its scratch; too large for the C3 loop stack.
-  auto key = makeUniqueNoThrow<ecc_key>();
-  if (!key || wc_ecc_init(key.get()) != 0) return false;
-  int verified = 0;
-  const bool ok =
-      wc_ecc_import_x963_ex(publicKey, PUBLIC_KEY_BYTES, key.get(), ECC_SECP256R1) == 0 &&
-      wc_ecc_verify_hash(der, static_cast<word32>(derLength), digest, sizeof(digest), &verified, key.get()) == 0 &&
-      verified == 1;
-  wc_ecc_free(key.get());
+  // SubjectPublicKeyInfo of an uncompressed P-256 point: this header, then the point.
+  static constexpr uint8_t P256_HEADER[] = {0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2A, 0x86, 0x48,
+                                            0xCE, 0x3D, 0x02, 0x01, 0x06, 0x08, 0x2A, 0x86, 0x48,
+                                            0xCE, 0x3D, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00};
+  uint8_t spki[sizeof(P256_HEADER) + PUBLIC_KEY_BYTES];
+  std::memcpy(spki, P256_HEADER, sizeof(P256_HEADER));
+  std::memcpy(spki + sizeof(P256_HEADER), publicKey, PUBLIC_KEY_BYTES);
+#ifdef SIMULATOR
+  const uint8_t* at = spki;
+  EVP_PKEY* key = d2i_PUBKEY(nullptr, &at, sizeof(spki));
+  EVP_PKEY_CTX* context = key ? EVP_PKEY_CTX_new(key, nullptr) : nullptr;
+  const bool ok = context && EVP_PKEY_verify_init(context) == 1 &&
+                  EVP_PKEY_verify(context, der, derLength, digest, sizeof(digest)) == 1;
+  EVP_PKEY_CTX_free(context);
+  EVP_PKEY_free(key);
+#else
+  if (psa_crypto_init() != PSA_SUCCESS) return false;
+  mbedtls_pk_context key;
+  mbedtls_pk_init(&key);
+  const bool ok = mbedtls_pk_parse_public_key(&key, spki, sizeof(spki)) == 0 &&
+                  mbedtls_pk_verify(&key, MBEDTLS_MD_SHA256, digest, sizeof(digest), der, derLength) == 0;
+  mbedtls_pk_free(&key);
+#endif
   return ok;
 }
 
@@ -113,7 +132,7 @@ const char* verifyWithKey(const char* text, const size_t length, const uint8_t (
       !decodeHex(value, valueLength, der, sizeof(der)))
     return "envelope signature";
   uint8_t digest[32];
-  if (wc_Sha256Hash(reinterpret_cast<const byte*>(text), static_cast<word32>(signedLength), digest) != 0)
+  if (mbedtls_sha256(reinterpret_cast<const uint8_t*>(text), signedLength, digest, /*is224=*/0) != 0)
     return "envelope hash";
   if (!signatureHolds(der, valueLength / 2, digest, publicKey)) {
     out = {};

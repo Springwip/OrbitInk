@@ -1,261 +1,425 @@
-OrbitInk 0.3.0, beta.3 n° 2 (TLS lot S1): server certificates are verified by default.
+SecureNet over Mbed TLS (FREEINK_NET_MBEDTLS), with server certificates verified by default.
 
-A SecureClient that calls neither setCACert() nor setInsecure() verifies the server against
-the application's default trust (SecureClient::setDefaultTrust): a wolfSSL verify callback
-that receives a per-connection note, a hook that loads roots into each new context, and a
-hook that, after a handshake that found no signer, says whether a root was learned; connect()
-then makes one more handshake. Without a default trust such connections verify against no
-root and fail; verification is never skipped silently. A refused certificate is not retried
-as TLS 1.2. lastError() and lastCertificateRefusal() let the application explain a refusal;
-SecureHttpClient clears the latter at the start of every request, so it never explains a
-later failure. A host given as an IP address is matched with wolfSSL_check_ip_address instead
-of check_domain_name on wolfSSL releases after 5.7.2, which match iPAddress names only there
-and refuse the host when both are called.
-Tested by test/tls_trust/SecureClientTest.cpp (SecureClientDeviceTest against the device's
-wolfSSL, SecureClientHostTest against the system wolfSSL).
+SecureClientMbedtls.cpp implements SecureClient over ESP-IDF's own Mbed TLS instead of wolfSSL:
+TLS 1.3 and 1.2, one TLS 1.2-only retry for servers that give up on a TLS 1.3 ClientHello, never
+after a refused certificate. It refuses to compile against a library without TLS 1.3 or without
+certificate dates (platformio.ini, [mbedtls]).
+
+A SecureClient that calls neither setCACert() nor setInsecure() verifies the server against the
+application's default trust (setDefaultTrust): two Mbed TLS callbacks, the trusted roots that may
+have issued a certificate and extra checks on each certificate. Without one such connections are
+refused, never silently unverified. lastError() and lastCertificateRefusal() let the application
+explain a refusal; SecureHttpClient clears the latter at the start of every request.
+tlsVersion() and tlsCipher() name what the open connection negotiated, for the application's logs.
+Tested by test/tls_trust/TlsTrustTest.cpp against the Mbed TLS release of each device.
 
 diff --git a/libs/network/SecureNet/include/SecureClient.h b/libs/network/SecureNet/include/SecureClient.h
-index b5b26675..78aa02a7 100644
+index b5b26675..2ac9209d 100644
 --- a/libs/network/SecureNet/include/SecureClient.h
 +++ b/libs/network/SecureNet/include/SecureClient.h
-@@ -22,9 +22,13 @@
- #include <Client.h>
- #include <WiFiClient.h>
- 
-+#include <atomic>
+@@ -25,6 +25,12 @@
  #include <functional>
  #include <utility>
  
-+struct WOLFSSL_CTX;
-+struct WOLFSSL_X509_STORE_CTX;
++#if defined(FREEINK_NET_MBEDTLS)
++#include <atomic>
++
++struct mbedtls_x509_crt;
++#endif
 +
  namespace freeink {
  
  // True when `host` (a name or an IP literal) resolves; logs a failure.
-@@ -44,6 +48,36 @@ class SecureClient : public Client {
+@@ -44,6 +50,27 @@ class SecureClient : public Client {
    void setCACert(const char* rootCA);
    void setInsecure();  // skip peer verification (testing only)
  
++#if defined(FREEINK_NET_MBEDTLS)
 +  // Trust for connections that call neither setCACert() nor setInsecure(). Set once by the
-+  // application before any connection; without it such connections verify against no root
-+  // and fail, never silently skip verification.
-+  //   verify:  wolfSSL verify callback; its store->userCtx is this connection's trust note
-+  //            (kTrustNoteSize bytes, zeroed before each handshake).
-+  //   prepare: loads roots into each new context (learned roots, roots from the SD card).
-+  //   learn:   after a handshake that found no signer, reads the note; true when prepare()
-+  //            now loads a root it lacked. connect() then makes one more handshake.
-+  static constexpr size_t kTrustNoteSize = 48;
++  // application before any connection; without it such connections fail, never silently skip
++  // verification. Both are Mbed TLS callbacks, called without context:
++  //   trustedCa: mbedtls_ssl_conf_ca_cb(), the trusted roots that may have issued a certificate;
++  //   verify:    mbedtls_ssl_conf_verify(), extra checks on each certificate of the chain.
 +  struct DefaultTrust {
-+    int (*verify)(int preverify, WOLFSSL_X509_STORE_CTX* store) = nullptr;
-+    void (*prepare)(WOLFSSL_CTX* ctx) = nullptr;
-+    bool (*learn)(const void* note) = nullptr;
++    int (*trustedCa)(void*, const mbedtls_x509_crt* child, mbedtls_x509_crt** candidates);
++    int (*verify)(void*, mbedtls_x509_crt* certificate, int depth, uint32_t* flags);
 +  };
-+  static void setDefaultTrust(const DefaultTrust& trust);
-+  // wolfSSL error of the last connect() that failed in the handshake (0 otherwise): for
-+  // example ASN_NO_SIGNER_E (-188), DOMAIN_NAME_MISMATCH (-322), ASN_AFTER_DATE_E (-151).
++  static void setDefaultTrust(const DefaultTrust& trust) { _defaultTrust = trust; }
++  // Mbed TLS error of the last connect() that failed in the handshake (0 otherwise).
 +  int lastError() const { return _lastError; }
-+  // True for the errors of a refused server certificate (no trusted root, other host name,
-+  // outside its validity period, bad signature).
-+  static bool isCertificateError(int error);
-+  // The certificate error (isCertificateError) of the latest connect() of any SecureClient,
-+  // 0 when it connected or failed for another reason: lets an application explain a failed
-+  // request whose own error is a bare -1.
-+  static int lastCertificateRefusal() { return certificateRefusal().load(); }
++  // Why the latest connect() of any SecureClient refused the server's certificate, as
++  // MBEDTLS_X509_BADCERT_* flags; 0 when it connected or failed for another reason.
++  static uint32_t lastCertificateRefusal() { return certificateRefusal().load(); }
 +  // Called at the start of every request (SecureHttpClient), so that a refusal never
-+  // explains a later failure: a plain http request, or one on a reused connection.
-+  // Inline, so that host tests that stub SecureClient need not define it.
++  // explains a later failure on a plain http or reused connection.
 +  static void clearCertificateRefusal() { certificateRefusal().store(0); }
++#endif
 +
    // Polled during connect(): between the TCP connect and the handshake, on
    // every handshake round-trip, and between the two handshake attempts. A
    // caller that drives its own input loop can use this both to cancel and to
-@@ -89,6 +123,11 @@ class SecureClient : public Client {
+@@ -70,6 +97,16 @@ class SecureClient : public Client {
+   // rather than because the connection failed.
+   bool aborted() const { return _aborted; }
+ 
++  // Negotiated protocol ("TLSv1.3") and cipher suite of the open connection, "none" without
++  // one: for the application's logs.
++#if defined(FREEINK_NET_MBEDTLS)
++  const char* tlsVersion() const;
++  const char* tlsCipher() const;
++#else
++  const char* tlsVersion() const { return "none"; }
++  const char* tlsCipher() const { return "none"; }
++#endif
++
+   // Connect and perform a TLS 1.3 handshake to host:port (uses the SNI host).
+   int connect(IPAddress ip, uint16_t port) override;
+   int connect(const char* host, uint16_t port) override;
+@@ -89,6 +126,20 @@ class SecureClient : public Client {
    static bool tls13Available();
  
   private:
-+  static std::atomic<int>& certificateRefusal() {
-+    static std::atomic<int> refusal{0};
++#if defined(FREEINK_NET_MBEDTLS)
++  struct Session;
++  static std::atomic<uint32_t>& certificateRefusal() {
++    static std::atomic<uint32_t> refusal{0};
 +    return refusal;
 +  }
-+  int connectAnyVersion(const char* host, uint16_t port);
++  int prepareSession(Session& session, const char* host, bool tls12Only);
++  int connectOnce(const char* host, uint16_t port, bool tls12Only);
++
++  inline static DefaultTrust _defaultTrust;
++  Session* _session = nullptr;
++  int _lastError = 0;
++  uint32_t _refusal = 0;
++#endif
    int connectWithMethod(const char* host, uint16_t port, void* method, const char* label);
  
    // Polls _shouldAbort and latches _aborted so callers can tell a cancel from
-@@ -101,6 +140,8 @@ class SecureClient : public Client {
-   bool _tcpConnected = false;  // the last connectWithMethod() reached the handshake
-   const char* _rootCA = nullptr;
-   bool _insecure = false;
-+  int _lastError = 0;
-+  alignas(8) unsigned char _trustNote[kTrustNoteSize] = {};
-   void* _ssl = nullptr;  // WOLFSSL* (opaque to keep wolfSSL headers out of here)
-   void* _ctx = nullptr;  // WOLFSSL_CTX*
-   bool _connected = false;
 diff --git a/libs/network/SecureNet/include/SecureHttpClient.h b/libs/network/SecureNet/include/SecureHttpClient.h
-index 1b3cdbf8..72a52cdf 100644
+index 1b3cdbf8..4f9e9bac 100644
 --- a/libs/network/SecureNet/include/SecureHttpClient.h
 +++ b/libs/network/SecureNet/include/SecureHttpClient.h
-@@ -67,8 +67,8 @@ class SecureHttpClient {
-   SecureHttpClient(const SecureHttpClient&) = delete;
-   SecureHttpClient& operator=(const SecureHttpClient&) = delete;
- 
--  // Skip peer verification (SecureClient does likewise). Required today because
--  // the wolfSSL transport has no CA bundle wired up; see setCACert().
-+  // Skip peer verification (SecureClient does likewise). Without it, setCACert(), or
-+  // SecureClient::setDefaultTrust() for the application's root store applies.
-   void setInsecure() { _insecure = true; }
-   // Bulk download: lend wolfSSL a full-record buffer once the request is sent
-   // (see SecureClient::reserveFullRecord()). Applies to https connections.
-@@ -79,6 +79,8 @@ class SecureHttpClient {
+@@ -79,6 +79,10 @@ class SecureHttpClient {
      _insecure = false;
    }
    void setTimeout(uint32_t ms) { _timeoutMs = ms; }
-+  // wolfSSL error of the last failed https handshake (SecureClient::lastError()).
++#if defined(FREEINK_NET_MBEDTLS)
++  // Mbed TLS error of the last failed https handshake (SecureClient::lastError()).
 +  int lastTlsError() const { return _secure.lastError(); }
++#endif
    // Progress reporting for response bodies (download meters). Called after
    // each delivered chunk with the running byte count; never called for
    // drained redirect bodies. Returning false aborts the transfer (reported
-@@ -228,6 +230,7 @@ class SecureHttpClient {
+@@ -228,6 +232,9 @@ class SecureHttpClient {
                        const AbortCallback& shouldAbort = nullptr, BodyReader reader = nullptr,
                        void* context = nullptr) {
      resetResponse();
++#if defined(FREEINK_NET_MBEDTLS)
 +    SecureClient::clearCertificateRefusal();
++#endif
  
      // One transparent retry: a keep-alive server may close the connection
      // between requests at any time, and the race surfaces as a write failure
+@@ -351,6 +358,9 @@ class SecureHttpClient {
+   bool responseComplete() const { return _bodyComplete; }
+   bool callbackAborted() const { return _callbackAborted; }
+   bool aborted() const { return _aborted; }
++  // SecureClient::tlsVersion() and tlsCipher() of the open https connection.
++  const char* tlsVersion() const { return _secure.tlsVersion(); }
++  const char* tlsCipher() const { return _secure.tlsCipher(); }
+   bool hasContentLength() const { return _haveContentLength; }
+   size_t getContentLength() const { return _contentLength; }
+ 
 diff --git a/libs/network/SecureNet/src/SecureClient.cpp b/libs/network/SecureNet/src/SecureClient.cpp
-index 2027aad7..0a828c3f 100644
+index 2027aad7..bf22661e 100644
 --- a/libs/network/SecureNet/src/SecureClient.cpp
 +++ b/libs/network/SecureNet/src/SecureClient.cpp
-@@ -5,8 +5,14 @@
- // wolfSSL is only pulled in when explicitly enabled. This keeps the default SDK
- // build free of the wolfSSL dependency while leaving a single, well-defined
- // integration point for the TLS 1.3 transport.
-+#include <atomic>
-+#include <cstring>
-+
- #if defined(FREEINK_NET_WOLFSSL)
- #include <wolfssl/ssl.h>
-+#include <wolfssl/version.h>
-+#include <wolfssl/error-ssl.h>
-+#include <wolfssl/wolfcrypt/error-crypt.h>
- #if defined(FREEINK_WOLFSSL_RETAIN_INPUT_BUFFER)
- #include <wolfssl/internal.h>
- #include <atomic>
-@@ -31,6 +37,12 @@ void SecureClient::setCACert(const char* rootCA) {
- }
- void SecureClient::setInsecure() { _insecure = true; }
+@@ -16,7 +16,7 @@
+ namespace freeink {
  
-+namespace {
-+SecureClient::DefaultTrust s_defaultTrust;
-+}  // namespace
-+
-+void SecureClient::setDefaultTrust(const DefaultTrust& trust) { s_defaultTrust = trust; }
-+
- #if defined(FREEINK_NET_WOLFSSL)
- 
- namespace {
-@@ -110,6 +122,9 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
-   } else if (_rootCA) {
-     wolfSSL_CTX_load_verify_buffer(ctx, reinterpret_cast<const unsigned char*>(_rootCA),
-                                    strlen(_rootCA), WOLFSSL_FILETYPE_PEM);
-+  } else {
-+    wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_PEER, s_defaultTrust.verify);
-+    if (s_defaultTrust.prepare) s_defaultTrust.prepare(ctx);
-   }
-   wolfSSL_SetIORecv(ctx, wcRecv);
-   wolfSSL_SetIOSend(ctx, wcSend);
-@@ -125,7 +140,24 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
-   wolfSSL_SetIOWriteCtx(ssl, &_transport);
-   wolfSSL_UseSNI(ssl, WOLFSSL_SNI_HOST_NAME, host, strlen(host));
-   // Chain verification alone accepts any certificate under the pinned root.
--  if (!_insecure) wolfSSL_check_domain_name(ssl, host);
-+  if (!_insecure) {
-+#if defined(LIBWOLFSSL_VERSION_HEX) && LIBWOLFSSL_VERSION_HEX > 0x05007002
-+    // wolfSSL 5.7.2 (the firmware's) matches an IP host against iPAddress names in
-+    // check_domain_name (WOLFSSL_IP_ALT_NAME). Newer releases match it only in check_ip_address,
-+    // and refuse it if check_domain_name was also called: use one or the other.
-+    if (host[strspn(host, "0123456789.")] == '\0') {
-+      wolfSSL_check_ip_address(ssl, host);
-+    } else {
-+      wolfSSL_check_domain_name(ssl, host);
-+    }
-+#else
-+    wolfSSL_check_domain_name(ssl, host);
-+#endif
-+  }
-+  if (!_insecure && !_rootCA) {
-+    memset(_trustNote, 0, sizeof(_trustNote));
-+    wolfSSL_SetCertCbCtx(ssl, _trustNote);
-+  }
- #if defined(WOLFSSL_TLS13) && defined(HAVE_CURVE25519)
-   // MEMFIX-PORT: pin the TLS 1.3 key_share to X25519. wolfSSL's default is a
-   // P-256 share, generated with fast-math bignums that WOLFSSL_SMALL_STACK
-@@ -154,6 +186,7 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
-   while ((ret = wolfSSL_connect(ssl)) != WOLFSSL_SUCCESS) {
-     const int err = wolfSSL_get_error(ssl, ret);
-     if (!isWantIo(err)) {
-+      _lastError = err;
-       if (Serial) Serial.printf("[SecureClient] wolfSSL_connect failed (%s): %d\n", label, err);
-       stop();
-       return 0;
-@@ -212,8 +245,31 @@ bool SecureClient::abortRequested() {
+ bool SecureClient::tls13Available() {
+-#if defined(FREEINK_NET_WOLFSSL)
++#if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_MBEDTLS)
    return true;
- }
+ #else
+   return false;
+@@ -285,7 +285,7 @@ void SecureClient::stop() {
  
-+bool SecureClient::isCertificateError(const int error) {
-+  switch (error) {
-+    case ASN_NO_SIGNER_E:
-+    case ASN_SELF_SIGNED_E:
-+    case DOMAIN_NAME_MISMATCH:
-+    case IPADDR_MISMATCH:
-+    case ASN_AFTER_DATE_E:
-+    case ASN_BEFORE_DATE_E:
-+    case ASN_SIG_CONFIRM_E:
-+    case VERIFY_CERT_ERROR:
-+      return true;
-+    default:
-+      return false;
+ uint8_t SecureClient::connected() { return _connected && _transport.connected(); }
+ 
+-#else  // !FREEINK_NET_WOLFSSL — inert stub so the SDK builds without wolfSSL.
++#elif !defined(FREEINK_NET_MBEDTLS)  // SecureClientMbedtls.cpp otherwise; inert stub so the SDK builds without wolfSSL.
+ 
+ int SecureClient::connect(const char* host, uint16_t port) {
+   (void)host; (void)port;
+diff --git a/libs/network/SecureNet/src/SecureClientMbedtls.cpp b/libs/network/SecureNet/src/SecureClientMbedtls.cpp
+new file mode 100644
+index 00000000..254d59bb
+--- /dev/null
++++ b/libs/network/SecureNet/src/SecureClientMbedtls.cpp
+@@ -0,0 +1,264 @@
++#include "SecureClient.h"
++
++// Mbed TLS backend of SecureClient, over ESP-IDF's own library: enable it with
++// -DFREEINK_NET_MBEDTLS=1 instead of FREEINK_NET_WOLFSSL. The ESP-IDF libraries prebuilt for
++// Arduino leave out TLS 1.3 and the certificate dates, so the application must build its own
++// (custom_sdkconfig); the checks below refuse a configuration that would weaken it.
++#if defined(FREEINK_NET_MBEDTLS)
++#include <mbedtls/ssl.h>
++#include <mbedtls/version.h>
++#include <mbedtls/x509_crt.h>
++#include <psa/crypto.h>
++
++#include <cstdio>
++#include <cstring>
++#include <new>
++
++#if !defined(MBEDTLS_SSL_PROTO_TLS1_3) || !defined(MBEDTLS_SSL_PROTO_TLS1_2)
++#error "FREEINK_NET_MBEDTLS needs Mbed TLS built with TLS 1.2 and TLS 1.3"
++#endif
++#if !defined(MBEDTLS_HAVE_TIME_DATE)
++#error "FREEINK_NET_MBEDTLS needs MBEDTLS_HAVE_TIME_DATE: without it expired certificates are accepted"
++#endif
++#if !defined(MBEDTLS_X509_TRUSTED_CERTIFICATE_CALLBACK)
++#error "FREEINK_NET_MBEDTLS needs MBEDTLS_X509_TRUSTED_CERTIFICATE_CALLBACK (SecureClient::DefaultTrust)"
++#endif
++
++namespace freeink {
++
++struct SecureClient::Session {
++  mbedtls_ssl_context ssl;
++  mbedtls_ssl_config config;
++  mbedtls_x509_crt pinnedRoot;  // setCACert(), empty otherwise
++  Session() {
++    mbedtls_ssl_init(&ssl);
++    mbedtls_ssl_config_init(&config);
++    mbedtls_x509_crt_init(&pinnedRoot);
 +  }
++  ~Session() {
++    mbedtls_ssl_free(&ssl);
++    mbedtls_ssl_config_free(&config);
++    mbedtls_x509_crt_free(&pinnedRoot);
++  }
++  Session(const Session&) = delete;
++  Session& operator=(const Session&) = delete;
++};
++
++namespace {
++
++// Mbed TLS I/O over the TCP transport, never blocking.
++int sendToTransport(void* context, const unsigned char* data, const size_t size) {
++  auto* transport = static_cast<WiFiClient*>(context);
++  const size_t sent = transport->write(data, size);
++  if (sent > 0) return static_cast<int>(sent);
++  return transport->connected() ? MBEDTLS_ERR_SSL_WANT_WRITE : MBEDTLS_ERR_SSL_CONN_EOF;
 +}
 +
- int SecureClient::connect(const char* host, uint16_t port) {
-+  const int connected = connectAnyVersion(host, port);
-+  certificateRefusal().store(!connected && isCertificateError(_lastError) ? _lastError : 0);
++int receiveFromTransport(void* context, unsigned char* data, const size_t size) {
++  auto* transport = static_cast<WiFiClient*>(context);
++  if (transport->available() == 0) {
++    return transport->connected() ? MBEDTLS_ERR_SSL_WANT_READ : MBEDTLS_ERR_SSL_CONN_EOF;
++  }
++  const int received = transport->read(data, size);
++  return received > 0 ? received : MBEDTLS_ERR_SSL_WANT_READ;
++}
++
++bool wantsIo(const int error) { return error == MBEDTLS_ERR_SSL_WANT_READ || error == MBEDTLS_ERR_SSL_WANT_WRITE; }
++
++#if MBEDTLS_VERSION_MAJOR < 4  // from 4.0 on Mbed TLS asks PSA itself
++int randomBytes(void*, unsigned char* out, const size_t size) {
++  return psa_generate_random(out, size) == PSA_SUCCESS ? 0 : MBEDTLS_ERR_SSL_INTERNAL_ERROR;
++}
++#endif
++
++// Without a default trust nothing vouches for a server.
++int noTrustedCa(void*, const mbedtls_x509_crt*, mbedtls_x509_crt** candidates) {
++  *candidates = nullptr;
++  return 0;
++}
++
++}  // namespace
++
++bool SecureClient::abortRequested() {
++  if (!_shouldAbort || !_shouldAbort()) return false;
++  _aborted = true;
++  return true;
++}
++
++int SecureClient::prepareSession(Session& session, const char* host, const bool tls12Only) {
++  int result = mbedtls_ssl_config_defaults(&session.config, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
++                                           MBEDTLS_SSL_PRESET_DEFAULT);
++  if (result != 0) return result;
++#if MBEDTLS_VERSION_MAJOR < 4
++  mbedtls_ssl_conf_rng(&session.config, randomBytes, nullptr);
++#endif
++  // Never both versions in one ClientHello: up to Mbed TLS 3.6.7 and 4.1.1 a malicious server
++  // can then finish a TLS 1.3 handshake without any secret key (CVE-2026-115490).
++  if (tls12Only) {
++    mbedtls_ssl_conf_max_tls_version(&session.config, MBEDTLS_SSL_VERSION_TLS1_2);
++  } else {
++    mbedtls_ssl_conf_min_tls_version(&session.config, MBEDTLS_SSL_VERSION_TLS1_3);
++  }
++  if (_insecure) {
++    mbedtls_ssl_conf_authmode(&session.config, MBEDTLS_SSL_VERIFY_NONE);
++  } else {
++    mbedtls_ssl_conf_authmode(&session.config, MBEDTLS_SSL_VERIFY_REQUIRED);
++    if (_rootCA) {
++      result = mbedtls_x509_crt_parse(&session.pinnedRoot, reinterpret_cast<const unsigned char*>(_rootCA),
++                                      strlen(_rootCA) + 1);
++      if (result != 0) return result;
++      mbedtls_ssl_conf_ca_chain(&session.config, &session.pinnedRoot, nullptr);
++    } else {
++      mbedtls_ssl_conf_ca_cb(&session.config, _defaultTrust.trustedCa ? _defaultTrust.trustedCa : noTrustedCa, nullptr);
++      mbedtls_ssl_conf_verify(&session.config, _defaultTrust.verify, nullptr);
++    }
++  }
++  result = mbedtls_ssl_setup(&session.ssl, &session.config);
++  if (result != 0) return result;
++  // Sent as SNI and matched against the certificate (DNS names, or iPAddress for an IP host).
++  result = mbedtls_ssl_set_hostname(&session.ssl, host);
++  if (result != 0) return result;
++  mbedtls_ssl_set_bio(&session.ssl, &_transport, sendToTransport, receiveFromTransport, nullptr);
++  return 0;
++}
++
++int SecureClient::connectOnce(const char* host, const uint16_t port, const bool tls12Only) {
++  const char* label = tls12Only ? "tls1.2" : "tls1.3";
++  const uint32_t started = millis();
++  stop();
++  const uint32_t timeoutMs = getTimeout();
++  if (abortRequested()) return 0;
++  _transport.setConnectionTimeout(timeoutMs);
++  _tcpConnected = false;
++  if (!_transport.connect(host, port)) {
++    if (Serial) Serial.printf("[SecureClient] TCP connect failed (%s): %s:%u\n", label, host, port);
++    return 0;
++  }
++  _tcpConnected = true;
++  if (abortRequested()) {
++    _transport.stop();
++    return 0;
++  }
++  _session = new (std::nothrow) Session;
++  int result = _session ? prepareSession(*_session, host, tls12Only) : MBEDTLS_ERR_SSL_ALLOC_FAILED;
++  const uint32_t deadline = millis() + timeoutMs;
++  while (result == 0 && (result = mbedtls_ssl_handshake(&_session->ssl)) != 0 && wantsIo(result)) {
++    if (abortRequested()) {
++      if (Serial) Serial.printf("[SecureClient] handshake aborted by caller (%s)\n", label);
++      stop();
++      return 0;
++    }
++    if (static_cast<int32_t>(millis() - deadline) >= 0) {
++      if (Serial) {
++        Serial.printf("[SecureClient] handshake timeout (%s): transport %s, free heap %u\n", label,
++                      _transport.connected() ? "up" : "down", (unsigned)ESP.getFreeHeap());
++      }
++      stop();
++      return 0;
++    }
++    delay(5);
++    result = 0;
++  }
++  if (result != 0) {
++    _lastError = result;
++    // Not from the error code: a certificate of the wrong usage has another one.
++    const uint32_t flags = _session ? mbedtls_ssl_get_verify_result(&_session->ssl) : 0;
++    if (flags != UINT32_MAX) _refusal = flags;  // UINT32_MAX: no certificate was verified
++    if (Serial) {
++      Serial.printf("[SecureClient] handshake failed (%s): -0x%04x, certificate flags 0x%lx, free heap %u\n", label,
++                    (unsigned)-result, (unsigned long)_refusal, (unsigned)ESP.getFreeHeap());
++    }
++    stop();
++    return 0;
++  }
++  _connected = true;
++  if (Serial) {
++    Serial.printf("[SecureClient] handshake ok (%s): %s / %s in %lu ms\n", label, mbedtls_ssl_get_version(&_session->ssl),
++                  mbedtls_ssl_get_ciphersuite(&_session->ssl), (unsigned long)(millis() - started));
++  }
++  return 1;
++}
++
++int SecureClient::connect(const char* host, const uint16_t port) {
++  _aborted = false;
++  _lastError = 0;
++  _refusal = 0;
++  certificateRefusal().store(0);
++  stop();
++  if (abortRequested() || !hostResolves(host)) return 0;
++  if (psa_crypto_init() != PSA_SUCCESS) return 0;
++  if (connectOnce(host, port, false)) return 1;
++  certificateRefusal().store(_refusal);
++  // Only a failed handshake can be a TLS version problem: not a dead host, a refused
++  // certificate or a lack of memory.
++  if (_aborted || !_tcpConnected || _refusal != 0 || _lastError == 0 || _lastError == MBEDTLS_ERR_SSL_ALLOC_FAILED) {
++    return 0;
++  }
++  if (Serial) Serial.println("[SecureClient] no TLS 1.3 with this server, trying TLS 1.2");
++  const int connected = connectOnce(host, port, true);
++  certificateRefusal().store(_refusal);
 +  return connected;
 +}
 +
-+int SecureClient::connectAnyVersion(const char* host, uint16_t port) {
-   _aborted = false;
-+  _lastError = 0;
-   stop();
-   if (abortRequested() || !hostResolves(host)) return 0;
-   // Negotiate the highest mutually supported version rather than pinning TLS 1.3:
-@@ -223,6 +279,17 @@ int SecureClient::connect(const char* host, uint16_t port) {
-   if (connectWithMethod(host, port, wolfSSLv23_client_method(), "auto")) return 1;
-   // Only a failed handshake can be a TLS version problem; don't retry a dead host.
-   if (_aborted || !_tcpConnected) return 0;
-+  // The default trust found the root the server's chain needs: one more handshake, with a
-+  // new context that now holds it. At most once per root (DefaultTrust::learn decides).
-+  if (!_insecure && !_rootCA && _lastError == ASN_NO_SIGNER_E && s_defaultTrust.learn &&
-+      s_defaultTrust.learn(_trustNote)) {
-+    if (Serial) Serial.println("[SecureClient] retrying with a newly learned root");
-+    _lastError = 0;
-+    if (connectWithMethod(host, port, wolfSSLv23_client_method(), "auto")) return 1;
-+    if (_aborted || !_tcpConnected) return 0;
-+  }
-+  // A refused certificate is not a TLS version problem: the second handshake would refuse it too.
-+  if (isCertificateError(_lastError)) return 0;
- 
-   // Some TLS 1.2-only servers are intolerant of a TLS 1.3-capable ClientHello
-   // and abort with a fatal handshake_failure alert. Retry with an explicit
-@@ -287,6 +354,10 @@ uint8_t SecureClient::connected() { return _connected && _transport.connected();
- 
- #else  // !FREEINK_NET_WOLFSSL — inert stub so the SDK builds without wolfSSL.
- 
-+bool SecureClient::isCertificateError(const int error) {
-+  (void)error;
-+  return false;
++int SecureClient::connect(const IPAddress ip, const uint16_t port) {
++  char host[16];
++  snprintf(host, sizeof(host), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
++  return connect(host, port);
 +}
- int SecureClient::connect(const char* host, uint16_t port) {
-   (void)host; (void)port;
-   if (Serial) Serial.println("[SecureClient] TLS 1.3 unavailable: build with -DFREEINK_NET_WOLFSSL=1");
++
++size_t SecureClient::write(const uint8_t* buf, const size_t size) {
++  if (!_connected) return 0;
++  // A record holds at most MBEDTLS_SSL_OUT_CONTENT_LEN bytes: send every part.
++  const uint32_t deadline = millis() + getTimeout();
++  size_t sent = 0;
++  while (sent < size) {
++    const int result = mbedtls_ssl_write(&_session->ssl, buf + sent, size - sent);
++    if (result > 0) {
++      sent += static_cast<size_t>(result);
++    } else if (!wantsIo(result) || static_cast<int32_t>(millis() - deadline) >= 0) {
++      break;
++    } else {
++      delay(1);
++    }
++  }
++  return sent;
++}
++
++int SecureClient::read(uint8_t* buf, const size_t size) {
++  if (!_connected) return -1;
++  const int result = mbedtls_ssl_read(&_session->ssl, buf, size);
++  if (result > 0) return result;
++  if (wantsIo(result)) return 0;
++  _connected = false;
++  if (result == 0 || result == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || result == MBEDTLS_ERR_SSL_CONN_EOF) return 0;
++  if (Serial) {
++    Serial.printf("[SecureClient] read failed: -0x%04x, free heap %u, max block %u\n", (unsigned)-result,
++                  (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
++  }
++  return -1;
++}
++
++int SecureClient::available() {
++  if (!_connected) return 0;
++  return static_cast<int>(mbedtls_ssl_get_bytes_avail(&_session->ssl)) + _transport.available();
++}
++
++void SecureClient::stop() {
++  delete _session;
++  _session = nullptr;
++  _transport.stop();
++  _connected = false;
++}
++
++uint8_t SecureClient::connected() { return _connected && _transport.connected(); }
++
++const char* SecureClient::tlsVersion() const {
++  return _connected ? mbedtls_ssl_get_version(&_session->ssl) : "none";
++}
++
++const char* SecureClient::tlsCipher() const {
++  return _connected ? mbedtls_ssl_get_ciphersuite(&_session->ssl) : "none";
++}
++
++}  // namespace freeink
++#endif  // FREEINK_NET_MBEDTLS

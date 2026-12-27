@@ -22,7 +22,7 @@ std::string ensureProtocol(const std::string& url);
 std::string extractHost(const std::string& url);
 
 /**
- * Percent-encode raw characters that esp_http_client rejects in a URL.
+ * Percent-encode raw characters that a URL must not contain.
  */
 std::string encodeUnsafeUrlChars(const std::string& url);
 

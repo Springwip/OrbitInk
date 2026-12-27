@@ -27,10 +27,10 @@ The physical A4 has only the two page buttons, Power and the touchscreen. The si
 
 ## Platform Support
 
-On Linux/WSL, install SDL2, OpenSSL and wolfSSL, and pass the link flags CI uses:
+On Linux/WSL, install SDL2 and OpenSSL, and pass the link flags CI uses:
 
 ```sh
-sudo apt install libsdl2-dev libssl-dev libwolfssl-dev pkg-config
+sudo apt install libsdl2-dev libssl-dev pkg-config
 PLATFORMIO_BUILD_FLAGS="-lcrypto -Wl,--allow-multiple-definition" pio run -e eego-a4-simulator
 ```
 

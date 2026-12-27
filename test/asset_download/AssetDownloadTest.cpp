@@ -31,11 +31,9 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
                                                              const std::string&, DownloadOptions options) {
   ++downloads;
   assert(companionPreparations > 0 && companionResult == Result::Ok);
-  assert(options.transport == Transport::ESP_HTTP);
   assert(options.stageAsPart && !options.preservePartial && !options.resumePartial);
   assert(options.checkFreeSpace && options.requireBackupCleanup);
-  assert(options.httpReceiveBufferSize == 1024);
-  assert(options.bufferSize == 1024 && options.maxBytes == 262144 && options.maxRedirects == 2);
+  assert(options.maxBytes == 262144 && options.maxRedirects == 2);
   assert(options.allowUrl(url, options.urlContext));
   if (options.shouldCancel && options.shouldCancel()) return ABORTED;
   if (transferResult != OK) return transferResult;

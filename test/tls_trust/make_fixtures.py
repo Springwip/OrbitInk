@@ -39,7 +39,7 @@ def cert(subject, key, issuer, issuer_key, ca, dates=LONG, host=None, path_lengt
         b = b.add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
     extensions = list(extensions)
     if ca and not any(isinstance(e, x509.KeyUsage) for e, _ in extensions):
-        extensions.append(key_usage(True))  # wolfSSL, like RFC 5280, requires keyCertSign on a CA
+        extensions.append(key_usage(True))  # RFC 5280 requires keyCertSign on a CA
     for extension, critical in extensions:
         b = b.add_extension(extension, critical=critical)
     return b.sign(issuer_key, digest())
@@ -139,7 +139,7 @@ def main():
     save('leaf_via_old_intermediate', cert('books.test', leaf_key, 'Old Intermediate', old_inter_key,
                                            False, host='books.test'), leaf_key)
 
-    # TLS-1 (L2): wolfSSL's own checks, each against a chain that is otherwise valid.
+    # TLS-1 (L2): the TLS library's own checks, each against a chain that is otherwise valid.
     # An intermediate whose KeyUsage lacks keyCertSign.
     no_sign = cert('No CertSign Intermediate', inter_key, 'Test RSA Root', rsa_root_key, True,
                    extensions=[key_usage(False)])

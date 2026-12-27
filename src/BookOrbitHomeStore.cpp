@@ -36,7 +36,7 @@ constexpr int MAX_COVER_FETCHES = 8;
 // Shelves and rows hold up to 27 covers, each a JPEG and a BMP per size its pages draw it
 // at, up to three for a shelf's: the older ones stay until a sync finds more than this.
 constexpr size_t MAX_COVER_FILES = 96;
-// The sync client's handshake discipline, per cover transfer: wolfSSL churns through
+// The sync client's handshake discipline, per cover transfer: it churns through
 // tens of KB, and the SDK's response headers go into containers that abort on OOM.
 constexpr uint32_t MIN_FREE_HEAP_FOR_FETCH = 42 * 1024;
 constexpr uint32_t MIN_MAX_ALLOC_FOR_FETCH = 20 * 1024;

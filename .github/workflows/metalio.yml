@@ -52,13 +52,13 @@ jobs:
       - name: Install PlatformIO Core and Pillow
         run: uv pip install --system "pioarduino==6.2.0" pillow
 
-      - name: Install SDL2, OpenSSL, wolfSSL and Xvfb
+      - name: Install SDL2, OpenSSL and Xvfb
         run: |
           # The runner image's Microsoft package source is not used here, and its
           # outages (403) fail apt-get update for every job: leave it out.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libssl-dev libwolfssl-dev pkg-config xvfb
+          sudo apt-get install -y libsdl2-dev libssl-dev pkg-config xvfb
 
       - name: Apply the simulator cold-build overrides
         run: |

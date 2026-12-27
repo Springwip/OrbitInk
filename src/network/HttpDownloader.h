@@ -40,16 +40,11 @@ class HttpDownloader {
     FILE_EXISTS,  // Resolved destination needs explicit replacement approval.
   };
 
-  enum class Transport {
-    ESP_HTTP,
-    WOLFSSL,
-  };
-
   // Stack-scoped synchronous operation only, never an activity member. The one exception
   // is BookOrbitCatalogClient::ConnectionScope (SessionScope.h), held for a catalog visit:
   // its screen drops the connection after 20 s without a request (IDLE_CONNECTION_MS), so no idle client stays
   // in RAM (beta.4 J3-2). Opt-in
-  // WOLFSSL reuse; no transport or authentication policy changes. At most eight
+  // reuse; no transport or authentication policy changes. At most eight
   // acquisitions or 30 seconds may share a client before the next request
   // replaces it. Destruction ends retention immediately; no idle/background task.
   class Session {
@@ -69,13 +64,8 @@ class HttpDownloader {
 
   struct DownloadOptions {
     explicit DownloadOptions(bool preservePartial = false, bool resumePartial = false,
-                             CancelCallback shouldCancel = nullptr, size_t bufferSize = 0,
-                             Transport transport = Transport::ESP_HTTP)
-        : preservePartial(preservePartial),
-          resumePartial(resumePartial),
-          shouldCancel(std::move(shouldCancel)),
-          bufferSize(bufferSize),
-          transport(transport) {}
+                             CancelCallback shouldCancel = nullptr)
+        : preservePartial(preservePartial), resumePartial(resumePartial), shouldCancel(std::move(shouldCancel)) {}
 
     Session* session = nullptr;       // Borrowed; default preserves one-request lifetime.
     std::string* finalUrl = nullptr;  // Receives only a successful final response URL.
@@ -95,11 +85,6 @@ class HttpDownloader {
     // return: the validator of the bytes the partial holds. Borrowed for the call.
     std::string* resumeValidator = nullptr;
     CancelCallback shouldCancel;
-    size_t bufferSize;
-    // ESP_HTTP receive storage, separate from the streamed body chunk. Zero
-    // preserves the 4 KiB default; official small-header asset requests use 1 KiB.
-    uint16_t httpReceiveBufferSize = 0;
-    Transport transport;
     // Borrowed only for this synchronous request. Basic credentials are sent
     // only to this origin; empty keeps the request URL as the credential origin.
     std::string_view authorizationOrigin;
@@ -133,7 +118,7 @@ class HttpDownloader {
     uint8_t maxRedirects = 4;
     // Optional fixed endpoint policy. Checked before contacting the initial
     // URL and every redirect target, with an absolute URL. This is a routing
-    // restriction, not TLS authentication (WOLFSSL currently uses insecure TLS).
+    // restriction, on top of the certificate check every https request goes through.
     bool (*allowUrl)(std::string_view url, void* context) = nullptr;
     void* urlContext = nullptr;
     // Fail with INSUFFICIENT_SPACE when the SD card cannot hold the file: on exFAT
@@ -141,9 +126,6 @@ class HttpDownloader {
     // count can take minutes (see CardSpace), only once a write has failed. The
     // count reads the card's whole allocation table, so leave it off for small files.
     bool checkFreeSpace = false;
-    // Opt in only for bulk WOLFSSL transfers. Reserve after request text is
-    // freed; other transports and SDK builds without retention ignore this.
-    bool reserveFullRecord = false;
     // OPDS EPUBs only: choose the final response's safe Content-Disposition
     // basename, falling back to destPath. Requires stageAsPart. A collision
     // returns FILE_EXISTS before touching the partial or complete book.

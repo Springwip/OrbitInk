@@ -1,21 +1,11 @@
-find_package(PkgConfig)
-if(PkgConfig_FOUND)
-  pkg_check_modules(WOLFSSL IMPORTED_TARGET wolfssl)
-endif()
-if(NOT WOLFSSL_FOUND)
-  if(ORBITINK_REQUIRE_WOLFSSL)
-    message(FATAL_ERROR "wolfSSL not found, and ORBITINK_REQUIRE_WOLFSSL forbids skipping AssetCatalogSignatureTest")
-  endif()
-  message(STATUS "wolfSSL not found: skipping AssetCatalogSignatureTest")
-  return()
-endif()
+find_package(OpenSSL REQUIRED)
 
+# The simulator's verification, with the smoke test's ORBITINK_SIM_ASSET_CATALOG_KEY. The
+# readers' own, through Mbed TLS, is built by ../tls_trust.
 add_executable(AssetCatalogSignatureTest AssetCatalogSignatureTest.cpp
   ${REPO_ROOT}/src/network/AssetCatalogSignature.cpp)
 target_include_directories(AssetCatalogSignatureTest PRIVATE
-  ${REPO_ROOT}/src/network ${REPO_ROOT}/lib/AssetCatalog ${REPO_ROOT}/lib/Memory)
-# SIMULATOR also covers the smoke test's ORBITINK_SIM_ASSET_CATALOG_KEY.
+  ${REPO_ROOT}/test/asset_download/stubs ${REPO_ROOT}/src/network ${REPO_ROOT}/lib/AssetCatalog ${REPO_ROOT}/lib/Memory)
 target_compile_definitions(AssetCatalogSignatureTest PRIVATE SIMULATOR)
-target_compile_options(AssetCatalogSignatureTest PRIVATE -include wolfssl/options.h)
-target_link_libraries(AssetCatalogSignatureTest PRIVATE PkgConfig::WOLFSSL GTest::gtest_main)
+target_link_libraries(AssetCatalogSignatureTest PRIVATE OpenSSL::Crypto GTest::gtest_main)
 gtest_discover_tests(AssetCatalogSignatureTest)

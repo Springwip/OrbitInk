@@ -87,13 +87,8 @@ bool fetchJson(const std::string& url, const JsonDocument& filter, JsonDocument&
   constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_catalog.json";
   BookOrbitCatalogClient::lastFetchBadResponse = false;
 
-  // Two attempts: TLS on the C3 runs with a few KB of headroom, so a fetch can fail
-  // on a transient allocation race; a fresh connection usually succeeds.
+  // Two attempts: a fetch can fail on a dropped connection; a fresh one usually succeeds.
   HttpDownloader::DownloadOptions options;
-  // wolfSSL rather than mbedTLS: the latter needs more heap than this chip has to spare
-  // while parsing a modern certificate chain, which is what makes catalog fetches fail with
-  // MBEDTLS_ERR_X509_FATAL_ERROR against servers on Let's Encrypt's four-certificate path.
-  options.transport = HttpDownloader::Transport::WOLFSSL;
   // Credentials: sent only to the request's own origin, never across a redirect.
   const auto headers = authHeaders();
   options.headers = &headers;
@@ -477,7 +472,6 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
   HttpDownloader::DownloadOptions options;
   const auto headers = authHeaders();
   options.headers = &headers;
-  options.transport = HttpDownloader::Transport::WOLFSSL;
   options.session = BookOrbitCatalogClient::ConnectionScope::use(millis());
   if (shouldStop) options.shouldCancel = shouldStop;
   if (maxAttempts != 0) options.maxAttempts = maxAttempts;
@@ -655,9 +649,6 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadFile(const int64_t
   if (!variant.empty()) url += "?variant=" + variant;
   const auto headers = authHeaders();
   options.headers = &headers;
-  // Same transport and trust as the JSON endpoints: this request carries the same
-  // credentials, and mbedTLS cannot complete the handshake on this hardware.
-  options.transport = HttpDownloader::Transport::WOLFSSL;
   // The book travels on the connection its details came on, and leaves it to the next request:
   // a new one costs the reader over 2 s. The transfer holds no more than a connection of its own.
   options.session = ConnectionScope::use(millis());

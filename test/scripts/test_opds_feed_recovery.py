@@ -51,9 +51,8 @@ constexpr const char *STR_MEMORY_ERROR = "memory", *STR_NO_SERVER_URL = "no serv
 const char* tr(const char* text) { return text; }
 struct HttpDownloader {
   enum DownloadError { OK, HTTP_ERROR, UNAUTHORIZED, FILE_ERROR };
-  enum class Transport { WOLFSSL };
   struct Session { void reset() {} };
-  struct DownloadOptions { Transport transport; std::string_view authorizationOrigin; Session* session = nullptr;
+  struct DownloadOptions { std::string_view authorizationOrigin; Session* session = nullptr;
     std::string* finalUrl = nullptr; size_t maxBytes = 0; };
   static inline std::map<std::string, std::pair<std::string,std::string>> documents;
   static inline std::vector<std::string> urls;

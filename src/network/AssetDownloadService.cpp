@@ -14,7 +14,6 @@
 #include <optional>
 
 #include "AssetCompanionStore.h"
-#include "AssetDownloadTransport.h"
 #include "HttpDownloader.h"
 #include "HyphenationPackStore.h"
 
@@ -395,16 +394,13 @@ Result download(const AssetCatalog::Metadata& catalog, const AssetCatalog::Entry
       !buildUrl(endpoints, work->relative, work->url, sizeof(work->url)))
     return failure(Result::Unavailable);
   if (callbacks.payloadStarted) callbacks.payloadStarted(callbacks.context);
-  HttpDownloader::DownloadOptions options(false, false, [&] { return cancelled(callbacks); }, 1024);
-  options.httpReceiveBufferSize = 1024;
+  HttpDownloader::DownloadOptions options(false, false, [&] { return cancelled(callbacks); });
   options.stageAsPart = true;
   options.requireBackupCleanup = true;
   options.checkFreeSpace = true;
   options.maxBytes = MAX_PAYLOAD;
   options.expectedBytes = entry.bytes;
   options.maxRedirects = 2;
-  options.transport = transport();
-  options.reserveFullRecord = true;  // packs span many TLS records
   options.allowUrl = allowUrl;
   options.urlContext = const_cast<Endpoints*>(&endpoints);
   options.validateWithContext = validate;

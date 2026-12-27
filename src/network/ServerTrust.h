@@ -3,8 +3,7 @@
 // Server certificate verification for every https request of the device (beta.3 n° 2).
 //
 // begin() sets SecureClient's default trust: the public roots ESP-IDF links into the
-// firmware (lib/TlsTrust), the roots that past connections needed (kept across deep sleep),
-// and the extra roots found at boot in ORBITINK_CERTS_DIR on the SD card, for a server with
+// firmware (lib/TlsTrust) and the extra roots found at boot in ORBITINK_CERTS_DIR on the SD card, for a server with
 // a private certificate authority (a self-hosted BookOrbit). There is no way to turn
 // verification off.
 

@@ -203,76 +203,8 @@ inline std::vector<Reply> replies;
 inline size_t nextReply = 0;
 inline std::vector<std::map<std::string, std::string>> requests;
 inline std::vector<std::string> requestUrls;
-inline std::vector<int> httpReceiveBuffers;
-inline std::vector<bool> recordReservations;
 using esp_err_t = int;
 inline constexpr int ESP_OK = 0;
-inline constexpr int HTTP_EVENT_ON_HEADER = 1;
-struct esp_http_client_event_t {
-  int event_id;
-  void* user_data;
-  const char* header_key;
-  const char* header_value;
-};
-struct esp_http_client_config_t {
-  const char* url = nullptr;
-  int buffer_size = 0, buffer_size_tx = 0, timeout_ms = 0;
-  void (*crt_bundle_attach)() = nullptr;
-  bool keep_alive_enable = false;
-  esp_err_t (*event_handler)(esp_http_client_event_t*) = nullptr;
-  void* user_data = nullptr;
-};
-struct FakeHttp {
-  esp_http_client_config_t config;
-  Reply reply;
-  size_t position = 0;
-  size_t request;
-};
-using esp_http_client_handle_t = FakeHttp*;
-inline const char* esp_err_to_name(int) { return "fake"; }
-inline void esp_crt_bundle_attach() {}
-inline esp_http_client_handle_t esp_http_client_init(esp_http_client_config_t* config) {
-  if (nextReply >= replies.size()) return nullptr;
-  auto* h = new FakeHttp{*config, replies[nextReply++], 0, requests.size()};
-  requests.emplace_back();
-  requestUrls.emplace_back(config->url);
-  httpReceiveBuffers.push_back(config->buffer_size);
-  return h;
-}
-inline void esp_http_client_set_header(FakeHttp* h, const char* k, const char* v) { requests[h->request][k] = v; }
-inline int esp_http_client_open(FakeHttp* h, int) { return h->reply.status < 0 ? -1 : 0; }
-inline int64_t esp_http_client_fetch_headers(FakeHttp* h) {
-  for (auto kv : {std::pair{"Location", h->reply.location}, std::pair{"Content-Range", h->reply.range},
-                  std::pair{"WWW-Authenticate", h->reply.authenticate}, std::pair{"ETag", h->reply.etag},
-                  std::pair{"Content-Disposition", h->reply.disposition}}) {
-    if (!kv.second.empty()) {
-      esp_http_client_event_t e{1, h->config.user_data, kv.first, kv.second.c_str()};
-      h->config.event_handler(&e);
-    }
-  }
-  for (const auto& header : h->reply.extraAuthenticate) {
-    esp_http_client_event_t e{1, h->config.user_data, "WWW-Authenticate", header.c_str()};
-    h->config.event_handler(&e);
-  }
-  for (const auto& header : h->reply.extraDispositions) {
-    esp_http_client_event_t e{1, h->config.user_data, "Content-Disposition", header.c_str()};
-    h->config.event_handler(&e);
-  }
-  return h->reply.length;
-}
-inline int esp_http_client_get_status_code(FakeHttp* h) { return h->reply.status; }
-inline int esp_http_client_read(FakeHttp* h, char* p, size_t len) {
-  auto n = std::min(len, h->reply.body.size() - h->position);
-  if (h->reply.chunkSize) n = std::min(n, h->reply.chunkSize);
-  memcpy(p, h->reply.body.data() + h->position, n);
-  h->position += n;
-  return n;
-}
-inline bool esp_http_client_is_complete_data_received(FakeHttp* h) {
-  return h->reply.complete && h->position == h->reply.body.size();
-}
-inline void esp_http_client_cleanup(FakeHttp* h) { delete h; }
-inline int esp_http_client_get_and_clear_last_tls_error(FakeHttp*, int*, int*) { return 0; }
 inline size_t secureLive = 0, secureNextId = 0;
 inline std::vector<size_t> secureIds;
 inline std::vector<bool> reuseRequests;
@@ -289,8 +221,6 @@ class SecureHttpClient {
   SecureHttpClient() { ++secureLive; }
   ~SecureHttpClient() { --secureLive; }
   void setReuse(bool on) { reuse = on; }
-  void setReserveFullRecord(bool on) { reserveFullRecord = on; }
-  bool reserveFullRecord = false;
   void setTimeout(int) {}
   void setInsecure() {}
   void setUserAgent(const char*) {}
@@ -303,7 +233,6 @@ class SecureHttpClient {
     index = requests.size();
     requests.emplace_back();
     requestUrls.push_back(url);
-    recordReservations.push_back(reserveFullRecord);
     return true;
   }
   void addHeader(const std::string& k, const std::string& v) { requests[index][k] = v; }
@@ -330,9 +259,9 @@ class SecureHttpClient {
     }
     return reply.transportFailureAfterHeaders ? -1 : reply.status;
   }
-  int getStatus() { return reply.status; }
-  bool hasContentLength() { return reply.length > 0; }
-  size_t getContentLength() { return reply.length; }
+  int getStatus() const { return reply.status; }
+  bool hasContentLength() const { return reply.length > 0; }
+  size_t getContentLength() const { return reply.length; }
   std::string getHeader(const char* key) const {
     return std::string(key) == "transfer-encoding"     ? reply.transferEncoding
            : std::string(key) == "www-authenticate"    ? reply.authenticate
@@ -355,8 +284,8 @@ class SecureHttpClient {
       return nullptr;
     return &reply.disposition;
   }
-  bool aborted() { return wasAborted; }
-  bool callbackAborted() { return stopped; }
-  bool responseComplete() { return reply.complete; }
+  bool aborted() const { return wasAborted; }
+  bool callbackAborted() const { return stopped; }
+  bool responseComplete() const { return reply.complete; }
 };
 }  // namespace freeink
