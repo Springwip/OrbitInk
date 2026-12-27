@@ -188,7 +188,7 @@ bool WifiCredentialStore::addCredential(const std::string& ssid, const std::stri
       cred->password = password;
     } else {
       if (credentials.size() >= MAX_NETWORKS) {
-        LOG_DBG("WCS", "Cannot add more networks, limit of %zu reached", MAX_NETWORKS);
+        LOG_ERR("WCS", "Cannot add more networks, limit of %zu reached", MAX_NETWORKS);
         return false;
       }
 

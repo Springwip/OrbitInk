@@ -1,6 +1,7 @@
 // The old binary stores (state.bin, recent.bin, wifi.bin) moved to JSON by loadFromFile(), on a
 // card that fails on purpose. A file cut short, a damaged length or a failed save must leave the
 // store as it was and the old file in place for the next boot.
+#include <ArduinoJson.h>
 #include <CrossPointState.h>
 #include <HalStorage.h>
 #include <RecentBooksStore.h>
@@ -195,4 +196,39 @@ TEST_F(LegacyStores, DamagedWifiLengthAllocatesNothing) {
         std::exit(wifiFileKeptAndNothingSaved());
       },
       ::testing::ExitedWithCode(0), "");
+}
+
+// --- wifi.json ---
+
+// Every network the store accepts is still there after a restart, and the one past the limit
+// is refused aloud: the Wi-Fi page tells the reader so.
+int everyAcceptedNetworkSurvivesARestart() {
+  constexpr int kNetworks = 32;
+  for (int i = 0; i < kNetworks; i++) {
+    if (!WIFI_STORE.addCredential("Network " + std::to_string(i), "password-" + std::to_string(i))) return 1;
+  }
+  if (WIFI_STORE.addCredential("One too many", "password")) return 2;
+  // A known network can still change its password when the list is full.
+  if (!WIFI_STORE.addCredential("Network 0", "changed")) return 3;
+
+  JsonDocument saved;
+  std::string json;
+  if (!Storage.readFileToString("TEST", DIR + "/wifi.json", 50000, json) || deserializeJson(saved, json)) return 4;
+  if (!WIFI_STORE.fromJson(saved) || WIFI_STORE.getCredentialCount() != kNetworks) return 5;
+  const auto last = WIFI_STORE.findCredential("Network 31");
+  if (!last.has_value() || last->password != "password-31") return 6;
+  return WIFI_STORE.findCredential("Network 0")->password == "changed" ? 0 : 7;
+}
+
+TEST_F(LegacyStores, EveryAcceptedWifiNetworkSurvivesARestart) {
+  EXPECT_EXIT(std::exit(everyAcceptedNetworkSurvivesARestart()), ::testing::ExitedWithCode(0), "");
+}
+
+int aRefusedWifiSaveIsReported() {
+  Storage.faults().failOpenWrite.insert(DIR + "/wifi.json.tmp");
+  return WIFI_STORE.addCredential("Home", "password") ? 1 : 0;
+}
+
+TEST_F(LegacyStores, ARefusedWifiSaveIsReported) {
+  EXPECT_EXIT(std::exit(aRefusedWifiSaveIsReported()), ::testing::ExitedWithCode(0), "");
 }

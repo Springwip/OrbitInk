@@ -1060,8 +1060,7 @@ void WifiSelectionActivity::loop() {
         if (touchedOption < 0) return;
         savePromptSelection = touchedOption;
         if (touchedOption == 0) {
-          RenderLock lock(*this);
-          WIFI_STORE.addCredential(selectedSSID, enteredPassword);
+          saveEnteredNetwork();
         }
         onComplete(true);
         return;
@@ -1083,8 +1082,7 @@ void WifiSelectionActivity::loop() {
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (savePromptSelection == 0) {
         // User chose "Yes" - save the password
-        RenderLock lock(*this);
-        WIFI_STORE.addCredential(selectedSSID, enteredPassword);
+        saveEnteredNetwork();
       }
       // Complete - parent will start web server
       onComplete(true);
@@ -1578,6 +1576,14 @@ void WifiSelectionActivity::renderForgetPrompt(const Rect* screen, const ThemeMe
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_LEFT),
                                             tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, useReaderButtonHints);
+}
+
+void WifiSelectionActivity::saveEnteredNetwork() {
+  RenderLock lock(*this);
+  if (WIFI_STORE.addCredential(selectedSSID, enteredPassword)) return;
+  // The connection itself works: say that it will ask for the password again, and go on.
+  GUI.drawPopup(renderer, tr(STR_WIFI_NOT_SAVED));
+  delay(1500);
 }
 
 void WifiSelectionActivity::onComplete(const bool connected) {

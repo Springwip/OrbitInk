@@ -175,6 +175,7 @@ class WifiSelectionActivity final : public Activity {
   std::string getSignalStrengthIndicator(int32_t rssi) const;
   static const char* networkSecuritySummary(const WifiNetworkInfo& network);
 
+  void saveEnteredNetwork();
   void onComplete(bool connected);
 
  public:

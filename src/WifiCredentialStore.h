@@ -32,7 +32,7 @@ class WifiCredentialStore : public PersistableStore<WifiCredentialStore> {
   mutable std::mutex credentialMutex;
   mutable std::once_flag loadOnce;
 
-  static constexpr size_t MAX_NETWORKS = 8;
+  static constexpr size_t MAX_NETWORKS = 32;
   static constexpr size_t MAX_PASSWORD_LENGTH = 64;
 
   // Private constructor for singleton
@@ -49,13 +49,14 @@ class WifiCredentialStore : public PersistableStore<WifiCredentialStore> {
   bool fromJson(JsonVariantConst doc);
 
   // Credential management
+  // False when the network is not kept: MAX_NETWORKS reached, password too long, or card error.
   bool addCredential(const std::string& ssid, const std::string& password);
   bool removeCredential(const std::string& ssid);
   std::optional<WifiCredential> findCredential(const std::string& ssid) const;
   std::optional<WifiCredential> getCredentialAt(size_t index) const;
   std::optional<std::string> getSsidAt(size_t index) const;
   size_t getCredentialCount() const;
-  // Bounded to MAX_NETWORKS (8): copy SSIDs so the web task never holds the
+  // Bounded to MAX_NETWORKS: copy SSIDs so the web task never holds the
   // credential mutex across blocking network writes.
   std::vector<WifiCredentialSummary> getCredentialSummaries() const;
 
