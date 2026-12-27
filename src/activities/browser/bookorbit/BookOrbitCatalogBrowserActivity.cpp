@@ -45,6 +45,7 @@
 #include "components/icons/bookOrbitIcons.h"
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
+#include "diagnostics/Diagnostics.h"
 #include "fontIds.h"
 #include "network/WifiUtils.h"
 #include "util/ListFocus.h"
@@ -1702,6 +1703,9 @@ void BookOrbitCatalogBrowserActivity::fetchMissingBooks(MissingBooks& missing) {
   int unansweredInARow = 0;
   char label[64];
   for (int i = 0; i < missing.count && missing.end == MissingBooks::End::Done; i++) {
+    // The main loop, which writes the journal to the card, waits for the whole run: a run of
+    // 30 books filled the buffer and lost its last lines (A4 log, 1.1.0-rc.1).
+    Diagnostics::service();
     // Between books too: one that fails before its transfer never reads the input.
     if (cancelRequested()) {
       missing.end = MissingBooks::End::Cancelled;
