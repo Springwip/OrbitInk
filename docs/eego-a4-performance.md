@@ -64,3 +64,20 @@ Relevant log lines:
 To compare, flash a debug build of the previous firmware with the same trace commit
 applied, repeat the same scenario (same book, same page, same theme), and compare the
 medians of a dozen page turns and of three Home entries.
+
+## Comparing two published versions
+
+A published build measures enough by itself, without the debug build:
+
+1. Install the version, then clear the files in **Settings > System > Diagnostics**, so they
+   hold one version only.
+2. Turn on the journal and the detailed trace, and run the same workload each time.
+3. Download the diagnostics from the web portal, and put the files side by side:
+
+```sh
+python3 scripts/reader_metrics.py --table before.txt after.txt
+```
+
+It gives medians with their number of samples: first frame after a start, opening and redrawing
+of each screen, card time, free and largest memory blocks, Wi-Fi, TLS and download times, sync
+times, benchmarks and battery use. What a file does not hold is shown as "not measured".

@@ -1,4 +1,21 @@
-"""Summarise OrbitInk reader timing and heap logs, keeping each capture separate."""
+"""Summarise OrbitInk timing, memory, network and battery logs, keeping each capture separate.
+
+Reads either a serial log of the debug build (page render and heap lines) or the file that
+"Download all diagnostics" gives on the web portal, which any published build writes. The
+second one is what compares two releases on a reader:
+
+  1. install the version, then clear the diagnostics files, so the file holds one version;
+  2. turn the journal and the detailed trace on, run the workload, download the file;
+  3. python3 scripts/reader_metrics.py --table 1.1.0.txt 1.2.0-beta.1.txt
+
+Times are read as the firmware wrote them:
+  - "first frame" counts from the start of the application, not from the key press: the ROM
+    and the bootloader run before it and are not in the logs;
+  - "open" and "redraw" count from the end of the touch to the end of the render;
+  - a TLS connection is "first" when it is the first one after a start, "next" otherwise.
+
+Host names never reach the output: a server that is not a known public one is "server".
+"""
 
 import argparse
 import csv
@@ -14,8 +31,36 @@ HEAP = re.compile(
     r"reader (enter|exit after caches): internal free=(\d+) max=(\d+); psram free=(\d+) max=(\d+) total=(\d+)\b"
 )
 
+SECTION = re.compile(r"===== (\S+) =====$")
+STAMP = re.compile(r"(?:[A-Z]{4} )?\[(\d+)\] (.*)$")
+START = re.compile(r"\[DIAG\] Start (\S+) \(\w+\) on \S+, reset=\w+, wake=(\w+)")
+FRAME = re.compile(r"frame (\w+)(?: (\d+) ms after ([\w ]+))?: enter=\d+ draw=\d+ refresh=\d+ \| sd=(\d+) ")
+OPENED = re.compile(r"screen open (\w+)$")
+TLS = re.compile(r"New TLS connection to (\S+): first byte (\d+) ms, request (\d+) ms")
+RECEIVED = re.compile(r"Received (\d+) bytes in (\d+) ms, of which (\d+) ms writing to the SD card")
+WIFI_UP = re.compile(r"Connection poll: elapsed=(\d+)ms status=\d+/CONNECTED")
+LIBRARY_SYNC = re.compile(r"Library sync: .*\((\d+) ms\)")
+REPORT_FIELD = re.compile(r"(\w+)=(-?\d+)(?!\S)")
+
+PUBLIC_HOSTS = ("github.com", "githubusercontent.com", "github.io")
+# Report fields kept, by section of the report: (field, unit).
+REPORT_FIELDS = {
+    "[firmware]": (("image_bytes", "bytes"),),
+    "[memory]": (("internal_free", "bytes"), ("internal_min", "bytes"), ("internal_largest", "bytes"),
+                 ("psram_free", "bytes"), ("psram_largest", "bytes")),
+    "[metrics]": (("alloc_failures", "count"), ("memory_fallbacks", "count"), ("files_opened", "count"),
+                  ("files_open_peak", "count"), ("silent_restarts", "count")),
+    "[battery]": (("awake_seconds", "s"), ("awake_tenths_per_hour", "0.1 %/h"), ("sleep_minutes", "min"),
+                  ("sleep_tenths_per_day", "0.1 %/day")),
+}
+BENCH_FIELDS = (("sd_write_kbps", "KB/s"), ("sd_read_kbps", "KB/s"), ("cpu_fnv_4mb_ms", "ms"),
+                ("psram_copy_mbps", "MB/s"), ("display_full_ms", "ms"), ("display_fast_ms", "ms"))
+# A trace that starts this early was already on at boot: its first frame is the boot's.
+BOOT_TRACE_MS = 2000
+
 
 def samples(lines):
+    """Page render and heap lines, the same in a serial log and in the journal."""
     groups = defaultdict(list)
     for line in lines:
         page = PAGE.search(line)
@@ -34,6 +79,125 @@ def samples(lines):
     return groups
 
 
+def sections(lines):
+    """The files of a diagnostics bundle: {base name: lines}. Empty for a serial log."""
+    out, current = {}, None
+    for line in lines:
+        line = line.rstrip("\r\n")
+        header = SECTION.match(line)
+        if header:
+            current = out.setdefault(header.group(1).rsplit("/", 1)[-1], [])
+        elif current is not None:
+            current.append(line)
+    return out
+
+
+def host_kind(host):
+    return next((known for known in PUBLIC_HOSTS if host == known or host.endswith("." + known)), "server")
+
+
+def journal_samples(lines, groups):
+    started = {}
+    connected = False
+    for line in lines:
+        stamp = STAMP.match(line)
+        if not stamp:
+            continue
+        at, text = int(stamp.group(1)), stamp.group(2)
+        if START.search(text):
+            started, connected = {}, False
+            continue
+        tls = TLS.search(text)
+        if tls:
+            stage = f"tls {host_kind(tls.group(1))} {'next' if connected else 'first'}"
+            connected = True
+            groups[stage, "request", "ms"].append(int(tls.group(3)))
+            if int(tls.group(2)):  # 0: not measured (a redirect)
+                groups[stage, "first_byte", "ms"].append(int(tls.group(2)))
+            continue
+        received = RECEIVED.search(text)
+        if received:
+            size, total, card = map(int, received.groups())
+            if size >= 262144 and total:  # smaller files measure the connection, not the rate
+                groups["download", "rate", "KB/s"].append(round(size / 1.024 / total))
+                groups["download", "card_share", "%"].append(round(100 * card / total))
+            continue
+        for pattern, key in ((WIFI_UP, ("wifi", "join", "ms")), (LIBRARY_SYNC, ("sync", "library", "ms"))):
+            match = pattern.search(text)
+            if match:
+                groups[key].append(int(match.group(1)))
+        for begin, end, key in (("Starting NTP sync", "NTP confirmed", ("wifi", "clock", "ms")),
+                                ("Sleep sync starting", "Sleep sync over", ("sync", "at_sleep", "ms"))):
+            if begin in text:
+                started[key] = at
+            elif end in text and key in started:
+                groups[key].append(at - started.pop(key))
+
+
+def trace_samples(lines, groups):
+    opened, boot = set(), False
+    for line in lines:
+        stamp = STAMP.match(line)
+        if not stamp:
+            continue
+        at, text = int(stamp.group(1)), stamp.group(2)
+        if text.startswith("trace on"):
+            opened, boot = set(), at < BOOT_TRACE_MS
+            continue
+        screen = OPENED.match(text)
+        if screen:
+            opened.add(screen.group(1))
+            continue
+        frame = FRAME.match(text)
+        if not frame:
+            continue
+        name, after, _, card = frame.groups()
+        if boot:
+            groups[f"first frame {name}", "since_start", "ms"].append(at)
+            boot = False
+        elif after:
+            stage = f"{'open' if name in opened else 'redraw'} {name}"
+            groups[stage, "after_input", "ms"].append(int(after))
+            groups[stage, "card", "ms"].append(int(card))
+        opened.discard(name)
+
+
+def report_samples(lines, groups):
+    fields = ()
+    for line in lines:
+        if line.startswith("["):
+            fields = REPORT_FIELDS.get(line.strip(), ())
+        elif fields:
+            values = dict(REPORT_FIELD.findall(line))
+            for name, unit in fields:
+                # -1: the firmware has not enough data to say.
+                if name in values and int(values[name]) >= 0:
+                    groups["report", name, unit].append(int(values[name]))
+
+
+def bench_samples(lines, groups):
+    for row in csv.DictReader(line for line in lines if "," in line):
+        for name, unit in BENCH_FIELDS:
+            if (row.get(name) or "").isdigit():
+                groups["benchmark", name, unit].append(int(row[name]))
+
+
+def versions(files):
+    """Every firmware version that wrote in the journal, oldest first."""
+    journal = files.get("system.2.log", []) + files.get("system.1.log", []) + files.get("system.log", [])
+    return list(dict.fromkeys(m.group(1) for m in map(START.search, journal) if m))
+
+
+def bundle_samples(files):
+    journal = files.get("system.2.log", []) + files.get("system.1.log", []) + files.get("system.log", [])
+    groups = samples(journal)
+    journal_samples(journal, groups)
+    trace_samples(files.get("trace.1.log", []) + files.get("trace.log", []), groups)
+    report_samples(files.get("report.txt", []), groups)
+    bench_samples(files.get("bench.csv", []), groups)
+    return groups
+
+
 def summary(values):
     ordered = sorted(values)
     n = len(ordered)
@@ -41,19 +205,43 @@ def summary(values):
             ordered[-1], values[0], values[-1])
 
 
+def table(captures, out):
+    """One row per measure, one column per capture: median, and how many samples made it."""
+    out.write("| Stage | Metric | Unit |" + "".join(f" {name} |" for name, _ in captures) + "\n")
+    out.write("|---|---|---|" + "---:|" * len(captures) + "\n")
+    for key in sorted(set().union(*(groups for _, groups in captures))):
+        cells = []
+        for _, groups in captures:
+            cells.append(f" {statistics.median(groups[key]):,.0f} (n={len(groups[key])}) |" if groups.get(key)
+                         else " not measured |")
+        out.write(f"| {key[0]} | {key[1]} | {key[2]} |" + "".join(cells) + "\n")
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("logs", nargs="+", type=Path, help="one serial log per build and workload")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("logs", nargs="+", type=Path, help="one log or diagnostics file per build and workload")
+    parser.add_argument("--table", action="store_true", help="medians side by side, one column per file (Markdown)")
     args = parser.parse_args()
+    captures = []
+    for path in args.logs:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        files = sections(lines)
+        groups = bundle_samples(files) if files else samples(lines)
+        if not groups:
+            parser.error(f"{path}: no measurements found")
+        found = versions(files)
+        if len(found) > 1:
+            print(f"warning: {path.name} mixes {len(found)} versions ({', '.join(found)}): "
+                  "clear the diagnostics files after installing a version", file=sys.stderr)
+        captures.append((path.name, groups))
+    if args.table:
+        table(captures, sys.stdout)
+        return
     writer = csv.writer(sys.stdout)
     writer.writerow(("file", "stage", "metric", "unit", "count", "min", "median", "p95", "max", "first", "last"))
-    for path in args.logs:
-        with path.open(encoding="utf-8", errors="replace") as lines:
-            groups = samples(lines)
-        if not groups:
-            parser.error(f"{path}: no reader measurements found")
+    for name, groups in captures:
         for key, values in sorted(groups.items()):
-            writer.writerow((path.name, *key, *summary(values)))
+            writer.writerow((name, *key, *summary(values)))
 
 
 if __name__ == "__main__":
