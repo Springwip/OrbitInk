@@ -37,7 +37,11 @@ class BufferedFilePrint : public Print {
   BufferedFilePrint(const BufferedFilePrint&) = delete;
   BufferedFilePrint& operator=(const BufferedFilePrint&) = delete;
 
-  size_t write(const uint8_t value) override { return write(&value, 1); }
+  size_t write(const uint8_t value) override {
+    if (!ok || fill >= cap) return write(&value, 1);
+    buf[fill++] = value;
+    return 1;
+  }
 
   size_t write(const uint8_t* data, const size_t len) override {
     if (!ok) return 0;

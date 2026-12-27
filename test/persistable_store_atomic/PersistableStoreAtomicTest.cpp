@@ -61,6 +61,30 @@ TEST_F(PersistableStoreAtomicTest, ReplacesStoreAndRemovesTemporaryFiles) {
   EXPECT_FALSE(Storage.exists((std::string(STORE_PATH) + ".bak").c_str()));
 }
 
+TEST_F(PersistableStoreAtomicTest, WritesTheDocumentInBlocks) {
+  const std::string longPath = "/" + std::string(4000, 'a') + ".epub";
+  HalFile::writeCalls = 0;
+  ASSERT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath(longPath.c_str())));
+  EXPECT_LE(HalFile::writeCalls, 20u);
+
+  JsonDocument loaded;
+  ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  EXPECT_EQ(firstPath(loaded), longPath);
+}
+
+TEST_F(PersistableStoreAtomicTest, ShortWriteKeepsThePreviousStore) {
+  ASSERT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/old.epub")));
+  // Shorter than one block, then several blocks: the loss shows only when the block is written.
+  for (const size_t length : {size_t{10}, size_t{4000}}) {
+    Storage.shortWrite = true;
+    EXPECT_FALSE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath(std::string(length, 'n').c_str())));
+    Storage.shortWrite = false;
+    JsonDocument loaded;
+    ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+    EXPECT_STREQ(firstPath(loaded), "/old.epub");
+  }
+}
+
 TEST_F(PersistableStoreAtomicTest, UsesBoundedBulkReadAtLegacySizeLimit) {
   std::string json = R"({"books":[{"path":"/old.epub"}]})";
   json.resize(50000, ' ');

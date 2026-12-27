@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "AtomicFile.h"
+#include "PrintSerialization.h"
 
 bool PersistableStoreBase::writeDocToFile(const char* path, const JsonDocument& doc) {
   return writeDocToFileAtomic(path, doc);
@@ -283,8 +284,11 @@ bool PersistableStoreBase::writeDocToFileAtomic(const char* path, const JsonDocu
   }
   HalFile file;
   if (!Storage.openFileForWrite("PERSIST", temporary.c_str(), file)) return false;
-  const size_t written = serializeJson(doc, file);
-  const bool synced = written == expected && file.sync();
+  // serializeJson() writes one character at a time, and each write to the file locks the card.
+  uint8_t stage[256];
+  serialization::BufferedFilePrint out(file, stage, sizeof(stage));
+  const size_t written = serializeJson(doc, out);
+  const bool synced = out.commit() && written == expected && file.sync();
   const bool closed = file.close();
   if (!synced || !closed) {
     LOG_ERR("PERSIST", "Could not write/sync %s", temporary.c_str());

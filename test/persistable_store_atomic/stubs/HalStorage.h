@@ -25,11 +25,13 @@ class HalFile {
     return static_cast<int>(count);
   }
   size_t write(const uint8_t* bytes, size_t length) {
+    ++writeCalls;
     if (shortWrite && length) --length;
     if (output) output->append(reinterpret_cast<const char*>(bytes), length);
     return length;
   }
   size_t write(uint8_t byte) { return write(&byte, 1); }
+  inline static size_t writeCalls = 0;
   bool sync() { return syncOk; }
   bool close() {
     content.clear();
