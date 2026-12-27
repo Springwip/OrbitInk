@@ -36,6 +36,17 @@ The development line that preceded OrbitInk is archived in
   time. A book the server refuses is passed over and counted, a lost Wi-Fi connection is waited for
   up to 30 seconds, and the run ends by itself when the server no longer answers. Tried with 300
   books in the simulator, not on a reader yet.
+- **Bookmarks**: a sync now sends every bookmark waiting in a book, oldest first, and a book with more
+  than 64 bookmarks now tells BookOrbit which ones you deleted (up to 500). Not tried on a reader yet.
+- **Wi-Fi**: the reader remembers up to 32 networks instead of 8, and says when one cannot be saved.
+  The ninth was forgotten without a word.
+- **Reading statistics**: up to 8,000 pages read in a book without a sync now reach BookOrbit. Past
+  2,000, the oldest were dropped.
+- **Ratings and abandoned marks** are kept for every BookOrbit book. With more than 256 books, rating
+  one more erased the first ones.
+- **Files**: Select all takes up to 2,000 items instead of 256, and a folder of up to 2,000 entries can
+  be moved instead of 512.
+- **Page Overlay**: PNG drawings saved with 2, 4 or 16 colors are drawn properly.
 
 ### 1.1.0 (2026-12-27)
 
