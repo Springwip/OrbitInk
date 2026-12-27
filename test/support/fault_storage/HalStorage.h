@@ -58,13 +58,6 @@ inline Card& card() {
 
 class HalFile {
  public:
-  // Directory walks are not simulated; the type lets directory-walking headers compile.
-  struct DirectoryPosition {
-    size_t offset = 0;
-  };
-  DirectoryPosition directoryPosition() const { return {cursor_}; }
-  bool seekDirectoryPosition(const DirectoryPosition& position) { return seek(position.offset); }
-
   HalFile() = default;
   HalFile(std::string path, std::shared_ptr<fault_storage::Data> data, const bool writable)
       : path_(std::move(path)), data_(std::move(data)), writable_(writable) {}
