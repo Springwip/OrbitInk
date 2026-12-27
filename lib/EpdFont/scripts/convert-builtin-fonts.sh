@@ -116,7 +116,9 @@ PHM_FALLBACK_RANGES=(
   0x91CA,0x91CA
 )
 
-READING_FONT_SIZES=(10 12 14 16)
+# The reader draws outlines. Only the 12 pt faces remain: build-scalable-fonts.py reads the
+# outlines' character set from them, and the simulator checks 2-bit text with one.
+READING_FONT_SIZES=(12)
 READING_FONT_STYLES=("Regular" "Bold" "Italic" "BoldItalic")
 READING_FONT_RENDER_ARGS=(--2bit --compress --pnum --darken-aa --zopfli)
 

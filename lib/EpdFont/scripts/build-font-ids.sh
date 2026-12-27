@@ -22,23 +22,16 @@ emit_hash_define() {
   echo "#define ${name} (${hash})"
 }
 
-# Reading fonts
-emit_hash_define LEXENDDECA_10_FONT_ID \
-  ./lexenddeca_10_regular.h ./lexenddeca_10_bold.h ./lexenddeca_10_bolditalic.h ./lexenddeca_10_italic.h
-emit_hash_define LEXENDDECA_12_FONT_ID \
-  ./lexenddeca_12_regular.h ./lexenddeca_12_bold.h ./lexenddeca_12_bolditalic.h ./lexenddeca_12_italic.h
-emit_hash_define LEXENDDECA_14_FONT_ID \
-  ./lexenddeca_14_regular.h ./lexenddeca_14_bold.h ./lexenddeca_14_bolditalic.h ./lexenddeca_14_italic.h
-emit_hash_define LEXENDDECA_16_FONT_ID \
-  ./lexenddeca_16_regular.h ./lexenddeca_16_bold.h ./lexenddeca_16_bolditalic.h ./lexenddeca_16_italic.h
-emit_hash_define BITTER_10_FONT_ID \
-  ./bitter_10_regular.h ./bitter_10_bold.h ./bitter_10_bolditalic.h ./bitter_10_italic.h
-emit_hash_define BITTER_12_FONT_ID \
-  ./bitter_12_regular.h ./bitter_12_bold.h ./bitter_12_bolditalic.h ./bitter_12_italic.h
-emit_hash_define BITTER_14_FONT_ID \
-  ./bitter_14_regular.h ./bitter_14_bold.h ./bitter_14_bolditalic.h ./bitter_14_italic.h
-emit_hash_define BITTER_16_FONT_ID \
-  ./bitter_16_regular.h ./bitter_16_bold.h ./bitter_16_bolditalic.h ./bitter_16_italic.h
+# Reading fonts: the IDs of the bitmap faces the outlines replaced. The layouts kept on the
+# card are filed under them, so they must not change.
+echo "#define LEXENDDECA_10_FONT_ID (1194773887)"
+echo "#define LEXENDDECA_12_FONT_ID (-1834705648)"
+echo "#define LEXENDDECA_14_FONT_ID (-1806001351)"
+echo "#define LEXENDDECA_16_FONT_ID (-2000304501)"
+echo "#define BITTER_10_FONT_ID (-142408147)"
+echo "#define BITTER_12_FONT_ID (313087974)"
+echo "#define BITTER_14_FONT_ID (-76463891)"
+echo "#define BITTER_16_FONT_ID (-864319200)"
 
 # UI fonts
 emit_hash_define UI_10_FONT_ID ./inter_10_regular.h ./inter_10_bold.h ./ui_symbols_10.h
