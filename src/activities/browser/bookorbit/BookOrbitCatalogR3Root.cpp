@@ -543,7 +543,7 @@ void BookOrbitCatalogBrowserActivity::renderR3Download() {
   OrbitInkUi::drawButton(renderer, cancel, tr(STR_CANCEL), false);
 #endif
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
-  renderer.displayBuffer();
+  displayDownloadFrame();
 }
 
 bool BookOrbitCatalogBrowserActivity::r3DownloadTapped(const int x, const int y) {

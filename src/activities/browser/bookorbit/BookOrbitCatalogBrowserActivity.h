@@ -146,6 +146,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   std::string reopenPath;
   bool goHomeAfterCancel = false;
   size_t downloadProgress = 0;
+  uint32_t downloadCount = 0;       // downloads started, one per book of a batch
+  uint32_t shownDownloadCount = 0;  // the one on the panel, 0 for none; render() only
   size_t downloadTotal = 0;
   // "Book 3 of 12" while Download missing books runs; empty for a single download.
   std::string batchLabel;
@@ -267,6 +269,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void showRootMenu();
   void applyRootMenuChoice(int choice);
   void renderR3Download();
+  void displayDownloadFrame();
   // A touch on the running download: true when it stops it.
   bool r3DownloadTapped(int x, int y);
   // The failed download's page, with a retry; handled apart from the other errors.

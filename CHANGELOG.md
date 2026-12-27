@@ -12,6 +12,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+#### Fixed
+
+- **BookOrbit downloads on the EEGO A4**: the download screen now opens with a complete refresh. The
+  covers of the catalog showed through as darker patches, for the whole run when downloading several
+  books. Opening it takes about 0.2 s more. Not tried on a reader yet.
+
 ### 1.1.0 (2026-12-27)
 
 Six more interface languages download from the reader, BookOrbit syncs start sooner, the Library

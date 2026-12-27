@@ -1363,6 +1363,7 @@ void BookOrbitCatalogBrowserActivity::showDownloadScreen(const std::string& titl
   // own tight budget mid-download (see HttpDownloader heap notes).
   statusMessage = renderer.truncatedText(UI_10_FONT_ID, title.c_str(), renderer.getScreenWidth() - 40);
   downloadProgress = downloadTotal = 0;
+  downloadCount++;
   goHomeAfterCancel = false;
   retryBookId = 0;
   downloadTitle = title;
@@ -1902,10 +1903,26 @@ std::string BookOrbitCatalogBrowserActivity::headerTitle() const {
 
 uint32_t BookOrbitCatalogBrowserActivity::screenKey() const {
   return screenKeyOf(listOptions && listOptions->isActive(), static_cast<uint32_t>(state),
-                     static_cast<uint32_t>(navLevel), topIndex);
+                     static_cast<uint32_t>(navLevel), state == BrowserState::DOWNLOADING ? downloadCount : topIndex);
+}
+
+// A batch keeps this screen for minutes, and no fast frame drives the white that stays white: its
+// first frame is a complete refresh, or the covers listed before show through until the end. Each
+// next book counts as a new screen for the refresh frequency; between two, only the figures move.
+void BookOrbitCatalogBrowserActivity::displayDownloadFrame() {
+  const uint32_t count = downloadCount;  // the main task may start the next book meanwhile
+  if (shownDownloadCount == 0) {
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  } else if (shownDownloadCount != count) {
+    renderer.displayBuffer();
+  } else {
+    renderer.displayProgressFrame();
+  }
+  shownDownloadCount = count;
 }
 
 void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
+  if (state != BrowserState::DOWNLOADING) shownDownloadCount = 0;
   renderer.clearScreen();
   if (r3RootShown()) {
     renderR3Root();
@@ -1960,7 +1977,7 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   if (state == BrowserState::DOWNLOADING) {
     BookOrbitCatalogScreens::drawDownload(renderer, mappedInput, statusMessage.c_str(), downloadProgress, downloadTotal,
                                           batchLabel.c_str());
-    renderer.displayBuffer();
+    displayDownloadFrame();
     return;
   }
 
