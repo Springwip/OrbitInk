@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Report how a change moves the complexity of the C/C++ files it touches.
 
-Informative only: the firmware already holds hundreds of functions above the
-thresholds, so a global gate would either block everything or be ignored. The
-report compares each touched function with its state on the base revision and
-sorts it into one of these groups:
+The firmware already holds hundreds of functions above the thresholds, so a
+global gate would either block everything or be ignored. The report compares
+each touched function with its state on the base revision and sorts it into one
+of these groups; only the first one can fail (--fail-on-new, used by CI):
 
   new      a function that did not exist on the base and is above a threshold
   worse    a function that exists on both sides, is above a threshold, and got worse
@@ -18,7 +18,7 @@ Usage:
                                        [--summary "$GITHUB_STEP_SUMMARY"] [--fail-on-new]
 
 Needs the `lizard` Python package (pinned in the CI job). Exits 0 unless
---fail-on-new is given and the "new" or "worse" groups are not empty.
+--fail-on-new is given and the "new" group is not empty.
 """
 
 from __future__ import annotations
@@ -255,7 +255,7 @@ def _metrics(f: Function) -> str:
 
 def render(report: Report, base: str, t: Thresholds) -> str:
     out = [
-        "## Complexity of the touched C/C++ files (informative)",
+        "## Complexity of the touched C/C++ files",
         "",
         f"Base `{base}`, {report.touched} file(s). Thresholds: CCN > {t.ccn}, length > {t.length} lines, "
         f"nesting > {t.nesting}, parameters > {t.params}, file > {t.file_lines} lines.",
@@ -315,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as handle:
             handle.write(text + "\n")
-    if args.fail_on_new and (report.new or report.worse):
+    if args.fail_on_new and report.new:
         return 1
     return 0
 

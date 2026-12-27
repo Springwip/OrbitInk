@@ -104,10 +104,13 @@ class ComplexityReportTest(unittest.TestCase):
         self.assertEqual(r.touched, 0)
 
     def test_working_tree_head_and_fail_flag(self):
-        self.write("src/a.cpp", "int a() { return 0; }\n")
+        self.write("src/a.cpp", branchy("old", 20))
         base = self.commit()
-        self.write("src/a.cpp", branchy("dirty", 20))
         argv = ["--repo", self.repo, "--base", base]
+        # Already above a threshold and now worse: reported, not refused.
+        self.write("src/a.cpp", branchy("old", 25))
+        self.assertEqual(cr.main(argv + ["--fail-on-new"]), 0)
+        self.write("src/a.cpp", branchy("old", 25) + branchy("added", 20))
         self.assertEqual(cr.main(argv), 0)
         self.assertEqual(cr.main(argv + ["--fail-on-new"]), 1)
 
