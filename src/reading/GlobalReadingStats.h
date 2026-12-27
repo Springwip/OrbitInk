@@ -27,6 +27,9 @@ struct GlobalReadingStats {
   // receives a fresh identity; unreadable existing slots protect future saves.
   static GlobalReadingStats load();
 
+  // Whether the card holds any copy of the history, readable or not.
+  static bool existsOnCard();
+
   // Checked local export, never includes snapshots received from another reader.
   static bool exportLocal(uint8_t* data, size_t capacity);
   static bool loadForUpload(GlobalReadingStats& stats);

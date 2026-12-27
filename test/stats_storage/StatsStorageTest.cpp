@@ -79,6 +79,13 @@ TEST_F(StatsStorageTest, CorruptGlobalSlotsCannotBecomeANewSavedHistoryOrBackup)
   EXPECT_EQ(Storage.files.at(path + ".bak")->bytes, previous);
 }
 
+TEST_F(StatsStorageTest, AnEmptiedCardHasNothingToBackUp) {
+  // A4 log, 1.1.0-rc.1: the sleep that followed emptying the card reported a failed backup.
+  EXPECT_FALSE(GlobalReadingStats::existsOnCard());
+  EXPECT_TRUE(backupGlobalStats(false));
+  EXPECT_FALSE(backupGlobalStats(true));  // asked for by hand: there is nothing to save
+}
+
 TEST_F(StatsStorageTest, ReadOpenFailurePreservesTheExistingHistory) {
   auto history = GlobalReadingStats::load();
   history.totalReadingSeconds = 97000;

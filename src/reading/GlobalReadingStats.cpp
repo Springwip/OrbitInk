@@ -6,8 +6,10 @@
 #include <StoragePaths.h>
 #include <esp_mac.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <string>
 
@@ -288,6 +290,14 @@ bool GlobalReadingStats::loadForUpload(GlobalReadingStats& stats) {
   if (primary.result == StatsLoadResult::NewerFormat) return false;
   const auto backup = loadFromFile((path + ".bak").c_str(), stats);
   return backup.result == StatsLoadResult::Ok;
+}
+
+bool GlobalReadingStats::existsOnCard() {
+  const std::string path = StatsStorage::localPath(GLOBAL_STATS_PATH);
+  if (path.empty()) return true;  // unknown is not absent
+  static constexpr const char* SUFFIXES[] = {"", ".bak", ".recovery"};
+  return std::any_of(std::begin(SUFFIXES), std::end(SUFFIXES),
+                     [&path](const char* suffix) { return Storage.exists((path + suffix).c_str()); });
 }
 
 bool GlobalReadingStats::exportLocal(uint8_t* data, size_t capacity) {

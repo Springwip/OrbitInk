@@ -205,6 +205,9 @@ bool backupGlobalStats(const bool manual, char* outFileName, const size_t outFil
     return false;
   }
 
+  // A new card, or one just emptied: nothing was read yet, so nothing is missing.
+  if (!manual && !GlobalReadingStats::existsOnCard()) return true;
+
   std::array<uint8_t, GlobalReadingStats::CURRENT_FILE_SIZE> data{};
   size_t dataSize = 0;
   if (!readStatsFile(data, dataSize)) return false;
