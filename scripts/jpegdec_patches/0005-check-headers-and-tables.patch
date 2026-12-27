@@ -1,0 +1,175 @@
+Subject: [PATCH] fix: check the headers and tables of a JPEG before using them
+
+Checks the component count, sampling factors, EXIF directory, Huffman and
+quantization tables, scan header and end of data. A file JPEGDEC cannot
+decode now fails to open, and an incomplete image is completed with zeros.
+Output for well-formed files is unchanged.
+
+Upstream 38a5b85 and ff585f2 hold the component count and part of the EXIF
+and table checks; the others are ours. Taking the upstream version instead
+would still need them, and patch 0001 no longer applies to it.
+
+--- a/src/jpeg.inl
++++ b/src/jpeg.inl
+@@ -844,6 +844,8 @@ static int JPEGGetHuffTables(uint8_t *pBuf, int iLen, JPEGIMAGE *pJPEG)
+     while (iLen > 17)  // while there are tables to copy (we may have combined more than 1 table together)
+     {
+         ucTable = pBuf[iOffset++]; // get table index
++        if (ucTable & 0xec) // class above 1 or ID above 3; an unknown table would never consume iLen
++            return -1;
+         if (ucTable & 0x10) // convert AC offset of 0x10 into offset of 4
+             ucTable ^= 0x14;
+         pJPEG->ucHuffTableUsed |= (1 << ucTable); // mark this table as being defined
+@@ -1095,6 +1097,8 @@ static int JPEGMakeHuffTables(JPEGIMAGE *pJPEG, int bThumbnail)
+         if (pJPEG->ucHuffTableUsed & (1 << iTable))
+         {
+             //         pJPEG->huffdcFast[iTable] = (int *)PILIOAlloc(0x180); // short table = 128 bytes, long table = 256 bytes
++            if (iTable >= (int)sizeof(pJPEG->ucHuffDC) / DC_TABLE_SIZE)
++                continue; // only two DC tables are stored, and JPEGGetSOS() refuses the others
+             pucShort = &pJPEG->ucHuffDC[iTable*DC_TABLE_SIZE];
+             //         pJPEG->huffdc[iTable] = pJPEG->huffdcFast[iTable] + 0x20; // 0x20 longs = 128 bytes
+             pucLong = &pJPEG->ucHuffDC[iTable*DC_TABLE_SIZE + 128];
+@@ -1348,11 +1352,13 @@ static void GetTIFFInfo(JPEGIMAGE *pPage, int bMotorola, int iOffset)
+     int iTag, iTagCount, i;
+     uint8_t *cBuf = pPage->ucFileBuf;
+     
++    if (iOffset < 0 || iOffset > JPEG_FILE_BUF_SIZE - 2) // directory outside of the buffer
++        return;
+     iTagCount = TIFFSHORT(&cBuf[iOffset], bMotorola);  /* Number of tags in this dir */
+     if (iTagCount < 1 || iTagCount > 256) // invalid tag count
+         return; /* Bad header info */
+     /*--- Search the TIFF tags ---*/
+-    for (i=0; i<iTagCount; i++)
++    for (i=0; i<iTagCount && iOffset + (i*12) + 14 <= JPEG_FILE_BUF_SIZE; i++)
+     {
+         unsigned char *p = &cBuf[iOffset + (i*12) +2];
+         iTag = TIFFSHORT(p, bMotorola);  /* current tag value */
+@@ -1407,14 +1413,16 @@ static int JPEGGetSOS(JPEGIMAGE *pJPEG, int *iOff)
+         }
+         if (j == 4) // error, not found
+             return 1;
+-        if ((c & 0xf) > 3 || (c & 0xf0) > 0x30)
+-            return 1; // bogus table numbers
++        if ((c & 0xf) > (pJPEG->ucMode == 0xc2 ? 3 : 1) || (c & 0xf0) > 0x10)
++            return 1; // two DC and two AC tables are stored; a progressive DC scan has no use for the AC one
+         pJPEG->JPCI[j].dc_tbl_no = c >> 4;
+         pJPEG->JPCI[j].ac_tbl_no = c & 0xf;
+         pJPEG->JPCI[j].component_needed = 1; // mark this component as being included in the scan
+     }
+     pJPEG->iScanStart = buf[iOffset++]; // Get the scan start (or lossless predictor) for this scan
+     pJPEG->iScanEnd = buf[iOffset++]; // Get the scan end for this scan
++    if (pJPEG->ucMode == 0xc2 && pJPEG->iScanEnd != 0) // the first progressive scan holds DC only; AC tables are not built for it
++        return 1;
+     c = buf[iOffset++]; // successive approximation bits
+     pJPEG->cApproxBitsLow = c & 0xf; // also point transform in lossless mode
+     pJPEG->cApproxBitsHigh = c >> 4;
+@@ -1659,6 +1667,8 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+                     // Get the orientation value (if present)
+                     bMotorola = (s[iOffset+8] == 'M');
+                     IFD = TIFFLONG(&s[iOffset+12], bMotorola);
++                    if (IFD < 0 || IFD > JPEG_FILE_BUF_SIZE) // the directory is not in this buffer
++                        break;
+                     iTagCount = TIFFSHORT(&s[iOffset+16], bMotorola);
+                     GetTIFFInfo(pPage, bMotorola, IFD+iOffset+8);
+                     // The second IFD defines the thumbnail (if present)
+@@ -1666,8 +1676,10 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+                     {
+                        // point to next IFD
+                         IFD += (12 * iTagCount) + 2;
++                        if (IFD + iOffset + 12 > JPEG_FILE_BUF_SIZE)
++                            break;
+                         IFD = TIFFLONG(&s[IFD + iOffset + 8], bMotorola);
+-                        if (IFD != 0 && IFD + iOffset + 8 < JPEG_FILE_BUF_SIZE) // Thumbnail present?
++                        if (IFD > 0 && IFD < JPEG_FILE_BUF_SIZE - iOffset - 8) // Thumbnail present?
+                         {
+                             pPage->ucHasThumb = 1;
+                             GetTIFFInfo(pPage, bMotorola, IFD+iOffset+8); // info for second 'page' of TIFF
+@@ -1684,6 +1696,11 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+                 pPage->iCropCY = pPage->iHeight = MOTOSHORT(&s[iOffset+3]);
+                 pPage->iCropCX = pPage->iWidth = MOTOSHORT(&s[iOffset+5]);
+                 pPage->ucNumComponents = s[iOffset+7];
++                if (pPage->ucNumComponents < 1 || pPage->ucNumComponents > MAX_COMPS_IN_SCAN) // the size of JPCI
++                {
++                    pPage->iError = JPEG_DECODE_ERROR;
++                    return 0;
++                }
+                 pPage->ucBpp = pPage->ucBpp * pPage->ucNumComponents; /* Bpp = number of components * bits per sample */
+                 {
+                     usLen -= 8;
+@@ -1711,6 +1728,19 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+                 if (pPage->ucNumComponents == 1) {
+                     pPage->ucSubSample = 0; // use this to differentiate from color 1:1
+                 }
++                switch (pPage->ucSubSample) // the only MCU sizes DecodeJPEG() knows
++                {
++                    case 0x00:
++                    case 0x01:
++                    case 0x11:
++                    case 0x12:
++                    case 0x21:
++                    case 0x22:
++                        break;
++                    default:
++                        pPage->iError = JPEG_UNSUPPORTED_FEATURE;
++                        return 0;
++                }
+                 break;
+             case 0xffdd: // Restart Interval
+                 if (usLen == 4)
+@@ -1719,6 +1749,11 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+             case 0xffc4: /* M_DHT */ // get Huffman tables
+                 iOffset += 2; // skip length
+                 usLen -= 2; // subtract length length
++                if (usLen > JPEG_FILE_BUF_SIZE - iOffset) // the tables must be in this buffer
++                {
++                    pPage->iError = JPEG_DECODE_ERROR;
++                    return 0;
++                }
+                 if (JPEGGetHuffTables(&s[iOffset], usLen, pPage) != 0) // bad tables?
+                 {
+                     pPage->iError = JPEG_DECODE_ERROR;
+@@ -1730,10 +1765,16 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+                 /* first byte has PPPPNNNN where P = precision and N = table number 0-3 */
+                 iOffset += 2; // skip length
+                 usLen -= 2; // subtract length length
++                if (usLen > JPEG_FILE_BUF_SIZE - iOffset) // the tables must be in this buffer
++                {
++                    pPage->iError = JPEG_DECODE_ERROR;
++                    return 0;
++                }
+                 while (usLen > 0)
+                 {
+                     ucTable = s[iOffset++]; // table number
+-                    if ((ucTable & 0xf) > 3) // invalid table number
++                    // invalid table number, or a length too short for the table (usLen is unsigned)
++                    if ((ucTable & 0xf) > 3 || usLen < ((ucTable & 0xf0) ? DCTSIZE*2 + 1 : DCTSIZE + 1))
+                     {
+                         pPage->iError = JPEG_DECODE_ERROR;
+                         return 0;
+@@ -1766,7 +1807,11 @@ static int JPEGParseInfo(JPEGIMAGE *pPage, int bExtractThumb)
+ //        if (pPage->ucBpp != 8) // need to match up table IDs
+ //        {
+             iOffset -= usLen;
+-            JPEGGetSOS(pPage, &iOffset); // get Start-Of-Scan info for decoding
++            if (JPEGGetSOS(pPage, &iOffset) != 0 || iOffset > iBytesRead) // get Start-Of-Scan info for decoding
++            {
++                pPage->iError = JPEG_DECODE_ERROR;
++                return 0;
++            }
+ //        }
+         if (!JPEGMakeHuffTables(pPage, 0)) //int bThumbnail) DEBUG
+         {
+@@ -5372,6 +5417,13 @@ static int DecodeJPEG(JPEGIMAGE *pJPEG)
+             // See if we need to feed it more data
+             if (pJPEG->iVLCOff >= FILE_HIGHWATER)
+                 JPEGGetMoreData(pJPEG); // need more 'filtered' VLC data
++            if (pJPEG->iVLCOff > pJPEG->iVLCSize) // no more data: decode zeros
++            {
++                memset(pJPEG->ucFileBuf, 0, JPEG_FILE_BUF_SIZE);
++                pJPEG->iVLCOff = 0;
++                pJPEG->iVLCSize = JPEG_FILE_BUF_SIZE;
++                pJPEG->bb.pBuf = pJPEG->ucFileBuf;
++            }
+         } // for x
+     } // for y
+     if (iErr != 0)
