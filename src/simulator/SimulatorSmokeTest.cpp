@@ -143,6 +143,7 @@
 #include "components/themes/minimal/MinimalTheme.h"
 #include "diagnostics/Diagnostics.h"
 #include "diagnostics/Trace.h"
+#include "network/FirmwareVersion.h"
 #include "reading/BookReadingStats.h"
 #include "reading/ProgressRecord.h"
 #include "simulator/SimulatorHomeKeyInput.h"
@@ -11168,15 +11169,19 @@ class SimulatorSmokeTest {
           fail("beta.2 defaults migration contract failed");
         }
         // The main smoke starts on a card without settings: loadFromFile() must have set the
-        // per-build channel (Beta on this alpha/beta build), not the header's Stable.
+        // per-build channel (Beta on an alpha, beta or rc build, Stable on a final one).
         // Runs given a settings fixture (font modes) skip it; the plain main smoke never does.
-        if (bootHadSettingsFile) {
-          LOG_INF("SMOKE", "Fresh-card update channel check skipped: the card had settings");
-        } else if (bootUpdateChannel != CrossPointSettings::defaultUpdateChannel() ||
-                   bootUpdateChannel != CrossPointSettings::UPDATE_CHANNEL_BETA) {
-          fail("Fresh card did not start on the Beta update channel");
-        } else {
-          LOG_INF("SMOKE", "Fresh card started on the Beta update channel");
+        {
+          const bool betaBuild = firmware_version::releaseRank(AppVersion::version()) < firmware_version::RANK_FINAL;
+          if (bootHadSettingsFile) {
+            LOG_INF("SMOKE", "Fresh-card update channel check skipped: the card had settings");
+          } else if (bootUpdateChannel != CrossPointSettings::defaultUpdateChannel() ||
+                     bootUpdateChannel != (betaBuild ? CrossPointSettings::UPDATE_CHANNEL_BETA
+                                                     : CrossPointSettings::UPDATE_CHANNEL_STABLE)) {
+            fail("Fresh card did not start on the update channel of its build");
+          } else {
+            LOG_INF("SMOKE", "Fresh card started on the update channel of its build");
+          }
         }
         if (!SimulatorHomeKeyInput::verifyTimingContract()) {
           fail("Simulator Home key timing contract failed");
