@@ -81,3 +81,15 @@ python3 scripts/reader_metrics.py --table before.txt after.txt
 It gives medians with their number of samples: first frame after a start, opening and redrawing
 of each screen, card time, free and largest memory blocks, Wi-Fi, TLS and download times, sync
 times, benchmarks and battery use. What a file does not hold is shown as "not measured".
+
+The journal also holds what the table reads for memory and card writes, one line per event:
+
+- `TLS memory`: free internal heap and largest block before and after the handshake of each new
+  HTTPS connection, and the lowest point between the two, for the whole system.
+- `Restart memory`: what a session leaves when the firmware restarts itself.
+- `Network session memory`: the same around a Wi-Fi session that ends without a restart.
+- `Memory guard <name>: refused`: work skipped or postponed because memory was short, logged once
+  until the same guard accepts again.
+- `SD writes`: files, bytes, calls and syncs asked of the card since the start, by family of files,
+  written before each restart and each sleep. SdFat's own writes (folder entries, FAT) are not
+  counted.

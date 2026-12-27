@@ -101,6 +101,21 @@ class DiagnosticsBundleTest(unittest.TestCase):
         self.assertEqual(groups["tls memory TLSv1.2", "internal_largest_after", "bytes"], [40000])
         self.assertNotIn(("tls memory TLSv1.2", "internal_peak_use", "bytes"), groups)
 
+    def test_lines_of_the_1_2_0_counters(self):
+        groups = defaultdict(list)
+        journal_samples([
+            "BOOT [900] [INF] [MEM] Memory guard next-chapter: refused, internal 41000/30000",
+            "NETW [1000] [INF] [WIFI] Network session memory: internal 100000/60000 before, 98000/52000 after, "
+            "psram 3000000/3000000",
+            "SYST [2000] [INF] [DIAG] Restart memory: internal 90000/50000, low 41000, psram 3000000/2900000",
+            "SYST [2100] [INF] [DIAG] SD writes: settings=2/9000/40/3 journal=5/800/9/5",
+        ], groups)
+        self.assertEqual(groups["memory guard next-chapter", "internal_free", "bytes"], [41000])
+        self.assertEqual(groups["after wifi", "internal_largest_lost", "bytes"], [8000])
+        self.assertEqual(groups["before a restart", "internal_low", "bytes"], [41000])
+        self.assertEqual(groups["sd writes settings", "calls", "count"], [40])
+        self.assertEqual(groups["sd writes journal", "syncs", "count"], [5])
+
     def test_report_leaves_out_what_the_firmware_does_not_know(self):
         self.assertEqual(self.groups["report", "internal_min", "bytes"], [72788])
         self.assertNotIn(("report", "awake_tenths_per_hour", "0.1 %/h"), self.groups)

@@ -39,6 +39,11 @@ OPENED = re.compile(r"screen open (\w+)$")
 TLS = re.compile(r"New TLS connection to (\S+): first byte (\d+) ms, request (\d+) ms")
 TLS_MEMORY = re.compile(r"TLS memory: internal (\d+)/(\d+) before, (\d+)/(\d+) after, low (\d+|unknown), "
                         r"psram (\d+)/(\d+), ([^,]+), (\S+)$")
+RESTART_MEMORY = re.compile(r"Restart memory: internal (\d+)/(\d+), low (\d+), psram (\d+)/(\d+)$")
+SESSION_MEMORY = re.compile(r"Network session memory: internal (\d+)/(\d+) before, (\d+)/(\d+) after, psram (\d+)/(\d+)$")
+CARD_WRITES = re.compile(r"SD writes: (.+)$")
+CARD_FAMILY = re.compile(r"(\w+)=(\d+)/(\d+)/(\d+)/(\d+)")
+GUARD = re.compile(r"Memory guard ([\w-]+): refused, internal (\d+)/(\d+)$")
 RECEIVED = re.compile(r"Received (\d+) bytes in (\d+) ms, of which (\d+) ms writing to the SD card")
 WIFI_UP = re.compile(r"Connection poll: elapsed=(\d+)ms status=\d+/CONNECTED")
 LIBRARY_SYNC = re.compile(r"Library sync: .*\((\d+) ms\)")
@@ -111,6 +116,35 @@ def tls_memory_samples(fields, groups):
         groups[stage, "internal_peak_use", "bytes"].append(free - int(low))
 
 
+def memory_samples(text, groups):
+    """The other lines about memory and the card. True when `text` was one of them."""
+    restart = RESTART_MEMORY.search(text)
+    if restart:
+        for name, value in zip(("internal_free", "internal_largest", "internal_low", "psram_free", "psram_largest"),
+                               restart.groups()):
+            groups["before a restart", name, "bytes"].append(int(value))
+        return True
+    session = SESSION_MEMORY.search(text)
+    if session:
+        free, block, free_after, block_after, psram, psram_after = map(int, session.groups())
+        for name, value in (("internal_lost", free - free_after), ("internal_largest_lost", block - block_after),
+                            ("internal_largest_after", block_after), ("psram_lost", psram - psram_after)):
+            groups["after wifi", name, "bytes"].append(value)
+        return True
+    writes = CARD_WRITES.search(text)
+    if writes:  # one line per start of the firmware, so each sample is one period between two starts
+        for family, *counts in CARD_FAMILY.findall(writes.group(1)):
+            for name, unit, value in zip(("files", "bytes", "calls", "syncs"), ("count", "bytes", "count", "count"), counts):
+                groups[f"sd writes {family}", name, unit].append(int(value))
+        return True
+    guard = GUARD.search(text)
+    if guard:
+        groups[f"memory guard {guard.group(1)}", "internal_free", "bytes"].append(int(guard.group(2)))
+        groups[f"memory guard {guard.group(1)}", "internal_largest", "bytes"].append(int(guard.group(3)))
+        return True
+    return False
+
+
 def journal_samples(lines, groups):
     started = {}
     connected = False
@@ -133,6 +167,8 @@ def journal_samples(lines, groups):
         memory = TLS_MEMORY.search(text)
         if memory:
             tls_memory_samples(memory.groups(), groups)
+            continue
+        if memory_samples(text, groups):
             continue
         received = RECEIVED.search(text)
         if received:
