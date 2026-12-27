@@ -6,6 +6,7 @@
 
 #include "ClippingStore.h"
 #include "reading/ReadingStatsUtils.h"
+#include "util/BookContentId.h"
 
 bool ReadingStatsDate::isValid() const { return false; }
 uint32_t readingStatsDayIndex(const ReadingStatsDate&) { return 0; }
@@ -49,5 +50,15 @@ int main() {
   std::string text;
   assert(store.readClippingText(0, text) && text == "passage");
   store.unload();
+
+  // The folder of a book was deleted: the file is gone when its clippings are cleared, so
+  // the hash taken before names their store. Without it they stay and would come back.
+  const std::string hash = BookContentId::contentHash(MOVED);
+  assert(Storage.remove(MOVED));
+  assert(BookContentId::contentHash(MOVED).empty());
+  ClippingStore::deleteForFilePath(MOVED, "epub", "");
+  assert(ClippingStore::hasAnyClippings());
+  ClippingStore::deleteForFilePath(MOVED, "epub", hash);
+  assert(!ClippingStore::hasAnyClippings());
   return 0;
 }

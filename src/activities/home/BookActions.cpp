@@ -88,12 +88,16 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
 bool hasClearableBookCache(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
 
 void clearFileMetadata(const std::string& fullPath) {
+  clearFileMetadata(fullPath, BookContentId::contentHash(fullPath));
+}
+
+void clearFileMetadata(const std::string& fullPath, const std::string& contentHash) {
   if (FsHelpers::hasEpubExtension(fullPath)) {
     Epub(fullPath, ORBITINK_DATA_DIR).clearCache();
-    BookmarkStore::deleteForFilePath(fullPath, "epub");
-    ClippingStore::deleteForFilePath(fullPath, "epub");
+    BookmarkStore::deleteForFilePath(fullPath, "epub", contentHash);
+    ClippingStore::deleteForFilePath(fullPath, "epub", contentHash);
   } else if (FsHelpers::hasTxtExtension(fullPath) || FsHelpers::hasMarkdownExtension(fullPath)) {
-    BookmarkStore::deleteForFilePath(fullPath, "txt");
+    BookmarkStore::deleteForFilePath(fullPath, "txt", contentHash);
   }
 }
 

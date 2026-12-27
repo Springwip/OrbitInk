@@ -148,8 +148,10 @@ class BookmarkStore {
   static bool hasAnyBookmarks();
 
   // Delete the bookmark file for a given file path and book type without loading the book.
-  // bookType must be "epub", "xtc", or "txt".
-  static void deleteForFilePath(const std::string& filePath, const std::string& bookType);
+  // bookType must be "epub", "xtc", or "txt". contentHash is BookContentId::contentHash() taken
+  // while the book was still on the card; empty leaves the content-keyed store in place.
+  static void deleteForFilePath(const std::string& filePath, const std::string& bookType,
+                                const std::string& contentHash);
 
   // Rewrite bookmark storage to follow a file move/rename while preserving existing bookmarks.
   // oldFilePath and newFilePath must refer to the same logical book.

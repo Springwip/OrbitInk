@@ -83,12 +83,15 @@ std::string legacyStoreFilePathForBook(const std::string& filePath, const std::s
 // Content-keyed name: survives the book being moved or renamed, and matches the identity
 // BookOrbit sync reports to the server. Empty when the book file cannot be read; callers
 // then fall back to the path-keyed names so existing stores stay reachable.
-std::string contentStoreFilePathForBook(const std::string& filePath, const std::string& bookType) {
-  const std::string hash = BookContentId::contentHash(filePath);
+std::string contentStoreFilePathForHash(const std::string& hash, const std::string& bookType) {
   if (hash.empty()) {
     return "";
   }
   return std::string(BOOKMARKS_DIR) + "/" + bookType + "_" + hash + ".bin";
+}
+
+std::string contentStoreFilePathForBook(const std::string& filePath, const std::string& bookType) {
+  return contentStoreFilePathForHash(BookContentId::contentHash(filePath), bookType);
 }
 
 bool readBookmarkCount(FsFile& file, const uint8_t version, uint16_t& count) {
@@ -691,13 +694,11 @@ bool BookmarkStore::writeToFile() const {
   return true;
 }
 
-void BookmarkStore::deleteForFilePath(const std::string& filePath, const std::string& bookType) {
+void BookmarkStore::deleteForFilePath(const std::string& filePath, const std::string& bookType,
+                                      const std::string& contentHash) {
   const std::string currentPath = currentStoreFilePathForBook(filePath, bookType);
   const std::string legacyPath = legacyStoreFilePathForBook(filePath, bookType);
-  // The content-keyed name needs the book file to still be readable; deleting a whole
-  // directory removes the files before this runs, so that store can be left behind as an
-  // orphan there. The path-keyed names are always computable and removed either way.
-  const std::string contentPath = contentStoreFilePathForBook(filePath, bookType);
+  const std::string contentPath = contentStoreFilePathForHash(contentHash, bookType);
   for (const auto& path : {contentPath, currentPath, legacyPath}) {
     if (path.empty()) continue;
     for (const char* suffix : {"", ".bak", ".tmp"}) {

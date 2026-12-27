@@ -41,6 +41,7 @@
 #include "components/icons/listIcons.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
+#include "util/BookContentId.h"
 #include "util/BookMoveUtils.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FileBatchOps.h"
@@ -817,6 +818,13 @@ bool FileBrowserActivity::deleteFileNow(const std::string& fullPath) {
 bool FileBrowserActivity::deleteDirectoryNow(const std::string& dirPath) {
   std::vector<std::string> metadataPaths;
   collectMetadataPathsRecursively(dirPath, metadataPaths);
+  // Hashed while the books are still there: without it their bookmarks and highlights stayed
+  // on the card, and came back with the same book (A4 log, 1.1.0-rc.1).
+  std::vector<std::string> contentHashes;
+  contentHashes.reserve(metadataPaths.size());
+  for (const auto& metadataPath : metadataPaths) {
+    contentHashes.push_back(BookContentId::contentHash(metadataPath));
+  }
 
   library::invalidateLibraryIndex();
   if (!Storage.removeDir(dirPath.c_str())) {
@@ -827,8 +835,8 @@ bool FileBrowserActivity::deleteDirectoryNow(const std::string& dirPath) {
   sdFontSystem.markRegistryDirtyForPath(dirPath.c_str());
   dictionaryRegistry.markDirty();
 
-  for (const auto& metadataPath : metadataPaths) {
-    BookActions::clearFileMetadata(metadataPath);
+  for (size_t i = 0; i < metadataPaths.size(); ++i) {
+    BookActions::clearFileMetadata(metadataPaths[i], contentHashes[i]);
   }
 
   const std::string favoritePrefix = dirPath + "/";

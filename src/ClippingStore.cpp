@@ -81,12 +81,15 @@ std::string legacyStoreFilePathForBook(const std::string& filePath, const std::s
 
 // Content-keyed name: survives the book being moved or renamed, and matches the identity
 // BookOrbit sync reports to the server. Empty when the book file cannot be read.
-std::string storeFilePathForBook(const std::string& filePath, const std::string& bookType) {
-  const std::string hash = BookContentId::contentHash(filePath);
+std::string storeFilePathForHash(const std::string& hash, const std::string& bookType) {
   if (hash.empty()) {
     return "";
   }
   return std::string(CLIPPINGS_DIR) + "/" + bookType + "_" + hash + ".bin";
+}
+
+std::string storeFilePathForBook(const std::string& filePath, const std::string& bookType) {
+  return storeFilePathForHash(BookContentId::contentHash(filePath), bookType);
 }
 
 // Where a book's clippings are right now: the content-keyed store, unless the book cannot
@@ -932,12 +935,10 @@ bool ClippingStore::getAllClippedBooks(std::vector<ClippedBookEntry>& out) {
   return true;
 }
 
-void ClippingStore::deleteForFilePath(const std::string& filePath, const std::string& bookType) {
+void ClippingStore::deleteForFilePath(const std::string& filePath, const std::string& bookType,
+                                      const std::string& contentHash) {
   ++revision_;
-  // The content-keyed name needs the book file to still be readable; deleting a whole
-  // directory removes the files before this runs, so that store can be left behind as an
-  // orphan there. The path-keyed name is always computable and removed either way.
-  const std::string path = storeFilePathForBook(filePath, bookType);
+  const std::string path = storeFilePathForHash(contentHash, bookType);
   if (!path.empty()) {
     SyncFiles::removeAll(syncPathForStore(path).c_str());
     if (Storage.exists(path.c_str())) Storage.remove(path.c_str());

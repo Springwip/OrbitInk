@@ -34,6 +34,7 @@
 #include <builtinFonts/bitter_12_regular.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -9602,6 +9603,7 @@ class SimulatorSmokeTest {
   // stays out of the batch, then Delete asks first and removes only after OK.
   unsigned fileSelectionPhase = 0;
   unsigned fileSelectionRowStep = 0;
+  std::array<std::string, 2> fileSelectionStores;
 
   static bool writeSmokeFile(const char* path, const char* text) {
     FsFile file;
@@ -9796,6 +9798,13 @@ class SimulatorSmokeTest {
           fail("File selection: cancelling the confirmation deleted something");
         if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 2)
           fail("File selection: cancelling the confirmation lost the selection");
+        // Stand-ins for the bookmarks and highlights of the book inside the folder.
+        const std::string hash = BookContentId::contentHash(NEW_BOOK);
+        fileSelectionStores = {BookmarkStore::storePathForHash(hash), ClippingStore::storePathForHash(hash)};
+        for (const auto& path : fileSelectionStores) {
+          Storage.mkdir(path.substr(0, path.find_last_of('/')).c_str());
+          if (!writeSmokeFile(path.c_str(), "store")) fail("File selection: store marker not written");
+        }
         tapRect(browser->simulatorBatchRect(2), "Delete button");
         inputScript.push_back(render("File selection delete asked again", 4));
         inputScript.push_back(assertActivity("Confirmation"));
@@ -9812,6 +9821,9 @@ class SimulatorSmokeTest {
         auto* browser = fileSelectionBrowser("deleted");
         if (Storage.exists("/select-dst/Series") || Storage.exists("/select-dst/notes.txt"))
           fail("File selection: Delete left items behind");
+        for (const auto& path : fileSelectionStores) {
+          if (Storage.exists(path.c_str())) fail("File selection: %s outlived its book", path.c_str());
+        }
         if (browser->simulatorSelecting()) fail("File selection: still selecting after Delete");
         if (!Storage.exists("/select-src/.hidden.txt")) fail("File selection: the hidden file was deleted");
         browser->simulatorOpenFolder(ORBITINK_DATA_DIR);
