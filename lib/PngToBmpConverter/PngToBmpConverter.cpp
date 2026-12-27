@@ -87,6 +87,13 @@ void yieldDuringDecode(uint8_t& rowsSinceYield) {
   vTaskDelay(1);
 }
 
+bool isValidBitDepth(const uint8_t colorType, const uint8_t bitDepth) {
+  if (bitDepth == 8) return true;
+  if (bitDepth == 16) return colorType != PNG_COLOR_PALETTE;
+  return (colorType == PNG_COLOR_GRAYSCALE || colorType == PNG_COLOR_PALETTE) &&
+         (bitDepth == 1 || bitDepth == 2 || bitDepth == 4);
+}
+
 // Read a big-endian 32-bit value from file
 bool readBE32(FsFile& file, uint32_t& value) {
   uint8_t buf[4];
@@ -565,6 +572,13 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
   if (width > MAX_IMAGE_WIDTH || height > MAX_IMAGE_HEIGHT || width == 0 || height == 0) {
     LOG_ERR("PNG", "Image too large or zero (%ux%u)", width, height);
+    gPngToBmpConverterBadImage = true;
+    return false;
+  }
+
+  // The row size and the pixel unpacking below only hold for the depths PNG defines.
+  if (!isValidBitDepth(colorType, bitDepth)) {
+    LOG_ERR("PNG", "Unsupported bit depth %u for color type %u", bitDepth, colorType);
     gPngToBmpConverterBadImage = true;
     return false;
   }

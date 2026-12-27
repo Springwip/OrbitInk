@@ -134,4 +134,43 @@ std::string filterName(const ::testing::TestParamInfo<Filter>& info) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Filters, PngToBmpTest, ::testing::Values(Sub, Up, Average, Paeth), filterName);
+
+TEST(PngToBmpHeaderTest, AcceptsOnlyTheDepthsPngDefines) {
+  const auto path = std::filesystem::temp_directory_path() / "orbitink-png-bmp-depths";
+  // Enough for one row of 16-bit RGBA, the longest.
+  const std::vector<uint8_t> raw(1 + WIDTH * 8);
+  uLongf size = compressBound(raw.size());
+  std::vector<uint8_t> packed(size);
+  ASSERT_EQ(compress(packed.data(), &size, raw.data(), raw.size()), Z_OK);
+  packed.resize(size);
+
+  for (int type = 0; type <= 7; ++type) {
+    for (int depth = 0; depth <= 17; ++depth) {
+      const bool packedDepth = depth == 1 || depth == 2 || depth == 4;
+      const bool valid = type == 0   ? packedDepth || depth == 8 || depth == 16
+                         : type == 3 ? packedDepth || depth == 8
+                                     : (type == 2 || type == 4 || type == 6) && (depth == 8 || depth == 16);
+      std::vector<uint8_t> bytes = {137, 80, 78, 71, 13, 10, 26, 10};
+      std::vector<uint8_t> header;
+      be32(header, WIDTH);
+      be32(header, 1);
+      header.insert(header.end(), {static_cast<uint8_t>(depth), static_cast<uint8_t>(type), 0, 0, 0});
+      chunk(bytes, "IHDR", header);
+      if (type == 3) chunk(bytes, "PLTE", std::vector<uint8_t>(768));
+      chunk(bytes, "IDAT", packed);
+      chunk(bytes, "IEND", {});
+      {
+        std::ofstream out(path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+      }
+      HalFile file;
+      Output out;
+      ASSERT_TRUE(file.open(path.c_str(), "rb"));
+      EXPECT_EQ(PngToBmpConverter::pngFileToCoverBmp(file, out, 32, 32), valid)
+          << "type " << type << " depth " << depth;
+      EXPECT_EQ(PngToBmpConverter::lastFailureWasBadImage(), !valid);
+    }
+  }
+  std::filesystem::remove(path);
+}
 }  // namespace

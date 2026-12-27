@@ -23,6 +23,11 @@ Refer to https://freeink.org/llms.txt for guidance.
   - `HalStorage` uses POSIX file access under `./fs_` and allows multiple readers, unlike real hardware.
 - A firmware restart (`ESP.restart()`, so every silent restart) no longer replays `CROSSPOINT_SIM_INPUT_SCRIPT`: since crossink-simulator `1ebc903` the relaunched process only gets `CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_REBOOT`, once, and a deep-sleep wake gets `_AFTER_WAKE`. A press meant for a network boot goes in the after-reboot script (the integration `sleep_sync_cancel` scenario relies on it).
 
+## Image decoders
+
+- PNGdec 1.1.6 and JPEGDEC are pinned and patched at build time: `scripts/patch_pngdec.py` and `scripts/jpegdec_patches/`. Each file says what it changes and which upstream commits it repeats. No upstream version holds all of the input checks (looked at on 2026-12-27: PNGdec 24c7bf7, JPEGDEC ff585f2), so a new pin needs them again: run `test/png_decoder` and `test/jpeg_decoder`, then compare the decoded pixels of valid images.
+- PNG decoding has three entry points: `PngToFramebufferConverter` (book pages, image viewer) and `SleepActivity` (sleep overlay) use PNGdec, `PngToBmpConverter` (covers and thumbnails) has its own reader. The sleep overlay relies on PNGdec alone to refuse an image too wide for its row buffer.
+
 ## Real Hardware / Storage
 
 - SdFat on hardware allows only one open reader per file path at a time. If a fallback needs to reopen the same file, close the first handle before reopening.
