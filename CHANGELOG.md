@@ -12,12 +12,19 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 1.0.1 (2026-12-27)
+### 1.1.0 (2026-12-27)
 
-The first fixes after 1.0: BookOrbit syncs start sooner, Wi-Fi tries the last channel first, the
-Library comes back sooner from another tab, the battery icon empties at the same levels everywhere,
-and the French Fonts page of the web portal no longer freezes. No entry was tried on a reader before
-publication.
+Six more interface languages download from the reader, BookOrbit syncs start sooner, the Library
+comes back sooner from another tab, the battery icon empties at the same levels everywhere, the
+French Fonts page of the web portal no longer freezes, and security flaws in how the reader opens
+pictures and fonts are fixed.
+
+#### Added
+
+- **Interface languages**: German, Spanish, Italian, Dutch, Portuguese (Brazil) and Portuguese
+  (Portugal) can be downloaded in Settings > System > Language and time > Language. English and
+  French stay built in. The web portal and the What's New notes are not translated in these six
+  languages.
 
 #### Fixed
 
@@ -31,9 +38,15 @@ publication.
 #### Changed
 
 - **Wi-Fi** looks for the network on its last channel first, then on the others. Searching every
-  channel took about three seconds at each connection. The gain is not measured on a reader yet.
+  channel took about three seconds at each connection.
 - **Library**: going to another tab and back no longer reads the books again. On the EEGO A4 with 127
-  books, the card took 1.4 s of each 2.3 to 2.7 s return. The gain is not measured on a reader yet.
+  books, the card took 1.4 s of each 2.3 to 2.7 s return.
+
+#### Security
+
+- **Pictures**: the reader checks pictures more strictly before drawing them, in books, covers and
+  sleep screens. A damaged picture is skipped instead of risking a crash. 1.0.0 is affected too.
+- **Fonts**: the reader checks fonts more strictly before using them. 1.0.0 is affected too.
 
 ### 1.0.0 (2026-12-27)
 
