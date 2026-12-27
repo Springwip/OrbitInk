@@ -52,7 +52,7 @@ constexpr int kGroupHeight = kGroupGap + kGroupLabel;
 constexpr int kMaxNoteLines = 3;
 constexpr int kFooterHeight = r3(60);
 constexpr int kFooterFoot = r3(16);
-constexpr int kMaxDetailLines = 8;
+constexpr int kMaxDetailLines = 12;
 constexpr int kMaxQuestionLines = 4;
 
 int heightOf(const List& list, const int row) { return kRowHeight + (list.startsGroup(row) ? kGroupHeight : 0); }
@@ -284,134 +284,79 @@ Rect footerRect(const GfxRenderer& renderer, const int button) {
                      : Rect{kMargin + half + kGap, y, width - half - kGap, kFooterHeight};
 }
 
-// ---- The confirmation page: a card on the 4 Plus, the page itself on the A4 ----
+// ---- The confirmation page: the text at the top, the buttons at the bottom ----
 namespace {
 #if ORBITINK_UI_DENSITY_HIGH
-constexpr int kConfirmTop = 203;
-constexpr int kConfirmInset = 25;
-constexpr int kConfirmFoot = 49;
-constexpr int kQuestionBase = 54;
+constexpr int kTextTop = kTop + 28;
 constexpr int kQuestionStep = 42;
-constexpr int kDetailStep = 31;
-constexpr int kDetailAfterQuestion = 51;
-constexpr int kButtonsAfterText = 28;
-constexpr int kPrimaryHeight = 76;
-constexpr int kSecondaryHeight = 76;
+constexpr int kDetailStep = 38;
+constexpr int kTextGap = 18;
+constexpr int kButtonHeight = 76;
+constexpr int kButtonGap = 16;
 int questionRole() { return OrbitInkType::dialogTitle(); }
-int primaryFont() { return OrbitInkType::strong(); }
-int secondaryFont() { return OrbitInkType::actionOutline(); }
+int detailFont() { return OrbitInkType::body(); }
+// The smallest size a page title takes before it is cut.
+int titleFont(const GfxRenderer&, const char*, int) { return OrbitInkType::sectionTitle(); }
 #else
-constexpr int kConfirmTop = 113;
-constexpr int kConfirmInset = 0;
-constexpr int kConfirmFoot = 0;
-constexpr int kQuestionBase = 27;
+constexpr int kTextTop = kTop + 26;
 constexpr int kQuestionStep = 32;
-constexpr int kDetailStep = 21;
-constexpr int kDetailAfterQuestion = 32;
-constexpr int kButtonsAfterText = 17;
-constexpr int kPrimaryHeight = 59;
-constexpr int kSecondaryHeight = 49;
+constexpr int kDetailStep = 27;
+constexpr int kTextGap = 10;
+constexpr int kButtonHeight = 59;
+constexpr int kButtonGap = 8;
 int questionRole() { return TITLE_FONT_ID; }
-int primaryFont() { return UI_12_FONT_ID; }
-int secondaryFont() { return SMALL_FONT_ID; }
+int detailFont() { return UI_12_FONT_ID; }
+int titleFont(const GfxRenderer& renderer, const char* title, const int width) {
+  return OrbitInkUi::headingFont(renderer, title, width);
+}
 #endif
-constexpr int kDialogButtonInset = 13;  // its border and its padding
 
-// The A4 names the page after a question short enough for its heading, when a detail follows.
-// The 4 Plus keeps its card whole.
+// The page is named after a question short enough for its heading, when a detail follows.
 bool questionIsTitle(const GfxRenderer& renderer, const Confirmation& content) {
-#if ORBITINK_UI_DENSITY_HIGH
-  return false;
-#else
   if (!content.secondary || !content.detail || !content.detail[0]) return false;
-  const int width = renderer.getScreenWidth() - r3(20) - kTitleAfterBackX;
-  return renderer.getTextWidth(OrbitInkUi::headingFont(renderer, content.question, width), content.question,
-                               EpdFontFamily::BOLD) <= width;
-#endif
+  const int width = renderer.getScreenWidth() - kMargin - kTitleAfterBackX;
+  return renderer.getTextWidth(titleFont(renderer, content.question, width), content.question, EpdFontFamily::BOLD) <=
+         width;
 }
 
 int questionFont(const GfxRenderer& renderer, const char* text) {
   // The title role is Latin only: any other text takes the body font.
   return OrbitInkUi::headingFont(renderer, text, 0) == SERIF_FONT_ID ? questionRole() : UI_12_FONT_ID;
 }
-
-void drawDialogButton(const GfxRenderer& renderer, const Rect& rect, const char* label, const bool primary,
-                      const bool focused) {
-  const int font = primary ? primaryFont() : secondaryFont();
-  if (primary) {
-    renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, kOutlineRadius, Color::Black);
-  } else {
-    renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, kOutlineRadius, Color::White);
-    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, kFrame, kOutlineRadius, true);
-    OrbitInkUi::toneOutline(renderer, rect, kOutlineRadius);
-  }
-  const Rect box{rect.x + kDialogButtonInset, rect.y, rect.width - 2 * kDialogButtonInset, rect.height};
-  OrbitInkUi::drawText(renderer, font, box, OrbitInkUi::middleBaseline(renderer, font, rect.y, rect.height), label,
-                       Align::Center, EpdFontFamily::BOLD, !primary);
-  if (focused) OrbitInkUi::drawFocus(renderer, rect, primary);
-}
 }  // namespace
 
 ConfirmationRects confirmationRects(const GfxRenderer& renderer, const Confirmation& content) {
-  ConfirmationRects rects;
   const int width = renderer.getScreenWidth() - 2 * kMargin;
-  const int inner = width - 2 * kConfirmInset;
-  const int x = kMargin + kConfirmInset;
-  // `y` follows the last baseline; both text boxes start at the top of the card.
-  int y = kConfirmTop;
-  const bool titled = questionIsTitle(renderer, content);
-  if (!titled) {
-    const auto question = renderer.wrappedText(questionFont(renderer, content.question), content.question, inner,
-                                               kMaxQuestionLines, EpdFontFamily::BOLD);
-    rects.question = Rect{x, y + kQuestionBase, inner, static_cast<int>(question.size()) * kQuestionStep};
-    y += kQuestionBase + (std::max<int>(1, question.size()) - 1) * kQuestionStep;
+  ConfirmationRects rects;
+  int y = renderer.getScreenHeight() - kMargin - kButtonHeight;
+  if (content.secondary) {
+    rects.secondary = Rect{kMargin, y, width, kButtonHeight};
+    y -= kButtonHeight + kButtonGap;
   }
-  if (content.detail && content.detail[0]) {
-    const auto detail = renderer.wrappedText(OrbitInkType::meta(), content.detail, inner, kMaxDetailLines);
-    y += titled ? kNoteBase : kDetailAfterQuestion;
-    rects.detail = Rect{x, y, inner, static_cast<int>(detail.size()) * kDetailStep};
-    y += (std::max<int>(1, detail.size()) - 1) * kDetailStep;
-  }
-  y += kButtonsAfterText;
-  const auto buttonWidth = [&](const int font, const char* label) {
-    return std::min(inner, renderer.getTextWidth(font, label, EpdFontFamily::BOLD) + 2 * kDialogButtonInset);
-  };
-  const int primary = buttonWidth(primaryFont(), content.primary);
-  if (!content.secondary) {
-    rects.primary = Rect{x + inner - primary, y, primary, kPrimaryHeight};
-  } else {
-    const int secondary = buttonWidth(secondaryFont(), content.secondary);
-    if (primary + secondary + kGap <= inner) {
-      rects.secondary = Rect{x, y + (kPrimaryHeight - kSecondaryHeight) / 2, secondary, kSecondaryHeight};
-      rects.primary = Rect{x + inner - primary, y, primary, kPrimaryHeight};
-    } else {
-      rects.primary = Rect{x, y, inner, kPrimaryHeight};
-      y += kPrimaryHeight + kGap;
-      rects.secondary = Rect{x, y, inner, kPrimaryHeight};
-    }
-  }
-  y += kPrimaryHeight + kConfirmFoot;
-  rects.frame = Rect{kMargin, kConfirmTop, width, y - kConfirmTop};
+  rects.primary = Rect{kMargin, y, width, kButtonHeight};
   return rects;
 }
 
 void drawConfirmation(const GfxRenderer& renderer, const Confirmation& content, const int focus) {
-  drawHeader(renderer, questionIsTitle(renderer, content) ? content.question : content.heading);
+  const bool titled = questionIsTitle(renderer, content);
+  drawHeader(renderer, titled ? content.question : content.heading);
   const auto rects = confirmationRects(renderer, content);
-#if ORBITINK_UI_DENSITY_HIGH
-  const Rect& card = rects.frame;
-  OrbitInkUi::fadeSurface(renderer, card, 180, kSurfaceLight, kSurfaceLight, 100, kButtonRadius);
-  renderer.drawRoundedRect(card.x, card.y, card.width, card.height, kFrame, kButtonRadius, true);
-  OrbitInkUi::toneOutline(renderer, card, kButtonRadius);
-#endif
-  if (rects.question.height > 0)
-    OrbitInkUi::drawWrapped(renderer, questionFont(renderer, content.question), rects.question, rects.question.y,
-                            kQuestionStep, content.question, kMaxQuestionLines, Align::Start, EpdFontFamily::BOLD);
-  if (rects.detail.height > 0)
-    OrbitInkUi::drawWrapped(renderer, OrbitInkType::meta(), rects.detail, rects.detail.y, kDetailStep, content.detail,
-                            kMaxDetailLines);
-  if (content.secondary) drawDialogButton(renderer, rects.secondary, content.secondary, false, focus == 0);
-  drawDialogButton(renderer, rects.primary, content.primary, true, focus == 1);
+  const Rect box{kMargin, kTextTop, rects.primary.width, rects.primary.y - kTextTop};
+  int y = box.y;
+  if (!titled) {
+    const int font = questionFont(renderer, content.question);
+    const int lines =
+        OrbitInkUi::drawWrapped(renderer, font, box, OrbitInkUi::middleBaseline(renderer, font, y, kQuestionStep),
+                                kQuestionStep, content.question, kMaxQuestionLines, Align::Start, EpdFontFamily::BOLD);
+    y += lines * kQuestionStep + kTextGap;
+  }
+  if (content.detail && content.detail[0]) {
+    OrbitInkUi::drawWrapped(renderer, detailFont(), box,
+                            OrbitInkUi::middleBaseline(renderer, detailFont(), y, kDetailStep), kDetailStep,
+                            content.detail, kMaxDetailLines);
+  }
+  OrbitInkUi::drawWideButton(renderer, rects.primary, content.primary, true, focus == 1);
+  if (content.secondary) OrbitInkUi::drawWideButton(renderer, rects.secondary, content.secondary, false, focus == 0);
 }
 
 Rect backRect() { return OrbitInkUi::headingBackRect(); }

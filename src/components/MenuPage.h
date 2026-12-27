@@ -75,8 +75,8 @@ void drawRail(const GfxRenderer& renderer, const List& list, int first);
 // Two buttons at the foot of a list: cancel, then save.
 Rect footerRect(const GfxRenderer& renderer, int button);
 
-// The confirmation page: the question in the serif, the detail under it, then the quiet
-// action at the left and the main one, solid, at the right (stacked when they do not fit).
+// The confirmation page: the question names the page when it fits there, the detail stands under
+// it, and the main action, solid, sits over the quiet one at the bottom.
 struct Confirmation {
   const char* heading = "";
   const char* question = "";
@@ -85,9 +85,6 @@ struct Confirmation {
   const char* secondary = nullptr;  // none: one button only
 };
 struct ConfirmationRects {
-  Rect frame;
-  Rect question;
-  Rect detail;
   Rect primary;
   Rect secondary;
 };

@@ -66,6 +66,10 @@ void drawProgress(const GfxRenderer& renderer, const Rect& track, int permille, 
 // centred with it as one group.
 void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool primary, bool selected = false,
                 const freeink::Icon* icon = nullptr, bool trailing = false);
+// A full-width button of a page of its own (empty state, confirmation): the main and the quiet
+// action keep the same label size.
+void drawWideButton(const GfxRenderer& renderer, const Rect& button, const char* label, bool primary,
+                    bool selected = false);
 #if ORBITINK_UI_DENSITY_HIGH
 // A button's label and icon alone, centred as one group, for a control that draws its own box.
 void drawButtonFace(const GfxRenderer& renderer, const Rect& rect, const char* label, const freeink::Icon* icon,

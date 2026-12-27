@@ -916,7 +916,10 @@ int emptyTextBase(const GfxRenderer& renderer, const int top, const char* headin
   return top + kEmptyHeadingBase + (std::max<int>(1, lines.size()) - 1) * kEmptyHeadingStep + kEmptyTextGap;
 }
 
-void drawEmptyAction(const GfxRenderer& renderer, const Rect& button, const char* label, const bool primary) {
+}  // namespace
+
+void drawWideButton(const GfxRenderer& renderer, const Rect& button, const char* label, const bool primary,
+                    const bool selected) {
 #if ORBITINK_UI_DENSITY_HIGH
   if (primary) {
     renderer.fillRoundedRect(button.x, button.y, button.width, button.height, kOutlineRadius, Color::Black);
@@ -925,11 +928,11 @@ void drawEmptyAction(const GfxRenderer& renderer, const Rect& button, const char
     toneOutline(renderer, button, kOutlineRadius);
   }
   drawButtonFace(renderer, button, label, nullptr, false, !primary, OrbitInkType::strong());
+  if (selected) drawFocus(renderer, button, primary);
 #else
-  drawButton(renderer, button, label, primary);
+  drawButton(renderer, button, label, primary, selected);
 #endif
 }
-}  // namespace
 
 Rect emptyStateButtonRect(const GfxRenderer& renderer, const int top, const char* heading, const char* explanation) {
   const int width = renderer.getScreenWidth() - 2 * kMargin;
@@ -955,10 +958,10 @@ Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::I
   if (secondaryRect) *secondaryRect = Rect{0, 0, 0, 0};
   if (!action || !action[0]) return Rect{0, 0, 0, 0};
   const Rect button = emptyStateButtonRect(renderer, top, heading, explanation);
-  drawEmptyAction(renderer, button, action, true);
+  drawWideButton(renderer, button, action, true);
   if (secondary && secondary[0]) {
     const Rect second = emptyStateSecondaryRect(button);
-    drawEmptyAction(renderer, second, secondary, false);
+    drawWideButton(renderer, second, secondary, false);
     if (secondaryRect) *secondaryRect = second;
   }
   return button;
