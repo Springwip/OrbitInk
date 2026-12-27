@@ -1,0 +1,26 @@
+{
+  "first opening": {
+    "files_written": 17,
+    "bytes_written": 15000,
+    "flushes": 9,
+    "files_changed": 24,
+    "files_read": 50,
+    "bytes_read": 40000
+  },
+  "reopening": {
+    "files_written": 6,
+    "bytes_written": 8000,
+    "flushes": 6,
+    "files_changed": 14,
+    "files_read": 37,
+    "bytes_read": 20000
+  },
+  "reading": {
+    "files_written": 17,
+    "bytes_written": 98000,
+    "flushes": 21,
+    "files_changed": 16,
+    "files_read": 51,
+    "bytes_read": 157000
+  }
+}
