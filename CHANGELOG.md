@@ -38,6 +38,8 @@ The development line that preceded OrbitInk is archived in
   time. A book the server refuses is passed over and counted, a lost Wi-Fi connection is waited for
   up to 30 seconds, and the run ends by itself when the server no longer answers. Tried with 300
   books in the simulator, not on a reader yet.
+- **Diagnostics export**: the file said it was anonymized but kept the Wi-Fi name and the address of
+  the BookOrbit server in some lines. Both are now removed, from older journals too.
 - **Bookmarks**: a sync now sends every bookmark waiting in a book, oldest first, and a book with more
   than 64 bookmarks now tells BookOrbit which ones you deleted (up to 500). Not tried on a reader yet.
 - **Wi-Fi**: the reader remembers up to 32 networks instead of 8, and says when one cannot be saved.

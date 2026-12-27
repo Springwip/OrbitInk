@@ -75,9 +75,19 @@ constexpr OriginRule ORIGIN_RULES[] = {
 // Origins whose messages name Wi-Fi networks or servers: only their lead-in is kept.
 constexpr const char* SENSITIVE_ORIGINS[] = {"WCS", "OPS", "KOAuth"};
 
-// Keys whose value is personal (`ssid=Home`, `user=alice`): the value is replaced.
-constexpr const char* SENSITIVE_KEYS[] = {"ssid", "bssid",  "user",  "username", "host", "name",
-                                          "url",  "server", "title", "author",   "email"};
+// Words the journal writes right before the name of a server.
+constexpr const char* SERVER_LEAD_IN = "connection to";
+
+// Keys whose value is personal (`ssid=Home`, `user=alice`): the value is replaced. The words
+// that announce a server or a Wi-Fi network come last, with a space instead of the '='.
+constexpr const char* SENSITIVE_KEYS[] = {"ssid",  "bssid",        "user",    "username", "host",
+                                          "name",  "url",          "server",  "title",    "author",
+                                          "email", SERVER_LEAD_IN, "joining", "joined",   "not join"};
+constexpr size_t FIRST_LEAD_IN = 11;
+static_assert(SENSITIVE_KEYS[FIRST_LEAD_IN] == SERVER_LEAD_IN);
+
+// Servers every reader talks to: their name says nothing about the user.
+constexpr const char* PUBLIC_HOSTS[] = {"github.com", "github.io", "githubusercontent.com"};
 
 constexpr const char* FILE_EXTENSIONS[] = {".epub", ".xtch", ".xtc", ".txt", ".pdf", ".cbz", ".fb2", ".md",
                                            ".html", ".jpeg", ".jpg", ".png", ".bmp", ".gif", ".ttf", ".otf"};
@@ -92,10 +102,17 @@ bool isValueEnd(char c) {
 bool nextKeyStarts(const char* line, size_t length, size_t i) {
   if (line[i] != ' ' && line[i] != ',') return false;
   size_t j = i + 1;
-  while (j < length && line[j] == ' ') ++j;
+  while (j < length && (line[j] == ' ' || line[j] == '(')) ++j;
   const size_t keyStart = j;
   while (j < length && (isalpha(static_cast<unsigned char>(line[j])) || line[j] == '_')) ++j;
   return j > keyStart && j < length && line[j] == '=';
+}
+bool isPublicHost(const char* name, size_t length) {
+  for (const char* host : PUBLIC_HOSTS) {
+    const size_t size = strlen(host);
+    if (length >= size && memcmp(name + length - size, host, size) == 0) return true;
+  }
+  return false;
 }
 bool isEmailChar(char c) { return isAlnum(c) || c == '.' || c == '_' || c == '%' || c == '+' || c == '-'; }
 
@@ -311,25 +328,28 @@ size_t sanitizeLine(const char* origin, const size_t originLength, const char* l
     }
     if (tokenStart && isAlnum(c)) {
       bool keyMatched = false;
-      for (const char* key : SENSITIVE_KEYS) {
+      for (const char* const& entry : SENSITIVE_KEYS) {
+        const char* key = entry;
         const size_t keyLength = strlen(key);
         if (!startsWithIgnoreCase(line + i, remaining, key) || keyLength >= remaining) continue;
         const char next = line[i + keyLength];
         size_t valueStart = 0;
-        if (next == '=') {
+        if (next == '=' || (next == ' ' && &entry >= SENSITIVE_KEYS + FIRST_LEAD_IN)) {
           valueStart = i + keyLength + 1;
         } else if (next == ':' && keyLength + 1 < remaining && line[i + keyLength + 1] == ' ') {
           valueStart = i + keyLength + 2;
         } else {
           continue;
         }
-        o.put(line + i, valueStart - i);
         size_t j = valueStart;
         // A value may hold spaces (a network name): it runs to the next " key=" or the end.
-        while (j < length && line[j] != '\n' && (next != '=' || !nextKeyStarts(line, length, j)) &&
-               (next == '=' || !isValueEnd(line[j]))) {
+        while (j < length && line[j] != '\n' &&
+               (next == ':' ? !isValueEnd(line[j]) : !nextKeyStarts(line, length, j)) &&
+               (key != SERVER_LEAD_IN || line[j] != ':')) {
           ++j;
         }
+        if (key == SERVER_LEAD_IN && isPublicHost(line + valueStart, j - valueStart)) valueStart = j;
+        o.put(line + i, valueStart - i);
         if (j > valueStart) o.put("<redacted>");
         i = j;
         keyMatched = true;

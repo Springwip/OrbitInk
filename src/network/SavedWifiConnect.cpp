@@ -166,7 +166,7 @@ bool SavedWifiConnect::connect(const StopCheck shouldStop) {
     const auto credential = WIFI_STORE.findCredential(network.ssid);
     if (credential && join(*credential, shouldStop)) return true;
   }
-  LOG_INF("WIFI", "No saved network joined in the background (%u visible)", static_cast<unsigned>(visible.size()));
+  LOG_INF("WIFI", "No saved network reached (%u visible)", static_cast<unsigned>(visible.size()));
   return false;
 }
 

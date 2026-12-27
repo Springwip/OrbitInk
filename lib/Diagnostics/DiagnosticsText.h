@@ -29,7 +29,8 @@ bool parseLine(const char* line, size_t length, ParsedLine& out);
 // Copies `line` (length `length`) into `out` (`capacity` bytes) so it carries no personal data:
 // URLs keep only their scheme, e-mail addresses, IPv4 and MAC addresses, 32-digit book
 // hashes, the device id suffix and the values of ssid=/user=/host=/name=/url= become
-// placeholders, and user file paths keep only their extension. Lines of origins that
+// placeholders, as do the Wi-Fi and server names the journal writes without a key (GitHub's
+// stay readable), and user file paths keep only their extension. Lines of origins that
 // print credentials or network names (WCS, OPS, KOAuth) keep only their text before the
 // first ':'. Returns the copied length; `out` is null-terminated and the copy never exceeds
 // `capacity - 1` bytes (a cut line keeps its final newline).

@@ -55,6 +55,29 @@ TEST(DiagnosticsText, RemovesNetworkIdentities) {
   EXPECT_EQ(sanitize("[1] [INF] [X] mail alice@example.com sent\n"), "[1] [INF] [X] mail <email> sent\n");
 }
 
+// Lines of the A4 logs of 27/12/2026: the names came without a key and stayed in the export.
+TEST(DiagnosticsText, RemovesNamesWrittenWithoutAKey) {
+  const std::string wifi = "NETW [1] [INF] [WIFI] ";
+  EXPECT_EQ(sanitize(wifi + "Joining saved network Maison Alice in the background\n"), wifi + "Joining <redacted>\n");
+  EXPECT_EQ(sanitize(wifi + "Joined Maison (5 GHz) (rssi=-65)\n"), wifi + "Joined <redacted> (rssi=-65)\n");
+  EXPECT_EQ(sanitize(wifi + "Stopped joining Maison: Alice after 562ms\n"), wifi + "Stopped joining <redacted>\n");
+  EXPECT_EQ(sanitize(wifi + "Could not join Maison (status=1, 900ms)\n"),
+            wifi + "Could not join <redacted> (status=1, 900ms)\n");
+  EXPECT_EQ(sanitize(wifi + "Failed to set station mode: ssid=Maison\n"),
+            wifi + "Failed to set station mode: ssid=<redacted>\n");
+
+  const std::string noNetwork = wifi + "No saved network reached (9 visible)\n";
+  EXPECT_EQ(sanitize(noNetwork), noNetwork);
+
+  const std::string http = "NETW [1] [INF] [HTTP] ";
+  EXPECT_EQ(sanitize(http + "New TLS connection to books.example.org: first byte 12 ms, one request\n"),
+            http + "New TLS connection to <redacted>: first byte 12 ms, one request\n");
+  EXPECT_EQ(sanitize(http + "Rejected HTTPS downgrade: host=books.example.org\n"),
+            http + "Rejected HTTPS downgrade: host=<redacted>\n");
+  const std::string publicHost = http + "New TLS connection to api.github.com: first byte 12 ms\n";
+  EXPECT_EQ(sanitize(publicHost), publicHost);
+}
+
 TEST(DiagnosticsText, RemovesBookAndDeviceIdentities) {
   EXPECT_EQ(sanitize("[1] [INF] [EBP] Opening /Books/Le Petit Prince.epub now\n"),
             "[1] [INF] [EBP] Opening <file>.epub now\n");

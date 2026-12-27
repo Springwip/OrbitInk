@@ -726,7 +726,7 @@ void WifiSelectionActivity::attemptConnection() {
 
   WiFi.persistent(false);  // Credentials are managed by WifiCredentialStore; suppress SDK NVS auto-connect
   if (!WiFi.mode(WIFI_STA)) {
-    LOG_ERR("WIFI", "Failed to set station mode before connecting to %s", selectedSSID.c_str());
+    LOG_ERR("WIFI", "Failed to set station mode: ssid=%s", selectedSSID.c_str());
     connectionError = tr(STR_ERROR_GENERAL_FAILURE);
 #ifndef SIMULATOR
     sConnectionAttemptLoggingActive = false;

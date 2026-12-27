@@ -557,7 +557,7 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
         return HttpDownloader::HTTP_ERROR;
       }
       if (currentParsed && !HttpRedirectPolicy::isAllowedRedirect(currentOrigin, redirect)) {
-        LOG_ERR("HTTP", "Rejected HTTPS downgrade redirect to %s", redirect.host.c_str());
+        LOG_ERR("HTTP", "Rejected HTTPS downgrade: host=%s", redirect.host.c_str());
         return HttpDownloader::HTTP_ERROR;
       }
       if (sink.options->session) sink.options->session->reset();
@@ -716,7 +716,7 @@ HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::s
         return HttpDownloader::HTTP_ERROR;
       }
       if (currentParsed && !HttpRedirectPolicy::isAllowedRedirect(currentOrigin, redirect)) {
-        LOG_ERR("HTTP", "Rejected HTTPS downgrade redirect to %s", redirect.host.c_str());
+        LOG_ERR("HTTP", "Rejected HTTPS downgrade: host=%s", redirect.host.c_str());
         esp_http_client_cleanup(client);
         return HttpDownloader::HTTP_ERROR;
       }
