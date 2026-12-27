@@ -11,7 +11,7 @@
 constexpr uint16_t RELEASE_NOTES_REVISION = 12;
 // The version the notes were written for. scripts/check_release_notes.py compares it with
 // platformio.ini in CI and with the version being released: rewrite the notes, then change both.
-constexpr char RELEASE_NOTES_VERSION[] = "1.1.0";
+constexpr char RELEASE_NOTES_VERSION[] = "1.1.0-rc.1";
 // The header shows the installed OrbitInk version (AppVersion::version()), which these notes
 // describe: ORBITINK_VERSION reaches BuildInfo.cpp only, so a version bump rebuilds one file.
 // This repository's releases page, where over-the-air updates come from. It is private:
