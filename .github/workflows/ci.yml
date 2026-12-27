@@ -157,6 +157,12 @@ jobs:
         continue-on-error: true
         run: python3 scripts/firmware_resource_report.py ".pio/build/${{ matrix.environment }}/firmware.elf" --summary "$GITHUB_STEP_SUMMARY"
 
+      - name: Check the firmware budget
+        # Ceilings of image size and static internal RAM, in scripts/firmware_budget.json.
+        # The debug build has none.
+        if: matrix.environment != 'eego_a4-debug'
+        run: python3 scripts/check_firmware_budget.py ${{ matrix.environment }} ".pio/build/${{ matrix.environment }}" --summary "$GITHUB_STEP_SUMMARY"
+
       - name: Restore the firmware size of the previous build
         continue-on-error: true
         uses: actions/cache/restore@v5
@@ -615,6 +621,7 @@ jobs:
         run: |
           python3 test/scripts/test_include_graph_report.py
           python3 test/scripts/test_firmware_resource_report.py
+          python3 test/scripts/test_firmware_budget.py
           python3 scripts/include_graph_report.py --max-lib-to-src 0 --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Test the pagination fingerprint comparison

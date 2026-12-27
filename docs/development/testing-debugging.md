@@ -41,6 +41,14 @@ python3 scripts/firmware_resource_report.py .pio/build/eego_a4/firmware.elf --js
 
 CI fails when a library gains an include into `src/`. Frames are read from the `entry` instruction on the A4 (Xtensa) and from the prologue that lowers sp on the Metalio (RISC-V, including `cm.push`). A stack frame is the cost of one function: the margin a task really keeps is only known from its high-water mark on the device.
 
+CI also holds the image size and the static internal RAM under a ceiling written in the repository:
+
+```sh
+python3 scripts/check_firmware_budget.py eego_a4 .pio/build/eego_a4
+```
+
+The ceilings are in `scripts/firmware_budget.json`. A change that needs more raises them in the same commit and says why; a change that saves a lot lowers them.
+
 ## Flash and monitor
 
 Flash firmware:
