@@ -12,7 +12,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 1.0.1 (not yet released)
+### 1.0.1 (2026-12-27)
+
+The first fixes after 1.0: BookOrbit syncs start sooner, Wi-Fi tries the last channel first, the
+Library comes back sooner from another tab, the battery icon empties at the same levels everywhere,
+and the French Fonts page of the web portal no longer freezes. No entry was tried on a reader before
+publication.
 
 #### Fixed
 
