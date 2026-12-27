@@ -52,6 +52,9 @@ class CatalogDownloadActivity : public Activity {
   void progress(size_t done, size_t total);
 
  private:
+#ifdef SIMULATOR
+  friend struct OpdsCatalogSmokeTest;
+#endif
   enum class Pending { None, List, Install, Exit };
   const Source source_;
   std::vector<DownloadCatalog::Edition> editions_;
@@ -62,7 +65,10 @@ class CatalogDownloadActivity : public Activity {
   bool cancelled_ = false;
   OptionPopup popup_;
   StrId phase_ = StrId::STR_LOADING;
+  bool page_ = false;  // the task shows as a DownloadPage, not in popup_
   char progress_[64] = {};
+  size_t done_ = 0;
+  size_t total_ = 0;
   uint32_t lastProgressAt_ = 0;
 
   std::string baseUrl() const;

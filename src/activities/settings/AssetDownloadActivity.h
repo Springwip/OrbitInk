@@ -29,6 +29,7 @@ class AssetDownloadActivity final : public Activity {
  private:
 #ifdef SIMULATOR
   friend struct AssetDownloadSmokeTest;
+  friend struct OpdsCatalogSmokeTest;
   StrId simulatorLastError_ = StrId::_COUNT;
 #endif
   enum class Pending { None, Fetch, Download, Overwrite, Activate, Exit, Install };
@@ -42,7 +43,10 @@ class AssetDownloadActivity final : public Activity {
   bool catalogReady_ = false;
   bool cancelled_ = false;
   bool overwriteApproved_ = false;
+  bool page_ = false;  // the task shows as a DownloadPage, not in popup_
   char progress_[64] = {};
+  size_t received_ = 0;
+  size_t total_ = 0;
   // Fixed install stages (catalog, companions, payload); 0 hides the counter.
   uint8_t step_ = 0;
   char stepLabel_[32] = {};
@@ -52,6 +56,7 @@ class AssetDownloadActivity final : public Activity {
   AssetDownloadService::Endpoints endpoints_;
   AssetDownloadService::Endpoints catalogEndpoints_;
   StrId title() const;
+  const char* languageName() const;
   bool pollCancel();
   AssetDownloadService::Callbacks callbacks();
   void showBusy(StrId phase = StrId::STR_LOADING);

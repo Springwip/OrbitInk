@@ -34,6 +34,7 @@ struct Rect;
 class FontDownloadActivity : public Activity {
 #ifdef SIMULATOR
   friend struct ScreenCalibrationSmokeTest;
+  friend struct OpdsCatalogSmokeTest;
 #endif
  public:
   explicit FontDownloadActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
@@ -116,8 +117,6 @@ class FontDownloadActivity : public Activity {
   size_t fileProgress_ = 0;
   ProgressFramePacer progressPacer_;  // download callbacks thread only
   size_t fileTotal_ = 0;
-  int downloadAttempt_ = 0;
-  int downloadAttemptTotal_ = 0;
   int downloadingFamilyIndex_ = 0;
   std::string errorMessage_;
   std::string errorHint_;

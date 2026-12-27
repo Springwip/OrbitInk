@@ -15,12 +15,13 @@
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/DownloadPage.h"
+#include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "network/AssetCatalogSignature.h"
 #include "network/AssetDownloadTransport.h"
 #include "network/HttpDownloader.h"
 #include "util/ProgressFramePacer.h"
-#include "util/StringUtils.h"
 
 // Hyphenation packs come from the OrbitInk-Assets repository (checked by release.yml, served by
 // GitHub Pages), listed in a catalog verified with OrbitInk's signing key
@@ -97,10 +98,14 @@ bool AssetDownloadActivity::pollCancel() {
     cancelled_ = true;
   }
   if (mappedInput.wasHomeGesture() || TouchHeaderBackButton::wasTapped(mappedInput, renderer)) cancelled_ = true;
-  // The same popup handles button and touch cancellation during blocking I/O.
+  // The same page or popup handles touch cancellation during blocking I/O.
   {
     RenderLock lock(*this);
-    popup_.handleInput(mappedInput, [this] { requestUpdate(); });
+    if (popup_.isActive()) {
+      popup_.handleInput(mappedInput, [this] { requestUpdate(); });
+    } else if (DownloadPage::cancelTapped(mappedInput, renderer)) {
+      cancelled_ = true;
+    }
   }
   return cancelled_;
 }
@@ -113,12 +118,22 @@ AssetDownloadService::Callbacks AssetDownloadActivity::callbacks() {
           [](void* context) { static_cast<AssetDownloadActivity*>(context)->payloadStarted(); }};
 }
 OptionPopup::Note AssetDownloadActivity::busyNote() {
-  if (!step_) return OptionPopup::Note(I18N.get(phase_), progress_);
   constexpr uint8_t STEP_COUNT = 3;
+  stepLabel_[0] = 0;
+  if (!step_) return OptionPopup::Note(I18N.get(phase_), progress_);
   const StrId names[STEP_COUNT] = {StrId::STR_ASSET_STEP_CATALOG, StrId::STR_ASSET_STEP_LICENSES,
                                    StrId::STR_ASSET_STEP_PACK};
   std::snprintf(stepLabel_, sizeof(stepLabel_), tr(STR_ASSET_STEP_FORMAT), unsigned(step_), unsigned(STEP_COUNT));
   return OptionPopup::Note(stepLabel_, I18N.get(names[step_ - 1]), I18N.get(phase_), progress_);
+}
+const char* AssetDownloadActivity::languageName() const {
+  const auto languages = getLanguageEntries();
+  if (wantedIndex_ >= languages.size) return "";
+  const char* tag = languages.data[wantedIndex_].primaryTag;
+  const char code[] = {static_cast<char>(tag[0] - 'a' + 'A'), static_cast<char>(tag[1] - 'a' + 'A'), '\0'};
+  // As in the list of packs: a language the interface does not know shows its code.
+  const auto language = I18n::languageFromCode(code);
+  return language == Language::EN && std::strcmp(tag, "en") != 0 ? tag : I18N.getLanguageName(language);
 }
 void AssetDownloadActivity::showBusy(StrId phase) {
   {
@@ -127,15 +142,22 @@ void AssetDownloadActivity::showBusy(StrId phase) {
     busy_ = true;
     phase_ = phase;
     progress_[0] = 0;
+    received_ = total_ = 0;
     lastProgressAt_ = 0;
-    const StrId options[] = {StrId::STR_CANCEL};
-    popup_.show(title(), options, 1, 0, [this](int) { cancelled_ = true; }, busyNote());
-    popup_.setCancelCallback([this] { cancelled_ = true; });
+    const auto note = busyNote();
+    page_ = MenuPage::applies(renderer);
+    if (page_) {
+      popup_.clear();
+    } else {
+      const StrId options[] = {StrId::STR_CANCEL};
+      popup_.show(title(), options, 1, 0, [this](int) { cancelled_ = true; }, note);
+      popup_.setCancelCallback([this] { cancelled_ = true; });
+    }
   }
   requestUpdateAndWait();
 }
 void AssetDownloadActivity::payloadStarted() {
-  // Replace the companion popup outside its callbacks; keep cancellation available.
+  // Replace the companion step outside its callbacks; keep cancellation available.
   const bool wasCancelled = cancelled_;
   step_ = 3;
   showBusy(StrId::STR_DOWNLOADING);
@@ -152,15 +174,15 @@ void AssetDownloadActivity::progress(size_t received, size_t total) {
   lastProgressAt_ = now;
   {
     RenderLock lock(*this);
-    char done[16];
-    StringUtils::formatByteSize(received, done, sizeof(done));
+    received_ = received;
+    total_ = total;
     if (total) {
-      char size[16];
-      StringUtils::formatByteSize(total, size, sizeof(size));
+      char sizes[32];
+      DownloadPage::sizesText(received, total, sizes, sizeof(sizes));
       const unsigned percent = unsigned((uint64_t(received) * 100) / total);
-      std::snprintf(progress_, sizeof(progress_), "%u\xC2\xA0%%  %s / %s", percent, done, size);
+      std::snprintf(progress_, sizeof(progress_), "%u\xC2\xA0%%  %s", percent, sizes);
     } else {
-      std::snprintf(progress_, sizeof(progress_), "%s", done);
+      DownloadPage::sizeText(received, progress_, sizeof(progress_));
     }
   }
   requestUpdate(true);
@@ -451,6 +473,18 @@ void AssetDownloadActivity::loop() {
 }
 void AssetDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (page_ && !popup_.isActive()) {
+    DownloadPage::Content content;
+    content.heading = I18N.get(title());
+    content.state = I18N.get(phase_ == StrId::STR_DOWNLOADING ? StrId::STR_CATALOG_DOWNLOADING : phase_);
+    content.name = languageName();
+    content.done = received_;
+    content.total = total_;
+    content.detail = stepLabel_;
+    DownloadPage::draw(renderer, content);
+    DownloadPage::presentTask(renderer, refresh_, busy_, busy_);
+    return;
+  }
   TouchHeaderBackButton::drawCompact(renderer, I18N.get(title()));
   if (popup_.isActive()) popup_.processTaskRender(renderer, mappedInput, refresh_, busy_);
 }

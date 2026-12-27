@@ -24,13 +24,14 @@
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "components/DownloadPage.h"
+#include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
-#include "util/StringUtils.h"
 
 namespace fui = freeink::ui;
 
@@ -38,8 +39,7 @@ namespace {
 
 constexpr fui::ActionId ACTION_ROW = 1;
 
-Rect downloadCancelButtonRect(const GfxRenderer& renderer, const ThemeMetrics& metrics,
-                              const int downloadAttemptTotal) {
+Rect downloadCancelButtonRect(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
   constexpr int kButtonHeight = 44;
   constexpr int kMaxButtonWidth = 240;
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -47,7 +47,7 @@ Rect downloadCancelButtonRect(const GfxRenderer& renderer, const ThemeMetrics& m
   const int pageHeight = safe.height;
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   const int centerY = safe.y + (pageHeight - lineHeight) / 2;
-  const int barY = centerY + (downloadAttemptTotal > 1 ? lineHeight : metrics.verticalSpacing);
+  const int barY = centerY + metrics.verticalSpacing;
   const int width = std::min(kMaxButtonWidth, pageWidth - metrics.contentSidePadding * 2);
   const int y = std::min(barY + metrics.progressBarHeight + lineHeight + metrics.verticalSpacing,
                          safe.y + pageHeight - kButtonHeight - metrics.verticalSpacing);
@@ -181,8 +181,9 @@ bool FontDownloadActivity::pollCancelInput(const bool includeDownloadScreenButto
       cancelRequested_ = true;
     }
     if (includeDownloadScreenButton) {
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const Rect cancelButton = downloadCancelButtonRect(renderer, metrics, downloadAttemptTotal_);
+      const Rect cancelButton = MenuPage::applies(renderer)
+                                    ? DownloadPage::cancelRect(renderer)
+                                    : downloadCancelButtonRect(renderer, UITheme::getInstance().getMetrics());
       if (mappedInput.wasTapInRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height)) {
         cancelRequested_ = true;
       }
@@ -729,7 +730,7 @@ bool FontDownloadActivity::rebuildListItems() {
   size_t itemIndex = 0;
   if (showUpdateAllRow()) {
     char sizeLabel[32];
-    StringUtils::formatByteSize(totalUpdateSize(), sizeLabel, sizeof(sizeLabel));
+    DownloadPage::sizeText(totalUpdateSize(), sizeLabel, sizeof(sizeLabel));
     snprintf(updateAllLabel_, sizeof(updateAllLabel_), "%s (%s)", tr(STR_UPDATE_ALL), sizeLabel);
     listItems_[itemIndex] = fui::ListItem{};
     listItems_[itemIndex].label = updateAllLabel_;
@@ -823,8 +824,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
       state_ = ERROR;
       errorMessage_ = message;
       errorHint_ = hint;
-      downloadAttempt_ = 0;
-      downloadAttemptTotal_ = 0;
     }
     requestUpdate(true);
   };
@@ -845,8 +844,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     currentFileTotal_ = family.fileCount;
     fileProgress_ = 0;
     fileTotal_ = 0;
-    downloadAttempt_ = 0;
-    downloadAttemptTotal_ = 0;
     cancelRequested_ = false;
     goHomeRequested_ = false;
   }
@@ -887,8 +884,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
           RenderLock lock(*this);
           fileProgress_ = file.size;
           fileTotal_ = file.size;
-          downloadAttempt_ = 0;
-          downloadAttemptTotal_ = 0;
         }
         requestUpdate(true);
         continue;
@@ -913,11 +908,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     downloadOptions.shouldCancel = [this]() { return pollCancelInput(true); };
     HttpDownloader::DownloadError result = HttpDownloader::HTTP_ERROR;
     for (int attempt = 1; attempt <= FONT_DOWNLOAD_MAX_ATTEMPTS; ++attempt) {
-      {
-        RenderLock lock(*this);
-        downloadAttempt_ = attempt;
-        downloadAttemptTotal_ = FONT_DOWNLOAD_MAX_ATTEMPTS;
-      }
       if (attempt > 1) {
         LOG_DBG("FONT", "Retrying %s (%d/%d)", file.name, attempt, FONT_DOWNLOAD_MAX_ATTEMPTS);
       }
@@ -946,8 +936,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
         {
           RenderLock lock(*this);
           state_ = FAMILY_LIST;
-          downloadAttempt_ = 0;
-          downloadAttemptTotal_ = 0;
         }
         requestUpdate(true);
         return;
@@ -1013,8 +1001,6 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     RenderLock lock(*this);
     rebuildListItems();  // the row now says that the family is installed
     state_ = COMPLETE;
-    downloadAttempt_ = 0;
-    downloadAttemptTotal_ = 0;
   }
 }
 
@@ -1255,6 +1241,27 @@ void FontDownloadActivity::render(RenderLock&&) {
 
   renderer.clearScreen();
 
+  if (state_ == DOWNLOADING && MenuPage::applies(renderer)) {
+    char detail[48] = "";
+    if (currentFileTotal_ > 1) {
+      snprintf(detail, sizeof(detail), tr(STR_DOWNLOAD_FILE_FORMAT),
+               static_cast<int>(std::min(currentFileIndex_ + 1, currentFileTotal_)),
+               static_cast<int>(currentFileTotal_));
+    } else if (fileTotal_ > 0) {
+      DownloadPage::sizesText(fileProgress_, fileTotal_, detail, sizeof(detail));
+    }
+    DownloadPage::Content content;
+    content.heading = tr(STR_FONT_BROWSER);
+    content.state = tr(STR_CATALOG_DOWNLOADING);
+    content.name = activeDownloadFamilyName_.c_str();
+    content.done = fileProgress_;
+    content.total = fileTotal_;
+    content.detail = detail;
+    DownloadPage::draw(renderer, content);
+    DownloadPage::presentTask(renderer, screenTransitionRefresh_, static_cast<uint8_t>(state_), true);
+    return;
+  }
+
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_FONT_BROWSER), false);
@@ -1289,25 +1296,20 @@ void FontDownloadActivity::render(RenderLock&&) {
     std::string statusText = std::string(tr(STR_DOWNLOADING)) + " " + familyName + " (" +
                              std::to_string(currentFileIndex_ + 1) + "/" + std::to_string(currentFileTotal_) + ")";
     UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, centerY - lineHeight, statusText.c_str());
-    if (downloadAttemptTotal_ > 1) {
-      std::string attemptText =
-          "Attempt " + std::to_string(downloadAttempt_) + "/" + std::to_string(downloadAttemptTotal_);
-      UITheme::drawCenteredText(renderer, safe, SMALL_FONT_ID, centerY, attemptText.c_str());
-    }
 
     float progress = 0;
     if (fileTotal_ > 0) {
       progress = static_cast<float>(fileProgress_) / static_cast<float>(fileTotal_);
     }
 
-    int barY = centerY + (downloadAttemptTotal_ > 1 ? lineHeight : metrics.verticalSpacing);
+    int barY = centerY + metrics.verticalSpacing;
     GUI.drawProgressBar(renderer,
                         Rect{safe.x + metrics.contentSidePadding, barY, pageWidth - metrics.contentSidePadding * 2,
                              metrics.progressBarHeight},
                         static_cast<int>(progress * 100), 100);
 
     if (mappedInput.hasTouchHardware()) {
-      const Rect cancelButton = downloadCancelButtonRect(renderer, metrics, downloadAttemptTotal_);
+      const Rect cancelButton = downloadCancelButtonRect(renderer, metrics);
       renderer.fillRoundedRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height, 6,
                                Color::White);
       renderer.drawRoundedRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height, 1, 6, true);

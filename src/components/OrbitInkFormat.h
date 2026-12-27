@@ -49,4 +49,39 @@ inline void tenths(const uint32_t value, const char separator, char* out, const 
   snprintf(out, size, "%lu%c%lu", static_cast<unsigned long>(value / 10u), separator,
            static_cast<unsigned long>(value % 10u));
 }
+
+// File sizes, with the unit's name and the separator of the interface language.
+struct ByteUnits {
+  const char* mega;
+  const char* kilo;
+  char separator;
+};
+constexpr uint64_t kMegabyte = 1024 * 1024;
+
+// The figure alone: one decimal in megabytes, none in kilobytes, where only 0 byte is "0".
+inline void byteFigure(const uint64_t bytes, const bool mega, const char separator, char* out, const size_t size) {
+  if (mega) {
+    tenths(static_cast<uint32_t>((bytes * 10 + kMegabyte / 2) / kMegabyte), separator, out, size);
+  } else {
+    const uint64_t kilo = (bytes + 512) / 1024;
+    snprintf(out, size, "%lu", static_cast<unsigned long>(kilo == 0 && bytes > 0 ? 1 : kilo));
+  }
+}
+
+// "48.3 MB", "26 KB".
+inline void byteSize(const uint64_t bytes, const ByteUnits& units, char* out, const size_t size) {
+  const bool mega = bytes >= kMegabyte;
+  char figure[16];
+  byteFigure(bytes, mega, units.separator, figure, sizeof(figure));
+  snprintf(out, size, "%s\xC2\xA0%s", figure, mega ? units.mega : units.kilo);
+}
+
+// "21.0 / 48.3 MB": both figures in the unit of the total.
+inline void byteSizes(const uint64_t done, const uint64_t total, const ByteUnits& units, char* out, const size_t size) {
+  char figure[16];
+  char whole[24];
+  byteFigure(done, total >= kMegabyte, units.separator, figure, sizeof(figure));
+  byteSize(total, units, whole, sizeof(whole));
+  snprintf(out, size, "%s / %s", figure, whole);
+}
 }  // namespace OrbitInkFormat

@@ -27,6 +27,9 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/DownloadPage.h"
+#include "components/MenuPage.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
@@ -527,6 +530,21 @@ void OpdsBookBrowserActivity::buildDescriptionScreen(UiApp::ScreenType& screen) 
 }
 
 void OpdsBookBrowserActivity::buildDownloadScreen(UiApp::ScreenType& screen) {
+  if (MenuPage::applies(renderer)) {
+    DownloadPage::Content content;
+    content.heading = server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name.c_str();
+    content.state = tr(STR_CATALOG_DOWNLOADING);
+    content.name = statusMessage.c_str();
+    content.done = downloadProgress;
+    content.total = downloadTotal;
+    DownloadPage::draw(renderer, content);
+    // Cancel and the back arrow stay targets of the app: a tap made during a redraw is replayed.
+    for (const Rect& target : {DownloadPage::cancelRect(renderer), OrbitInkUi::headingBackRect()})
+      screen.frame().hit(fui::Rect{static_cast<int16_t>(target.x), static_cast<int16_t>(target.y),
+                                   static_cast<int16_t>(target.width), static_cast<int16_t>(target.height)},
+                         ACTION_CANCEL, 0, fui::InputTouch);
+    return;
+  }
   screenHeader(screen, false);
 
   // Centered block: status line, book title, progress bar, cancel button.

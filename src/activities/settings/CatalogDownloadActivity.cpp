@@ -13,12 +13,12 @@
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/DownloadPage.h"
 #include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "network/AssetDownloadTransport.h"
 #include "network/HttpDownloader.h"
 #include "util/ProgressFramePacer.h"
-#include "util/StringUtils.h"
 
 namespace {
 using DownloadCatalog::Edition;
@@ -74,7 +74,11 @@ bool CatalogDownloadActivity::pollCancel() {
     cancelled_ = true;
   }
   RenderLock lock(*this);
-  popup_.handleInput(mappedInput, [this] { requestUpdate(); });
+  if (popup_.isActive()) {
+    popup_.handleInput(mappedInput, [this] { requestUpdate(); });
+  } else if (DownloadPage::cancelTapped(mappedInput, renderer)) {
+    cancelled_ = true;
+  }
   return cancelled_;
 }
 
@@ -84,12 +88,18 @@ void CatalogDownloadActivity::showBusy(const StrId phase) {
     busy_ = true;
     phase_ = phase;
     progress_[0] = '\0';
+    done_ = total_ = 0;
     lastProgressAt_ = 0;
-    const StrId options[] = {StrId::STR_CANCEL};
-    popup_.show(
-        source_.title, options, 1, 0, [this](int) { cancelled_ = true; },
-        OptionPopup::Note(I18N.get(phase_), progress_));
-    popup_.setCancelCallback([this] { cancelled_ = true; });
+    page_ = MenuPage::applies(renderer);
+    if (page_) {
+      popup_.clear();
+    } else {
+      const StrId options[] = {StrId::STR_CANCEL};
+      popup_.show(
+          source_.title, options, 1, 0, [this](int) { cancelled_ = true; },
+          OptionPopup::Note(I18N.get(phase_), progress_));
+      popup_.setCancelCallback([this] { cancelled_ = true; });
+    }
   }
   requestUpdateAndWait();
 }
@@ -100,12 +110,12 @@ void CatalogDownloadActivity::progress(const size_t done, const size_t total) {
   lastProgressAt_ = now;
   {
     RenderLock lock(*this);
-    char doneText[16];
-    char totalText[16];
-    StringUtils::formatByteSize(done, doneText, sizeof(doneText));
-    StringUtils::formatByteSize(total, totalText, sizeof(totalText));
+    done_ = done;
+    total_ = total;
+    char sizes[32];
+    DownloadPage::sizesText(done, total, sizes, sizeof(sizes));
     const unsigned percent = total ? static_cast<unsigned>(static_cast<uint64_t>(done) * 100 / total) : 0;
-    std::snprintf(progress_, sizeof(progress_), "%u\xC2\xA0%%  %s / %s", percent, doneText, totalText);
+    std::snprintf(progress_, sizeof(progress_), "%u\xC2\xA0%%  %s", percent, sizes);
   }
   requestUpdate(true);
 }
@@ -164,7 +174,7 @@ void CatalogDownloadActivity::showList() {
   values.reserve(editions_.size());
   for (const Edition& edition : editions_) {
     char text[16];
-    StringUtils::formatByteSize(edition.bytes, text, sizeof(text));
+    DownloadPage::sizeText(edition.bytes, text, sizeof(text));
     switch (installed(root, edition)) {
       case Installed::No:
         values.emplace_back(text);
@@ -289,6 +299,20 @@ void CatalogDownloadActivity::loop() {
 
 void CatalogDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (page_ && !popup_.isActive()) {
+    char sizes[32] = "";
+    if (total_) DownloadPage::sizesText(done_, total_, sizes, sizeof(sizes));
+    DownloadPage::Content content;
+    content.heading = I18N.get(source_.title);
+    content.state = I18N.get(phase_ == StrId::STR_DOWNLOADING ? StrId::STR_CATALOG_DOWNLOADING : phase_);
+    if (!editions_.empty()) content.name = editions_[edition_].label.c_str();
+    content.done = done_;
+    content.total = total_;
+    content.detail = sizes;
+    DownloadPage::draw(renderer, content);
+    DownloadPage::presentTask(renderer, refresh_, busy_, busy_);
+    return;
+  }
   TouchHeaderBackButton::drawCompact(renderer, I18N.get(source_.title));
   if (popup_.isActive()) popup_.processTaskRender(renderer, mappedInput, refresh_, busy_);
 }

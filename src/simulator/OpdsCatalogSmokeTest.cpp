@@ -10,10 +10,16 @@
 
 #include "activities/ActivityManager.h"
 #include "activities/browser/OpdsBookBrowserActivity.h"
+#include "activities/settings/AssetDownloadActivity.h"
+#include "activities/settings/DictionaryDownloadActivity.h"
+#include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/OpdsSettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
+#include "components/DownloadPage.h"
+#include "components/MenuPage.h"
+#include "components/OrbitInkUi.h"
 
 extern ActivityManager activityManager;
 extern GfxRenderer renderer;
@@ -61,7 +67,57 @@ struct OpdsCatalogSmokeTest {
     require(!browser.catalogReleasedForDownload, "release state not reset");
   }
 
+  // Runs `poll` with the frame in which the middle of `target` is tapped.
+  template <class Poll>
+  static bool tapping(const Rect& target, const Poll& poll) {
+    const int x = target.x + target.width / 2, y = target.y + target.height / 2;
+    mappedInputManager.simulatorInjectTouchDown(x, y);
+    const bool early = poll();
+    mappedInputManager.simulatorClearInputFrame();
+    mappedInputManager.simulatorInjectTouchRelease(x, y);
+    bool stopped = poll();
+    mappedInputManager.simulatorClearInputFrame();
+    // A tap made during a redraw is replayed over the next frames.
+    for (int frame = 0; frame < 10 && !stopped; ++frame) {
+      delay(10);
+      stopped = poll();
+    }
+    return stopped && !early;
+  }
+
+  // Every running download shows the same page, and its Cancel, its back arrow and Back stop it.
+  template <class Poll>
+  static void stops(bool& cancelled, const Poll& poll, const char* name) {
+    const Rect cancel = DownloadPage::cancelRect(renderer);
+    const Rect below{cancel.x, cancel.y + 2 * cancel.height, cancel.width, cancel.height};
+    require(!tapping(below, poll), name);
+    for (const Rect& target : {cancel, OrbitInkUi::headingBackRect()}) {
+      require(tapping(target, poll), name);
+      cancelled = false;
+    }
+    mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Back);
+    mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
+    require(poll(), name);
+    mappedInputManager.simulatorClearInputFrame();
+    cancelled = false;
+  }
+
+  static void downloadPages() {
+    if (!mappedInputManager.hasTouchHardware() || !MenuPage::applies(renderer)) return;
+    DictionaryDownloadActivity dictionary(renderer, mappedInputManager);
+    dictionary.showBusy(StrId::STR_DOWNLOADING);
+    require(dictionary.page_ && !dictionary.popup_.isActive(), "dictionary download has no page");
+    stops(dictionary.cancelled_, [&] { return dictionary.pollCancel(); }, "dictionary download cannot be stopped");
+    AssetDownloadActivity pack(renderer, mappedInputManager, 0);
+    pack.showBusy(StrId::STR_DOWNLOADING);
+    require(pack.page_ && !pack.popup_.isActive(), "hyphenation download has no page");
+    stops(pack.cancelled_, [&] { return pack.pollCancel(); }, "hyphenation download cannot be stopped");
+    FontDownloadActivity font(renderer, mappedInputManager);
+    stops(font.cancelRequested_, [&] { return font.pollCancelInput(true); }, "font download cannot be stopped");
+  }
+
   static void outcomes(OpdsBookBrowserActivity& browser) {
+    downloadPages();
     {
       RenderLock lock;
       browser.currentPath = "/fiction";
@@ -76,6 +132,24 @@ struct OpdsCatalogSmokeTest {
     OpdsBookBrowserActivity::onCancelEvent({}, &browser);
     browser.loop();
     restored(browser);
+
+    if (mappedInputManager.hasTouchHardware() && MenuPage::applies(renderer)) {
+      for (const Rect& target : {DownloadPage::cancelRect(renderer), OrbitInkUi::headingBackRect()}) {
+        start(browser);
+        render();
+        for (int frame = 0; frame < 10; ++frame) {  // the figures' first redraws end
+          delay(10);
+          browser.loop();
+        }
+        require(tapping(target,
+                        [&] {
+                          browser.loop();
+                          return browser.state != State::DOWNLOADING;
+                        }),
+                "a tap did not stop the download");
+        restored(browser);
+      }
+    }
 
     for (const auto error : {HttpDownloader::HTTP_ERROR, HttpDownloader::INSUFFICIENT_SPACE}) {
       start(browser);

@@ -73,3 +73,27 @@ TEST(OrbitInkFormatTest, DecimalsUseTheInterfaceLanguageSeparator) {
   OrbitInkFormat::tenths(305, ',', out, sizeof(out));
   EXPECT_STREQ(out, "30,5");
 }
+
+TEST(OrbitInkFormatTest, FileSizesFollowTheLanguageAndTheTotalsUnit) {
+  constexpr OrbitInkFormat::ByteUnits english{"MB", "KB", '.'};
+  constexpr OrbitInkFormat::ByteUnits french{"Mo", "Ko", ','};
+  const auto size = [](const uint64_t bytes, const OrbitInkFormat::ByteUnits& units) {
+    char text[24];
+    OrbitInkFormat::byteSize(bytes, units, text, sizeof(text));
+    return std::string(text);
+  };
+  const auto sizes = [](const uint64_t done, const uint64_t total, const OrbitInkFormat::ByteUnits& units) {
+    char text[32];
+    OrbitInkFormat::byteSizes(done, total, units, text, sizeof(text));
+    return std::string(text);
+  };
+  constexpr uint64_t MB = 1024 * 1024;
+  EXPECT_EQ(size(48 * MB + 3 * MB / 10, english), "48.3\xC2\xA0MB");
+  EXPECT_EQ(size(48 * MB + 3 * MB / 10, french), "48,3\xC2\xA0Mo");
+  EXPECT_EQ(size(26 * 1024, french), "26\xC2\xA0Ko");
+  EXPECT_EQ(size(0, french), "0\xC2\xA0Ko");
+  EXPECT_EQ(size(12, french), "1\xC2\xA0Ko");
+  EXPECT_EQ(sizes(21 * MB, 48 * MB + 3 * MB / 10, french), "21,0 / 48,3\xC2\xA0Mo");
+  EXPECT_EQ(sizes(300 * 1024, 2 * MB, french), "0,3 / 2,0\xC2\xA0Mo");
+  EXPECT_EQ(sizes(26 * 1024, 61 * 1024, english), "26 / 61\xC2\xA0KB");
+}

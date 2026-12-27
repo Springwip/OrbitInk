@@ -24,6 +24,7 @@
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/home/BookSheetActivity.h"
+#include "components/DownloadPage.h"
 #include "components/MenuPage.h"
 #include "components/OptionPopup.h"
 #include "components/OrbitInkTokens.h"
@@ -62,28 +63,17 @@ int recentRowsThatFit(const GfxRenderer& renderer, const int books) {
   return std::clamp((OrbitNavBar::top(renderer) - kRowsTop) / MenuPage::detailRowHeight(), 0, books);
 }
 
-// The running download, under the heading: its title, the book, the figure and Cancel; the A4 has
-// a bar over the figure, the 4 Plus a grey band like its BookOrbit tab.
 #if ORBITINK_UI_DENSITY_HIGH
-constexpr int kBandTop = 164;
 constexpr int kBandInset = 18;
-constexpr int kBandColumn = 414;  // the book and the figure, from the band's left
 constexpr int kBandStateBase = 65, kBandStateStep = 41;
-Rect downloadBand(const GfxRenderer& renderer) { return Rect{kMargin, kBandTop, contentWidth(renderer), 252}; }
-Rect downloadCancelRect(const GfxRenderer& renderer) {
-  const Rect band = downloadBand(renderer);
-  return Rect{band.x, band.y + 164, kBandColumn, 72};
-}
 // A stopped download: a shorter band, with the book over Retry in its right column.
 constexpr int kErrorBandHeight = 208;
 Rect downloadRetryRect(const GfxRenderer& renderer) {
   constexpr int width = 184;
-  const Rect band = downloadBand(renderer);
+  const Rect band = DownloadPage::band(renderer);
   return Rect{band.x + band.width - kBandInset - width, band.y + 119, width, 69};
 }
 #else
-constexpr int kDownloadTitleBase = 136, kDownloadBookBase = 174, kDownloadBar = 192, kDownloadFigureBase = 227;
-Rect downloadCancelRect(const GfxRenderer& renderer) { return Rect{kMargin, 244, contentWidth(renderer), 59}; }
 Rect downloadRetryRect(const GfxRenderer& renderer) {
   return OrbitInkUi::emptyStateButtonRect(renderer, kStateTop, tr(STR_CATALOG_DOWNLOAD_STOPPED),
                                           tr(STR_CATALOG_DOWNLOAD_STOPPED_HINT));
@@ -501,53 +491,20 @@ void BookOrbitCatalogBrowserActivity::applyRootMenuChoice(const int choice) {
 }
 
 void BookOrbitCatalogBrowserActivity::renderR3Download() {
-  const Rect cancel = downloadCancelRect(renderer);
-  OrbitInkUi::drawStatusBand(renderer);
-  OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true);
-  char figure[64] = "";
-  int permille = 0;
-  if (downloadTotal > 0) {
-    permille = static_cast<int>(std::min<uint64_t>(uint64_t{downloadProgress} * 1000 / downloadTotal, 1000));
-    snprintf(figure, sizeof(figure), tr(STR_MENU_PERCENT_FORMAT), permille / 10);
-  }
-#if ORBITINK_UI_DENSITY_HIGH
-  const Rect band = downloadBand(renderer);
-  const freeink::Icon& icon = ORBITINK_ICON(download);
-  const int stateX = band.x + kBandInset + icon.w + 13;
-  const int columnX = band.x + kBandColumn;
-  const int note = OrbitInkType::note();
-  const Rect column{columnX, band.y, band.x + band.width - kBandInset - columnX, band.height};
-  OrbitInkUi::fadeSurface(renderer, band, 105, kSurface, 0, 88, kButtonRadius);
-  drawLucideIcon(renderer, icon, band.x + kBandInset, band.y + 48);
-  OrbitInkUi::drawWrapped(renderer, OrbitInkType::sectionTitle(),
-                          Rect{stateX, band.y, columnX - 14 - stateX, 2 * kBandStateStep}, band.y + kBandStateBase,
-                          kBandStateStep, tr(STR_CATALOG_DOWNLOADING), 2);
-  OrbitInkUi::drawWrapped(renderer, note, column, band.y + 75, 28, statusMessage.c_str(), 2);
-  OrbitInkUi::drawText(renderer, note, column, band.y + 147, figure);
-  if (!batchLabel.empty()) OrbitInkUi::drawText(renderer, note, column, band.y + 175, batchLabel.c_str());
-  OrbitInkUi::drawArrowLink(
-      renderer, OrbitInkType::link(), Rect{band.x + kBandInset, cancel.y, cancel.width - kBandInset, cancel.height},
-      OrbitInkUi::middleBaseline(renderer, OrbitInkType::link(), cancel.y, cancel.height), tr(STR_CANCEL));
-#else
-  const int width = contentWidth(renderer);
-  const Rect line{kMargin, kDownloadTitleBase, width, 28};
-  OrbitInkUi::drawText(renderer, TITLE_FONT_ID, line, kDownloadTitleBase, tr(STR_CATALOG_DOWNLOADING),
-                       OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadBookBase, statusMessage.c_str());
-  if (downloadTotal > 0) OrbitInkUi::drawProgress(renderer, Rect{kMargin, kDownloadBar, width, kTrack}, permille);
-  // "Book 3 of 12" while Download missing books runs, at the figure's right.
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadFigureBase, figure);
-  if (!batchLabel.empty())
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadFigureBase, batchLabel.c_str(),
-                         OrbitInkUi::Align::End);
-  OrbitInkUi::drawButton(renderer, cancel, tr(STR_CANCEL), false);
-#endif
+  DownloadPage::Content content;
+  content.heading = tr(STR_HUB_CATALOG);
+  content.state = tr(STR_CATALOG_DOWNLOADING);
+  content.name = statusMessage.c_str();
+  content.done = downloadProgress;
+  content.total = downloadTotal;
+  content.detail = batchLabel.c_str();  // "Book 3 of 12" while Download missing books runs
+  DownloadPage::draw(renderer, content);
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
   displayDownloadFrame();
 }
 
 bool BookOrbitCatalogBrowserActivity::r3DownloadTapped(const int x, const int y) {
-  if (contains(downloadCancelRect(renderer), x, y) || contains(OrbitInkUi::headingBackRect(), x, y)) return true;
+  if (contains(DownloadPage::cancelRect(renderer), x, y) || contains(OrbitInkUi::headingBackRect(), x, y)) return true;
   for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
     const auto destination = static_cast<OrbitNavBar::Destination>(i);
     if (destination == OrbitNavBar::Destination::Catalog || !contains(OrbitNavBar::cell(renderer, i), x, y)) continue;
@@ -566,7 +523,7 @@ void BookOrbitCatalogBrowserActivity::renderR3DownloadError() {
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true);
 #if ORBITINK_UI_DENSITY_HIGH
-  Rect band = downloadBand(renderer);
+  Rect band = DownloadPage::band(renderer);
   band.height = kErrorBandHeight;
   const freeink::Icon& icon = ORBITINK_ICON(warning);
   const Rect retry = downloadRetryRect(renderer);

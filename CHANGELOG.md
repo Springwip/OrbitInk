@@ -12,6 +12,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+#### Changed
+
+- **Downloads**: dictionaries, interface languages, hyphenation packs, fonts and OPDS books show
+  their progress on the same page as the BookOrbit Catalog, and sizes follow the interface
+  language ("21,0 / 48,3 Mo" in French).
+
 #### Fixed
 
 - **BookOrbit downloads on the EEGO A4**: the download screen now opens with a complete refresh. The
