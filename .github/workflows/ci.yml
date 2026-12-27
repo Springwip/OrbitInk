@@ -604,6 +604,11 @@ jobs:
         # /.orbitink/ migration, lot A: no code spells a data folder itself.
         run: python3 scripts/check_storage_paths.py
 
+      - name: Check that the dependency inventory matches the repository
+        run: |
+          python3 scripts/check_dependencies.py
+          python3 test/scripts/test_check_dependencies.py
+
       - name: Check that libraries include no more application code
         # The 4 known includes from lib/ into src/ merge 30 modules into one dependency cycle;
         # they are being removed (D1a, D1b). No new one may appear: lower the limit as they go.
