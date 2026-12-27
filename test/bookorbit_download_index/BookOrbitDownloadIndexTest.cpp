@@ -8,6 +8,7 @@
 #include <cstring>
 #include <iostream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -365,14 +366,15 @@ TEST_F(BookOrbitDownloadIndexTest, ForEachExistingSkipsMissingBooks) {
   }
   Storage.remove(bookPath(2).c_str());
 
-  std::vector<std::pair<int64_t, std::string>> seen;
+  using Seen = std::vector<std::tuple<int64_t, std::string, uint32_t>>;
+  Seen seen;
   BookOrbitDownloadIndex::forEachExisting(
-      [](const int64_t bookId, const std::string& path, void* context) {
-        static_cast<std::vector<std::pair<int64_t, std::string>>*>(context)->emplace_back(bookId, path);
+      [](const int64_t bookId, const std::string& path, const uint32_t fileSize, void* context) {
+        static_cast<Seen*>(context)->emplace_back(bookId, path, fileSize);
       },
       &seen);
 
-  const std::vector<std::pair<int64_t, std::string>> expected = {{1, bookPath(1)}, {3, bookPath(3)}};
+  const Seen expected = {{1, bookPath(1), 100}, {3, bookPath(3), 300}};
   EXPECT_EQ(seen, expected);
 }
 

@@ -1438,8 +1438,8 @@ rating (for the newest-wins rule when both sides moved), what both sides agreed 
 last sync (which tells a side that moved since), and the book's partial MD5 with the file
 size it was computed for, so a sync hashes a book once.
 
-The file is read whole for a sync and for an edit from the book actions (12 KB at most) and
-written through `bookorbit_states.bin.tmp` and a `.bak` backup. Capped at 256 records; past
+The file is read whole for a sync and for an edit from the book actions (96 KB at most) and
+written through `bookorbit_states.bin.tmp` and a `.bak` backup. Capped at 2048 records; past
 the cap, the first records go. Book ids belong to one server: the header records the CRC32
 of the configured server URL, and records kept for another URL are dropped.
 
@@ -1447,7 +1447,7 @@ Binary layout (all little-endian):
 
 - `[0-3]` magic + version: ASCII `BOS1`
 - `[4-7]` `serverCrc` (`uint32_t`, CRC32 of the configured BookOrbit server URL)
-- `[8-11]` `count` (`uint32_t`, number of records, at most 256)
+- `[8-11]` `count` (`uint32_t`, number of records, at most 2048)
 - `count` fixed-size records of 48 bytes:
   - `[0-7]` `bookId` (`int64_t`, the server's book id)
   - `[8-11]` `hashedSize` (`uint32_t`, file size the hash was computed for; 0 = no hash yet)

@@ -28,7 +28,7 @@ constexpr size_t DISK_RECORD_SIZE = 22;  // bookId 8 + fileSize 4 + pathHash 4 +
 // FIFO eviction past the cap; evicted books fall back to the catalog's filename heuristic
 // and flat directory scan. No RAM grows with it: what does is each pass (22 bytes a record,
 // 45 KB at the cap) and the On device listing, which opens every recorded book.
-constexpr uint32_t MAX_ENTRIES = 2048;
+using BookOrbitDownloadIndex::MAX_ENTRIES;
 constexpr uint32_t LEGACY_MAX_ENTRIES = 128;
 constexpr uint16_t PATH_MAX_LEN = 256;
 // Records read per SD call. SdFat serves small reads from its sector cache, so this only
@@ -656,7 +656,7 @@ bool BookOrbitDownloadIndex::hasPath(const std::string& path) {
   return claimed;
 }
 
-void BookOrbitDownloadIndex::forEachExisting(void (*visit)(int64_t, const std::string&, void*), void* context) {
+void BookOrbitDownloadIndex::forEachExisting(const Visitor visit, void* context) {
   if (visit == nullptr) return;
   Reader in;
   if (in.open() != Reader::State::Open) return;
@@ -667,7 +667,7 @@ void BookOrbitDownloadIndex::forEachExisting(void (*visit)(int64_t, const std::s
     if (!in.readPath(record, path)) break;
     const uint32_t size = fileSizeOf(path);
     if (size == 0 || size != record.fileSize) continue;
-    visit(record.bookId, path, context);
+    visit(record.bookId, path, size, context);
   }
 }
 

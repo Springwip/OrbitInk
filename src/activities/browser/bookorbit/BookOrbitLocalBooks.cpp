@@ -91,7 +91,7 @@ bool walk(Scratch& scratch, const Visit visit, void* context) {
     bool ok;
   } indexed{folder, visit, context, true};
   BookOrbitDownloadIndex::forEachExisting(
-      [](int64_t, const std::string& path, void* data) {
+      [](int64_t, const std::string& path, uint32_t, void* data) {
         auto& in = *static_cast<Indexed*>(data);
         const std::string_view parent = parentOf(path);
         if (!in.ok || parent == "/" || parent == READ_FOLDER || parent == in.folder) return;

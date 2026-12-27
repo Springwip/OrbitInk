@@ -158,7 +158,8 @@ bool BookOrbitBookStates::load(std::vector<Record>& out) {
 bool BookOrbitBookStates::save(const std::vector<Record>& records) {
   const size_t skip = records.size() > MAX_BOOKS ? records.size() - MAX_BOOKS : 0;
   const uint32_t count = static_cast<uint32_t>(records.size() - skip);
-  // At most 12 KB (MAX_BOOKS records), written in one go by the swap.
+  if (skip > 0) LOG_ERR("BOST", "Too many book states; dropping the %u oldest", static_cast<unsigned>(skip));
+  // At most 96 KB (MAX_BOOKS records), written in one go by the swap.
   const size_t length = HEADER_SIZE + count * RECORD_SIZE;
   auto data = makeUniqueNoThrow<uint8_t[]>(length);
   if (!data) {

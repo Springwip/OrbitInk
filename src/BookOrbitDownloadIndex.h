@@ -24,6 +24,9 @@
  */
 namespace BookOrbitDownloadIndex {
 
+// Most books recorded; past it the first recorded go.
+constexpr uint32_t MAX_ENTRIES = 2048;
+
 // Visits each of the n books whose recorded file is still there, unchanged: found(i, path,
 // context), with i the book's position in bookIds. One pass over the index; entries whose
 // file is gone or was replaced are dropped, in one rewrite. found must not call back into
@@ -61,7 +64,9 @@ bool hasPath(const std::string& path);
 // Visits every recorded download whose file is still there, unchanged. This is what
 // lets the catalog list its own downloads wherever the server's file naming template
 // filed them, without walking the card. visit must not call back into the index.
-void forEachExisting(void (*visit)(int64_t bookId, const std::string& path, void* context), void* context);
+// fileSize is the size just read from the card, never 0.
+using Visitor = void (*)(int64_t bookId, const std::string& path, uint32_t fileSize, void* context);
+void forEachExisting(Visitor visit, void* context);
 
 // The catalog book a recorded download at this exact path came from. Unlike lookup(), the
 // file's size is not checked: the caller is about to replace that copy, typically because

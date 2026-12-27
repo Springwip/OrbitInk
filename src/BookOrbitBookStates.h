@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "BookOrbitDownloadIndex.h"
 #include "util/BookOrbitBookStateRules.h"
 
 /**
@@ -25,7 +26,8 @@
  */
 namespace BookOrbitBookStates {
 
-constexpr size_t MAX_BOOKS = 256;
+// As many as the download index holds: no book BookOrbit knows is left without its record.
+constexpr size_t MAX_BOOKS = BookOrbitDownloadIndex::MAX_ENTRIES;
 constexpr size_t RECORD_SIZE = 48;
 
 struct Record {

@@ -3,7 +3,6 @@
 #include <Arduino.h>
 #include <BookOrbitCredentialStore.h>
 #include <BookOrbitSyncClient.h>
-#include <HalStorage.h>
 #include <Logging.h>
 #include <strings.h>
 
@@ -62,14 +61,6 @@ bool fromHex(const std::string& text, uint8_t out[16]) {
   return true;
 }
 
-uint32_t fileSizeOf(const std::string& path) {
-  FsFile file;
-  if (!Storage.openFileForRead("BOST", path, file)) return 0;
-  const uint32_t size = static_cast<uint32_t>(file.fileSize());
-  file.close();
-  return size;
-}
-
 Record& recordFor(std::vector<Record>& records, const int64_t bookId) {
   for (Record& record : records) {
     if (record.bookId == bookId) return record;
@@ -86,13 +77,11 @@ struct Preparing {
   bool recordsChanged = false;
 };
 
-void prepareBook(const int64_t bookId, const std::string& path, void* context) {
+void prepareBook(const int64_t bookId, const std::string& path, const uint32_t size, void* context) {
   auto& preparing = *static_cast<Preparing*>(context);
   if (work.size() >= BookOrbitBookStates::MAX_BOOKS) return;
   if (preparing.cancelled != nullptr && preparing.cancelled()) return;
   Record& record = recordFor(*preparing.records, bookId);
-  const uint32_t size = fileSizeOf(path);
-  if (size == 0) return;
   if (record.hashedSize != size) {
     // Hashing reads a dozen small pieces of the file: bounded per pass, kept in the record.
     if (preparing.newHashes >= BookOrbitStatusSync::MAX_NEW_HASHES) return;
