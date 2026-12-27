@@ -47,8 +47,8 @@ using MoveFileFn = bool (*)(const std::string& from, const std::string& to, void
 using ProgressFn = void (*)(size_t finished, size_t total, void* ctx);
 
 // Folders deeper than this many entries (files and subfolders together) are left
-// in place rather than half-listed in RAM.
-inline constexpr size_t MAX_TREE_ENTRIES = 512;
+// in place rather than half-listed in RAM (PSRAM on both readers).
+inline constexpr size_t MAX_TREE_ENTRIES = 2000;
 
 Outcome moveItems(const std::vector<std::string>& paths, const std::string& destination, MoveFileFn moveFile,
                   void* moveCtx, ProgressFn progress = nullptr, void* progressCtx = nullptr);

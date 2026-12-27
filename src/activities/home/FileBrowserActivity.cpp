@@ -64,8 +64,8 @@ constexpr int16_t BATCH_START = 0;
 constexpr int16_t BATCH_ALL = 1;
 constexpr int16_t BATCH_MOVE = 2;
 constexpr int16_t BATCH_DELETE = 3;
-// Selected names live on the heap; a folder of thousands of books does not need them all.
-constexpr size_t MAX_SELECTION = 256;
+// Selected names live on the heap, so there is a bound: as many as a folder lists from RAM.
+constexpr size_t MAX_SELECTION = 2000;
 // Entries a directory lists from RAM before the browser switches to its SD index. PSRAM
 // boards hold ten times more: a large folder then scrolls without an index read per row,
 // and hasHeapForFileEntryAppend() still stops the list early (falling back to the index).
@@ -541,6 +541,8 @@ void FileBrowserActivity::toggleEntrySelection(const size_t row) {
 }
 
 bool FileBrowserActivity::allSelected() {
+  // Nothing more can be selected: offer to clear, without reading the whole list again.
+  if (selectedEntries.size() >= MAX_SELECTION) return true;
   size_t selectable = 0;
   const size_t count = entryCount();
   for (size_t i = 0; i < count && selectable <= selectedEntries.size(); ++i) {
@@ -561,6 +563,9 @@ void FileBrowserActivity::toggleSelectAll() {
       for (size_t i = 0; i < count && selectedEntries.size() < MAX_SELECTION; ++i) {
         const std::string entry = entryNameAt(i);
         if (entrySelectable(entry)) selectedEntries.push_back(entry);
+      }
+      if (selectedEntries.size() == MAX_SELECTION && count > MAX_SELECTION) {
+        LOG_ERR("FileBrowser", "Selection is limited to %u items", static_cast<unsigned>(MAX_SELECTION));
       }
     }
   }
