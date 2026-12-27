@@ -17,6 +17,11 @@ The development line that preceded OrbitInk is archived in
 - **BookOrbit downloads on the EEGO A4**: the download screen now opens with a complete refresh. The
   covers of the catalog showed through as darker patches, for the whole run when downloading several
   books. Opening it takes about 0.2 s more. Not tried on a reader yet.
+- **Long downloads and updates on the EEGO A4**: the title, the clock and the button turned gray in
+  patches during a long download. The screen now takes a complete refresh from time to time, at the
+  Refresh Frequency setting, but never more than once in 10 progress updates. This covers books,
+  dictionaries, hyphenation, languages, fonts and updates. "Never" keeps the old behavior.
+  Not tried on a reader yet.
 
 ### 1.1.0 (2026-12-27)
 

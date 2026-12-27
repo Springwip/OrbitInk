@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <utility>
 
 #include "MenuRefreshCadence.h"
 
@@ -44,6 +45,20 @@ TEST(MenuRefreshCadence, EveryScreenAndNever) {
   for (uint32_t key = 0; key < 100; ++key) {
     EXPECT_EQ(every.modeFor(FAST, key, 1), HALF);
     EXPECT_EQ(never.modeFor(FAST, key, std::numeric_limits<int>::max()), FAST);
+  }
+}
+
+TEST(MenuRefreshCadence, ProgressFramesFollowTheSettingWithAFloor) {
+  for (const auto& [frequency, expected] : {std::pair{1, 10}, {5, 10}, {15, 15}, {30, 30}}) {
+    MenuRefreshCadence cadence;
+    EXPECT_EQ(cadence.modeFor(HALF, 1, frequency), HALF);
+    for (int frame = 1; frame <= 3 * expected; ++frame) {
+      EXPECT_EQ(cadence.modeForProgress(1, frequency), frame % expected == 0 ? HALF : FAST);
+    }
+  }
+  MenuRefreshCadence never;
+  for (int frame = 0; frame < 200; ++frame) {
+    EXPECT_EQ(never.modeForProgress(1, std::numeric_limits<int>::max()), FAST);
   }
 }
 }  // namespace

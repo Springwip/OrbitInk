@@ -618,7 +618,13 @@ void OpdsBookBrowserActivity::render(RenderLock&&) {
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;
-  renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+  // Progress frames only move the bar and the figures: they hold the unchanged black (A4).
+  const auto mode = screenTransitionRefresh.modeFor(static_cast<uint8_t>(state));
+  if (state == BrowserState::DOWNLOADING && mode == HalDisplay::FAST_REFRESH) {
+    renderer.displayProgressFrame();
+  } else {
+    renderer.displayBuffer(mode);
+  }
 }
 
 void OpdsBookBrowserActivity::showLoadingBeforeFetch() {

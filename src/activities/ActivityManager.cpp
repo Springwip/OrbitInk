@@ -953,14 +953,18 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
   }
 }
 
-HalDisplay::RefreshMode ActivityManager::menuRefreshPolicy(void* ctx, const HalDisplay::RefreshMode asked) {
+HalDisplay::RefreshMode ActivityManager::menuRefreshPolicy(void* ctx, const HalDisplay::RefreshMode asked,
+                                                           const bool progress) {
   auto& self = *static_cast<ActivityManager*>(ctx);
   if (!self.currentActivity || self.currentActivity->isBookReaderActivity()) {
     // Books count their own pages, with the same setting.
     if (asked != HalDisplay::FAST_REFRESH) self.menuRefresh.reset();
     return asked;
   }
-  return self.menuRefresh.modeFor(asked, self.currentActivity->screenKey(), SETTINGS.getRefreshFrequency());
+  const uint32_t screenKey = self.currentActivity->screenKey();
+  const int frequency = SETTINGS.getRefreshFrequency();
+  return progress ? self.menuRefresh.modeForProgress(screenKey, frequency)
+                  : self.menuRefresh.modeFor(asked, screenKey, frequency);
 }
 
 void ActivityManager::enterCurrentActivity() {

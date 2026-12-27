@@ -2955,7 +2955,7 @@ bool GfxRenderer::displayTones(HalDisplay::RefreshMode, bool) const { return fal
 #endif
 
 void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode asked, const bool turnOffScreen) const {
-  const HalDisplay::RefreshMode refreshMode = refreshPolicy_ ? refreshPolicy_(refreshPolicyCtx_, asked) : asked;
+  const HalDisplay::RefreshMode refreshMode = refreshPolicy_ ? refreshPolicy_(refreshPolicyCtx_, asked, false) : asked;
   if (displayTones(refreshMode, turnOffScreen)) return;
   display.displayBuffer(refreshMode, turnOffScreen);
 }
@@ -2973,6 +2973,13 @@ bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void 
 }
 
 void GfxRenderer::displayProgressFrame() const {
+  if (refreshPolicy_) {
+    const auto mode = refreshPolicy_(refreshPolicyCtx_, HalDisplay::FAST_REFRESH, true);
+    if (mode != HalDisplay::FAST_REFRESH) {
+      if (!displayTones(mode, false)) display.displayBuffer(mode, false);
+      return;
+    }
+  }
   if (displayTones(HalDisplay::FAST_REFRESH, false)) return;
 #ifdef SIMULATOR
   display.displayBuffer(HalDisplay::FAST_REFRESH);

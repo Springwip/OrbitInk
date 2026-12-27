@@ -1342,5 +1342,11 @@ void FontDownloadActivity::render(RenderLock&&) {
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }
 
-  renderer.displayBuffer(screenTransitionRefresh_.modeFor(static_cast<uint8_t>(state_)));
+  // Progress frames only move the bar and the figures: they hold the unchanged black (A4).
+  const auto mode = screenTransitionRefresh_.modeFor(static_cast<uint8_t>(state_));
+  if (state_ == DOWNLOADING && mode == HalDisplay::FAST_REFRESH) {
+    renderer.displayProgressFrame();
+  } else {
+    renderer.displayBuffer(mode);
+  }
 }
