@@ -316,6 +316,8 @@ static bool shouldSyncBookOrbitBeforeSleep() {
 // restartWithSilentToken() does.
 static bool restartForSleepSync(const SilentRebootKind kind, const uint32_t target, const uint32_t payload,
                                 const bool requireFlush) {
+  Diagnostics::recordRestartMemory();
+  Diagnostics::recordCardWrites();
   // Keep the lines that explain this restart: the journal is otherwise lost with RAM.
   DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {

@@ -16,6 +16,9 @@ bool running = false;
 
 extern "C" esp_err_t __wrap_esp_wifi_start();
 
+extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t*) { return ESP_OK; }
+extern "C" esp_err_t __real_esp_wifi_deinit() { return ESP_OK; }
+
 extern "C" esp_err_t __real_esp_wifi_start() {
   calls.emplace_back("start");
   running = startResult == ESP_OK;

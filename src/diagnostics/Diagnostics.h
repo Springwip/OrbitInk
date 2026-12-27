@@ -35,6 +35,10 @@ void settingChanged(uint8_t CrossPointSettings::* field);
 void recordStart(const char* wakeRoute);
 // Before deep sleep, while the card is still mounted.
 void recordSleep();
+// Around a restart the firmware decides: the memory it leaves, read before the restart itself
+// draws or saves anything, then what was written to the card since the start.
+void recordRestartMemory();
+void recordCardWrites();
 // Main loop.
 void service();
 

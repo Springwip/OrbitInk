@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix="crossink-wifi-power-") as tmp:
     for board_limit, scenarios in ((0, SCENARIOS), (60, PROFILE_SCENARIOS)):
         subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
                         "-fsanitize=address,undefined", f"-DTEST_WIFI_BOARD_LIMIT={board_limit}",
-                        "-I" + str(TEST / "stubs"), "-I" + str(ROOT / "include"),
+                        "-I" + str(TEST / "stubs"), "-I" + str(ROOT / "include"), "-I" + str(ROOT / "lib/Memory"),
                         str(TEST / "WifiTransmitPowerTest.cpp"),
                         str(ROOT / "lib/hal/HalWifi.cpp"), "-o", str(binary)], check=True)
         for scenario in scenarios:

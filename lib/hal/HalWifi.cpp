@@ -1,5 +1,6 @@
 #include <BoardConfig.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <WifiTransmitPower.h>
 #include <esp_wifi.h>
 
@@ -17,6 +18,35 @@ esp_err_t stopAfterPowerFailure(const esp_err_t error) {
   return error;
 }
 }  // namespace
+
+// What a Wi-Fi session leaves of the heap, from before the driver starts to after it is gone.
+// Sessions that end in a restart never reach the second half: "Restart memory" covers them.
+extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
+extern "C" esp_err_t __real_esp_wifi_deinit();
+
+namespace {
+ByteHeapSnapshot sessionInternal{};
+size_t sessionPsram = 0;
+}  // namespace
+
+extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
+  sessionInternal = byteHeapSnapshot(MemoryPool::Internal);
+  sessionPsram = byteHeapSnapshot(MemoryPool::Psram).free;
+  return __real_esp_wifi_init(config);
+}
+
+extern "C" esp_err_t __wrap_esp_wifi_deinit() {
+  const esp_err_t result = __real_esp_wifi_deinit();
+  if (result != ESP_OK) return result;
+  [[maybe_unused]] const auto after = byteHeapSnapshot(MemoryPool::Internal);
+  // Read by scripts/reader_metrics.py: keep the format.
+  LOG_INF("WIFI", "Network session memory: internal %lu/%lu before, %lu/%lu after, psram %lu/%lu",
+          static_cast<unsigned long>(sessionInternal.free), static_cast<unsigned long>(sessionInternal.largest),
+          static_cast<unsigned long>(after.free), static_cast<unsigned long>(after.largest),
+          static_cast<unsigned long>(sessionPsram),
+          static_cast<unsigned long>(byteHeapSnapshot(MemoryPool::Psram).free));
+  return result;
+}
 
 extern "C" esp_err_t __real_esp_wifi_start();
 

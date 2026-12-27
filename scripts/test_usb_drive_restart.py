@@ -48,6 +48,7 @@ template <typename... Args> void logStub(Args...) {}
 #define LOG_INF(...) logStub(__VA_ARGS__)
 struct RenderLock { static bool heldByCurrentTask() { return false; } };
 namespace DiagnosticsLog { void flush() { events.push_back(Flush); } }
+namespace Diagnostics { void recordRestartMemory() {} void recordCardWrites() {} }
 bool heldEventsWritten = true;
 int heldEventsDropped = 0;
 namespace BookOrbitStatsQueue {

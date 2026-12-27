@@ -205,6 +205,7 @@ bool syncStorageBeforeTransition() {
 
 static bool restartWithSilentToken(const uint32_t target, const uint32_t payload, const bool restoreUsbSerial = false) {
   if (deepSleepInProgress) return false;
+  Diagnostics::recordRestartMemory();
   std::optional<RenderLock> lock;
   if (!RenderLock::heldByCurrentTask()) lock.emplace();
   GUI.drawPopup(renderer, tr(STR_LOADING));
@@ -216,6 +217,7 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
           static_cast<unsigned long>(payload));
   // The last popup can read SD fonts. Flush after it, while rendering is
   // quiescent; a successfully detached USB volume must never be reopened here.
+  Diagnostics::recordCardWrites();
   DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
     clearSilentRebootToken();

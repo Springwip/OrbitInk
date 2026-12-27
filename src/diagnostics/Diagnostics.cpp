@@ -3,6 +3,7 @@
 #include <AppVersion.h>
 #include <Arduino.h>
 #include <BoardConfig.h>
+#include <CardWrites.h>
 #include <DiagnosticsMetrics.h>
 #include <DiagnosticsText.h>
 #include <GfxRenderer.h>
@@ -339,8 +340,26 @@ void recordStart(const char* wakeRoute) {
   recordPower(BatteryDiagnosticLog::Event::Wake, wakeRoute);
 }
 
+void recordRestartMemory() {
+#if !defined(SIMULATOR)
+  const auto internal = byteHeapSnapshot(MemoryPool::Internal);
+  const auto psram = byteHeapSnapshot(MemoryPool::Psram);
+  // Read by scripts/reader_metrics.py: keep the format.
+  LOG_INF("DIAG", "Restart memory: internal %lu/%lu, low %lu, psram %lu/%lu", static_cast<unsigned long>(internal.free),
+          static_cast<unsigned long>(internal.largest),
+          static_cast<unsigned long>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          static_cast<unsigned long>(psram.free), static_cast<unsigned long>(psram.largest));
+#endif
+}
+
+void recordCardWrites() {
+  char writes[192];
+  if (metrics::card::describe(writes, sizeof(writes))) LOG_INF("DIAG", "SD writes: %s", writes);
+}
+
 void recordSleep() {
   LOG_INF("DIAG", "Sleep after %lu s", static_cast<unsigned long>(millis() / 1000));
+  recordCardWrites();
   recordPower(BatteryDiagnosticLog::Event::Sleep, nullptr);
   Trace::beforeSleep();
   DiagnosticsLog::flush();
@@ -627,6 +646,11 @@ ExportResult exportReport() {
   w.line("bookorbit_events_held=%lu bookorbit_events_lost=%lu",
          static_cast<unsigned long>(BookOrbitStatsQueue::deferredCount()),
          static_cast<unsigned long>(BookOrbitStatsQueue::lostEventCount()));
+  w.line("");
+  // files/bytes/calls/syncs asked by the firmware since the last start, by family of files.
+  char writes[192];
+  w.line("[storage_writes]");
+  w.line("%s", metrics::card::describe(writes, sizeof(writes)) ? writes : "none");
   w.line("");
   w.line("[storage]");
   w.line("sd_ready=%d transport=%s total_bytes=%llu used_bytes=%s", h.sdReady ? 1 : 0, h.sdmmc ? "SDMMC" : "SPI",

@@ -2,6 +2,7 @@
 #include "HalStorage.h"
 
 #include <Arduino.h>
+#include <CardWrites.h>
 #include <DiagnosticsMetrics.h>
 #include <FS.h>  // need to be included before SdFat.h for compatibility with FS.h's File class
 #include <HalClock.h>
@@ -305,7 +306,14 @@ bool HalStorage::readFileToString(const char* moduleName, const std::string& pat
 }
 
 bool HalStorage::writeFile(const char* path, const String& content) {
-  HAL_STORAGE_WRAPPED_CALL(writeFile, path, content);
+  StorageLock lock;
+  if (!SDCard.writeFile(path, content)) return false;
+  // The SDK writes and syncs a temporary file, out of HalFile's sight.
+  const auto family = metrics::card::familyOf(path);
+  metrics::card::fileWritten(family);
+  metrics::card::written(family, content.length());
+  metrics::card::synced(family);
+  return true;
 }
 
 bool HalStorage::ensureDirectoryExists(const char* path) { HAL_STORAGE_WRAPPED_CALL(ensureDirectoryExists, path); }
@@ -319,13 +327,20 @@ void HalStorage::installDateTimeCallback(const uint8_t* utcOffsetQuarterHoursBia
 
 class HalFile::Impl {
  public:
-  Impl(FsFile&& fsFile, const bool anchorFirstWrite = false)
-      : file(std::move(fsFile)), firstWriteAnchorPending(anchorFirstWrite), growthCheckpointsEnabled(anchorFirstWrite) {
+  Impl(FsFile&& fsFile, const bool anchorFirstWrite = false,
+       const metrics::card::Family writeFamily = metrics::card::Family::Other)
+      : file(std::move(fsFile)),
+        family(writeFamily),
+        firstWriteAnchorPending(anchorFirstWrite),
+        growthCheckpointsEnabled(anchorFirstWrite) {
     // One wrapper per open card handle (file or folder): Diagnostics counts them.
     metrics::fileOpened();
   }
   ~Impl() { metrics::fileClosed(); }
   FsFile file;
+  // Whose writes these are (Diagnostics), and whether this handle wrote yet.
+  metrics::card::Family family;
+  bool wrote = false;
   // Persist the first allocation before a bulk writer can extend the chain.
   bool firstWriteAnchorPending = false;
   // Bound later uncommitted chain growth for new files, without syncing each byte.
@@ -383,7 +398,9 @@ HalFile HalStorage::open(const char* path, const oflag_t oflag) {
     return HalFile();
   }
   void* const storage = HalFile::allocateImplStorage();
-  HalFile::ImplPtr impl(storage ? ::new (storage) HalFile::Impl(std::move(fsFile), anchorFirstWrite) : nullptr);
+  HalFile::ImplPtr impl(storage ? ::new (storage)
+                                      HalFile::Impl(std::move(fsFile), anchorFirstWrite, metrics::card::familyOf(path))
+                                : nullptr);
   if (!impl) {
     LOG_ERR("SD", "OOM: HalFile wrapper for %s (%u free, %u max alloc)", path, ESP.getFreeHeap(),
             ESP.getMaxAllocHeap());
@@ -460,7 +477,8 @@ bool HalStorage::openFileForWrite(const char* moduleName, const char* path, HalF
     return false;
   }
   void* const storage = HalFile::allocateImplStorage();
-  HalFile::ImplPtr impl(storage ? ::new (storage) HalFile::Impl(std::move(fsFile), true) : nullptr);
+  HalFile::ImplPtr impl(storage ? ::new (storage) HalFile::Impl(std::move(fsFile), true, metrics::card::familyOf(path))
+                                : nullptr);
   if (!impl) {
     LOG_ERR(moduleName, "OOM: HalFile write wrapper for %s (%u free, %u max alloc)", path, ESP.getFreeHeap(),
             ESP.getMaxAllocHeap());
@@ -542,15 +560,33 @@ bool HalFile::seekDirectoryPosition(const DirectoryPosition& position) {
 }
 int HalFile::read(void* buf, size_t count) { HAL_FILE_WRAPPED_CALL(read, buf, count); }
 int HalFile::read() { HAL_FILE_WRAPPED_CALL(read, ); }
+namespace {
+// The write anchor syncs on its own while a file grows: those count as well.
+struct CountedFile {
+  FsFile& file;
+  metrics::card::Family family;
+  size_t write(const void* buffer, const size_t size) { return file.write(buffer, size); }
+  bool sync() {
+    metrics::card::synced(family);
+    return file.sync();
+  }
+};
+}  // namespace
 size_t HalFile::write(const void* buf, size_t count) {
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   const bool alreadyFailed = impl->writeCheckpointFailed;
+  CountedFile file{impl->file, impl->family};
   const size_t written =
-      hal_file_write_anchor::write(impl->file, impl->firstWriteAnchorPending, impl->growthCheckpointsEnabled,
+      hal_file_write_anchor::write(file, impl->firstWriteAnchorPending, impl->growthCheckpointsEnabled,
                                    impl->writeCheckpointFailed, impl->bytesSinceSync, buf, count);
   if (!alreadyFailed && impl->writeCheckpointFailed) {
     LOG_ERR("SD", "Could not checkpoint initial file allocation");
+  }
+  if (written > 0) {
+    metrics::card::written(impl->family, written);
+    if (!impl->wrote) metrics::card::fileWritten(impl->family);
+    impl->wrote = true;
   }
   return written;
 }
@@ -559,6 +595,7 @@ bool HalFile::sync() {
   HalStorage::StorageLock lock;
   assert(impl != nullptr);
   if (impl->writeCheckpointFailed) return false;
+  metrics::card::synced(impl->family);
   const bool synced = impl->file.sync();
   if (synced) {
     impl->bytesSinceSync = 0;
