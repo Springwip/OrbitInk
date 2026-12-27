@@ -37,6 +37,8 @@ START = re.compile(r"\[DIAG\] Start (\S+) \(\w+\) on \S+, reset=\w+, wake=(\w+)"
 FRAME = re.compile(r"frame (\w+)(?: (\d+) ms after ([\w ]+))?: enter=\d+ draw=\d+ refresh=\d+ \| sd=(\d+) ")
 OPENED = re.compile(r"screen open (\w+)$")
 TLS = re.compile(r"New TLS connection to (\S+): first byte (\d+) ms, request (\d+) ms")
+TLS_MEMORY = re.compile(r"TLS memory: internal (\d+)/(\d+) before, (\d+)/(\d+) after, low (\d+|unknown), "
+                        r"psram (\d+)/(\d+), ([^,]+), (\S+)$")
 RECEIVED = re.compile(r"Received (\d+) bytes in (\d+) ms, of which (\d+) ms writing to the SD card")
 WIFI_UP = re.compile(r"Connection poll: elapsed=(\d+)ms status=\d+/CONNECTED")
 LIBRARY_SYNC = re.compile(r"Library sync: .*\((\d+) ms\)")
@@ -96,6 +98,19 @@ def host_kind(host):
     return next((known for known in PUBLIC_HOSTS if host == known or host.endswith("." + known)), "server")
 
 
+def tls_memory_samples(fields, groups):
+    """One new connection: what it had, its lowest point, and what it holds while open."""
+    free, block, free_after, block_after = map(int, fields[:4])
+    low, psram, psram_after, protocol = fields[4], int(fields[5]), int(fields[6]), fields[7]
+    stage = f"tls memory {protocol}"  # TLS 1.2 and 1.3 do not cost the same: never averaged together
+    for name, value in (("internal_free_before", free), ("internal_largest_before", block),
+                        ("internal_largest_after", block_after), ("internal_held", free - free_after),
+                        ("psram_held", psram - psram_after)):
+        groups[stage, name, "bytes"].append(value)
+    if low != "unknown":
+        groups[stage, "internal_peak_use", "bytes"].append(free - int(low))
+
+
 def journal_samples(lines, groups):
     started = {}
     connected = False
@@ -114,6 +129,10 @@ def journal_samples(lines, groups):
             groups[stage, "request", "ms"].append(int(tls.group(3)))
             if int(tls.group(2)):  # 0: not measured (a redirect)
                 groups[stage, "first_byte", "ms"].append(int(tls.group(2)))
+            continue
+        memory = TLS_MEMORY.search(text)
+        if memory:
+            tls_memory_samples(memory.groups(), groups)
             continue
         received = RECEIVED.search(text)
         if received:

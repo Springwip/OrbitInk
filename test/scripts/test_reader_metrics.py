@@ -1,10 +1,11 @@
 import io
 import sys
 import unittest
+from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from reader_metrics import bundle_samples, samples, sections, summary, table, versions
+from reader_metrics import bundle_samples, journal_samples, samples, sections, summary, table, versions
 
 
 class ReaderMetricsTest(unittest.TestCase):
@@ -88,6 +89,17 @@ class DiagnosticsBundleTest(unittest.TestCase):
         self.assertNotIn(("tls github.com next", "first_byte", "ms"), self.groups)
         self.assertEqual(self.groups["download", "rate", "KB/s"], [131])
         self.assertEqual(self.groups["download", "card_share", "%"], [10])
+
+    def test_tls_memory_keeps_protocols_apart_and_an_unknown_low_out(self):
+        line = "NETW [16000] [INF] [HTTP] TLS memory: internal 100000/60000 before, 70000/40000 after, low {}, " \
+               "psram 3000000/2990000, {}, SUITE"
+        groups = defaultdict(list)
+        journal_samples([line.format(55000, "TLSv1.3"), line.format("unknown", "TLSv1.2")], groups)
+        self.assertEqual(groups["tls memory TLSv1.3", "internal_peak_use", "bytes"], [45000])
+        self.assertEqual(groups["tls memory TLSv1.3", "internal_held", "bytes"], [30000])
+        self.assertEqual(groups["tls memory TLSv1.3", "psram_held", "bytes"], [10000])
+        self.assertEqual(groups["tls memory TLSv1.2", "internal_largest_after", "bytes"], [40000])
+        self.assertNotIn(("tls memory TLSv1.2", "internal_peak_use", "bytes"), groups)
 
     def test_report_leaves_out_what_the_firmware_does_not_know(self):
         self.assertEqual(self.groups["report", "internal_min", "bytes"], [72788])
