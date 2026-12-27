@@ -1996,7 +1996,8 @@ bool EpubReaderActivity::backgroundSectionBuildHasHeap() {
     LOG_DBG("ERS", "Background pressure reclaim: free=%u->%u maxAlloc=%u->%u", before.freeHeap, heap.freeHeap,
             before.maxAllocHeap, heap.maxAllocHeap);
   }
-  if (BackgroundBuildMemoryGuard::hasHeap(heap)) {
+  if (MemoryBudget::noteGuard(MemoryBudget::Guard::BackgroundLayout, BackgroundBuildMemoryGuard::hasHeap(heap),
+                              heap.freeHeap, heap.maxAllocHeap)) {
     backgroundBuildPausedForLowMemory = false;
     return true;
   }
@@ -2042,7 +2043,10 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   }
 
   const auto heap = MemoryBudget::snapshot();
-  if (!MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+  if (!MemoryBudget::noteGuard(
+          MemoryBudget::Guard::PagePreparation,
+          MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC), heap.freeHeap,
+          heap.maxAllocHeap)) {
     return;
   }
 
@@ -2110,7 +2114,11 @@ void EpubReaderActivity::idlePrewarmTtf(const int fontId, FontCacheManager& mana
   };
   if (shouldYield(&slice)) return;
   const auto heap = MemoryBudget::snapshot();
-  if (!MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) return;
+  if (!MemoryBudget::noteGuard(
+          MemoryBudget::Guard::PagePreparation,
+          MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC), heap.freeHeap,
+          heap.maxAllocHeap))
+    return;
 
   if (idleTtfJob.count == 0) {
     // Only the adjacent page in the direction of travel can occupy the slot.
@@ -2169,8 +2177,11 @@ void EpubReaderActivity::retainLookaheadPage(std::unique_ptr<Page> page, const i
     if (pageIndex != section->currentPage - 1) return;
     // Backward scans used to release the page immediately. Keep it only if
     // the idle heap margins still hold after loading and scanning its text.
-    if (!MemoryBudget::hasHeap(MemoryBudget::snapshot(), IDLE_SD_FONT_PREWARM_MIN_FREE,
-                               IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+    const auto heap = MemoryBudget::snapshot();
+    if (!MemoryBudget::noteGuard(
+            MemoryBudget::Guard::PreviousPage,
+            MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC),
+            heap.freeHeap, heap.maxAllocHeap)) {
       metrics::add(metrics::Counter::MemoryFallbacks);
       return;
     }
@@ -7427,12 +7438,10 @@ constexpr uint32_t POSITION_MINT_MIN_FREE_HEAP = 32 * 1024;
 constexpr uint32_t POSITION_MINT_MIN_MAX_ALLOC = 16 * 1024;
 
 bool heapAllowsPositionMint() {
-  const uint32_t freeHeap = ESP.getFreeHeap();
-  const uint32_t maxAlloc = ESP.getMaxAllocHeap();
-  if (freeHeap >= POSITION_MINT_MIN_FREE_HEAP && maxAlloc >= POSITION_MINT_MIN_MAX_ALLOC) return true;
-  LOG_DBG("BookOrbit", "Deferring position mint: heap free=%u maxAlloc=%u", static_cast<unsigned>(freeHeap),
-          static_cast<unsigned>(maxAlloc));
-  return false;
+  const auto heap = MemoryBudget::snapshot();
+  return MemoryBudget::noteGuard(MemoryBudget::Guard::PositionMint,
+                                 MemoryBudget::hasHeap(heap, POSITION_MINT_MIN_FREE_HEAP, POSITION_MINT_MIN_MAX_ALLOC),
+                                 heap.freeHeap, heap.maxAllocHeap);
 }
 }  // namespace
 

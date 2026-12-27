@@ -52,8 +52,11 @@ unsigned long millis() { return 100; }
 bool edge = false;
 bool idleFontInputWakePending() { return edge; }
 struct MemoryBudget {
-  static int snapshot() { return 1; }
-  static bool hasHeap(int, int, int) { return heap; }
+  struct Heap { int freeHeap, maxAllocHeap; };
+  enum class Guard { PagePreparation, PreviousPage };
+  static Heap snapshot() { return {1, 1}; }
+  static bool hasHeap(Heap, int, int) { return heap; }
+  static bool noteGuard(Guard, bool allowed, int, int) { return allowed; }
   static inline bool heap = true;
 };
 constexpr int IDLE_SD_FONT_PREWARM_MIN_FREE = 1, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC = 1;

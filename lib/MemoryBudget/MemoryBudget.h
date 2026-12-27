@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "MemoryGuard.h"
 #include "PoolBudget.h"
 
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
@@ -214,7 +215,7 @@ inline bool hasHeapForOptionalEpubRebuild(const char* tag, const char* action, c
                                           const uint32_t minFree = OPTIONAL_EPUB_REBUILD_MIN_FREE,
                                           const uint32_t minMaxAlloc = OPTIONAL_EPUB_REBUILD_MIN_MAX_ALLOC) {
   const auto heap = snapshot();
-  if (hasHeap(heap, minFree, minMaxAlloc)) {
+  if (noteGuard(Guard::NextChapter, hasHeap(heap, minFree, minMaxAlloc), heap.freeHeap, heap.maxAllocHeap)) {
     return true;
   }
 

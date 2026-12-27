@@ -34,6 +34,15 @@ TEST(BackgroundBuildMemoryGuardTest, RecheckNeedsBothThresholdsAndDoesNotRearm) 
   EXPECT_FALSE(guard.shouldReclaim({FREE - 1, BLOCK}));
 }
 
+// The note only logs: whatever was refused before, the caller gets its own answer back.
+TEST(MemoryGuardNoteTest, HandsBackTheAnswerItWasGiven) {
+  using MemoryBudget::Guard;
+  for (const bool allowed : {false, false, true, true, false}) {
+    EXPECT_EQ(MemoryBudget::noteGuard(Guard::BackgroundLayout, allowed, FREE, BLOCK), allowed);
+    EXPECT_TRUE(MemoryBudget::noteGuard(Guard::PositionMint, true, FREE, BLOCK));
+  }
+}
+
 TEST(BackgroundBuildMemoryGuardTest, HealthyLaterTickRearmsForNextEpisode) {
   BackgroundBuildMemoryGuard guard;
   EXPECT_TRUE(guard.shouldReclaim({FREE, BLOCK - 1}));

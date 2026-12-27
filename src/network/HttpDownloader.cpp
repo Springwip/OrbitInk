@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <MemoryGuard.h>
 #include <TraceTiming.h>
 #include <WiFi.h>
 #include <base64.h>
@@ -51,8 +52,10 @@ freeink::SecureHttpClient* HttpDownloader::Session::acquire(const std::string& u
   // low-memory callers still use the existing one-shot transport unchanged.
   constexpr unsigned MIN_FREE = 64 * 1024;
   constexpr unsigned MIN_BLOCK = 32 * 1024;
-  if (ESP.getFreeHeap() < MIN_FREE || ESP.getMaxAllocHeap() < MIN_BLOCK) {
-    LOG_DBG("HTTP", "Scoped reuse disabled: internal heap free=%u max=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  const uint32_t freeHeap = ESP.getFreeHeap();
+  const uint32_t largestBlock = ESP.getMaxAllocHeap();
+  if (!MemoryBudget::noteGuard(MemoryBudget::Guard::ConnectionSharing,
+                               freeHeap >= MIN_FREE && largestBlock >= MIN_BLOCK, freeHeap, largestBlock)) {
     reset();
     return nullptr;
   }
