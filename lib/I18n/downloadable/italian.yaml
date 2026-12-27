@@ -1231,7 +1231,7 @@ STR_BOOKORBIT_BATCH_NOTHING: "Tutti i libri di questo elenco sono sul dispositiv
 STR_BOOKORBIT_BATCH_DONE_FORMAT: "Scaricati: %d di %d"
 STR_BOOKORBIT_BATCH_FAILED_FORMAT: "Scaricati: %d. Non riusciti: %d"
 STR_BOOKORBIT_BATCH_CARD_FULL_FORMAT: "Scheda SD piena. Scaricati: %d"
-STR_BOOKORBIT_BATCH_MORE_FORMAT: "Scaricati: %d. Ripeti per scaricarne altri"
+STR_BOOKORBIT_BATCH_OFFLINE_FORMAT: "Connessione persa. Scaricati: %d di %d"
 STR_SYNC_HISTORY: "Cronologia sincronizzazioni"
 STR_SYNC_HIST_EMPTY: "Ancora nessuna sincronizzazione"
 STR_SYNC_HIST_BOOK_DOWN: "Progressi del libro dal server"

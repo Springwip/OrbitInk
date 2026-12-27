@@ -414,9 +414,30 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void runPendingDownload(bool wifiConnected);
   // The transfer itself, then the listing it freed is rebuilt. variant: the file's downloadVariant.
   void transferBook(int64_t bookId, int64_t fileId, const std::string& variant, const std::string& finalPath);
-  // Download missing books: the listing's books that are not on the card, one after another
-  // (at most MAX_BATCH_BOOKS a run), then a summary over the rebuilt listing.
+  // Download missing books: every book of the listing that is not on the card, one after
+  // another, then a summary over the rebuilt listing.
+  struct MissingBooks {
+    // Offline: the Wi-Fi link did not come back, or the server stopped answering.
+    enum class End { Done, Cancelled, CardFull, Offline };
+    std::unique_ptr<int64_t[]> ids;  // in the listing's order
+    int count = 0;
+    int downloaded = 0;
+    int failed = 0;
+    End end = End::Done;
+  };
+  // Unanswered: the server could not be reached, where Failed is about this book alone.
+  enum class BatchStep { Downloaded, AlreadyThere, Failed, Unanswered, CardFull, Cancelled };
   void downloadMissingBooks();
+  // Reads the whole listing from the server, as the rows in memory may hold only part of it.
+  // False once an error is on screen.
+  bool findMissingBooks(MissingBooks& missing);
+  void fetchMissingBooks(MissingBooks& missing);
+  BatchStep fetchMissingBook(int64_t bookId, const char* label, BookOrbitCatalogDownload::SeriesBatch& seriesBatch);
+  // Once more for a book left unanswered, after waiting for the Wi-Fi link if it is down. A
+  // transfer resumes from the bytes it kept.
+  BatchStep retryMissingBook(int64_t bookId, const char* label, BookOrbitCatalogDownload::SeriesBatch& seriesBatch);
+  void showBatchSummary(const MissingBooks& missing);
+  void dismissNotice();
   // BookOrbitCatalogDownload::Reporter
   void releaseForTransfer() override;
   void reportProgress(size_t downloaded, size_t total, bool redraw) override;

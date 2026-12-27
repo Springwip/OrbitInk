@@ -1231,7 +1231,7 @@ STR_BOOKORBIT_BATCH_NOTHING: "Todos los libros de esta lista están en el dispos
 STR_BOOKORBIT_BATCH_DONE_FORMAT: "Descargados: %d de %d"
 STR_BOOKORBIT_BATCH_FAILED_FORMAT: "Descargados: %d. Con error: %d"
 STR_BOOKORBIT_BATCH_CARD_FULL_FORMAT: "Tarjeta SD llena. Descargados: %d"
-STR_BOOKORBIT_BATCH_MORE_FORMAT: "Descargados: %d. Repite para descargar más"
+STR_BOOKORBIT_BATCH_OFFLINE_FORMAT: "Conexión perdida. Descargados: %d de %d"
 STR_SYNC_HISTORY: "Historial de sincronización"
 STR_SYNC_HIST_EMPTY: "Aún no hay sincronizaciones"
 STR_SYNC_HIST_BOOK_DOWN: "Progreso del libro desde el servidor"

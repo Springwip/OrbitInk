@@ -13,6 +13,7 @@ import re
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -340,6 +341,95 @@ def server_editing_covers(coverless: set[int], drop_thumbnails: "bool | threadin
     thread.start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}", thumbnails
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+COPY_ID_BASE = 900000  # server_listing_copies(): copy i of the library's first book is this + i
+
+
+@contextlib.contextmanager
+def server_listing_copies(count: int, refused: set[int] = frozenset(), silent_from: int | None = None):
+    """A local stand-in for the server, yielding its URL and the copies whose details were
+    asked for, in order: a library larger than the seeded one. Its catalog listings hold
+    `count` copies of the library's first book, each under its own id, title and path; it
+    forwards every other request to the real server, the files' own downloads included. The
+    copies in `refused` answer 404 to a request for their details. From the details of copy
+    `silent_from` on, every connection closes without an answer, as a lost server's would."""
+    upstream = BASE_URL.rstrip("/")
+    dropped = {"host", "connection", "accept-encoding", "content-length", "transfer-encoding"}
+    detail_path = re.compile(r"/plugin/catalog/books/(\d+)(?=\?|$)")
+    asked: list[int] = []
+    silent = threading.Event()
+
+    def title(copy: int) -> str:
+        return f"Copy {copy:03d}"
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *args) -> None:
+            pass
+
+        def ask(self, path: str) -> tuple[int, dict, bytes]:
+            request = urllib.request.Request(
+                upstream + path, headers={k: v for k, v in self.headers.items() if k.lower() not in dropped})
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    return response.status, dict(response.headers), response.read()
+            except urllib.error.HTTPError as error:
+                return error.code, dict(error.headers), error.read()
+
+        def listing(self, root: str, query: dict) -> tuple[int, dict, bytes]:
+            status, headers, data = self.ask(f"{root}/books?page=1&size=1&format=epub&sort=title")
+            book = json.loads(data)["items"][0]
+            page, size = int(query["page"][0]), int(query["size"][0])
+            items = [{**book, "id": COPY_ID_BASE + i, "title": title(i), "hasCover": False}
+                     for i in range((page - 1) * size, min(page * size, count))]
+            return status, headers, json.dumps({"page": page, "size": size, "total": count, "items": items}).encode()
+
+        def detail(self, root: str, copy: int) -> tuple[int, dict, bytes]:
+            _, _, data = self.ask(f"{root}/books?page=1&size=1&format=epub&sort=title")
+            status, headers, data = self.ask(f"{root}/books/{json.loads(data)['items'][0]['id']}")
+            doc = {**json.loads(data), "id": COPY_ID_BASE + copy, "title": title(copy)}
+            for file in doc["files"]:
+                file["devicePath"] = f"Copies/{title(copy)}.epub"
+            return status, headers, json.dumps(doc).encode()
+
+        def do_GET(self) -> None:
+            url = urllib.parse.urlsplit(self.path)
+            root = url.path.split("/catalog/")[0] + "/catalog"
+            match = detail_path.search(self.path)
+            copy = int(match.group(1)) - COPY_ID_BASE if match else -1
+            if copy >= 0:
+                asked.append(copy)
+                if copy == silent_from:
+                    silent.set()
+            if silent.is_set():
+                self.close_connection = True
+                return
+            if url.path.endswith("/plugin/catalog/books"):
+                status, headers, data = self.listing(root, urllib.parse.parse_qs(url.query))
+            elif copy in refused:
+                status, headers, data = 404, {"Content-Type": "application/json"}, b'{"message":"injected"}'
+            elif copy >= 0:
+                status, headers, data = self.detail(root, copy)
+            else:
+                status, headers, data = self.ask(self.path)
+            self.send_response(status)
+            for key, value in headers.items():
+                if key.lower() not in dropped:
+                    self.send_header(key, value)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", asked
     finally:
         server.shutdown()
         server.server_close()

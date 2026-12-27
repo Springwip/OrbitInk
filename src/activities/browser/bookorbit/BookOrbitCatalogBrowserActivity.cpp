@@ -46,6 +46,7 @@
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
 #include "fontIds.h"
+#include "network/WifiUtils.h"
 #include "util/ListFocus.h"
 
 namespace fui = freeink::ui;
@@ -60,10 +61,12 @@ constexpr int16_t HEADER_CONTROL_SORT = 0;
 constexpr int16_t HEADER_CONTROL_FILTER = 1;
 // Hold threshold for the book action menu (firmware convention, as in Recent Books).
 constexpr unsigned long LONG_PRESS_MS = 1000;
-// Download missing books: how many books one run fetches, and how many listing pages it
-// reads to find them. A run is started by hand and can be started again for the rest.
-constexpr int MAX_BATCH_BOOKS = 30;
-constexpr int MAX_BATCH_SCAN_PAGES = 50;
+// Download missing books: a run ends once this many books in a row got no answer from the
+// server, each already asked for twice. A book the server refuses does not count: the next
+// ones may be fine.
+constexpr int MAX_BATCH_UNANSWERED = 3;
+// How long a run waits for a lost Wi-Fi link, which the radio joins again by itself.
+constexpr unsigned long BATCH_WIFI_WAIT_MS = 30000;
 // Marker appended (right-aligned) to catalog rows whose book already exists on the
 // device. U+2022 bullet: guaranteed by the built-in fonts' default glyph intervals.
 constexpr char ON_DEVICE_MARKER[] = "\xE2\x80\xA2";
@@ -928,8 +931,7 @@ void BookOrbitCatalogBrowserActivity::loop() {
       int tapX, tapY;
       if (backRequested || mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
           mappedInput.wasScreenTapped(tapX, tapY)) {
-        state = BrowserState::BROWSING;
-        requestUpdate();
+        dismissNotice();
       }
       return;
     }
@@ -1603,131 +1605,151 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
   requestUpdate();
 }
 
-void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
-  struct Missing {
-    int64_t id;
-    std::string title;
-  };
-  {
-    RenderLock lock(*this);
-    state = BrowserState::LOADING;
-    statusMessage = tr(STR_LOADING);
-  }
-  requestUpdate(true);
-
-  // Which books of the listing are not on the card, from the server's pages in the
-  // listing's order. The rows on screen may hold only part of it.
-  std::vector<Missing> missing;
-  missing.reserve(MAX_BATCH_BOOKS);
-  bool moreMissing = false;
+bool BookOrbitCatalogBrowserActivity::findMissingBooks(MissingBooks& missing) {
   int listed = 0;
-  for (int page = 1; page <= MAX_BATCH_SCAN_PAGES; page++) {
+  int total = 0;
+  for (int page = 1; page == 1 || listed < total; page++) {
+    if (cancelRequested()) {
+      missing.end = MissingBooks::End::Cancelled;
+      return true;
+    }
     BookOrbitBookPage result;
     if (!BookOrbitCatalogClient::fetchBooks(bookList.query, page, result)) {
       showFetchError();
-      return;
+      return false;
     }
     if (result.books.empty()) break;
+    if (page == 1) {
+      total = std::max(result.total, static_cast<int>(result.books.size()));
+      // Ids alone, 8 bytes a book: the titles come with each book's details.
+      missing.ids = makeUniqueNoThrow<int64_t[]>(total);
+      if (!missing.ids) {
+        LOG_ERR("BookOrbit", "Download missing books: no memory to list %d books", total);
+        state = BrowserState::ERROR;
+        errorMessage = tr(STR_MEMORY_ERROR);
+        requestUpdate();
+        return false;
+      }
+    }
     std::vector<std::string> paths(result.books.size());
     BookOrbitCatalogDownload::findOnDevice(result.books, paths.data());
-    for (size_t i = 0; i < result.books.size(); i++) {
-      if (!paths[i].empty()) continue;
-      if (static_cast<int>(missing.size()) == MAX_BATCH_BOOKS) {
-        moreMissing = true;
-        break;
-      }
-      missing.push_back({result.books[i].id, result.books[i].title});
+    for (size_t i = 0; i < result.books.size() && missing.count < total; i++) {
+      if (paths[i].empty()) missing.ids[missing.count++] = result.books[i].id;
     }
     listed += static_cast<int>(result.books.size());
-    if (moreMissing || listed >= result.total) break;
   }
-  LOG_INF("BookOrbit", "Download missing books: %u of %d listed books to fetch%s",
-          static_cast<unsigned>(missing.size()), listed, moreMissing ? " (first run of several)" : "");
+  LOG_INF("BookOrbit", "Download missing books: %d of %d listed books to fetch", missing.count, listed);
+  return true;
+}
 
-  int downloaded = 0;
-  BookOrbitCatalogDownload::SeriesBatch seriesBatch;  // flushed after the loop, or on any return
-  int failed = 0;
-  bool cardFull = false;
-  bool cancelled = false;
-  char label[64];
-  for (size_t i = 0; i < missing.size() && !cancelled && !cardFull; i++) {
-    const Missing& book = missing[i];
-    snprintf(label, sizeof(label), tr(STR_BOOKORBIT_BATCH_PROGRESS_FORMAT), static_cast<int>(i + 1),
-             static_cast<int>(missing.size()));
+BookOrbitCatalogBrowserActivity::BatchStep BookOrbitCatalogBrowserActivity::fetchMissingBook(
+    const int64_t bookId, const char* label, BookOrbitCatalogDownload::SeriesBatch& seriesBatch) {
+  // No answer at all, or a proxy's word that the server behind it gave none.
+  const auto unanswered = [] {
+    const int status = HttpDownloader::lastHttpStatus;
+    return status == 0 || (status >= 502 && status <= 504);
+  };
+  BookOrbitBookDetail detail;
+  if (!BookOrbitCatalogClient::fetchBookDetail(bookId, detail)) {
+    return unanswered() ? BatchStep::Unanswered : BatchStep::Failed;
+  }
+  BookOrbitCatalogFile epubFile;
+  if (!BookOrbitCatalogDownload::findEpubFile(detail, epubFile)) return BatchStep::Failed;
+
+  const std::string finalPath = BookOrbitCatalogDownload::destination(detail, epubFile);
+  // A copy put on the card by other means at the server's path is this book: recorded,
+  // not fetched again.
+  if (BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
+    BookOrbitDownloadIndex::record(bookId, finalPath);
+    seriesBatch.add(detail, finalPath);
+    return BatchStep::AlreadyThere;
+  }
+  if (!BookOrbitCatalogDownload::makeFolders(finalPath)) return BatchStep::Failed;
+
+  {
+    // The render task may still be drawing the previous book's title and count.
+    RenderLock lock(*this);
     batchLabel = label;
-    showDownloadScreen(book.title);
-
-    BookOrbitBookDetail detail;
-    BookOrbitCatalogFile epubFile;
-    if (!BookOrbitCatalogClient::fetchBookDetail(book.id, detail) ||
-        !BookOrbitCatalogDownload::findEpubFile(detail, epubFile)) {
-      LOG_ERR("BookOrbit", "Download missing books: no EPUB details for book %lld", static_cast<long long>(book.id));
-      failed++;
-      continue;
-    }
-    const std::string finalPath = BookOrbitCatalogDownload::destination(detail, epubFile);
-    // A copy put on the card by other means at the server's path is this book: recorded,
-    // not fetched again.
-    if (BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
-      BookOrbitDownloadIndex::record(book.id, finalPath);
+    showDownloadScreen(detail.title);
+  }
+  switch (BookOrbitCatalogDownload::transfer(bookId, epubFile.id, epubFile.downloadVariant, finalPath, *this)) {
+    case HttpDownloader::OK:
       seriesBatch.add(detail, finalPath);
-      continue;
-    }
-    if (!BookOrbitCatalogDownload::makeFolders(finalPath)) {
-      failed++;
-      continue;
-    }
-    const HttpDownloader::DownloadError result =
-        BookOrbitCatalogDownload::transfer(book.id, epubFile.id, epubFile.downloadVariant, finalPath, *this);
-    switch (result) {
-      case HttpDownloader::OK:
-        downloaded++;
-        seriesBatch.add(detail, finalPath);
-        break;
-      case HttpDownloader::ABORTED:
-        cancelled = true;
-        break;
-      case HttpDownloader::INSUFFICIENT_SPACE:
-        cardFull = true;
-        break;
-      default:
-        LOG_ERR("BookOrbit", "Download missing books: book %lld failed (err=%d)", static_cast<long long>(book.id),
-                static_cast<int>(result));
-        failed++;
-        break;
-    }
+      return BatchStep::Downloaded;
+    case HttpDownloader::ABORTED:
+      return BatchStep::Cancelled;
+    case HttpDownloader::INSUFFICIENT_SPACE:
+      return BatchStep::CardFull;
+    case HttpDownloader::HTTP_ERROR:
+      return unanswered() ? BatchStep::Unanswered : BatchStep::Failed;
+    default:
+      return BatchStep::Failed;
   }
-  batchLabel.clear();
-  seriesBatch.flush();
-  if (downloaded > 0) localOnDeviceCount = -1;  // recounted by the next root
-  LOG_INF("BookOrbit", "Download missing books: %d downloaded, %d failed%s%s", downloaded, failed,
-          cancelled ? ", cancelled" : "", cardFull ? ", card full" : "");
-  if (cancelled && goHomeAfterCancel) {
-    leaveCatalog();
-    return;
-  }
-  if (cancelled) mappedInput.suppressNextBackRelease();
+}
 
-  // The transfers freed the listing: back on the same page and row, then the outcome on top.
-  if (listFreedForDownload) {
-    restoreBookListAfterDownload();
-    if (state != BrowserState::BROWSING) {
-      requestUpdate();
-      return;
+BookOrbitCatalogBrowserActivity::BatchStep BookOrbitCatalogBrowserActivity::retryMissingBook(
+    const int64_t bookId, const char* label, BookOrbitCatalogDownload::SeriesBatch& seriesBatch) {
+  if (!hasActiveStationWifiConnection()) LOG_INF("BookOrbit", "Download missing books: waiting for Wi-Fi");
+  for (const unsigned long start = millis(); !hasActiveStationWifiConnection(); delay(50)) {
+    if (cancelRequested()) return BatchStep::Cancelled;
+    if (millis() - start >= BATCH_WIFI_WAIT_MS) return BatchStep::Unanswered;
+  }
+  return fetchMissingBook(bookId, label, seriesBatch);
+}
+
+void BookOrbitCatalogBrowserActivity::fetchMissingBooks(MissingBooks& missing) {
+  BookOrbitCatalogDownload::SeriesBatch seriesBatch;  // flushed on return
+  int unansweredInARow = 0;
+  char label[64];
+  for (int i = 0; i < missing.count && missing.end == MissingBooks::End::Done; i++) {
+    // Between books too: one that fails before its transfer never reads the input.
+    if (cancelRequested()) {
+      missing.end = MissingBooks::End::Cancelled;
+      break;
+    }
+    const int64_t bookId = missing.ids[i];
+    snprintf(label, sizeof(label), tr(STR_BOOKORBIT_BATCH_PROGRESS_FORMAT), i + 1, missing.count);
+    BatchStep step = fetchMissingBook(bookId, label, seriesBatch);
+    if (step == BatchStep::Unanswered) step = retryMissingBook(bookId, label, seriesBatch);
+    unansweredInARow = step == BatchStep::Unanswered ? unansweredInARow + 1 : 0;
+    switch (step) {
+      case BatchStep::Downloaded:
+        missing.downloaded++;
+        break;
+      case BatchStep::AlreadyThere:
+        break;
+      case BatchStep::Cancelled:
+        missing.end = MissingBooks::End::Cancelled;
+        break;
+      case BatchStep::CardFull:
+        missing.end = MissingBooks::End::CardFull;
+        break;
+      case BatchStep::Unanswered:
+        if (unansweredInARow == MAX_BATCH_UNANSWERED || !hasActiveStationWifiConnection()) {
+          missing.end = MissingBooks::End::Offline;
+        }
+        [[fallthrough]];
+      case BatchStep::Failed:
+        LOG_ERR("BookOrbit", "Download missing books: book %lld failed (http=%d)", static_cast<long long>(bookId),
+                HttpDownloader::lastHttpStatus);
+        missing.failed++;
+        break;
     }
   }
+}
+
+void BookOrbitCatalogBrowserActivity::showBatchSummary(const MissingBooks& missing) {
   char summary[96];
-  if (missing.empty()) {
+  if (missing.end == MissingBooks::End::CardFull) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_CARD_FULL_FORMAT), missing.downloaded);
+  } else if (missing.end == MissingBooks::End::Offline) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_OFFLINE_FORMAT), missing.downloaded, missing.count);
+  } else if (missing.failed > 0) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_FAILED_FORMAT), missing.downloaded, missing.failed);
+  } else if (missing.count == 0) {
     snprintf(summary, sizeof(summary), "%s", tr(STR_BOOKORBIT_BATCH_NOTHING));
-  } else if (cardFull) {
-    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_CARD_FULL_FORMAT), downloaded);
-  } else if (failed > 0) {
-    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_FAILED_FORMAT), downloaded, failed);
-  } else if (moreMissing && !cancelled) {
-    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_MORE_FORMAT), downloaded);
   } else {
-    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_DONE_FORMAT), downloaded,
-             static_cast<int>(missing.size()));
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_DONE_FORMAT), missing.downloaded, missing.count);
   }
   {
     RenderLock lock(*this);
@@ -1735,6 +1757,60 @@ void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
     state = BrowserState::NOTICE;
   }
   requestUpdate();
+}
+
+void BookOrbitCatalogBrowserActivity::dismissNotice() {
+  state = BrowserState::BROWSING;
+  // A run the connection ended left the listing to be loaded now.
+  if (window.empty() && listFreedForDownload) restoreBookListAfterDownload();
+  requestUpdate();
+}
+
+void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
+  {
+    RenderLock lock(*this);
+    state = BrowserState::LOADING;
+    statusMessage = tr(STR_LOADING);
+  }
+  goHomeAfterCancel = false;
+  requestUpdate(true);
+
+  MissingBooks missing;
+  if (!findMissingBooks(missing)) return;
+  const bool listingCancelled = missing.end == MissingBooks::End::Cancelled;
+  fetchMissingBooks(missing);
+  {
+    RenderLock lock(*this);
+    batchLabel.clear();
+  }
+  if (missing.downloaded > 0) localOnDeviceCount = -1;  // recounted by the next root
+  const bool cancelled = missing.end == MissingBooks::End::Cancelled;
+  LOG_INF("BookOrbit", "Download missing books: %d downloaded, %d failed%s%s%s", missing.downloaded, missing.failed,
+          cancelled ? ", cancelled" : "", missing.end == MissingBooks::End::CardFull ? ", card full" : "",
+          missing.end == MissingBooks::End::Offline ? ", no answer from the server" : "");
+  if (cancelled && goHomeAfterCancel) {
+    leaveCatalog();
+    return;
+  }
+  if (cancelled) mappedInput.suppressNextBackRelease();
+  if (listingCancelled) {
+    // Nothing was fetched and the listing is still there.
+    state = BrowserState::BROWSING;
+    requestUpdate();
+    return;
+  }
+
+  // The transfers freed the listing: back on the same page and row, then the outcome on top.
+  // Without a connection the listing waits for the message to be dismissed: failing to load
+  // it would replace the message.
+  if (listFreedForDownload && missing.end != MissingBooks::End::Offline) {
+    restoreBookListAfterDownload();
+    if (state != BrowserState::BROWSING) {
+      requestUpdate();
+      return;
+    }
+  }
+  showBatchSummary(missing);
 }
 
 void BookOrbitCatalogBrowserActivity::releaseForTransfer() {
@@ -1765,7 +1841,8 @@ bool BookOrbitCatalogBrowserActivity::cancelRequested() {
   }
   int tapX = 0;
   int tapY = 0;
-  if (!cancel && r3Layout && mappedInput.wasScreenTapped(tapX, tapY)) cancel = r3DownloadTapped(tapX, tapY);
+  if (!cancel && r3Layout && state == BrowserState::DOWNLOADING && mappedInput.wasScreenTapped(tapX, tapY))
+    cancel = r3DownloadTapped(tapX, tapY);
   return cancel;
 }
 

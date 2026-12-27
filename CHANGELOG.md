@@ -22,6 +22,10 @@ The development line that preceded OrbitInk is archived in
   Refresh Frequency setting, but never more than once in 10 progress updates. This covers books,
   dictionaries, hyphenation, languages, fonts and updates. "Never" keeps the old behavior.
   Not tried on a reader yet.
+- **Download missing books** downloads every missing book of the list in one run, instead of 30 at a
+  time. A book the server refuses is passed over and counted, a lost Wi-Fi connection is waited for
+  up to 30 seconds, and the run ends by itself when the server no longer answers. Tried with 300
+  books in the simulator, not on a reader yet.
 
 ### 1.1.0 (2026-12-27)
 

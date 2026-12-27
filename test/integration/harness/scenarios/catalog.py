@@ -16,8 +16,8 @@ from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from kosync import BASE_URL, AdminClient, request_json
-from server import (DROP, load_seed, mark_want_to_read, server_cutting_downloads, server_editing_covers, sim_device,
-                    stall, unfinish_seeded_books, want_to_read_epubs)
+from server import (DROP, load_seed, mark_want_to_read, server_cutting_downloads, server_editing_covers,
+                    server_listing_copies, sim_device, stall, unfinish_seeded_books, want_to_read_epubs)
 from sim import (CATALOG_ROOT, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
                  SimFs, presses, run_simulator, sd_card)
 
@@ -1025,6 +1025,65 @@ def cover_version(updated_at: str) -> str:
 
 THUMBNAIL_GET = re.compile(r"GET: \S+/plugin/catalog/books/(\d+)/thumbnail")
 # The BookOrbit tab from Home, then the R3 root, where the shelf covers load.
+# All books, by title: the sort picker's Download missing books, two rows above Title.
+DOWNLOAD_MISSING = [*TO_ALL_BOOKS, f"16500:{LIST_SORT}", *presses(17000, "UP", 3), "18800:CONFIRM"]
+BATCH_END = re.compile(r"Download missing books: (\d+) downloaded, (\d+) failed(.*)")
+
+
+def scenario_catalog_download_missing_whole_list() -> None:
+    """Download missing books fetches the whole listing in one run, however long: one run used
+    to stop at 30 books. Here 130 books, over seven pages of the server; one the server refuses
+    is asked for once, counted as failed, and the run goes on. A second run on the same card
+    asks for that one alone."""
+    manifest, _ = load_seed()
+    count, refused = 130, 40
+    with server_listing_copies(count, refused={refused}) as (url, asked), sd_card(manifest) as fs:
+        fs.update_bookorbit(serverUrl=url)
+        for run, (expected, quit_at) in enumerate((([*range(count)], 60000), ([refused], 30000))):
+            asked.clear()
+            output = run_simulator(fs, input_script=";".join([*DOWNLOAD_MISSING, f"{quit_at}:QUIT"]),
+                                   choice="apply", timeout_s=150)
+            assert f"{len(expected)} of {count} listed books to fetch" in output, f"run {run + 1}: wrong list"
+            # A 404 is asked for twice by the request itself, as any catalog request that fails.
+            assert sorted(set(asked)) == expected, f"run {run + 1} asked for {asked}"
+            end = BATCH_END.search(output)
+            assert end and end.groups()[:2] == (str(len(expected) - 1), "1"), f"run {run + 1} ended with {end}"
+            assert asked.count(refused) <= 2, f"the refused book was asked for {asked.count(refused)} times"
+            assert len(list((fs.fs / "Copies").glob("*.epub"))) == count - 1, "a book is missing from the card"
+
+
+def scenario_catalog_download_missing_server_lost() -> None:
+    """A run of Download missing books ends soon after the server stops answering, instead of
+    trying each remaining book in turn, and the next run fetches the rest."""
+    manifest, _ = load_seed()
+    count, lost = 40, 5
+    with sd_card(manifest) as fs:
+        with server_listing_copies(count, silent_from=lost) as (url, asked):
+            fs.update_bookorbit(serverUrl=url)
+            output = run_simulator(fs, input_script=";".join([*DOWNLOAD_MISSING, "60000:QUIT"]), choice="apply",
+                                   timeout_s=150)
+            end = BATCH_END.search(output)
+            assert end and end.groups() == (str(lost), "3", ", no answer from the server"), f"ended with {end}"
+            assert max(asked) == lost + 2, f"the run went on to book {max(asked)}"
+        assert len(list((fs.fs / "Copies").glob("*.epub"))) == lost, "the books received are not all on the card"
+
+
+def scenario_catalog_download_missing_cancel() -> None:
+    """Back during a run of Download missing books ends it there: the books already received
+    stay on the card and no other is asked for."""
+    manifest, _ = load_seed()
+    count = 300
+    with server_listing_copies(count) as (url, asked), sd_card(manifest) as fs:
+        fs.update_bookorbit(serverUrl=url)
+        output = run_simulator(fs, input_script=";".join([*DOWNLOAD_MISSING, "24000:BACK", "35000:QUIT"]),
+                               choice="apply", timeout_s=90)
+        end = BATCH_END.search(output)
+        assert end and end.group(3) == ", cancelled", f"ended with {end}"
+        received = int(end.group(1))
+        assert 0 < received < count and len(asked) <= received + 1, f"{received} received, {len(asked)} asked for"
+        assert len(list((fs.fs / "Copies").glob("*.epub"))) == received, "a received book is not on the card"
+
+
 TO_CATALOG_ROOT = ";".join([TO_CATALOG[0], "12000:QUIT"])
 
 
