@@ -16,6 +16,7 @@
 #include "DitherUtils.h"
 #include "ImageToneMapping.h"
 #include "MappedImageRow.h"
+#include "PackedPngSample.h"
 #include "PixelCache.h"
 
 namespace {
@@ -123,21 +124,6 @@ bool isSupportedBitDepth(int pixelType, int bitsPerSample) {
   if (bitsPerSample == 8) return true;
   if (bitsPerSample != 1 && bitsPerSample != 2 && bitsPerSample != 4) return false;
   return pixelType == PNG_PIXEL_GRAYSCALE || pixelType == PNG_PIXEL_INDEXED;
-}
-
-uint8_t readPackedSample(const uint8_t* pixels, int x, int bitsPerSample) {
-  if (bitsPerSample == 8) return pixels[x];
-
-  const int bitOffset = x * bitsPerSample;
-  const int shift = 8 - bitsPerSample - (bitOffset & 7);
-  const uint8_t mask = (1U << bitsPerSample) - 1;
-  return (pixels[bitOffset >> 3] >> shift) & mask;
-}
-
-uint8_t expandSampleToByte(uint8_t sample, int bitsPerSample) {
-  if (bitsPerSample == 8) return sample;
-  const uint8_t maxSample = (1U << bitsPerSample) - 1;
-  return static_cast<uint8_t>((sample * 255U) / maxSample);
 }
 
 // Convert entire source line to grayscale with alpha blending to white background.

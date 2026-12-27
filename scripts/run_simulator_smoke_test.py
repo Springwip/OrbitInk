@@ -333,6 +333,8 @@ def run_smoke(args: argparse.Namespace) -> int:
                                  size, size, 1, 24, 0, len(pixels), 0, 0, 0, 0)
             (temp_root / "fs_" / "sleep-test.bmp").write_bytes(header + pixels)
             (temp_root / "fs_" / "sleep-replacement.bmp").write_bytes(header + bytes(255 - b for b in pixels))
+            for name, png in packed_sleep_pngs().items():
+                (temp_root / "fs_" / f"sleep-{name}.png").write_bytes(png)
         if args.font_dir:
             shutil.copytree(Path(args.font_dir), temp_root / "fs_" / "fonts", dirs_exist_ok=True)
         env = os.environ.copy()
@@ -741,7 +743,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--touch-availability", action="store_true", help="Check Home redraws after delayed touch startup and hardware loss")
     parser.add_argument("--sleep-screen-colors", action="store_true", help="Check retained sleep screen colors, Dark Mode preference and default fallback")
     parser.add_argument("--sleep-screen-captures", help="Directory for Page Overlay display-color captures (PGM)")
-    parser.add_argument("--custom-sleep-images", action="store_true", help="Check custom BMP Fit/Crop, orientation and cached redraws; captures via --about-captures")
+    parser.add_argument("--custom-sleep-images", action="store_true", help="Check custom BMP Fit/Crop, orientation, cached redraws and packed PNG overlays; captures via --about-captures")
     parser.add_argument("--dictionary-hints", action="store_true", help="Check dictionary hints preserve surrounding book pixels and clear old labels")
     parser.add_argument("--reader-status-bars", metavar="DIR",
                         help="Capture the EPUB reader's status bars over a settings matrix into DIR (T-BAR)")
@@ -849,6 +851,33 @@ def parse_args() -> argparse.Namespace:
     if args.font_size_book and not args.c3_font_sizes:
         parser.error("--font-size-book requires --c3-font-sizes")
     return args
+
+
+def packed_sleep_pngs() -> dict[str, bytes]:
+    """160x160 PNGs of 1, 2 and 4 bits a pixel, one sample value per half."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    def png(depth: int, color: int, left: int, right: int, extra: bytes = b"") -> bytes:
+        def half(sample: int) -> bytes:
+            byte = 0
+            for _ in range(8 // depth):
+                byte = byte << depth | sample
+            return bytes([byte]) * (80 * depth // 8)
+
+        rows = (b"\0" + half(left) + half(right)) * 160
+        header = struct.pack(">IIBBBBB", 160, 160, depth, color, 0, 0, 0)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + extra + chunk(b"IDAT", zlib.compress(rows)) +
+                chunk(b"IEND", b""))
+
+    # Entry 3 is black, 5 is white, the unused ones a middle gray.
+    palette = b"".join(bytes([{3: 0, 5: 255}.get(entry, 128)]) * 3 for entry in range(16))
+    return {
+        "gray1": png(1, 0, 0, 1),
+        "gray2": png(2, 0, 0, 3),
+        "palette4": png(4, 3, 3, 5, chunk(b"PLTE", palette)),
+        "transparent2": png(2, 0, 0, 1, chunk(b"tRNS", struct.pack(">H", 0))),
+    }
 
 
 def main() -> int:

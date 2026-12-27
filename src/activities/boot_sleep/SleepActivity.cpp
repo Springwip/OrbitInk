@@ -4,6 +4,7 @@
 #include <BmpToBmpConverter.h>
 #include <DisplayCharset.h>
 #include <Epub.h>
+#include <Epub/converters/PackedPngSample.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -208,15 +209,16 @@ int pngOverlayDraw(PNGDRAW* pDraw) {
           break;
         }
         case PNG_PIXEL_GRAYSCALE:
-          gray = pixels[srcX];
-          // tRNS color-key: transparent gray value stored in low byte
+          gray = readPackedSample(pixels, srcX, pDraw->iBpp);
+          // tRNS color-key: transparent gray value stored in low byte, at the image's own depth
           if (ctx->transparentColor >= 0 && gray == (uint8_t)(ctx->transparentColor & 0xFF)) {
             alpha = 0;
           }
+          gray = expandSampleToByte(gray, pDraw->iBpp);
           break;
         case PNG_PIXEL_INDEXED:
           if (pDraw->pPalette) {
-            const uint8_t idx = pixels[srcX];
+            const uint8_t idx = readPackedSample(pixels, srcX, pDraw->iBpp);
             const uint8_t* p = &pDraw->pPalette[idx * 3];
             gray = (uint8_t)((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8);
             if (hasAlpha) alpha = pDraw->pPalette[768 + idx];

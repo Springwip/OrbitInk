@@ -40,6 +40,23 @@ struct UpstreamFeatureSmokeTest {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     require(std::fclose(image) == 0, "capture close");
   }
+  // Page Overlay PNGs of 1, 2 and 4 bits a pixel, the depths image editors save drawings in.
+  // The left half is black and the right half white; the last fixture is transparent on the left
+  // and dark on the right.
+  static void checkPackedPngOverlays(SleepActivity& sleep) {
+    renderer.setOrientation(GfxRenderer::Portrait);
+    const int x = renderer.getScreenWidth() / 2, y = renderer.getScreenHeight() / 2;
+    constexpr int offset = 40;  // the fixtures are 160 pixels wide, drawn in the middle of the screen
+    for (const char* name : {"gray1", "gray2", "palette4", "transparent2"}) {
+      const std::string fixture = std::string("fs_/sleep-") + name + ".png";
+      std::filesystem::copy_file(fixture, "fs_/sleep.png", std::filesystem::copy_options::overwrite_existing);
+      sleep.renderOverlaySleepScreen();
+      capture(name);
+      const bool leftBlack = std::string(name) != "transparent2";
+      require(renderer.isPixelBlack(x - offset, y) == leftBlack, "packed PNG overlay left half");
+      require(renderer.isPixelBlack(x + offset, y) != leftBlack, "packed PNG overlay right half");
+    }
+  }
   static void runCustomSleepImages() {
     RenderLock lock;
     SETTINGS.sleepScreenCoverFilter = CrossPointSettings::BLACK_AND_WHITE;
@@ -83,7 +100,9 @@ struct UpstreamFeatureSmokeTest {
     require(!renderer.isPixelBlack(w / 4, h / 2) && renderer.isPixelBlack(w * 3 / 4, h / 2),
             "same-metadata replacement reused stale sleep BMP");
     capture("same-metadata-replacement");
-    LOG_INF("PORTTEST", "Simulator smoke test passed: custom sleep Fit/Crop, orientation, edges and cached redraws");
+    checkPackedPngOverlays(sleep);
+    LOG_INF("PORTTEST",
+            "Simulator smoke test passed: custom sleep Fit/Crop, orientation, edges, cached redraws and packed PNGs");
     std::_Exit(0);
   }
   static void run() {
