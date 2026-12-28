@@ -129,6 +129,14 @@ void HalDisplay::displayProgressFrame() {
 #endif
 }
 
+bool HalDisplay::canRefreshBesideGrays() const { return einkDisplay.canUpdateGrayscaleWindow(); }
+
+bool HalDisplay::refreshBesideGrays(const uint16_t x, const uint16_t y, const uint16_t w, const uint16_t h) {
+  trace::Span traceSpan(trace::Phase::Refresh);
+  HalSpiBus::Lock spiLock;
+  return einkDisplay.displayGrayscaleWindow(x, y, w, h);
+}
+
 void HalDisplay::setInverted(bool inverted) {
   HalSpiBus::Lock spiLock;
   einkDisplay.setInverted(inverted);

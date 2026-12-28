@@ -67,6 +67,12 @@ class HalDisplay {
   }
   void displayBufferAsync(RefreshMode) {}
   void displayProgressFrame() {}
+  std::vector<int> window;  // the last refreshBesideGrays()
+  bool canRefreshBesideGrays() const { return true; }
+  bool refreshBesideGrays(int x, int y, int w, int h) {
+    window = {x, y, w, h};
+    return true;
+  }
   void waitRefreshComplete() {}
   bool supportsAsyncRefresh() const { return true; }
   bool supportsDeferredGrayscaleBase() const { return false; }

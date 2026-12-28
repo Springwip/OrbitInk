@@ -334,6 +334,11 @@ class EpubReaderDrawerActivity final : public Activity {
   bool r3TextShown = false;
   bool r3TextEditing = false;  // buttons: Confirm on a stepper row switches Previous/Next to -/+
   int8_t r3TextFocus = -1;
+  bool r3TextDrawn = false;      // the page is on the panel, specimen included
+  bool r3TextFocusOnly = false;  // the next frame only moves the button focus
+  void moveR3TextFocus();
+  // Everything below the specimen: all that the button focus changes.
+  static Rect r3TextControlsRect(const GfxRenderer& renderer);
   void showR3Text();
   void buildR3TextPane(UiApp::ScreenType& screen);
   void stepR3Text(R3TextRow row, int direction);

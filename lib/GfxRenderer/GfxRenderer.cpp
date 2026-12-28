@@ -2988,6 +2988,33 @@ void GfxRenderer::displayProgressFrame() const {
 #endif
 }
 
+bool GfxRenderer::canRefreshBesideGrays() const {
+#ifdef SIMULATOR
+  return false;
+#else
+  return display.canRefreshBesideGrays();
+#endif
+}
+
+bool GfxRenderer::refreshBesideGrays(const int x, const int y, const int width, const int height) const {
+#ifdef SIMULATOR
+  return false;
+#else
+  if (width <= 0 || height <= 0) return false;
+  int x0, y0, x1, y1;
+  rotateCoordinates(orientation, x + viewportX_, y + viewportY_, &x0, &y0, panelWidth, panelHeight);
+  rotateCoordinates(orientation, x + viewportX_ + width - 1, y + viewportY_ + height - 1, &x1, &y1, panelWidth,
+                    panelHeight);
+  // Not byte-aligned: the greys start on the next pixel.
+  const int left = std::max(0, std::min(x0, x1));
+  const int top = std::max(0, std::min(y0, y1));
+  const int right = std::min<int>(panelWidth - 1, std::max(x0, x1));
+  const int bottom = std::min<int>(panelHeight - 1, std::max(y0, y1));
+  if (right < left || bottom < top) return false;
+  return display.refreshBesideGrays(left, top, right - left + 1, bottom - top + 1);
+#endif
+}
+
 size_t GfxRenderer::readFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t* dst,
                                           size_t dstCapacity) const {
   if (frameBuffer == nullptr || dst == nullptr || w == 0 || h == 0) return 0;

@@ -66,6 +66,10 @@ class HalDisplay {
   // it: dozens of full fast refreshes left the screen's black title printed on the
   // panel. Elsewhere it is a fast refresh.
   void displayProgressFrame();
+  // While the panel shows an anti-aliased page, one light refresh of a rectangle (panel
+  // coordinates) from the framebuffer; the greys outside it stay. False: nothing was sent.
+  bool canRefreshBesideGrays() const;
+  bool refreshBesideGrays(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
   // Persistently invert panel output while leaving framebuffer drawing in its
   // normal logical colors.
   void setInverted(bool inverted);

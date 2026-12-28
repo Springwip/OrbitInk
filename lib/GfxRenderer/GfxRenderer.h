@@ -308,6 +308,9 @@ class GfxRenderer {
   bool displayBuffer(HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx), void* ctx) const;
   // See HalDisplay::displayProgressFrame().
   void displayProgressFrame() const;
+  // See HalDisplay::refreshBesideGrays(); the rectangle is in screen coordinates.
+  bool canRefreshBesideGrays() const;
+  bool refreshBesideGrays(int x, int y, int width, int height) const;
   // Non-blocking refresh: starts the waveform and returns so CPU work (e.g.
   // grayscale strip rendering) can overlap the panel's refresh time. The
   // framebuffer must stay untouched until waitRefreshComplete(). Falls back to

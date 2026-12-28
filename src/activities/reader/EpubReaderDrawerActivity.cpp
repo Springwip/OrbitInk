@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include "BookFontSystem.h"
 #include "CrossPointSettings.h"
@@ -3072,7 +3073,11 @@ void EpubReaderDrawerActivity::render(RenderLock&&) {
   bool previewRendered;
   // The Text page repaints all of itself; a full-page list shows nothing of the book, and
   // leaves a changed setting to the next page that does.
-  if (r3TextShown) previewDirty = true;
+  // The button focus alone leaves the specimen as it is. Drawing it again took two refreshes at
+  // each press, and its text blinked: the second one brings its greys back.
+  const bool focusOnly = std::exchange(r3TextFocusOnly, false) && r3TextShown && r3TextDrawn && !previewDirty &&
+                         renderer.canRefreshBesideGrays();
+  if (r3TextShown && !focusOnly) previewDirty = true;
   previewRendered = !fullPageList() && renderPreview(previewFontId, previewPrewarmScope);
   uiReady = false;
   renderUiApp(app, uiTarget);
@@ -3115,6 +3120,10 @@ void EpubReaderDrawerActivity::render(RenderLock&&) {
         mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, previousLabel, nextLabel);
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
+  if (focusOnly) {
+    const Rect controls = r3TextControlsRect(renderer);
+    if (renderer.refreshBesideGrays(controls.x, controls.y, controls.width, controls.height)) return;
+  }
   // Button menus repaint the sample on every navigation step. A grayscale pass
   // here would add a second panel refresh and flash the preview each time.
   bool antiAliasing = shouldRenderReaderDrawerAntiAliasing(previewRendered, draft.textAntiAliasing,
@@ -3128,6 +3137,7 @@ void EpubReaderDrawerActivity::render(RenderLock&&) {
   }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   if (antiAliasing) renderPreviewWithAntiAliasing(previewFontId);
+  r3TextDrawn = r3TextShown;
 }
 
 const char* EpubReaderDrawerActivity::paneTitle() const {

@@ -373,6 +373,10 @@ Rect EpubReaderDrawerActivity::specimenRect(const GfxRenderer& renderer) {
   return Rect{0, kSpecimenTop, renderer.getScreenWidth(), kSpecimenBottom - kSpecimenTop};
 }
 
+Rect EpubReaderDrawerActivity::r3TextControlsRect(const GfxRenderer& renderer) {
+  return Rect{0, kSpecimenBottom, renderer.getScreenWidth(), renderer.getScreenHeight() - kSpecimenBottom};
+}
+
 // What the preview draws from: the specimen on the Text page, the open page behind a sheet.
 bool EpubReaderDrawerActivity::previewReady() const {
   return r3TextShown ? specimen && specimen->valid() : previewModel && previewModel->valid();
@@ -430,6 +434,8 @@ void EpubReaderDrawerActivity::showR3Text() {
     r3PanelShown = false;
     r3TextShown = true;
     r3TextEditing = false;
+    r3TextDrawn = false;
+    r3TextFocusOnly = false;
     // The button focus stays on the row left for a list; from the panel, only when it came by buttons.
     if (!returning) r3TextFocus = r3Focus >= 0 ? 0 : -1;
     state.menuPage = ReaderMenuPage::Text;
@@ -576,11 +582,16 @@ void EpubReaderDrawerActivity::onR3TextControl(const R3TextRow row, const R3Text
   }
 }
 
+void EpubReaderDrawerActivity::moveR3TextFocus() {
+  r3TextFocusOnly = true;
+  requestUpdate();
+}
+
 bool EpubReaderDrawerActivity::handleR3TextButtonInput() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     if (r3TextEditing) {
       r3TextEditing = false;
-      requestUpdate();
+      moveR3TextFocus();
       return true;
     }
     showR3Panel(true);
@@ -599,7 +610,7 @@ bool EpubReaderDrawerActivity::handleR3TextButtonInput() {
       }
       if (r3TextRowActive(row)) r3TextEditing = !r3TextEditing;
     }
-    requestUpdate();
+    moveR3TextFocus();
     return true;
   }
   bool handled = false;
@@ -608,7 +619,7 @@ bool EpubReaderDrawerActivity::handleR3TextButtonInput() {
       stepR3Text(focusedRow(), 1);
     } else {
       r3TextFocus = static_cast<int8_t>((r3TextFocus + 1) % rowCount);
-      requestUpdate();
+      moveR3TextFocus();
     }
     handled = true;
   });
@@ -617,7 +628,7 @@ bool EpubReaderDrawerActivity::handleR3TextButtonInput() {
       stepR3Text(focusedRow(), -1);
     } else {
       r3TextFocus = static_cast<int8_t>(r3TextFocus <= 0 ? rowCount - 1 : r3TextFocus - 1);
-      requestUpdate();
+      moveR3TextFocus();
     }
     handled = true;
   });

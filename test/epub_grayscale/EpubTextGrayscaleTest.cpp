@@ -1143,6 +1143,30 @@ TEST(ReaderRefreshScope, BufferOnlyCompositionLeavesRefreshPolicyAlone) {
   }
 }
 
+// The rectangle sent to the panel holds the pixels drawn in the screen's one, and no others.
+TEST(RefreshBesideGrays, SendsTheExactRectangleInEveryOrientation) {
+  HalDisplay display(768, 552);
+  GfxRenderer renderer(display);
+  renderer.begin();
+  for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise, GfxRenderer::PortraitInverted,
+                                 GfxRenderer::LandscapeCounterClockwise}) {
+    renderer.setOrientation(orientation);
+    renderer.clearScreen();
+    const int top = 201, width = renderer.getScreenWidth(), height = renderer.getScreenHeight() - top;
+    renderer.fillRect(0, top, width, height, true);
+    ASSERT_TRUE(renderer.refreshBesideGrays(0, top, width, height));
+    ASSERT_EQ(display.window.size(), 4u);
+    const int x = display.window[0], y = display.window[1], w = display.window[2], h = display.window[3];
+    for (int py = 0; py < 552; ++py) {
+      for (int px = 0; px < 768; ++px) {
+        const bool black = !(display.bw[py * display.stride + px / 8] & (0x80 >> (px % 8)));
+        ASSERT_EQ(black, px >= x && px < x + w && py >= y && py < y + h) << px << ',' << py;
+      }
+    }
+  }
+  EXPECT_FALSE(renderer.refreshBesideGrays(0, 0, 0, 10));
+}
+
 TEST(ReaderRefreshScope, CombinedTextIsOptedInOnlyForTextPages) {
   HalDisplay display(800, 480);
   display.combinedTextSupported = true;

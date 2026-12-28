@@ -1,10 +1,10 @@
 // EEGO A4 panel driver, whole sequences (Newt audit n° 5). Built by
 // test/scripts/test_a4_display_sequence.py against the SDK's A4 driver as the A4 build
 // patches it, with the SDK's own recording bus plus an ordered event log. It replays wake,
-// text pages, an anti-aliased reader page, a menu, back to text, a four-gray screen, the
-// idle power-off, a BUSY line that stays low or never asserts, and deep sleep, then checks
-// the controller rules on the whole command stream. A correct trace does not prove the
-// picture on the glass: that stays a device check.
+// text pages, an anti-aliased reader page, a menu, back to text, the menu's Text page, a
+// four-gray screen, the idle power-off, a BUSY line that stays low or never asserts, and deep
+// sleep, then checks the controller rules on the whole command stream. A correct trace does
+// not prove the picture on the glass: that stays a device check.
 #include <esp_heap_caps.h>
 
 #include <cassert>
@@ -116,6 +116,39 @@ int main(int, char**) {
   driver.setReaderRefresh(true);
   for (auto& b : text) b ^= 0xf0;
   driver.display(bus, text.data(), nullptr, RefreshMode::Fast, false);
+
+  // The Text page of the reading menu: a menu screen whose sample has greys, then the button
+  // focus moving below it. One gray refresh each, of the lines alone, idle power-off included.
+  constexpr uint16_t LINES = 201;  // panel columns before it show the sample
+  std::vector<uint8_t> sample(bytes, 0);
+  for (size_t i = 0; i < bytes; ++i) {
+    if (i % 96 < LINES / 8) sample[i] = 0x24;
+  }
+  driver.setReaderRefresh(false);
+  driver.display(bus, menu.data(), nullptr, RefreshMode::Fast, false);
+  assert(!driver.canUpdateGrayscaleWindow() && "no greys on the panel yet: the page is drawn whole");
+  driver.copyGrayscaleLsb(bus, sample.data());
+  driver.copyGrayscaleMsb(bus, sample.data());
+  driver.displayGray(bus, menu.data(), false, nullptr, false);
+  driver.cleanupGrayscaleBuffers(bus, menu.data());
+  for (int press = 0; press < 3; ++press) {
+    fakeMillis() += 600;
+    driver.controllerIdle(bus);
+    for (size_t i = 0; i < bytes; ++i) {
+      if (i % 96 > LINES / 8 && i / 96 >= 20u + press && i / 96 < 40u + press) menu[i] ^= 0xff;
+    }
+    assert(driver.canUpdateGrayscaleWindow());
+    const unsigned refreshes = bus.refreshes;
+    assert(driver.displayGrayscaleWindow(bus, menu.data(), LINES, 0, 768 - LINES, 552));
+    assert(bus.refreshes == refreshes + 1);
+    bool lines = false;
+    for (size_t i = 0; i < bytes; ++i) {
+      const bool driven = bus.oldAtRefresh[i] || bus.newAtRefresh[i];
+      assert((!driven || i % 96 >= LINES / 8) && "the sample is not driven");
+      lines |= driven;
+    }
+    assert(lines && "the focus reached the panel");
+  }
 
   // A four-gray screen (absolute planes): stock's pre-clear, then the gray refresh,
   // then the old plane re-seeded white and the rails off.
