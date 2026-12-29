@@ -277,6 +277,55 @@ families:
           variable: { wght: 700 },
         }
 
+  - name: Libron
+    license: "https://raw.githubusercontent.com/nicoverbruggen/libron/main/LICENSE"
+    reserved_name: true
+    description: "Newsreader made darker and plainer for e-ink"
+    languages: "Latin"
+    intervals: latin-ext
+    sizes: [8, 9, 10, 12, 14, 16, 18, 20]
+    styles:
+      regular:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/Libron-Regular.ttf",
+        }
+      bold:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/Libron-Bold.ttf",
+        }
+      italic:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/Libron-Italic.ttf",
+        }
+      bolditalic:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/Libron-BoldItalic.ttf",
+        }
+
+  - name: NV Garamond
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/OFL.txt"
+    description: "EB Garamond, slightly larger for e-readers"
+    languages: "Latin, Greek, Cyrillic"
+    intervals: latin-ext,greek,cyrillic
+    sizes: [8, 9, 10, 12, 14, 16, 18, 20]
+    styles:
+      regular:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Garamond-Regular.ttf",
+        }
+      bold:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Garamond-Bold.ttf",
+        }
+      italic:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Garamond-Italic.ttf",
+        }
+      bolditalic:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Garamond-BoldItalic.ttf",
+        }
+
   # ── Sans-serif ─────────────────────────────────────────────────────────
 
   - name: Alegreya
@@ -383,6 +432,30 @@ families:
         {
           url: "https://raw.githubusercontent.com/google/fonts/main/ofl/lexenddeca/LexendDeca%5Bwght%5D.ttf",
           variable: { wght: 700 },
+        }
+
+  - name: NV Jost
+    license: "https://raw.githubusercontent.com/google/fonts/main/ofl/jost/OFL.txt"
+    description: "Geometric sans-serif in the spirit of Futura"
+    languages: "Latin, Cyrillic"
+    intervals: latin-ext,cyrillic
+    sizes: [8, 9, 10, 12, 14, 16, 18, 20]
+    styles:
+      regular:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Jost-Regular.ttf",
+        }
+      bold:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Jost-Bold.ttf",
+        }
+      italic:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Jost-Italic.ttf",
+        }
+      bolditalic:
+        {
+          url: "https://raw.githubusercontent.com/nicoverbruggen/ebook-fonts/f875aca16d3e871a01af52c854b67bc7f7abce9d/fonts/core/NV_Jost-BoldItalic.ttf",
         }
 
   - name: NotoSansExtended

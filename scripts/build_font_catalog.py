@@ -23,6 +23,7 @@ from pathlib import Path
 
 import yaml
 from fontTools import subset
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
@@ -56,6 +57,24 @@ def fetch(source: str, cache: Path) -> Path:
     return path
 
 
+def draw_missing_box(font: TTFont) -> None:
+    """Gives a box to a font whose sign for a missing letter is empty."""
+    if "glyf" not in font or font["glyf"][".notdef"].numberOfContours:
+        return
+    width, height = font["hmtx"][".notdef"][0] or font["head"].unitsPerEm // 2, font["OS/2"].sCapHeight
+    side, stroke = width // 10, font["head"].unitsPerEm // 25
+    pen = TTGlyphPen(None)
+    for inset, step in ((0, 1), (stroke, -1)):
+        left, right, bottom, top = side + inset, width - side - inset, inset, height - inset
+        corners = [(left, bottom), (left, top), (right, top), (right, bottom)][::step]
+        pen.moveTo(corners[0])
+        for corner in corners[1:]:
+            pen.lineTo(corner)
+        pen.closePath()
+    font["glyf"][".notdef"] = pen.glyph()
+    font["hmtx"][".notdef"] = (width, side)
+
+
 def cut(source: Path, target: Path, family: str, style: str, spec: dict, points: set) -> None:
     font = TTFont(source, recalcTimestamp=False)
     if "variable" in spec:
@@ -67,6 +86,7 @@ def cut(source: Path, target: Path, family: str, style: str, spec: dict, points:
     font["OS/2"].usWeightClass = 700 if bold else 400
     font["OS/2"].fsSelection = (32 if bold else 0) | (1 if italic else 0) | (0 if bold or italic else 64)
     font["head"].macStyle = (1 if bold else 0) | (2 if italic else 0)
+    draw_missing_box(font)
     options = subset.Options()
     options.name_IDs = ["*"]
     options.layout_features = ["*"]
