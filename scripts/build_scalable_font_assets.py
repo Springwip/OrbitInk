@@ -6,7 +6,6 @@ ScalableBuiltins.cpp). Each face carries its inflated size and an FNV-1a hash
 so a damaged stream falls back to the UI recovery font instead of being used.
 """
 from pathlib import Path
-import hashlib
 import zlib
 
 
@@ -50,20 +49,8 @@ def generate(root):
     source = root / 'lib/EpdFont/scalableFonts'
     output = root / 'lib/ScalableFont/ScalableAssets.generated.h'
     lines = ['#pragma once', '#include <cstdint>']
-    identity = hashlib.sha256()
-    for entry in (source/'manifest.txt').read_text().splitlines():
-        # "sd:" faces ship in the Bitter SD pack (scripts/build_bitter_pack.py),
-        # not in flash. They stay in the identity so Lexend Deca keeps the cache
-        # IDs of firmware that embedded both families.
-        on_sd = entry.startswith('sd:')
-        filename = entry[3:] if on_sd else entry
-        data = (source/filename).read_bytes()
-        identity.update(filename.encode()); identity.update(data)
-        if on_sd:
-            continue
-        name = Path(filename).stem
-        embed(lines, name, data)
-    lines.append(f'static constexpr uint32_t OutlineFingerprint = 0x{identity.hexdigest()[:8]}u;')
+    for filename in (source/'manifest.txt').read_text().splitlines():
+        embed(lines, Path(filename).stem, (source/filename).read_bytes())
     write(output, lines)
 
 try:

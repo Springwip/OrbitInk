@@ -150,9 +150,9 @@ FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
   }
   (void)removedAny;
 
-  // Bitter is saved as a built-in choice, not by name.
-  if (isSdBuiltinFamilyName(familyName) && SETTINGS.fontFamily == CrossPointSettings::BITTER) {
-    SETTINGS.fontFamily = CrossPointSettings::LEXENDDECA;
+  // Lexend Deca is saved as a built-in choice, not by name.
+  if (isSdBuiltinFamilyName(familyName) && SETTINGS.fontFamily == CrossPointSettings::LEXENDDECA) {
+    SETTINGS.fontFamily = CrossPointSettings::BITTER;
     SETTINGS.saveToFile();
   }
 

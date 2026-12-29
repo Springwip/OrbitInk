@@ -7404,54 +7404,54 @@ class SimulatorSmokeTest {
     LOG_INF("SMOKE", "OrbitInk theme default and removed-theme migration passed");
   }
 
-  void verifyBitterSdPack() {
+  void verifyLexendSdPack() {
     namespace fs = std::filesystem;
     RenderLock lock;
-    const fs::path pack = "fs_/fonts/Bitter";
-    const fs::path parked = "fs_/bitter-pack-smoke";
-    if (!fs::exists(pack / "Bitter-Regular.ttf")) fail("Smoke fixture lacks the Bitter SD pack");
+    const fs::path pack = "fs_/fonts/Lexend Deca";
+    const fs::path parked = "fs_/lexend-pack-smoke";
+    if (!fs::exists(pack / "LexendDeca-Regular.ttf")) fail("Smoke fixture lacks the Lexend Deca SD pack");
     const uint8_t savedFamily = SETTINGS.fontFamily;
     const uint8_t savedPoints = SETTINGS.readerFontPointSize;
-    SETTINGS.fontFamily = CrossPointSettings::BITTER;
+    SETTINGS.fontFamily = CrossPointSettings::LEXENDDECA;
     SETTINGS.readerFontPointSize = 12;
     releaseScalableBuiltinSdFamily(renderer);
-    ensureScalableBuiltinFamily(renderer, CrossPointSettings::BITTER);
-    if (!scalableBuiltinFamilyReady(CrossPointSettings::BITTER)) fail("Bitter SD pack did not load");
     ensureScalableBuiltinFamily(renderer, CrossPointSettings::LEXENDDECA);
-    // Lexend Deca ships deflated in flash: it must inflate and pass its hash.
-    if (!scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA)) fail("Built-in Lexend Deca did not inflate");
-    const int bitter = scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12);
+    if (!scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA)) fail("Lexend Deca SD pack did not load");
+    ensureScalableBuiltinFamily(renderer, CrossPointSettings::BITTER);
+    // Bitter ships deflated in flash: it must inflate and pass its hash.
+    if (!scalableBuiltinFamilyReady(CrossPointSettings::BITTER)) fail("Built-in Bitter did not inflate");
     const int lexend = scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12);
-    if (bitter == lexend || renderer.getFontPointSize(bitter) != 12) fail("Bitter SD pack has no 12 pt identity");
-    if (!scalableBuiltinSdPackPresent()) fail("Bitter pack presence probe failed");
+    const int bitter = scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12);
+    if (lexend == bitter || renderer.getFontPointSize(lexend) != 12) fail("Lexend Deca SD pack has no 12 pt identity");
+    if (!scalableBuiltinSdPackPresent()) fail("Lexend Deca pack presence probe failed");
     sdFontSystem.ensureRegistry();
-    if (sdFontSystem.registry().findSummary("Bitter")) fail("Bitter pack was also listed as a custom family");
+    if (sdFontSystem.registry().findSummary("Lexend Deca")) fail("Lexend Deca pack was also listed as a custom family");
 
     const auto expectFallback = [&](const char* why) {
       releaseScalableBuiltinSdFamily(renderer);
-      ensureScalableBuiltinFamily(renderer, CrossPointSettings::BITTER);
-      if (scalableBuiltinFamilyReady(CrossPointSettings::BITTER)) fail("Bitter loaded with %s", why);
-      if (scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12) != lexend ||
-          renderer.getFontPointSize(lexend) != 12 || renderer.getFontMap().count(BITTER_12_FONT_ID) == 0)
-        fail("Bitter with %s did not fall back to Lexend Deca (id %d vs %d, %d pt, alias %d)", why,
-             scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12), lexend, renderer.getFontPointSize(lexend),
-             int(renderer.getFontMap().count(BITTER_12_FONT_ID)));
-      if (SETTINGS.getBuiltInReaderFontId() != lexend) fail("Reader font with %s is not Lexend Deca", why);
-      if (SETTINGS.fontFamily != CrossPointSettings::BITTER) fail("Fallback with %s changed the saved font", why);
+      ensureScalableBuiltinFamily(renderer, CrossPointSettings::LEXENDDECA);
+      if (scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA)) fail("Lexend Deca loaded with %s", why);
+      if (scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12) != bitter ||
+          renderer.getFontPointSize(bitter) != 12 || renderer.getFontMap().count(LEXENDDECA_12_FONT_ID) == 0)
+        fail("Lexend Deca with %s did not fall back to Bitter (id %d vs %d, %d pt, alias %d)", why,
+             scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12), bitter, renderer.getFontPointSize(bitter),
+             int(renderer.getFontMap().count(LEXENDDECA_12_FONT_ID)));
+      if (SETTINGS.getBuiltInReaderFontId() != bitter) fail("Reader font with %s is not Bitter", why);
+      if (SETTINGS.fontFamily != CrossPointSettings::LEXENDDECA) fail("Fallback with %s changed the saved font", why);
     };
     fs::rename(pack, parked);
     expectFallback("no pack");
-    if (scalableBuiltinSdPackPresent()) fail("Bitter pack presence probe ignored a missing pack");
+    if (scalableBuiltinSdPackPresent()) fail("Lexend Deca pack presence probe ignored a missing pack");
     fs::create_directories(pack);
-    for (const char* face : {"Bitter-Regular.ttf", "Bitter-Bold.ttf", "Bitter-Italic.ttf"})
+    for (const char* face : {"LexendDeca-Regular.ttf", "LexendDeca-Bold.ttf", "LexendDeca-Italic.ttf"})
       fs::copy_file(parked / face, pack / face);
     expectFallback("an incomplete pack");
-    fs::copy_file(parked / "Bitter-BoldItalic.ttf", pack / "Bitter-BoldItalic.ttf");
-    fs::resize_file(pack / "Bitter-Bold.ttf", fs::file_size(pack / "Bitter-Bold.ttf") / 2);
+    fs::copy_file(parked / "LexendDeca-BoldItalic.ttf", pack / "LexendDeca-BoldItalic.ttf");
+    fs::resize_file(pack / "LexendDeca-Bold.ttf", fs::file_size(pack / "LexendDeca-Bold.ttf") / 2);
     expectFallback("a truncated face");
-    fs::copy_file(parked / "Bitter-Bold.ttf", pack / "Bitter-Bold.ttf", fs::copy_options::overwrite_existing);
+    fs::copy_file(parked / "LexendDeca-Bold.ttf", pack / "LexendDeca-Bold.ttf", fs::copy_options::overwrite_existing);
     {
-      std::fstream damaged(pack / "Bitter-Italic.ttf", std::ios::binary | std::ios::in | std::ios::out);
+      std::fstream damaged(pack / "LexendDeca-Italic.ttf", std::ios::binary | std::ios::in | std::ios::out);
       damaged.seekp(2000);
       damaged.write("\xde\xad\xbe\xef\xde\xad\xbe\xef", 8);
     }
@@ -7462,63 +7462,63 @@ class SimulatorSmokeTest {
     // Restored pack: same content, same layout identity as before.
     sdFontSystem.markRegistryDirty();
     sdFontSystem.ensureLoaded(renderer);
-    if (!scalableBuiltinFamilyReady(CrossPointSettings::BITTER) ||
-        scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12) != bitter)
-      fail("Restored Bitter pack did not regain its identity");
+    if (!scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA) ||
+        scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12) != lexend)
+      fail("Restored Lexend Deca pack did not regain its identity");
 
-    // A Bitter family chosen as a custom SD font becomes the built-in choice.
-    std::snprintf(SETTINGS.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName), "%s", "Bitter");
-    SETTINGS.fontFamily = CrossPointSettings::LEXENDDECA;
+    // A Lexend Deca family chosen as a custom SD font becomes the built-in choice.
+    std::snprintf(SETTINGS.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName), "%s", "Lexend Deca");
+    SETTINGS.fontFamily = CrossPointSettings::BITTER;
     int saves = 0;
     sdFontSystem.setSettingsPersistenceCallback([](void* ctx) { ++*static_cast<int*>(ctx); }, &saves);
     sdFontSystem.ensureLoaded(renderer);
     sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr);
-    if (SETTINGS.sdFontFamilyName[0] || SETTINGS.fontFamily != CrossPointSettings::BITTER || saves != 1 ||
-        SETTINGS.getReaderFontId() != bitter)
-      fail("Custom Bitter selection did not map to the built-in Bitter choice");
+    if (SETTINGS.sdFontFamilyName[0] || SETTINGS.fontFamily != CrossPointSettings::LEXENDDECA || saves != 1 ||
+        SETTINGS.getReaderFontId() != lexend)
+      fail("Custom Lexend Deca selection did not map to the built-in Lexend Deca choice");
 
-    // Manage Fonts: outlines replace .cpfont files of the same folder, and deleting Bitter
-    // goes back to Lexend Deca instead of leaving a choice without its font.
-    for (const char* name : {"Bitter_12.cpfont", "Bitter_14.cpfont"}) std::ofstream(pack / name) << "old";
-    if (!FontInstaller::removeBitmapFiles("Bitter") || fs::exists(pack / "Bitter_12.cpfont") ||
-        fs::exists(pack / "Bitter_14.cpfont") || !fs::exists(pack / "Bitter-Regular.ttf"))
-      fail("Replaced Bitter bitmap files were not removed alone");
+    // Manage Fonts: outlines replace .cpfont files of the same folder, and deleting Lexend Deca
+    // goes back to Bitter instead of leaving a choice without its font.
+    for (const char* name : {"LexendDeca_12.cpfont", "LexendDeca_14.cpfont"}) std::ofstream(pack / name) << "old";
+    if (!FontInstaller::removeBitmapFiles("Lexend Deca") || fs::exists(pack / "LexendDeca_12.cpfont") ||
+        fs::exists(pack / "LexendDeca_14.cpfont") || !fs::exists(pack / "LexendDeca-Regular.ttf"))
+      fail("Replaced Lexend Deca bitmap files were not removed alone");
     fs::copy(pack, parked, fs::copy_options::recursive);
     FontInstaller installer(sdFontSystem.registry());
-    if (installer.deleteFamily("Bitter") != FontInstaller::Error::OK || fs::exists(pack) ||
-        SETTINGS.fontFamily != CrossPointSettings::LEXENDDECA)
-      fail("Deleting Bitter kept its files or its choice");
+    if (installer.deleteFamily("Lexend Deca") != FontInstaller::Error::OK || fs::exists(pack) ||
+        SETTINGS.fontFamily != CrossPointSettings::BITTER)
+      fail("Deleting Lexend Deca kept its files or its choice");
     fs::rename(parked, pack);
     sdFontSystem.markRegistryDirty();
 
     // Repeated family switches: only the family the reader shows stays
     // resident, its size never drifts, and released faces leave no font entry.
     size_t residentBytes[2] = {};
-    int lexendFontId = 0;
+    int bitterFontId = 0;
     for (int round = 0; round < 8; ++round) {
-      const bool wantBitter = round % 2 == 0;
-      SETTINGS.fontFamily = wantBitter ? CrossPointSettings::BITTER : CrossPointSettings::LEXENDDECA;
+      const bool wantLexend = round % 2 == 0;
+      SETTINGS.fontFamily = wantLexend ? CrossPointSettings::LEXENDDECA : CrossPointSettings::BITTER;
       sdFontSystem.ensureLoaded(renderer);
-      if (scalableBuiltinFamilyReady(CrossPointSettings::BITTER) != wantBitter ||
-          scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA) == wantBitter)
+      if (scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA) != wantLexend ||
+          scalableBuiltinFamilyReady(CrossPointSettings::BITTER) == wantLexend)
         fail("Font switch %d left the wrong built-in families resident", round);
-      if (!wantBitter) lexendFontId = scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12);
-      if (wantBitter && lexendFontId && renderer.getFontMap().count(lexendFontId))
-        fail("Released Lexend Deca still has a renderer entry");
-      size_t& expected = residentBytes[wantBitter ? 1 : 0];
+      if (!wantLexend) bitterFontId = scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12);
+      if (wantLexend && bitterFontId && renderer.getFontMap().count(bitterFontId))
+        fail("Released Bitter still has a renderer entry");
+      size_t& expected = residentBytes[wantLexend ? 1 : 0];
       const size_t resident = scalableBuiltinResidentBytes();
       if (!expected) expected = resident;
       if (resident != expected) fail("Resident font bytes drifted: %zu then %zu", expected, resident);
     }
-    if (residentBytes[0] != 238220 || residentBytes[1] == 0)
-      fail("Unexpected resident font sizes: Lexend %zu, Bitter %zu", residentBytes[0], residentBytes[1]);
-    LOG_INF("SMOKE", "8 font switches keep one built-in family resident (Lexend %zu B, Bitter %zu B)", residentBytes[0],
-            residentBytes[1]);
+    if (residentBytes[0] != 421280 || residentBytes[1] == 0)
+      fail("Unexpected resident font sizes: Bitter %zu, Lexend Deca %zu", residentBytes[0], residentBytes[1]);
+    LOG_INF("SMOKE", "8 font switches keep one built-in family resident (Bitter %zu B, Lexend Deca %zu B)",
+            residentBytes[0], residentBytes[1]);
 
     SETTINGS.fontFamily = savedFamily;
     SETTINGS.readerFontPointSize = savedPoints;
     sdFontSystem.ensureLoaded(renderer);
-    LOG_INF("SMOKE", "Bitter SD pack: load, missing/incomplete/truncated/corrupt fallback, restore passed");
+    LOG_INF("SMOKE", "Lexend Deca SD pack: load, missing/incomplete/truncated/corrupt fallback, restore passed");
   }
 
   void verifyPublisherFonts() {
@@ -11203,7 +11203,7 @@ class SimulatorSmokeTest {
         verifyReaderControlsSettings();
         verifyStatusBarSettings();
         verifyMixedPageGestures();
-        verifyBitterSdPack();
+        verifyLexendSdPack();
         verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer));
         if (const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY")) {
           // Exercise the production registry, adapter, size cache, and dictionary
@@ -12695,7 +12695,8 @@ class SimulatorSmokeTest {
     scriptIndex = 0;
     inputCompletionStep = SmokeStep::Done;
 
-    int currentFontIndex = SETTINGS.fontFamily;
+    // The list starts with Bitter, then Lexend Deca, whose pack this card has.
+    int currentFontIndex = SETTINGS.fontFamily == CrossPointSettings::BITTER ? 0 : 1;
     std::vector<uint8_t> currentFontSizes(std::begin(BUILTIN_READER_FONT_SIZES), std::end(BUILTIN_READER_FONT_SIZES));
     if (SETTINGS.sdFontFamilyName[0] != '\0') {
       sdFontSystem.ensureRegistry();

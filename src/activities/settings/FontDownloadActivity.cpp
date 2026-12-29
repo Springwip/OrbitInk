@@ -514,6 +514,11 @@ bool FontDownloadActivity::fetchAndParseManifest() {
   for (size_t i = 0; i < manifestFamilyCount_; ++i) {
     resolveInstalledFamilyName(manifestFamilies_[i]);
   }
+  // Bitter is in the firmware: older firmware downloads it, this one only offers to delete a copy.
+  const auto end =
+      std::remove_if(manifestFamilies_.get(), manifestFamilies_.get() + manifestFamilyCount_,
+                     [](const ManifestFamily& family) { return isFlashFamilyName(family.name) && !family.installed; });
+  manifestFamilyCount_ = static_cast<size_t>(end - manifestFamilies_.get());
 
   if (!rebuildListItems()) {
     // Do not leave FAMILY_LIST with a populated manifest but no renderable
@@ -546,9 +551,9 @@ bool FontDownloadActivity::installedFilesMatch(const ManifestFamily& family, boo
   hasUpdate = false;
   const SdCardFontFamilyInfo* installedFamily = findInstalledFamilyCandidate(family.name);
   const std::string installedName = installedFamily ? installedFamily->name : family.name;
-  // The registry never lists Bitter, a built-in choice: only its files tell that it is there.
+  // The registry never lists the built-in choices: only their files tell that they are there.
   bool installed = installedFamily != nullptr;
-  if (!installed && !isSdBuiltinFamilyName(family.name)) return false;
+  if (!installed && !isSdBuiltinFamilyName(family.name) && !isFlashFamilyName(family.name)) return false;
 
   for (size_t i = 0; i < family.fileCount; ++i) {
     const ManifestFile& file = manifestFiles_[family.fileStart + i];

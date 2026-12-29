@@ -245,6 +245,8 @@ void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivi
   const auto oldFamily = SETTINGS.fontFamily;
   const auto oldSize = SETTINGS.readerFontPointSize;
   const auto oldOrientation = renderer.getOrientation();
+  const auto oldLineHeight = SETTINGS.lineHeightPercent;
+  SETTINGS.lineHeightPercent = 100;  // the lines of this fixture are one font height apart
   for (int variant = 0; variant < 4; ++variant) {
     size_t markedWords = 0;
     {
@@ -324,6 +326,7 @@ void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivi
     RenderLock lock;
     SETTINGS.fontFamily = oldFamily;
     SETTINGS.readerFontPointSize = oldSize;
+    SETTINGS.lineHeightPercent = oldLineHeight;
     renderer.setOrientation(oldOrientation);
     // The variants loaded other built-in fonts in the reader's place: load the reader's
     // own again, as a settings change would before the page is selectable again.

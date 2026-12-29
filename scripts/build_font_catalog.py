@@ -32,7 +32,7 @@ EPD_FONT = ROOT / "lib/EpdFont"
 sys.path.insert(0, str(EPD_FONT / "scripts"))
 from cpfont_version import FONTS_MANIFEST_VERSION  # noqa: E402
 
-# Regular comes last: the reader offers Bitter as soon as that file is on the card, so an
+# Regular comes last: the reader offers Lexend Deca as soon as that file is on the card, so an
 # interrupted download never shows an incomplete font.
 STYLES = {"bold": "Bold", "italic": "Italic", "bolditalic": "BoldItalic", "regular": "Regular"}
 FIRMWARE_FACES = {"Bitter": "bitter", "Lexend Deca": "lexenddeca"}

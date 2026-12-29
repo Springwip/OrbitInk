@@ -149,7 +149,7 @@ class SdCardFontSystem {
   SdCardFontRegistry registry_;
   SdCardFontManager manager_;
   std::atomic<bool> registryDirty_{false};
-  // Font folders changed: reread the built-in Bitter SD pack on next use.
+  // Font folders changed: reread the built-in Lexend Deca SD pack on next use.
   std::atomic<bool> builtinPackDirty_{false};
   bool registryLoaded_ = false;
   uint8_t loadedFontPointSize_ = 0;

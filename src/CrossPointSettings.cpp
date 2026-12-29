@@ -1057,8 +1057,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     needsResave = true;
   }
 
-  const uint8_t storedFontFamily = doc["fontFamily"] | static_cast<uint8_t>(0);
-  fontFamily = clamp(storedFontFamily, BUILTIN_FONT_COUNT, 0);
+  const uint8_t storedFontFamily = doc["fontFamily"] | static_cast<uint8_t>(BITTER);
+  fontFamily = clamp(storedFontFamily, BUILTIN_FONT_COUNT, BITTER);
   const char* sdFamily = doc["sdFontFamilyName"] | "";
   strncpy(sdFontFamilyName, sdFamily, sizeof(sdFontFamilyName) - 1);
   sdFontFamilyName[sizeof(sdFontFamilyName) - 1] = '\0';
@@ -1536,6 +1536,17 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
     settings.fromJson(doc.as<JsonVariantConst>());
   };
 
+  // A new reader reads in Bitter; a reader already set up keeps every choice of its file.
+#if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+  expect(settings.screenMarginVertical == 10 && settings.screenMarginHorizontal == 15, "default A4 margins");
+#endif
+  expect(settings.fontFamily == BITTER && settings.readerFontPointSize == 14 && settings.lineHeightPercent == 120,
+         "default reading font");
+  load(R"({"fontFamily":0,"fontSize":14,"lineHeightPercent":100,"screenMarginVertical":5,"screenMarginHorizontal":5})");
+  expect(settings.fontFamily == LEXENDDECA && settings.lineHeightPercent == 100 && settings.screenMarginVertical == 5 &&
+             settings.screenMarginHorizontal == 5,
+         "saved reading font, spacing and margins are kept");
+
   // A beta.1 file: no schema markers, the name never set, the old date default, Stable.
   settings.otaIncludePrereleases = defaultUpdateChannel();
   load(R"({"deviceName":"","dateFormat":0,"otaIncludePrereleases":0})");
@@ -1710,7 +1721,8 @@ int CrossPointSettings::getReaderFontId() const {
 }
 
 int CrossPointSettings::getBuiltInReaderFontId() const {
-  return scalableBuiltinReaderFontId(fontFamily == BITTER ? 1 : 0, closestBuiltinReaderPointSize(readerFontPointSize));
+  return scalableBuiltinReaderFontId(fontFamily == LEXENDDECA ? LEXENDDECA : BITTER,
+                                     closestBuiltinReaderPointSize(readerFontPointSize));
 }
 
 void CrossPointSettings::formatCharacterSpacing(const int value, char* buffer, const size_t length) {

@@ -650,7 +650,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sideButtonDownShort = PAGE_TURN;
   uint8_t sideButtonDownLong = SIDE_NEXT_CHAPTER;
   // Reader font settings
-  uint8_t fontFamily = LEXENDDECA;
+  uint8_t fontFamily = BITTER;
   // The physical reader size selected by the user. Built-in and SD-card font
   // families resolve this to their closest available file.
   uint8_t readerFontPointSize = 14;
@@ -659,7 +659,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // is available, then persists readerFontPointSize.
   uint8_t legacySdFontSizeStep = UINT8_MAX;
   uint8_t lineSpacing = NORMAL;  // migration only; new saves use lineHeightPercent
-  uint8_t lineHeightPercent = 100;
+  uint8_t lineHeightPercent = 120;
   uint8_t wordSpacing = 0;
   uint8_t characterSpacing = 5;  // 0..10 represents -5..+5; each step is half a pixel.
   uint8_t paragraphAlignment = JUSTIFIED;
@@ -672,8 +672,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t hyphenationEnabled = 0;
 
   // Reader screen margins. Legacy single-axis settings initialize both values.
+#if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+  uint8_t screenMarginVertical = 10;
+  uint8_t screenMarginHorizontal = 15;
+#else
   uint8_t screenMarginVertical = 5;
   uint8_t screenMarginHorizontal = 5;
+#endif
   // Show EPUB publisher pagebreak labels in the reader margin when present.
   uint8_t publisherPageNumbers = 0;
   // OPDS browser settings

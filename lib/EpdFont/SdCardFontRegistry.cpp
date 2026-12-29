@@ -497,9 +497,9 @@ bool SdCardFontRegistry::readIndex(uint64_t fingerprint) {
     family.indexHash = entry.hash;
     family.indexCount = entry.count;
     next += entry.bytes;
-    // The Bitter SD pack backs the built-in Bitter choice; listing it again as
-    // a custom family would show two "Bitter" entries for the same files.
-    if (isSdBuiltinFamilyName(family.name.c_str())) continue;
+    // The Lexend Deca SD pack backs a built-in choice and Bitter is in the firmware:
+    // listing their folders as custom families would show each of them twice.
+    if (isSdBuiltinFamilyName(family.name.c_str()) || isFlashFamilyName(family.name.c_str())) continue;
     families_.push_back(std::move(family));
   }
   file.close();

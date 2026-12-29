@@ -19,13 +19,14 @@ constexpr unsigned kLexend = 0;
 constexpr unsigned kBitter = 1;
 std::optional<HalScalableFont> faces[8];
 bool ready[2] = {};
-// Bitter is read from the SD pack once per invalidation: a missing pack must
+// Lexend Deca is read from the SD pack once per invalidation: a missing pack must
 // not cost a directory probe on every reader entry.
 bool sdAttempted = false;
-// Content identity of the SD faces, so a replaced pack never reuses layouts.
-uint32_t sdIdentity = 0;
-// Lexend Deca is stored as lossless deflate streams (scripts/
-// build_scalable_font_assets.py), 43 % smaller in flash. Each face is inflated
+// Content identity of each family once its faces are open, so a replaced pack never
+// reuses layouts. Bitter keeps the one it had as a pack: its layout caches stay valid.
+uint32_t identities[2] = {};
+// Bitter is stored as lossless deflate streams (scripts/
+// build_scalable_font_assets.py), half the size in flash. Each face is inflated
 // once into PSRAM when the family is first needed and stays resident while
 // the face is open, so glyph reads cost the same as from mapped flash.
 struct BuiltinAsset {
@@ -35,31 +36,26 @@ struct BuiltinAsset {
   uint32_t hash;
 };
 constexpr BuiltinAsset assets[] = {
-    {lexenddeca_regularDeflate, sizeof(lexenddeca_regularDeflate), lexenddeca_regularBytes, lexenddeca_regularHash},
-    {lexenddeca_boldDeflate, sizeof(lexenddeca_boldDeflate), lexenddeca_boldBytes, lexenddeca_boldHash},
-    {lexenddeca_italicDeflate, sizeof(lexenddeca_italicDeflate), lexenddeca_italicBytes, lexenddeca_italicHash},
-    {lexenddeca_bolditalicDeflate, sizeof(lexenddeca_bolditalicDeflate), lexenddeca_bolditalicBytes,
-     lexenddeca_bolditalicHash},
+    {bitter_regularDeflate, sizeof(bitter_regularDeflate), bitter_regularBytes, bitter_regularHash},
+    {bitter_boldDeflate, sizeof(bitter_boldDeflate), bitter_boldBytes, bitter_boldHash},
+    {bitter_italicDeflate, sizeof(bitter_italicDeflate), bitter_italicBytes, bitter_italicHash},
+    {bitter_bolditalicDeflate, sizeof(bitter_bolditalicDeflate), bitter_bolditalicBytes, bitter_bolditalicHash},
 };
-// Inflated Lexend faces; each outlives the HalScalableFont that borrows it.
+// Inflated Bitter faces; each outlives the HalScalableFont that borrows it.
 HeapByteBuffer builtinBytes[4];
 // Style order matches EpdFontFamily: regular, bold, italic, bold italic.
-constexpr const char* sdFaceFiles[] = {"Bitter-Regular.ttf", "Bitter-Bold.ttf", "Bitter-Italic.ttf",
-                                       "Bitter-BoldItalic.ttf"};
+constexpr const char* sdFaceFiles[] = {"LexendDeca-Regular.ttf", "LexendDeca-Bold.ttf", "LexendDeca-Italic.ttf",
+                                       "LexendDeca-BoldItalic.ttf"};
 constexpr const char* sdRoots[] = {"/.fonts", "/fonts"};
 constexpr int ids[2][4] = {{LEXENDDECA_10_FONT_ID, LEXENDDECA_12_FONT_ID, LEXENDDECA_14_FONT_ID, LEXENDDECA_16_FONT_ID},
                            {BITTER_10_FONT_ID, BITTER_12_FONT_ID, BITTER_14_FONT_ID, BITTER_16_FONT_ID}};
 
-// Lexend keeps the identities of the firmware that embedded both families
-// (OutlineFingerprint still covers the Bitter pack files), so existing layout
-// caches stay valid.
 int hashedId(int id, unsigned family) {
-  const uint32_t fingerprint = family == kBitter ? sdIdentity : OutlineFingerprint;
-  const int result = int(uint32_t(id) ^ fingerprint ^ 0x53544600u ^ HalScalableFont::renderingRevision());
+  const int result = int(uint32_t(id) ^ identities[family] ^ 0x53544600u ^ HalScalableFont::renderingRevision());
   return result ? result : 1;
 }
 
-unsigned effectiveFamily(unsigned family) { return family == kBitter && !ready[kBitter] ? kLexend : family; }
+unsigned effectiveFamily(unsigned family) { return family == kLexend && !ready[kLexend] ? kBitter : family; }
 
 const char* findSdPackRoot() {
   char path[64];
@@ -70,31 +66,36 @@ const char* findSdPackRoot() {
   return nullptr;
 }
 
+void identify(unsigned family) {
+  uint32_t identity = 2166136261u;
+  for (unsigned style = 0; style < 4; ++style)
+    identity = (identity ^ faces[family * 4 + style]->fingerprint()) * 16777619u;
+  identities[family] = identity ? identity : 1;
+}
+
 bool openSdFaces() {
   const char* root = findSdPackRoot();
   char path[64];
   if (!root) {
-    LOG_INF("TTF", "Bitter pack not found in /fonts/%s; using Lexend Deca", kSdBuiltinFamilyName);
+    LOG_INF("TTF", "Lexend Deca pack not found in /fonts/%s; using Bitter", kSdBuiltinFamilyName);
     return false;
   }
-  uint32_t identity = 2166136261u;
   for (unsigned style = 0; style < 4; ++style) {
     std::snprintf(path, sizeof(path), "%s/%s/%s", root, kSdBuiltinFamilyName, sdFaceFiles[style]);
-    auto& face = faces[kBitter * 4 + style];
+    auto& face = faces[kLexend * 4 + style];
     face.emplace();
     // Auto keeps the face resident in PSRAM and closes the file: nothing stays
     // open on the card (USB Drive, web uploads) and glyph reads never hit SD.
     if (!face->openFile(path)) {
-      LOG_ERR("TTF", "Bitter pack face unusable: %s", path);
+      LOG_ERR("TTF", "Lexend Deca pack face unusable: %s", path);
       return false;
     }
     if (face->integrityMismatch() || !face->probeGlyph('T', 12)) {
-      LOG_ERR("TTF", "Bitter pack face damaged: %s", path);
+      LOG_ERR("TTF", "Lexend Deca pack face damaged: %s", path);
       return false;
     }
-    identity = (identity ^ face->fingerprint()) * 16777619u;
   }
-  sdIdentity = identity ? identity : 1;
+  identify(kLexend);
   return true;
 }
 
@@ -117,7 +118,7 @@ void registerRecovery(GfxRenderer& renderer, unsigned family) {
 void resetFaces(unsigned family) {
   for (unsigned style = 0; style < 4; ++style) faces[family * 4 + style].reset();
   // The faces above borrowed these bytes: release them only afterwards.
-  if (family == kLexend)
+  if (family == kBitter)
     for (auto& bytes : builtinBytes) bytes.reset();
 }
 
@@ -128,7 +129,7 @@ uint32_t fnv1a(const uint8_t* data, size_t size) {
 }
 
 // Inflates one built-in face. PSRAM on the devices; the plain heap only where
-// there is none (simulator), since 50-70 KB per face would crowd internal RAM.
+// there is none (simulator), since 100-120 KB per face would crowd internal RAM.
 const uint8_t* inflateBuiltin(unsigned style) {
   const BuiltinAsset& asset = assets[style];
   HeapByteBuffer bytes =
@@ -152,17 +153,17 @@ const uint8_t* inflateBuiltin(unsigned style) {
 }
 }  // namespace
 
-bool scalableBuiltinSdPackPresent() { return ready[kBitter] || findSdPackRoot() != nullptr; }
+bool scalableBuiltinSdPackPresent() { return ready[kLexend] || findSdPackRoot() != nullptr; }
 
 bool scalableBuiltinFamilyReady(const unsigned family) { return family < 2 && ready[family]; }
 
 size_t scalableBuiltinResidentBytes() {
   size_t bytes = 0;
-  if (ready[kLexend])
-    for (const auto& asset : assets) bytes += asset.bytes;
   if (ready[kBitter])
+    for (const auto& asset : assets) bytes += asset.bytes;
+  if (ready[kLexend])
     for (unsigned style = 0; style < 4; ++style)
-      if (faces[kBitter * 4 + style]) bytes += faces[kBitter * 4 + style]->fileBytes();
+      if (faces[kLexend * 4 + style]) bytes += faces[kLexend * 4 + style]->fileBytes();
   return bytes;
 }
 
@@ -173,7 +174,7 @@ int scalableBuiltinFontId(int id) {
         const unsigned family = effectiveFamily(f);
         return ready[family] ? hashedId(ids[family][s], family) : UI_12_FONT_ID;
       }
-  return hashedId(id, kLexend);
+  return hashedId(id, kBitter);
 }
 
 int scalableBuiltinReaderFontId(unsigned family, unsigned points) {
@@ -189,31 +190,31 @@ int scalableBuiltinReaderFontId(unsigned family, unsigned points) {
 void ensureScalableBuiltinFamily(GfxRenderer& renderer, unsigned family) {
   ScalableFontAccess access;
   if (family >= 2 || ready[family]) return;
-  if (family == kBitter) {
+  if (family == kLexend) {
     if (!sdAttempted) {
       sdAttempted = true;
       const unsigned long started = millis();
       bool ok = openSdFaces();
       for (uint8_t points = ScalableContentMinPointSize; ok && points <= ScalableContentMaxPointSize; ++points)
         for (unsigned style = 0; ok && style < 4; ++style)
-          if (!faces[kBitter * 4 + style]->atSize(points)) {
-            LOG_ERR("TTF", "Bitter pack size %u unavailable", unsigned(points));
+          if (!faces[kLexend * 4 + style]->atSize(points)) {
+            LOG_ERR("TTF", "Lexend Deca pack size %u unavailable", unsigned(points));
             ok = false;
           }
       if (ok) {
-        ready[kBitter] = true;
-        registerFamily(renderer, kBitter);
-        LOG_INF("TTF", "Bitter loaded from the SD pack in %lu ms", millis() - started);
+        ready[kLexend] = true;
+        registerFamily(renderer, kLexend);
+        LOG_INF("TTF", "Lexend Deca loaded from the SD pack in %lu ms", millis() - started);
         return;
       }
-      resetFaces(kBitter);
+      resetFaces(kLexend);
     }
-    // Missing or damaged pack: Bitter identities resolve to Lexend Deca. The
+    // Missing or damaged pack: Lexend Deca identities resolve to Bitter. The
     // saved preference is kept so the pack works again once it is restored.
-    ensureScalableBuiltinFamily(renderer, kLexend);
+    ensureScalableBuiltinFamily(renderer, kBitter);
     for (unsigned size = 0; size < 4; ++size) {
-      const auto it = renderer.getFontMap().find(ids[kLexend][size]);
-      if (it != renderer.getFontMap().end()) renderer.insertFont(ids[kBitter][size], it->second);
+      const auto it = renderer.getFontMap().find(ids[kBitter][size]);
+      if (it != renderer.getFontMap().end()) renderer.insertFont(ids[kLexend][size], it->second);
     }
     return;
   }
@@ -221,57 +222,58 @@ void ensureScalableBuiltinFamily(GfxRenderer& renderer, unsigned family) {
   const unsigned long started = millis();
   for (unsigned style = 0; style < 4; ++style) {
     const uint8_t* bytes = inflateBuiltin(style);
-    faces[style].emplace();
-    if (!bytes || !faces[style]->openMemory(bytes, assets[style].bytes)) {
+    faces[kBitter * 4 + style].emplace();
+    if (!bytes || !faces[kBitter * 4 + style]->openMemory(bytes, assets[style].bytes)) {
       ok = false;
       break;
     }
   }
-  if (ok) LOG_INF("TTF", "Lexend Deca inflated in %lu ms", millis() - started);
+  if (ok) LOG_INF("TTF", "Bitter inflated in %lu ms", millis() - started);
   for (uint8_t points = ScalableContentMinPointSize; ok && points <= ScalableContentMaxPointSize; ++points)
     for (unsigned style = 0; ok && style < 4; ++style)
-      if (!faces[style]->atSize(points)) {
+      if (!faces[kBitter * 4 + style]->atSize(points)) {
         LOG_ERR("TTF", "Built-in size %u unavailable", unsigned(points));
         ok = false;
       }
-  ready[kLexend] = ok;
+  ready[kBitter] = ok;
   if (ok) {
-    registerFamily(renderer, kLexend);
+    identify(kBitter);
+    registerFamily(renderer, kBitter);
     return;
   }
-  resetFaces(kLexend);
+  resetFaces(kBitter);
   LOG_ERR("TTF", "Built-in family unavailable; using UI recovery font");
-  registerRecovery(renderer, kLexend);
+  registerRecovery(renderer, kBitter);
 }
 
 void releaseScalableBuiltinSdFamily(GfxRenderer& renderer) {
   ScalableFontAccess access;
-  if (!ready[kBitter] && !sdAttempted) return;
-  if (ready[kBitter])
+  if (!ready[kLexend] && !sdAttempted) return;
+  if (ready[kLexend])
     for (uint8_t points = ScalableContentMinPointSize; points <= ScalableContentMaxPointSize; ++points)
-      renderer.removeFont(scalableBuiltinReaderFontId(kBitter, points));
-  // Also drops the Lexend aliases that a missing pack left under the Bitter IDs.
-  for (const int id : ids[kBitter]) renderer.removeFont(id);
-  ready[kBitter] = false;
+      renderer.removeFont(scalableBuiltinReaderFontId(kLexend, points));
+  // Also drops the Bitter aliases that a missing pack left under the Lexend Deca IDs.
+  for (const int id : ids[kLexend]) renderer.removeFont(id);
+  ready[kLexend] = false;
   sdAttempted = false;
-  resetFaces(kBitter);
-  LOG_DBG("TTF", "Released the Bitter SD pack");
+  resetFaces(kLexend);
+  LOG_DBG("TTF", "Released the Lexend Deca SD pack");
 }
 
 void releaseUnusedScalableBuiltins(GfxRenderer& renderer, const int keepFamily) {
   ScalableFontAccess access;
-  // A Bitter choice without a usable pack reads Lexend Deca: keep Lexend then.
+  // A Lexend Deca choice without a usable pack reads Bitter: keep Bitter then.
   const int keep = keepFamily < 0 || keepFamily > 1 ? -1 : int(effectiveFamily(unsigned(keepFamily)));
-  if (keep != int(kBitter) && ready[kBitter]) releaseScalableBuiltinSdFamily(renderer);
-  if (keep == int(kLexend) || !ready[kLexend]) return;
+  if (keep != int(kLexend) && ready[kLexend]) releaseScalableBuiltinSdFamily(renderer);
+  if (keep == int(kBitter) || !ready[kBitter]) return;
   // Renderer entries point into the faces: drop them before the faces go.
   for (uint8_t points = ScalableContentMinPointSize; points <= ScalableContentMaxPointSize; ++points)
-    renderer.removeFont(scalableBuiltinReaderFontId(kLexend, points));
-  for (const int id : ids[kLexend]) renderer.removeFont(id);
-  // Bitter IDs alias Lexend while the pack is missing.
-  if (!ready[kBitter])
-    for (const int id : ids[kBitter]) renderer.removeFont(id);
-  ready[kLexend] = false;
-  resetFaces(kLexend);
-  LOG_DBG("TTF", "Released built-in Lexend Deca");
+    renderer.removeFont(scalableBuiltinReaderFontId(kBitter, points));
+  for (const int id : ids[kBitter]) renderer.removeFont(id);
+  // Lexend Deca IDs alias Bitter while the pack is missing.
+  if (!ready[kLexend])
+    for (const int id : ids[kLexend]) renderer.removeFont(id);
+  ready[kBitter] = false;
+  resetFaces(kBitter);
+  LOG_DBG("TTF", "Released built-in Bitter");
 }

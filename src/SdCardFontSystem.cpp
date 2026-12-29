@@ -116,7 +116,7 @@ void SdCardFontSystem::begin(GfxRenderer& renderer, const bool loadReaderFont) {
 }
 
 int SdCardFontSystem::ensureBuiltInReaderFont(GfxRenderer& renderer) {
-  const unsigned family = SETTINGS.fontFamily == CrossPointSettings::BITTER ? 1 : 0;
+  const unsigned family = SETTINGS.fontFamily == CrossPointSettings::LEXENDDECA ? 0 : 1;
   ensureScalableBuiltinFamily(renderer, family);
   releaseUnusedScalableBuiltins(renderer, int(family));
   return SETTINGS.getBuiltInReaderFontId();
@@ -139,12 +139,13 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
   bool registryWasDirty = registryDirty_.load(std::memory_order_acquire) || fontReloadPending_ ||
                           loadedRegistryRevision_ != registry_.revision();
   if (builtinPackDirty_.exchange(false, std::memory_order_acq_rel)) releaseScalableBuiltinSdFamily(renderer);
-  if (isSdBuiltinFamilyName(SETTINGS.sdFontFamilyName)) {
-    // A Bitter family copied to the card before the pack existed is the same
-    // font: keep the choice through the built-in Bitter entry.
-    LOG_INF("SDFS", "SD family %s now maps to the built-in Bitter choice", SETTINGS.sdFontFamilyName);
+  const bool sdBuiltin = isSdBuiltinFamilyName(SETTINGS.sdFontFamilyName);
+  if (sdBuiltin || isFlashFamilyName(SETTINGS.sdFontFamilyName)) {
+    // Lexend Deca or Bitter chosen from the card, before they were built-in choices:
+    // the same font, kept through its built-in entry.
+    LOG_INF("SDFS", "SD family %s now maps to the built-in choice", SETTINGS.sdFontFamilyName);
     SETTINGS.sdFontFamilyName[0] = '\0';
-    SETTINGS.fontFamily = CrossPointSettings::BITTER;
+    SETTINGS.fontFamily = sdBuiltin ? CrossPointSettings::LEXENDDECA : CrossPointSettings::BITTER;
     persistSettingsChange();
   }
 

@@ -70,7 +70,7 @@ int findCurrentFontSetting(const SdCardFontRegistry* registry, const char* sdFon
   return fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? fontFamily : 0;
 }
 
-// The list row of a font setting: rows and settings differ once Bitter is left out.
+// The list row of a font setting: rows and settings differ once Lexend Deca is left out.
 template <typename Entries>
 int rowForFontSetting(const Entries& fonts, const int setting) {
   for (size_t i = 0; i < fonts.size(); i++) {
@@ -108,11 +108,12 @@ void FontSelectionActivity::onEnter() {
   fonts_.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + (registry_ ? registry_->getFamilyCount() : 0));
 
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
-  fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_LEXEND_DECA), builtinRange), true, 0});
-  // Bitter lives on the card (Manage Fonts installs it): offer it only once it is there, or while it
-  // is still the chosen font so the reader's fallback to Lexend Deca stays visible.
-  if (builtinBitterAvailable() || (SETTINGS.fontFamily == 1 && SETTINGS.sdFontFamilyName[0] == '\0')) {
-    fonts_.push_back({builtinBitterLabel(), true, 1});
+  fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_BITTER), builtinRange), true, CrossPointSettings::BITTER});
+  // Lexend Deca lives on the card (Manage Fonts installs it): offer it only once it is there, or while it
+  // is still the chosen font so the reader's fallback to Bitter stays visible.
+  if (builtinLexendAvailable() ||
+      (SETTINGS.fontFamily == CrossPointSettings::LEXENDDECA && SETTINGS.sdFontFamilyName[0] == '\0')) {
+    fonts_.push_back({builtinLexendLabel(), true, CrossPointSettings::LEXENDDECA});
   }
 
   if (registry_) {

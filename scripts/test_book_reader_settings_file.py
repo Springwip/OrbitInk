@@ -95,7 +95,7 @@ def fixtures():
 enum class PublisherFonts : uint8_t {{ Off, Accents, All }};
 
 struct CrossPointSettings {{
-  enum FONT_FAMILY {{ LEXENDDECA = 0, FONT_FAMILY_COUNT = {enum_count("FONT_FAMILY")} }};
+  enum FONT_FAMILY {{ LEXENDDECA = 0, BITTER = 1, FONT_FAMILY_COUNT = {enum_count("FONT_FAMILY")} }};
   enum ORIENTATION {{ PORTRAIT = 0, ORIENTATION_COUNT = {enum_count("ORIENTATION")} }};
   enum PARAGRAPH_ALIGNMENT {{ JUSTIFIED = 0, PARAGRAPH_ALIGNMENT_COUNT = {enum_count("PARAGRAPH_ALIGNMENT")} }};
   enum IMAGE_RENDERING {{ IMAGES_DISPLAY = 0, IMAGE_RENDERING_COUNT = {enum_count("IMAGE_RENDERING")} }};

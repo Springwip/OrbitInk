@@ -73,9 +73,10 @@ int main(int argc, char** argv) {
     assert(FontInstaller::isValidCpfontFilename(names[i]));
     put((std::string("/fonts/Serif/") + names[i]).c_str(), read(fonts + sources[i]));
   }
-  // A folder named Bitter is the SD pack behind the built-in Bitter choice:
-  // the registry must not list it a second time as a custom family.
+  // Bitter is in the firmware and "Lexend Deca" is the SD pack behind a built-in choice:
+  // the registry must not list their folders a second time as custom families.
   put("/fonts/Bitter/Regular.otf", read(fonts + sources[0]));
+  put("/fonts/Lexend Deca/Regular.otf", read(fonts + "lexenddeca_regular.ttf"));
   for (const char* name : {"../Bad.otf", "A/Bad.otf", "A\\Bad.otf", "Bad.otf.tmp", ".otf", "Bad.ttc"})
     assert(!FontInstaller::isValidCpfontFilename(name));
   assert(FontInstaller::isValidCpfontFilename("Bitmap_14.cpfont"));
@@ -88,6 +89,7 @@ int main(int argc, char** argv) {
   assert(registry.findFamily("Bitmap"));
   assert(registry.findFamily("Cff"));
   assert(!registry.findFamily("Bitter"));
+  assert(!registry.findFamily("Lexend Deca"));
   const auto* family = registry.findFamily("Serif");
   assert(family && family->isScalable() && family->files.size() == 4);
   for (unsigned style = 0; style < 4; ++style) assert(family->findFile(0, style));

@@ -598,12 +598,12 @@ void EpubReaderDrawerActivity::discoverFonts() {
   fontLabels.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   fontSettingIndexes.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
-  fontLabels.push_back(fontFamilyLabel(tr(STR_LEXEND_DECA), builtinRange));
-  fontSettingIndexes.push_back(0);
-  // Bitter only once its SD pack is on the card, or while it is still the chosen font.
-  if (builtinBitterAvailable() || draft.fontFamily == 1) {
-    fontLabels.push_back(builtinBitterLabel());
-    fontSettingIndexes.push_back(1);
+  fontLabels.push_back(fontFamilyLabel(tr(STR_BITTER), builtinRange));
+  fontSettingIndexes.push_back(CrossPointSettings::BITTER);
+  // Lexend Deca only once its SD pack is on the card, or while it is still the chosen font.
+  if (builtinLexendAvailable() || draft.fontFamily == CrossPointSettings::LEXENDDECA) {
+    fontLabels.push_back(builtinLexendLabel());
+    fontSettingIndexes.push_back(CrossPointSettings::LEXENDDECA);
   }
   for (size_t i = 0; i < families.size(); ++i) {
     fontLabels.push_back(fontFamilyLabel(families[i].name, fontFamilyPointSizeRange(families[i])));
@@ -1497,20 +1497,20 @@ void EpubReaderDrawerActivity::buildDictionaryPane(UiApp::ScreenType& screen) {
 int EpubReaderDrawerActivity::currentFontSelectionIndex() const {
   int selectedFontIndex = state.pendingFontIndex;
   if (selectedFontIndex < 0) {
+    int setting = draft.fontFamily;
     if (draft.sdFontFamilyName[0] != '\0') {
       const auto& families = sdFontSystem.registry().getFamilies();
       const auto selected = std::find_if(families.begin(), families.end(), [this](const auto& family) {
         return family.name == draft.sdFontFamilyName.data();
       });
       if (selected != families.end()) {
-        selectedFontIndex =
-            static_cast<int>(CrossPointSettings::BUILTIN_FONT_COUNT + std::distance(families.begin(), selected));
+        setting = static_cast<int>(CrossPointSettings::BUILTIN_FONT_COUNT + std::distance(families.begin(), selected));
       }
-    } else {
-      const auto selected = std::find(fontSettingIndexes.begin(), fontSettingIndexes.end(), draft.fontFamily);
-      if (selected != fontSettingIndexes.end()) {
-        selectedFontIndex = static_cast<int>(std::distance(fontSettingIndexes.begin(), selected));
-      }
+    }
+    // Rows and settings differ: Lexend Deca is left out without its pack, and comes after Bitter.
+    const auto row = std::find(fontSettingIndexes.begin(), fontSettingIndexes.end(), setting);
+    if (row != fontSettingIndexes.end()) {
+      selectedFontIndex = static_cast<int>(std::distance(fontSettingIndexes.begin(), row));
     }
   }
   return selectedFontIndex;
@@ -3346,6 +3346,10 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       static constexpr std::array<StrId, CrossPointSettings::BUILTIN_FONT_COUNT> labels = {StrId::STR_LEXEND_DECA,
                                                                                            StrId::STR_BITTER};
       if (draft.fontFamily >= labels.size()) return tr(STR_UNAVAILABLE);
+      // The page is drawn in Bitter while the Lexend Deca pack is not on the card.
+      if (draft.fontFamily == CrossPointSettings::LEXENDDECA &&
+          !scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA))
+        return tr(STR_LEXEND_PACK_MISSING);
       return I18N.get(labels[draft.fontFamily]);
     }
     case RowId::RuledLines: {
