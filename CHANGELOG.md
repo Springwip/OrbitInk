@@ -23,7 +23,7 @@ The development line that preceded OrbitInk is archived in
   language ("21,0 / 48,3 Mo" in French).
 - **Font downloads**: three more families, Libron, NV Garamond and NV Jost, from the
   [ebook-fonts](https://github.com/nicoverbruggen/ebook-fonts) collection. The list is read online, so
-  they also show up in 1.0.0-rc.1 and later. Not tried on a reader yet.
+  they also show up in 1.0.0-rc.1 and later.
 - **End of an update**: the reader shows the OrbitInk start screen and says that it restarts, instead
   of asking to hold the power button. An install from the SD card uses the Update page.
 - **Home without a book**: when the card holds no book, Home says so and offers two ways to bring
