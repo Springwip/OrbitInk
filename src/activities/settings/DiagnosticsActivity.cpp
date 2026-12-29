@@ -6,8 +6,10 @@
 #include <Logging.h>
 #include <SyncLogEntry.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "MappedInputManager.h"
 #include "SyncHistoryActivity.h"
@@ -230,16 +232,16 @@ void DiagnosticsActivity::runAction(const int index) {
         bench = Diagnostics::runBenchmarks(renderer);
       }
       benchKnown = true;
-      result = bench.ok ? StrId::STR_DIAG_BENCH_DONE : StrId::STR_DIAG_FAILED;
+      outcome = bench.ok ? StrId::STR_DIAG_BENCH_DONE : StrId::STR_DIAG_FAILED;
       fullRefreshNext = true;
       break;
     }
     case ExportAction:
-      result = Diagnostics::exportReport() == Diagnostics::ExportResult::Saved ? StrId::STR_DIAG_EXPORTED
-                                                                               : StrId::STR_DIAG_FAILED;
+      outcome = Diagnostics::exportReport() == Diagnostics::ExportResult::Saved ? StrId::STR_DIAG_EXPORTED
+                                                                                : StrId::STR_DIAG_FAILED;
       break;
     case ClearAction:
-      result = Diagnostics::clearAll() ? StrId::STR_DIAG_CLEARED : StrId::STR_DIAG_FAILED;
+      outcome = Diagnostics::clearAll() ? StrId::STR_DIAG_CLEARED : StrId::STR_DIAG_FAILED;
       benchKnown = false;
       break;
     case OldLayoutAction:
@@ -250,13 +252,13 @@ void DiagnosticsActivity::runAction(const int index) {
         activityManager.goToFullScreenMessage(StrId::STR_DIAG_OLD_LAYOUT_READY, StrId::STR_DIAG_OLD_LAYOUT_READY_HINT);
         return;
       }
-      result = StrId::STR_DIAG_FAILED;
+      outcome = StrId::STR_DIAG_FAILED;
       break;
     case CalibrateAction: {
       // EEGO A4: three fresh VCOM readings saved together (freeink-sdk f588436), for a panel
       // that stays fuzzy or whose sleep-time readings never completed (floating BUSY line).
 #if defined(SIMULATOR)
-      result = StrId::STR_ABOUT_SIMULATED;
+      outcome = StrId::STR_ABOUT_SIMULATED;
 #elif FREEINK_DEVICE_EEGO_A4
       uint8_t median = 0;
       {
@@ -264,7 +266,7 @@ void DiagnosticsActivity::runAction(const int index) {
         RenderLock lock(*this);
         median = display.calibrateVcomNow();
       }
-      result = median ? StrId::STR_DIAG_SCREEN_CALIBRATED : StrId::STR_DIAG_FAILED;
+      outcome = median ? StrId::STR_DIAG_SCREEN_CALIBRATED : StrId::STR_DIAG_FAILED;
 #endif
       fullRefreshNext = true;
       break;
@@ -273,9 +275,9 @@ void DiagnosticsActivity::runAction(const int index) {
       // EEGO A4: undo a calibration that made things worse. Nothing touches the glass now;
       // the stock value applies from the next start and the sleep-time readings resume.
 #if defined(SIMULATOR)
-      result = StrId::STR_ABOUT_SIMULATED;
+      outcome = StrId::STR_ABOUT_SIMULATED;
 #elif FREEINK_DEVICE_EEGO_A4
-      result = display.resetVcomToFactory() ? StrId::STR_DIAG_FACTORY_VCOM_DONE : StrId::STR_DIAG_FAILED;
+      outcome = display.resetVcomToFactory() ? StrId::STR_DIAG_FACTORY_VCOM_DONE : StrId::STR_DIAG_FAILED;
 #endif
       break;
     default:
@@ -498,7 +500,7 @@ void DiagnosticsActivity::screen(UiApp::ScreenType& screen, void* user) {
     const auto state = screen.frame().stateFor(1);
     const int selected = fui::hasState(state, fui::StateActive) || fui::hasState(state, fui::StateFocused) ? 0 : -1;
     // The button the user tapped reports what the action did until the next one.
-    const char* actionLabels[] = {I18N.get(self.hasResult ? self.result : self.status)};
+    const char* actionLabels[] = {I18N.get(self.hasResult ? self.outcome : self.status)};
     TouchActionButtons::draw(self.renderer, actions, actionLabels, 0, selected, uiScaleSpec().bodyFontId);
   }
   {
@@ -538,7 +540,7 @@ void DiagnosticsActivity::render(RenderLock&&) {
   if (mappedInput.hasTouchHardware())
     TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_DIAG_CENTER), false);
   else
-    GUI.drawHeader(renderer, header, tr(STR_DIAG_CENTER), hasResult ? I18N.get(result) : nullptr);
+    GUI.drawHeader(renderer, header, tr(STR_DIAG_CENTER), hasResult ? I18N.get(outcome) : nullptr);
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;
@@ -688,10 +690,7 @@ void drawStateRow(const GfxRenderer& renderer, const int referenceTop, const fre
 // Outcomes that are not a failure (SyncHistoryActivity's table).
 bool syncResultOk(const char* result) {
   static const char* const ok[] = {"ok", "complete", "skipped", "no-remote-progress", "no-credentials"};
-  for (const char* r : ok) {
-    if (strcmp(result, r) == 0) return true;
-  }
-  return false;
+  return std::any_of(std::begin(ok), std::end(ok), [result](const char* r) { return strcmp(result, r) == 0; });
 }
 }  // namespace
 
@@ -713,11 +712,11 @@ void DiagnosticsActivity::renderR3() {
   const bool failed = r3SyncFailed();
   const Rect card = summaryRect(renderer);
   OrbitInkUi::drawCard(renderer, card);
-  const char* summaryText = hasResult                           ? I18N.get(result)
+  const char* summaryText = hasResult                           ? I18N.get(outcome)
                             : status != StrId::STR_DIAG_ACTIONS ? I18N.get(status)
                             : failed                            ? tr(STR_DIAG_R3_SYNC_ERROR)
                                                                 : tr(STR_DIAG_R3_SUMMARY);
-  const bool warn = (hasResult && result == StrId::STR_DIAG_FAILED) || (!hasResult && failed);
+  const bool warn = (hasResult && outcome == StrId::STR_DIAG_FAILED) || (!hasResult && failed);
   drawLucideIcon(renderer, warn ? ORBITINK_ICON(warning) : ORBITINK_ICON(info), card.x + r3(14), card.y + r3(25));
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
                        Rect{card.x + r3(54), card.y, card.width - r3(54) - r3(12), card.height}, card.y + r3(44),

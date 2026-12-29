@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 #include "BookActions.h"
@@ -575,7 +576,8 @@ void FileBrowserActivity::toggleSelectAll() {
 std::vector<std::string> FileBrowserActivity::selectedPaths() const {
   std::vector<std::string> paths;
   paths.reserve(selectedEntries.size());
-  for (const auto& entry : selectedEntries) paths.push_back(normalizeDirectoryPath(buildFullPath(basepath, entry)));
+  std::transform(selectedEntries.begin(), selectedEntries.end(), std::back_inserter(paths),
+                 [this](const auto& entry) { return normalizeDirectoryPath(buildFullPath(basepath, entry)); });
   return paths;
 }
 
@@ -827,9 +829,8 @@ bool FileBrowserActivity::deleteDirectoryNow(const std::string& dirPath) {
   // on the card, and came back with the same book (A4 log, 1.1.0-rc.1).
   std::vector<std::string> contentHashes;
   contentHashes.reserve(metadataPaths.size());
-  for (const auto& metadataPath : metadataPaths) {
-    contentHashes.push_back(BookContentId::contentHash(metadataPath));
-  }
+  std::transform(metadataPaths.begin(), metadataPaths.end(), std::back_inserter(contentHashes),
+                 [](const auto& metadataPath) { return BookContentId::contentHash(metadataPath); });
 
   library::invalidateLibraryIndex();
   if (!Storage.removeDir(dirPath.c_str())) {
@@ -1098,9 +1099,9 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
         const auto action = static_cast<FileBrowserAction>(std::get<FileBrowserActionResult>(result.data).action);
         switch (action) {
           case FileBrowserAction::ToggleBookStatsTracking: {
-            bool enabled = false;
             {
               RenderLock lock(*this);
+              bool enabled = false;
               if (!BookActions::toggleBookStatsTracking(fullPath, enabled)) {
                 const std::string error = std::string(tr(STR_TRACK_READING_STATS)) + " " + tr(STR_FAILED_LOWER);
                 BookActions::drawToast(renderer, error.c_str());

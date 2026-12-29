@@ -208,8 +208,10 @@ void confirmDelete(Host& host, GfxRenderer& renderer, MappedInputManager& mapped
 }
 
 RecentBook bookForPath(const std::string& path) {
-  for (const RecentBook& recent : RECENT_BOOKS.getBooks())
-    if (recent.path == path) return recent;
+  const auto& recents = RECENT_BOOKS.getBooks();
+  const auto known =
+      std::find_if(recents.begin(), recents.end(), [&path](const RecentBook& recent) { return recent.path == path; });
+  if (known != recents.end()) return *known;
   RecentBook book;
   book.path = path;
   const size_t slash = path.find_last_of('/');

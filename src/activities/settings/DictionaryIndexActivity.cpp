@@ -34,7 +34,9 @@ bool inside(const Rect& r, const int x, const int y) {
 
 DictionaryIndexActivity::DictionaryIndexActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                  std::string basePath, std::string name)
-    : Activity("DictionaryIndex", renderer, mappedInput), basePath(std::move(basePath)), name(std::move(name)) {}
+    : Activity("DictionaryIndex", renderer, mappedInput),
+      basePath(std::move(basePath)),
+      dictionaryName(std::move(name)) {}
 
 void DictionaryIndexActivity::onEnter() {
   Activity::onEnter();
@@ -134,7 +136,7 @@ void DictionaryIndexActivity::renderR3() {
   OrbitInkUi::drawHeader(renderer, tr(STR_DICTIONARY), true);
   const Rect line{kMargin, 0, width - 2 * kMargin, 0};
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{line.x, r3(132), line.width, r3Span(132, 35)}, r3(155),
-                       name.c_str(), Align::Start, EpdFontFamily::BOLD);
+                       dictionaryName.c_str(), Align::Start, EpdFontFamily::BOLD);
 
   const auto& icon = ORBITINK_LARGE_ICON(dictionary);
   drawLucideIcon(renderer, icon, (width - icon.w) / 2, r3(225));
@@ -185,7 +187,8 @@ void DictionaryIndexActivity::render(RenderLock&&) {
   const int top = (pageHeight - lineHeight) / 2;
   const Rect textArea{metrics.contentSidePadding, 0, pageWidth - metrics.contentSidePadding * 2, pageHeight};
   int y = top - lineHeight - metrics.verticalSpacing;
-  UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, y, name.c_str(), 2, true, EpdFontFamily::BOLD);
+  UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, y, dictionaryName.c_str(), 2, true,
+                                   EpdFontFamily::BOLD);
   y = top + metrics.verticalSpacing;
 
   switch (state) {

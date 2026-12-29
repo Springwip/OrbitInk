@@ -1241,8 +1241,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int calibratedBottom = safeBottom.y + safeBottom.height;
   props.bottomHitOverflow = static_cast<int16_t>(std::max(0, calibratedBottom - keysRect.bottom()));
   fui::keyboard(frame, keysRect, props);
-  if (r3Layout) drawR3KeyTones(frameInteractions.data(), frameInteractions.count());
-  if (r3Layout) drawR3OkKey(frameInteractions.data(), frameInteractions.count());
+  if (r3Layout) {
+    drawR3KeyTones(frameInteractions.data(), frameInteractions.count());
+    drawR3OkKey(frameInteractions.data(), frameInteractions.count());
+  }
   interactions.beginPublishCycle();
   interactions.clear();
   for (size_t i = 0; i < frameInteractions.count(); ++i) {

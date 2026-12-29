@@ -22,6 +22,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <iterator>
+#include <numeric>
 
 #include "CrossPointState.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
@@ -322,9 +324,11 @@ std::unique_ptr<LibraryActivity::KeptPage> LibraryActivity::keptPage;
 void LibraryActivity::forgetKeptPage() { keptPage.reset(); }
 
 LibraryActivity::KeptPage::Key LibraryActivity::KeptPage::keyOf(const LibraryActivity& activity) {
-  uint32_t recents = 2166136261u;
-  for (const RecentBook& book : RECENT_BOOKS.getBooks())
-    recents = (recents ^ CoverRegionCache::fileKey(book.path.c_str())) * 16777619u;
+  const auto& books = RECENT_BOOKS.getBooks();
+  const uint32_t recents = std::accumulate(books.begin(), books.end(), uint32_t{2166136261u},
+                                           [](const uint32_t hash, const RecentBook& book) {
+                                             return (hash ^ CoverRegionCache::fileKey(book.path.c_str())) * 16777619u;
+                                           });
   return {library::libraryPathRevision(),
           recents,
           activity.grouped() ? activity.booksSort : activity.sort,
@@ -828,9 +832,9 @@ void LibraryActivity::setGridView(const bool grid) {
     requestUpdate();
     return;
   }
-  const uint8_t view = grid ? CrossPointSettings::RECENT_BOOKS_GRID : CrossPointSettings::RECENT_BOOKS_LIST;
-  if (SETTINGS.recentBooksView == view) return;
-  SETTINGS.recentBooksView = view;
+  const uint8_t recentView = grid ? CrossPointSettings::RECENT_BOOKS_GRID : CrossPointSettings::RECENT_BOOKS_LIST;
+  if (SETTINGS.recentBooksView == recentView) return;
+  SETTINGS.recentBooksView = recentView;
   if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library view");
   resetViewport();
   requestUpdate();
@@ -1146,7 +1150,8 @@ void LibraryActivity::fillSortPlaces(uint16_t* places, const uint16_t total) {
   const auto& recents = RECENT_BOOKS.getBooks();
   std::vector<uint64_t> hashes;
   hashes.reserve(recents.size());
-  for (const RecentBook& book : recents) hashes.push_back(library::clixPathHash(book.path.data(), book.path.size()));
+  std::transform(recents.begin(), recents.end(), std::back_inserter(hashes),
+                 [](const RecentBook& book) { return library::clixPathHash(book.path.data(), book.path.size()); });
   library::ClixRecord record{};
   uint64_t hash = 0;
   size_t left = hashes.size();

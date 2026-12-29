@@ -263,6 +263,8 @@ void BookOrbitHomeUi::render(const HalDisplay::RefreshMode refreshMode) {
         mode = HalDisplay::HALF_REFRESH;
       }
     }
+    // Read by LOG_DBG, which release builds leave out.
+    // cppcheck-suppress unreadVariable
     const unsigned long paintStart = millis();
     paintPage(page);
     LOG_DBG("HOME", "Page %d painted in %lu ms", page, millis() - paintStart);

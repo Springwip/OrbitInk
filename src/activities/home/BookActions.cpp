@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <numeric>
 
 #include "BookOrbitBookStates.h"
 #include "BookmarkStore.h"
@@ -379,12 +380,11 @@ bool hasReadingToReset(const std::string& fullPath) {
   // Read-only probes, as for list rows: no cache folder is created or migrated here.
   const std::string cachePath = Epub::cachePathForFilePath(fullPath, ORBITINK_DATA_DIR);
   const std::string stateDir = BookContentId::bookStateDirName(fullPath);
-  for (const std::string& home : {cachePath, stateDir}) {
-    if (home.empty()) continue;
-    if (Storage.exists((home + "/progress.bin").c_str()) || Storage.exists((home + "/progress.bin.bak").c_str())) {
-      return true;
-    }
-  }
+  const auto hasProgress = [](const std::string& home) {
+    return !home.empty() &&
+           (Storage.exists((home + "/progress.bin").c_str()) || Storage.exists((home + "/progress.bin.bak").c_str()));
+  };
+  if (hasProgress(cachePath) || hasProgress(stateDir)) return true;
   return Storage.exists(cachePath.c_str()) && BookReadingStats::peekCompleted(cachePath);
 }
 
@@ -428,8 +428,11 @@ void drawToast(const GfxRenderer& renderer, const char* msg, const char* detail)
     // wrapping so longer translations stay inside calibrated screen edges.
     auto lines = renderer.wrappedText(UI_10_FONT_ID, detail, maxWidth, 4);
     const auto title = renderer.truncatedText(UI_10_FONT_ID, msg, maxWidth);
-    int textWidth = renderer.getTextWidth(UI_10_FONT_ID, title.c_str());
-    for (const auto& line : lines) textWidth = std::max(textWidth, renderer.getTextWidth(UI_10_FONT_ID, line.c_str()));
+    const int textWidth =
+        std::accumulate(lines.begin(), lines.end(), renderer.getTextWidth(UI_10_FONT_ID, title.c_str()),
+                        [&renderer](const int widest, const auto& line) {
+                          return std::max(widest, renderer.getTextWidth(UI_10_FONT_ID, line.c_str()));
+                        });
     const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
     constexpr int detailGap = 8;
     const int width = textWidth + toastPadX * 2;

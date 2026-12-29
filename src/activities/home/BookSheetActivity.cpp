@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "BookOrbitBookStates.h"
 #include "BookOrbitDownloadIndex.h"
@@ -160,11 +161,13 @@ const StrId kMonths[] = {StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT,
 bool BookSheetActivity::supports(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
 
 BookSheetActivity::BookSheetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, RemoteBook book)
-    : Activity("BookSheet", renderer, mappedInput), origin(Origin::Catalog), remote(true) {
-  title = std::move(book.title);
-  author = std::move(book.author);
-  summary = std::move(book.summary);
-  thumbPath = std::move(book.coverPath);
+    : Activity("BookSheet", renderer, mappedInput),
+      origin(Origin::Catalog),
+      remote(true),
+      title(std::move(book.title)),
+      author(std::move(book.author)),
+      summary(std::move(book.summary)),
+      thumbPath(std::move(book.coverPath)) {
   percent = book.percent;
   if (!book.series.empty()) {
     // Calibre-style "2.0": the volume as the Library shows it.
@@ -389,11 +392,11 @@ void BookSheetActivity::load() {
     }
   }
 
-  char number[16];
   char line[192];
   NextBookFinder::SeriesPlace place;
   const bool indexed = NextBookFinder::findSeriesPlace(path, place);
   if (indexed && !place.series.empty()) {
+    char number[16];
     seriesName = place.series;
     if (NextBookFinder::formatSeriesPosition(place.position, number, sizeof(number))) {
       snprintf(line, sizeof(line), I18n::getInstance().get(kSeriesVolume), place.series.c_str(), number);
@@ -505,6 +508,8 @@ void BookSheetActivity::layout() {
       add(Stop::NextDetail, p);
       add(Stop::NextRead, p);
     }
+    // add() counts the stops.
+    // cppcheck-suppress knownConditionTrueFalse
     if (stopCount == before) add(Stop::Page, p);
   }
   page = std::clamp(page, 0, pages - 1);
@@ -551,7 +556,7 @@ void BookSheetActivity::openFullSynopsis() {
         const std::string paragraph = summary.substr(start, end - start);
         auto lines = renderer.wrappedText(font, paragraph.c_str(), width, 4 * kFullLines);
         if (!synopsisLines.empty()) synopsisLines.emplace_back();
-        for (auto& wrapped : lines) synopsisLines.push_back(std::move(wrapped));
+        std::move(lines.begin(), lines.end(), std::back_inserter(synopsisLines));
       }
       start = end + 1;
     }

@@ -102,10 +102,9 @@ std::string sectionTitle(const BookOrbitCatalogSection& section) {
       {"collections", StrId::STR_BOOKORBIT_SECTION_COLLECTIONS},
       {"libraries", StrId::STR_BOOKORBIT_SECTION_LIBRARIES},
   };
-  for (const auto& name : NAMES) {
-    if (section.id == name.id) return I18N.get(name.name);
-  }
-  return section.title;
+  const auto known =
+      std::find_if(std::begin(NAMES), std::end(NAMES), [&section](const auto& name) { return section.id == name.id; });
+  return known != std::end(NAMES) ? I18N.get(known->name) : section.title;
 }
 
 void appendRoot(std::vector<Entry>& rows, const std::vector<BookOrbitCatalogSection>& sections,

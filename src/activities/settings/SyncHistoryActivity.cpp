@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <iterator>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -39,10 +40,10 @@ constexpr RouteLabel ROUTES[] = {
 };
 
 StrId routeLabel(const SyncLogEntry& entry) {
-  for (const auto& r : ROUTES) {
-    if (strcmp(entry.route, r.route) == 0 && (!r.method || strcmp(entry.method, r.method) == 0)) return r.label;
-  }
-  return StrId::STR_SYNC_HIST_OTHER;
+  const auto known = std::find_if(std::begin(ROUTES), std::end(ROUTES), [&entry](const auto& r) {
+    return strcmp(entry.route, r.route) == 0 && (!r.method || strcmp(entry.method, r.method) == 0);
+  });
+  return known != std::end(ROUTES) ? known->label : StrId::STR_SYNC_HIST_OTHER;
 }
 
 struct ResultLabel {
@@ -62,10 +63,9 @@ constexpr ResultLabel RESULTS[] = {
 };
 
 const char* resultLabel(const SyncLogEntry& entry) {
-  for (const auto& r : RESULTS) {
-    if (strcmp(entry.result, r.result) == 0) return I18N.get(r.label);
-  }
-  return I18N.get(StrId::STR_SYNC_HIST_INVALID);
+  const auto known = std::find_if(std::begin(RESULTS), std::end(RESULTS),
+                                  [&entry](const auto& r) { return strcmp(entry.result, r.result) == 0; });
+  return I18N.get(known != std::end(RESULTS) ? known->label : StrId::STR_SYNC_HIST_INVALID);
 }
 
 // Nothing on the server is not a failure: it only informs.

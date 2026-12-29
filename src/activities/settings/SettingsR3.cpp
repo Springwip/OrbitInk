@@ -468,9 +468,9 @@ void SettingsActivity::renderR3Root() {
   // rows left to see; only when the list scrolls.
   const int most = maxScroll(renderer);
   if (!kTabbed && most > 0) {
-    const int view = OrbitNavBar::top(renderer) - top;
-    const int height = view - 12;
-    const int thumb = std::max(r3(24), height * view / (contentBottom(renderer) + 12 - top));
+    const int visible = OrbitNavBar::top(renderer) - top;
+    const int height = visible - 12;
+    const int thumb = std::max(r3(24), height * visible / (contentBottom(renderer) + 12 - top));
     OrbitInkUi::drawScrollRail(renderer, top, height, thumb, (height - thumb) * scroll / most);
   }
   // The main navigation is always there, also when Settings opened over another screen (the

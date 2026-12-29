@@ -60,7 +60,7 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath, const Mapped
     }
     return false;
   };
-  for (std::string& name : NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS)) {
+  for (const std::string& name : NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS)) {
     if (names.size() >= MAX_SUGGESTIONS) break;
     std::string path = folder == "/" ? "/" + name : folder + "/" + name;
     if (offeredBySeries(path)) continue;

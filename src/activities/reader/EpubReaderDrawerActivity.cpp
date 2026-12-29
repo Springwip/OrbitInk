@@ -995,12 +995,11 @@ void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
   const int16_t tabBarHeight = static_cast<int16_t>(TAB_BAR_HEIGHT + TAB_BAR_VERTICAL_PADDING * 2);
   const fui::Rect sheetContent = screen.sheet(sheet, drawerHeight());
   drawerHandleRect = DrawerHandle::registerTap(screen.frame(), sheetContent, sheet, ACTION_DISMISS);
-  int16_t buttonHeaderHeight = 0;
   if (buttonDevice) {
     const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
     const int summaryHeight = ReaderBookSummary::height(renderer, chapterTitle.c_str());
-    buttonHeaderHeight =
+    const int16_t buttonHeaderHeight =
         static_cast<int16_t>(std::max(0, header.y + header.height + summaryHeight - screen.contentRect().y));
     screen.takeTop(buttonHeaderHeight);
   }

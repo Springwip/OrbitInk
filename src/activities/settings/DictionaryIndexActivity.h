@@ -26,7 +26,7 @@ class DictionaryIndexActivity final : public Activity {
   enum class State : uint8_t { Starting, Indexing, Done, Failed };
 
   std::string basePath;
-  std::string name;
+  std::string dictionaryName;
   State state = State::Starting;
   uint32_t done = 0;
   uint32_t total = 0;

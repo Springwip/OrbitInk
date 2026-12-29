@@ -43,9 +43,9 @@ class DiagnosticsActivity final : public Activity {
   bool uiReady = false;
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   bool fullRefreshNext = false;
-  int pendingAction = 0;                   // run on the next loop(), after the "working" popup is on screen
-  StrId status = StrId::STR_DIAG_ACTIONS;  // hint label: "Actions", or "Working" while one runs
-  StrId result = StrId::STR_DIAG_ACTIONS;  // outcome of the last action, shown once hasResult is set
+  int pendingAction = 0;                    // run on the next loop(), after the "working" popup is on screen
+  StrId status = StrId::STR_DIAG_ACTIONS;   // hint label: "Actions", or "Working" while one runs
+  StrId outcome = StrId::STR_DIAG_ACTIONS;  // outcome of the last action, shown once hasResult is set
   bool hasResult = false;
   int topIndex = 0;
   int visibleRows = 1;

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <numeric>
 
 #include "AppCapabilities.h"
 #include "UiFonts.h"
@@ -36,8 +37,8 @@ void drawWeekCard(const BookOrbitHomePageContext& context, const Rect& card) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
   const BookOrbitHomeReadingData& reading = context.model.reading;
-  uint32_t weekTotal = 0;
-  for (const uint16_t minutes : reading.calendarWeekMinutes) weekTotal += minutes;
+  const uint32_t weekTotal =
+      std::accumulate(reading.calendarWeekMinutes.begin(), reading.calendarWeekMinutes.end(), uint32_t{0});
   char total[16];
   OrbitInkUi::formatDuration(weekTotal, total, sizeof(total));
   OrbitInkUi::drawMetricCard(context.renderer, card, ORBITINK_ICON(calendar), tr(STR_HOME_THIS_WEEK), total);
@@ -60,8 +61,8 @@ void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
   const GfxRenderer& renderer = context.renderer;
   constexpr int kHeadingBaseline = ORBITINK_UI_DENSITY_HIGH ? 62 : 28;
   OrbitInkUi::drawSectionLine(renderer, band.y + kHeadingBaseline, tr(STR_HOME_READING_STATS), tr(STR_HOME_DETAILS));
-  uint32_t weekTotal = 0;
-  for (const uint16_t minutes : context.model.reading.calendarWeekMinutes) weekTotal += minutes;
+  const auto& week = context.model.reading.calendarWeekMinutes;
+  const uint32_t weekTotal = std::accumulate(week.begin(), week.end(), uint32_t{0});
   const GlobalReadingStats* stats = context.model.data.stats;
   const uint32_t finished = stats != nullptr ? stats->completedBooks : 0;
   char duration[16];

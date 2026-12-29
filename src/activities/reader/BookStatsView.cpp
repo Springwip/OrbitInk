@@ -364,15 +364,12 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
   BookReadingStats::formatDuration(avgSecs, buf, sizeof(buf));
   drawStatCell(renderer, x, thirdW, y + layout.topCardTitleH + rowH, rowH, buf, tr(STR_STATS_AVG_SESSION_LBL));
 
-  uint32_t fallbackEstimateSeconds = 0;
-  uint32_t cachedEstimateSeconds = 0;
-  const bool hasCachedEstimate = cachedEstimatedTimeLeft(stats, cachedEstimateSeconds);
-  const bool hasFallbackEstimate = stats.fallbackTimeLeft(progressPercent, fallbackEstimateSeconds);
-  if (!stats.isCompleted && (hasEstimatedTimeLeft || hasCachedEstimate || hasFallbackEstimate)) {
-    formatCompactReadingDuration(hasEstimatedTimeLeft ? estimatedTimeLeftSeconds
-                                 : hasCachedEstimate  ? cachedEstimateSeconds
-                                                      : fallbackEstimateSeconds,
-                                 buf, sizeof(buf));
+  // The live estimate first, then the one saved with the stats, then the one from the progress alone.
+  uint32_t remainingSeconds = estimatedTimeLeftSeconds;
+  const bool hasRemaining = hasEstimatedTimeLeft || cachedEstimatedTimeLeft(stats, remainingSeconds) ||
+                            stats.fallbackTimeLeft(progressPercent, remainingSeconds);
+  if (!stats.isCompleted && hasRemaining) {
+    formatCompactReadingDuration(remainingSeconds, buf, sizeof(buf));
   } else {
     snprintf(buf, sizeof(buf), "-");
   }
@@ -411,10 +408,8 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
   bool finished = stats.isCompleted;
   if (finished) {
     finishDisplayDate = stats.finishedDate;
-  } else if (hasToday && (hasEstimatedTimeLeft || hasCachedEstimate || hasFallbackEstimate)) {
-    const uint32_t remainingReadingSeconds = hasEstimatedTimeLeft ? estimatedTimeLeftSeconds
-                                             : hasCachedEstimate  ? cachedEstimateSeconds
-                                                                  : fallbackEstimateSeconds;
+  } else if (hasToday && hasRemaining) {
+    const uint32_t remainingReadingSeconds = remainingSeconds;
     if (!estimateFinishDateFromDailyPace(stats, today, remainingReadingSeconds, finishDisplayDate)) {
       ReadingStatsDateTime estimatedFinish = today;
       addSecondsToReadingStatsDateTime(estimatedFinish, remainingReadingSeconds);

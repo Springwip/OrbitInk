@@ -992,7 +992,7 @@ SleepActivity::BitmapPlacement SleepActivity::prepareSleepBitmap(Bitmap& bitmap)
   if (fit && (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight)) {
     const float scaleX = static_cast<float>(pageWidth) / bitmap.getWidth();
     const float scaleY = static_cast<float>(pageHeight) / bitmap.getHeight();
-    const float scale = fit ? std::min(scaleX, scaleY) : std::max(scaleX, scaleY);
+    const float scale = std::min(scaleX, scaleY);
     const int targetWidth = static_cast<int>(std::floor((bitmap.getWidth() - 1) * scale)) + 1;
     const int targetHeight = static_cast<int>(std::floor((bitmap.getHeight() - 1) * scale)) + 1;
     bitmap.setDitheredOutputSize(targetWidth, targetHeight);
@@ -1302,7 +1302,6 @@ void SleepActivity::renderAgendaSleepScreen() const {
   }
 
   RecentBook book;
-  std::string thumb;
   if (hasBook) {
     book = recentBookForPath(path);
     if (!pictured) {

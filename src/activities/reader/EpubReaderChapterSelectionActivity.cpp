@@ -238,8 +238,10 @@ void EpubReaderChapterSelectionActivity::renderR3() {
     const int index = topIndex + slot;
     const auto item = epub->getTocItem(index);
     uint32_t page = 0;
-    uint32_t pageCount = 0;
-    if (item.spineIndex >= 0) epub->resolveReferencePage(item.spineIndex, 0.0f, page, pageCount);
+    if (item.spineIndex >= 0) {
+      uint32_t pageCount = 0;
+      epub->resolveReferencePage(item.spineIndex, 0.0f, page, pageCount);
+    }
     AnnotationsR3::drawChapterRow(renderer, slot, item.title.c_str(), item.level, page, index == currentTocIndex,
                                   r3ButtonFocus && index == selectorIndex);
   }

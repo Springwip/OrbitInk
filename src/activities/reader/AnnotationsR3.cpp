@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "MappedInputManager.h"
 #include "components/OrbitInkTokens.h"
@@ -57,6 +58,7 @@ Rect segmentRect(const int index) {
     const int width = r3(552) - 2 * kMargin;
     return Rect{kMargin + width * slot / 3, r3(kTabTop), width / 3, r3Span(kTabTop, kTabBottom - kTabTop)};
   }
+  if (index < 0 || index >= static_cast<int>(std::size(kSegmentLeft))) return Rect{};
   return Rect{r3(kSegmentLeft[index]), r3(kSegmentTop), r3Span(kSegmentLeft[index], kSegmentWidth),
               r3Span(kSegmentTop, 76)};
 }

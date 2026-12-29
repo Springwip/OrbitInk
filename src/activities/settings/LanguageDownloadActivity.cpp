@@ -3,6 +3,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -20,7 +21,8 @@ using DownloadCatalog::Edition;
 // A file is named after its language code: "pt2" holds PT2. English when this firmware does not know it.
 Language languageOf(const Edition& edition) {
   std::string code = edition.name;
-  for (char& c : code) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  std::transform(code.begin(), code.end(), code.begin(),
+                 [](const unsigned char c) { return static_cast<char>(std::toupper(c)); });
   return I18n::languageFromCode(code.c_str());
 }
 }  // namespace
