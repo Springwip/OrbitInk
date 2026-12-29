@@ -30,7 +30,7 @@ using OrbitInkUi::Align;
 #if ORBITINK_UI_DENSITY_HIGH
 constexpr int kPeriodTop = 164, kPeriodHeight = 63;
 constexpr int kChartTop = 423, kChartBox = 162, kAxisY = 551, kChartHeight = 96, kBarWidth = 48;
-constexpr int kFigureGap = 10, kDayBase = 27;
+constexpr int kFigureGap = 10, kDayBase = 27, kDayDot = 4, kDayDotGap = 3, kMonthDayBase = kDayBase;
 constexpr int kTotalsBase = 631, kTotalsFirst = 652, kTotalsRow = 102, kTotalValueBase = 34, kTotalLabelBase = 75;
 constexpr int kRecentBase = 882, kDaysTop = 912, kDay = 19, kDaysNoteBase = 962;
 constexpr int kGoalTop = 976, kGoalBase = 32, kGoalTrack = 39, kBookTop = 1030, kBookHeight = 76;
@@ -39,7 +39,7 @@ constexpr int kNoDateShift = 230, kNoDateGoalShift = 363;
 #else
 constexpr int kPeriodTop = 113, kPeriodHeight = 51;
 constexpr int kAxisY = 319, kChartHeight = 55, kBarWidth = 53;
-constexpr int kFigureGap = 8, kDayBase = 19;
+constexpr int kFigureGap = 8, kDayBase = 19, kDayDot = 3, kDayDotGap = 2, kMonthDayBase = 22;
 constexpr int kBookBase = 376, kBookTop = 389, kBookHeight = 74;
 constexpr int kTotalsBase = 493, kTotalsFirst = 506, kTotalsRow = 54, kTotalValueBase = 22, kTotalLabelBase = 45;
 constexpr int kGoalTop = 613, kGoalBase = 22, kGoalTrack = 26;
@@ -254,17 +254,21 @@ void StatisticsActivity::drawChart(const int axis, const int height) const {
       }
     }
     char label[12] = "";
+    int labelBase = axis + kDayBase;
     if (period == Period::Week) {
       BookOrbitHomeText::copyInitial(weekInitials, i, label, sizeof(label));
     } else if (period == Period::Year) {
       char month[8];
       BookOrbitHomeText::copyToken(months, i, month, sizeof(month));
       BookOrbitHomeText::copyInitial(month, 0, label, sizeof(label));
-    } else if (i % 7 == 0) {
-      snprintf(label, sizeof(label), "%d", i + 1);  // days 1, 8, 15, 22, 29
+    } else {
+      // A dot under each day, and its number once a week: days 1, 8, 15, 22, 29.
+      renderer.fillRect(centre - barWidth / 2 + (barWidth - kDayDot) / 2, axis + kDayDotGap, kDayDot, kDayDot);
+      if (i % 7 == 0) snprintf(label, sizeof(label), "%d", i + 1);
+      labelBase = axis + kMonthDayBase;
     }
     if (!label[0]) continue;
-    OrbitInkUi::drawText(renderer, chartFont, Rect{centre - r3(20), axis, 2 * r3(20), r3(24)}, axis + kDayBase, label,
+    OrbitInkUi::drawText(renderer, chartFont, Rect{centre - r3(20), axis, 2 * r3(20), r3(24)}, labelBase, label,
                          Align::Center);
   }
 }
