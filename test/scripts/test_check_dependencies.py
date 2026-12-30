@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for scripts/check_dependencies.py. No network."""
 
+import io
 import json
 import os
 import subprocess
@@ -96,6 +97,17 @@ class AdvisoriesTest(unittest.TestCase):
         self.assertEqual([a["id"] for a in check.unread(advisories, {})], ["OSV-1", "CVE-2"])
         known = {"CVE-1": {"status": "fixed"}, "CVE-2": {"status": "new"}}
         self.assertEqual([a["id"] for a in check.unread(advisories, known)], ["CVE-2"])
+
+    def test_changelog_after_our_version(self):
+        changelog = "Log\n= Kit 1.3 branch released x\nSecurity\n   * Fix a\n     thing. CVE-2026-1.\n" \
+            "   * No number.\n   * Two. CVE-2026-12, CVE-2026-13\n\n= Kit 1.2 branch released y\n   * Old. CVE-2025-9\n"
+        component = {"name": "Kit", "version": "1.2", "changelog": "url"}
+        with mock.patch("urllib.request.urlopen", side_effect=lambda *_, **__: io.BytesIO(changelog.encode())):
+            found = check.changelog_advisories(component)
+            self.assertEqual([a["id"] for a in found], ["CVE-2026-1", "CVE-2026-12", "CVE-2026-13"])
+            self.assertEqual(found[0]["text"].split(), "* Fix a thing. CVE-2026-1.".split())
+            with self.assertRaises(ValueError):
+                check.changelog_advisories({**component, "version": "9.9"})
 
     def test_what_was_not_read_comes_back(self):
         with tempfile.TemporaryDirectory() as folder:

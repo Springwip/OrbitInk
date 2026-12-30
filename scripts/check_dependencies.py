@@ -5,8 +5,9 @@ Without option (CI): every third-party component of the build is in the inventor
 version the repository really uses. No network, and nothing about advisories: CI logs are public.
 
 --advisories (maintainer only, refused in GitHub Actions): asks OSV and the NVD about each
-component, and lists the new commits of small libraries that fix defects without publishing an
-advisory. Automatic GitHub alerts cover neither copied sources nor PlatformIO libraries.
+component, reads the changelog of those whose advisories do not name them, and lists the new commits
+of small libraries that fix defects without publishing an advisory. Automatic GitHub alerts cover
+neither copied sources nor PlatformIO libraries.
 
     python3 scripts/check_dependencies.py --advisories --state <file outside the repository>
 
@@ -169,6 +170,18 @@ def nvd_advisories(component: str, keyword: str) -> list[dict]:
             for v in answer["vulnerabilities"]]
 
 
+def changelog_advisories(component: dict) -> list[dict]:
+    """The CVEs fixed after our version: the NVD text of some does not even name the library."""
+    with urllib.request.urlopen(component["changelog"], timeout=40) as response:
+        text = response.read().decode()
+    newer, found, _ = text.partition(f"{component['version']} branch released")
+    if not found:
+        raise ValueError(f"no version {component['version']} in {component['changelog']}")
+    entries = re.split(r"\n(?=\s*\n| *\* )", newer)
+    return [{"id": cve, "component": component["name"], "aliases": [], "text": entry}
+            for entry in entries for cve in sorted(set(re.findall(r"CVE-\d{4}-\d+", entry)))]
+
+
 def new_commits(component: dict, since: str) -> tuple[str, list[str]]:
     """The upstream head, and the title of every commit after `since`."""
     head = git("ls-remote", component["git"], "HEAD", cwd=ROOT).split()[0]
@@ -221,6 +234,8 @@ def report_advisories(inventory: list[dict], state_path: Path, save: bool) -> in
     with ThreadPoolExecutor(8) as pool:
         by_osv = [pool.submit(attempt, f"OSV, {c['name']}", lambda c=c: osv_advisories(c))
                   for c in [*(c for c in inventory if "osv" in c), *tools(ROOT)]]
+        by_osv += [pool.submit(attempt, f"changelog of {c['name']}", lambda c=c: changelog_advisories(c))
+                   for c in inventory if "changelog" in c]
         by_git = {c["name"]: pool.submit(attempt, f"commits of {c['name']}",
                                          lambda c=c: new_commits(c, heads.get(c["name"], c["since"])))
                   for c in inventory if "git" in c}
