@@ -1,0 +1,5 @@
+add_executable(FlashFourLinesTest FlashFourLinesTest.cpp ${REPO_ROOT}/src/platform/FlashFourLines.cpp)
+target_include_directories(FlashFourLinesTest PRIVATE stubs ${REPO_ROOT}/src/platform)
+target_compile_definitions(FlashFourLinesTest PRIVATE FREEINK_DEVICE_EEGO_A4=1)
+target_link_libraries(FlashFourLinesTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(FlashFourLinesTest)

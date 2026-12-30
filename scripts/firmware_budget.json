@@ -1,4 +1,4 @@
 {
-  "eego_a4": {"image_bytes": 5100640, "static_ram_bytes": 184072},
+  "eego_a4": {"image_bytes": 5102400, "static_ram_bytes": 185240},
   "metalio_eink4plus": {"image_bytes": 5315008, "static_ram_bytes": 229600}
 }

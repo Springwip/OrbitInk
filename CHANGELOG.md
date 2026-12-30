@@ -30,6 +30,9 @@ The development line that preceded OrbitInk is archived in
   one, the BookOrbit Catalog (or its set-up) and File Transfer.
 - **Confirmations**: larger text, and two full-width buttons of the same size at the bottom of the page.
 - **My reading**: the Month chart has a dot under each day.
+- **Flash memory on the EEGO A4**: it is read over four data lines instead of two, which should shorten the
+  layout of a chapter. The reader checks these reads at each start and goes back to two lines if they are wrong,
+  or after a crash. No USB install is needed. Not tried on a reader yet, and the gain is not measured.
 - **Memory**: the EEGO A4 has 25 KB more free memory, and the firmware is smaller on both readers.
 - **Secure connections** go through a single library, the Mbed TLS that ships with ESP-IDF. wolfSSL, which
   BookOrbit, OPDS, KOReader sync, fonts, dictionaries and the update download used beside it, is gone.

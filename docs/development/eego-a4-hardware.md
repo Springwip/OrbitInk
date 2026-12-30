@@ -12,6 +12,15 @@ The SDK probes the optional LM3630A frontlight and CW2015 battery gauge;
 units without the gauge use ADC battery readings. No GPIO or touch calibration
 is duplicated in OrbitInk. The framebuffer lives in PSRAM.
 
+The build and the bootloader stay on two flash data lines (DIO). At each start,
+`src/platform/FlashFourLines.cpp` moves the reads to four lines (QIO) and compares a sample
+of the firmware read both ways: at the first difference, two lines come back. The start
+that follows a crash stays on two lines. It sets the quad enable bit of the flash chip,
+which lasts; DIO reads ignore it. The `[FLASH] Four lines` line of the log gives the
+result and the read time of the sample both ways. Checked on a fake chip and in the
+compiled code only, not on a reader yet: also check deep sleep and wake, a firmware
+update, and a return to the previous version.
+
 ## Build and flash
 
 Initialize dependencies before the first build:

@@ -98,6 +98,7 @@
 #include "network/ServerTrust.h"
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/BootDiagnostics.h"
+#include "platform/FlashFourLines.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "reading/ReadingStatsUtils.h"
 #include "reading/StatsBackup.h"
@@ -824,6 +825,7 @@ void setup() {
   beginSerialLog();
 
   HalSystem::begin();
+  FlashFourLines::enable(crashesInARow > 0);  // EEGO A4 only
   // checkPanic() clears the watchdog capture marker after a successful SD
   // dump, so retain the boot classification for the later activity route.
   const bool rebootedFromPanic = HalSystem::isRebootFromPanic();
