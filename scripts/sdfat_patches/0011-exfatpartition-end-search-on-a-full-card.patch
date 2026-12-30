@@ -1,0 +1,28 @@
+Subject: [PATCH 11/11] ExFatPartition: end the search for free space on a full card
+
+OrbitInk. bitmapFind() goes round the allocation bitmap once and stops
+where it began. It compared the end of the search with its start only
+before it went back to the first cluster, so a search that began at the
+first cluster never ended when nothing was free. Taking the last cluster
+of a card makes the first one the start of the next search: a card that
+has just become full is that case. The write never returned, with the
+storage lock held. It now reports that there is no space.
+
+The defect was found by Witchhunt Reader (b1561d7a, MIT); FAT has its own
+search and is not affected.
+
+---
+--- a/src/ExFatLib/ExFatPartition.cpp
++++ b/src/ExFatLib/ExFatPartition.cpp
+@@ -63,6 +63,11 @@ Cluster_t ExFatPartition::bitmapFind(Cluster_t cluster, uint32_t count) {
+           return 1;
+         }
+         if (endAlloc >= m_clusterCount) {
++          if (start == 0) {
++            // OrbitInk: the whole bitmap has been read. The check above never
++            // holds for a search that began at the first cluster.
++            return 1;
++          }
+           endAlloc = bgnAlloc = 0;
+           i = sectorSize;
+           break;

@@ -23,6 +23,9 @@ the per-path loops (SdFat remove() before SDF-2, removeFile in 8f3b743) for 50, 
 files, with a bound; and run on folders holding the two entries of a cut rename (a mutant
 without its shared-chain sweep must fail).
 
+Full card: a write on a full FAT32 or exFAT card must be refused, not run forever, and writes
+must work again once a file is removed (a mutant without SdFat patch 0011 must hang on exFAT).
+
 Usage: python3 test/scripts/test_safe_write_sdfat.py /path/to/unpatched/SdFat-2.3.1
 Needs c++, mkfs.fat, fsck.fat (dosfstools) and mkfs.exfat, fsck.exfat (exfatprogs).
 """
@@ -82,6 +85,18 @@ def sweep(program, work, kind, leaks):
     return writes, failures, notes
 
 
+def full_card(program, work, kind):
+    """Fills a card; True when the writes on it returned, False when one never did."""
+    image = make_image(work, kind, program)
+    try:
+        result = subprocess.run([str(program), "fullcard", str(image)], capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return False
+    assert result.returncode == 0, f"{kind}: full card: {result.stderr}"
+    assert MIGRATION.fsck_problems(kind, image) == [], MIGRATION.fsck_problems(kind, image)
+    return True
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -99,6 +114,14 @@ def main():
                   f"tolerated fsck findings: {tolerated}", flush=True)
         for kind, (clusters, size) in sorted(leaks.items()):
             print(f"{kind}: largest leak after a recovered cut = {clusters} cluster(s) ({size} bytes)", flush=True)
+
+        for kind in ("fat32", "exfat"):
+            assert full_card(program, work, kind), f"{kind}: a write on a full card never returned"
+            print(f"PASS {kind}: a full card refuses a write, then takes one once a file is removed", flush=True)
+        endless = MIGRATION.build(work / "mutant-full-card", source, SOURCES, INCLUDES, "safewrite",
+                                  without="0011-exfatpartition-end-search-on-a-full-card.patch")
+        assert not full_card(endless, work, "exfat"), "without patch 0011 the full card test misses the defect"
+        print("PASS mutant without patch 0011 on exfat: caught (the write never returned)", flush=True)
 
         # RO-1: a file with the FAT read-only attribute is refused, as SdFat remove() does.
         for kind in ("fat32", "exfat"):

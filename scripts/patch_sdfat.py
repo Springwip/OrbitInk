@@ -5,8 +5,8 @@ The patches in `scripts/sdfat_patches/` make USE_SEPARATE_FAT_CACHE
 overridable, invalidate the sector cache after a failed read, write the
 FAT cache before the data cache on sync, and add removeEntryOnly() and
 removeEntryFirst() to the FAT, exFAT and Fs file classes, and empty a file's
-entry before freeing its clusters on truncate (see the file headers). They target
-SdFat 2.3.1 only.
+entry before freeing its clusters on truncate, and end the exFAT search for free
+space on a full card (see the file headers). They target SdFat 2.3.1 only.
 
 Unlike JPEGDEC, SdFat is a registry dependency of the SDK, so the script
 patches only the copy that the current environment actually builds:
@@ -69,6 +69,11 @@ PATCHES = (
     ("0010-fatfile-truncate-entry-first.patch", "src/FatLib/FatFile.cpp",
      "c1757a57ea134df2aab650d2db109b7d731f66cf309e5a070a9b50667c258948",
      "d76f06f55a783985155551be748d3efa4700be7c0f2f5713e615d22d45e594af"),
+    # 0011: on a full exFAT card, a search for free space that began at the first cluster
+    # never ended, so the write never returned.
+    ("0011-exfatpartition-end-search-on-a-full-card.patch", "src/ExFatLib/ExFatPartition.cpp",
+     "50f5d03be0f0f6c282bbbecd5b1d20c76c1ee095850c057394e977689f77aa3b",
+     "02a683799da7a113fbdbddc587232bffdde1f7327304518535f193de357b937d"),
 )
 
 

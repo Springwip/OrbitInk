@@ -72,6 +72,8 @@ The development line that preceded OrbitInk is archived in
   one more erased the first ones.
 - **Files**: Select all takes up to 2,000 items instead of 256, and a folder of up to 2,000 entries can
   be moved instead of 512.
+- **Full card**: on an exFAT card without any free space, a write is now refused. It could never end, and the
+  reader stopped responding. Reproduced and fixed on a computer, not tried on a reader yet.
 - **Page Overlay**: PNG drawings saved with 2, 4 or 16 colors are drawn properly.
 - **BookOrbit downloads** no longer open a second secure connection for each book. The file comes on the
   connection its details came on, and the next book uses it too. On the EEGO A4 a connection takes over

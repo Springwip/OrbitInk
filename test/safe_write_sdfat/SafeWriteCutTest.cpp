@@ -24,6 +24,8 @@
 //   SafeWriteCutTest renamecut IMAGE OUT N  /c/a.bin renamed to /c/b.bin, cut after N writes
 //   SafeWriteCutTest shared IMAGE           exit 0 when a.bin and b.bin share their chain
 //   SafeWriteCutTest removetree IMAGE OUT   removeTree("/c"), then a large file
+//   SafeWriteCutTest fullcard IMAGE         fills the card, checks that writes are refused and
+//                                           that they work again once a file is removed
 //
 // Mutants, built by the script to prove the test sees the defects SDF-2 removes:
 //   -DSAFE_WRITE_PLAIN_REMOVE=1  removals through SdFat remove() (clusters freed first)
@@ -341,6 +343,36 @@ int removeDirBench(RamCard& card, int files, const std::string& way) {
   return 0;
 }
 
+// A full card refuses a write and gives the hand back; the files on it keep their content.
+int fillCard() {
+  constexpr char BIG[] = "/big.bin";
+  const std::string block(4096, 'b');
+  FsFile file = gVolume->open(BIG, O_WRONLY | O_CREAT | O_TRUNC);
+  if (!file) return 2;
+  size_t blocks = 0;
+  while (file.write(block.data(), block.size()) == block.size()) blocks++;
+  file.close();
+  if (blocks == 0) {
+    fprintf(stderr, "nothing could be written\n");
+    return 1;
+  }
+  if (writeWhole(FILLER, content(FILLER, 1, 40000))) {
+    fprintf(stderr, "a full card accepted a file\n");
+    return 1;
+  }
+  for (const Store& store : STORES) {
+    if (versionOf(store.path, store.size) != 1) {
+      fprintf(stderr, "%s changed on the full card\n", store.path);
+      return 1;
+    }
+  }
+  if (!removePath(BIG) || !writeWhole(FILLER, content(FILLER, 1, 40000)) || !saveAll(2)) {
+    fprintf(stderr, "no write after room was made\n");
+    return 1;
+  }
+  return 0;
+}
+
 int usage() {
   fprintf(stderr, "usage: see the header of SafeWriteCutTest.cpp\n");
   return 2;
@@ -373,6 +405,10 @@ int main(int argc, char** argv) {
   if (mode == "list") {
     printListing();
     return 0;
+  }
+  if (mode == "fullcard" && argc == 3) {
+    const int result = fillCard();
+    return card.save(argv[2]) ? result : 2;
   }
   if (mode == "count" && argc == 3) {
     if (!saveAll(2)) {

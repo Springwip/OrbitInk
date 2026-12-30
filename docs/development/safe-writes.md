@@ -42,6 +42,10 @@ it from lookups by name.
 - SdFat patch 0005: the `~HHHH` short alias varies with each try (ALIAS-1), so a batch of long
   names sharing a prefix (a series moved into one folder) cannot run out of tries.
 
+- SdFat patch 0011 (exFAT): the search for free space ends on a full card. It never did when it
+  began at the first cluster, which is where it begins once the last cluster has been taken, so
+  the write never returned.
+
 A cut can now only leak clusters (lost free space), which a card check on a computer gives
 back. Restart the reader before checking the card: its recovery finishes interrupted saves.
 
@@ -103,6 +107,8 @@ fixes above cover them without per-caller changes:
   two entries of a cut rename (a mutant without the shared-chain sweep must fail).
   Mode `readonly`: a read-only file survives `remove()` and `removeDir()` on FAT32 and exFAT,
   and goes once the attribute is cleared.
+  Mode `fullcard`: writing until the card is full ends with a refused write on FAT32 and exFAT;
+  the mutant without patch 0011 must hang.
 - `test/scripts/test_storage_migration_sdfat.py`: the same sweep for the data-folder move.
 - `test/scripts/test_sdfat_lookup_corpus.py`: folder reading identical before and after the
   patches on a varied corpus (with a 20-volume series), and ALIAS-1 with `millis()` frozen.
