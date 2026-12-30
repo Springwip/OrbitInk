@@ -1,4 +1,5 @@
 #pragma once
+#include <AmpersandGuard.h>
 #include <Arena.h>
 #include <HalStorage.h>
 #include <UniqueCodepointSet.h>
@@ -146,6 +147,8 @@ class ChapterHtmlSlimParser {
   bool htmlEnded_ = false;
   bool syntheticCharacterData = false;
   XML_Parser activeParser = nullptr;
+  AmpersandGuard ampersands_;
+  char* parseBuffer_ = nullptr;  // in parseArena_
   FsFile parseFile_;
   size_t parseFileOffset_ = 0;
   size_t parseFileSize_ = 0;

@@ -4681,25 +4681,27 @@ bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const 
     LOG_ERR("EHP", "OOM: body font probe");
     return false;
   }
+  // The room the DOCTYPE needs is only used by the first chunk.
+  const auto buffer = makeUniqueNoThrow<char[]>(FIRST_PARSE_BUFFER_SIZE);
+  if (!buffer) {
+    LOG_ERR("EHP", "OOM: body font scan buffer");
+    return false;
+  }
+  AmpersandGuard ampersands;
   probe->attach(parser);
   size_t consumed = 0;
   while (file.available() > 0 && consumed < BODY_FONT_SCAN_BYTES) {
     const bool firstChunk = consumed == 0;
-    void* const buffer = XML_GetBuffer(parser, firstChunk ? FIRST_PARSE_BUFFER_SIZE : PARSE_BUFFER_SIZE);
-    if (!buffer) {
-      LOG_ERR("EHP", "OOM: body font scan buffer");
-      return false;
-    }
     // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
-    int length = file.read(buffer, PARSE_BUFFER_SIZE);
+    int length = file.read(buffer.get(), PARSE_BUFFER_SIZE);
     if (length <= 0) {
       LOG_ERR("EHP", "Body font scan read failed");
       readFailed = true;
       return false;
     }
     consumed += static_cast<size_t>(length);
-    if (firstChunk) length = static_cast<int>(insertExternalDoctype(static_cast<char*>(buffer), length));
-    if (XML_ParseBuffer(parser, length, file.available() == 0) == XML_STATUS_ERROR) {
+    if (firstChunk) length = static_cast<int>(insertExternalDoctype(buffer.get(), length));
+    if (ampersands.parse(parser, std::string_view(buffer.get(), length), file.available() == 0) == XML_STATUS_ERROR) {
       // The layout pass reports malformed XML and handles tolerated trailing data.
       break;
     }
@@ -4766,8 +4768,11 @@ bool ChapterHtmlSlimParser::beginParse() {
   }
   inlineStyleBuf_ = arenaNewArray<StyleStackEntry>(parseArena_, MAX_INLINE_STYLE_DEPTH);
   blockStyleBuf_ = arenaNewArray<BlockStyle>(parseArena_, MAX_BLOCK_STYLE_DEPTH);
-  if (!inlineStyleBuf_ || !blockStyleBuf_) {
-    LOG_ERR("EHP", "Parse arena OOM for style stacks");
+  // The room the DOCTYPE needs is only used by the first chunk.
+  parseBuffer_ = arenaNewArray<char>(parseArena_, FIRST_PARSE_BUFFER_SIZE);
+  ampersands_ = AmpersandGuard();
+  if (!inlineStyleBuf_ || !blockStyleBuf_ || !parseBuffer_) {
+    LOG_ERR("EHP", "Parse arena OOM for style stacks and parse buffer");
     lowMemoryAbort = true;
     parseArena_.release();
     return false;
@@ -4785,6 +4790,7 @@ bool ChapterHtmlSlimParser::beginParse() {
     if (lowMemoryAbort) {
       parseArena_.release();
       inlineStyleBuf_ = nullptr;
+      parseBuffer_ = nullptr;
       blockStyleBuf_ = nullptr;
       return false;
     }
@@ -4800,6 +4806,7 @@ bool ChapterHtmlSlimParser::beginParse() {
     lowMemoryAbort = true;
     parseArena_.release();
     inlineStyleBuf_ = nullptr;
+    parseBuffer_ = nullptr;
     blockStyleBuf_ = nullptr;
     return false;
   }
@@ -4814,6 +4821,7 @@ bool ChapterHtmlSlimParser::beginParse() {
     activeParser = nullptr;
     parseArena_.release();
     inlineStyleBuf_ = nullptr;
+    parseBuffer_ = nullptr;
     blockStyleBuf_ = nullptr;
     return false;
   }
@@ -4853,14 +4861,9 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
   }
 
   const bool firstChunk = parseFileOffset_ == 0;
-  void* const buf = XML_GetBuffer(activeParser, firstChunk ? FIRST_PARSE_BUFFER_SIZE : PARSE_BUFFER_SIZE);
-  if (!buf) {
-    LOG_ERR("EHP", "Couldn't allocate memory for buffer");
-    return ParseStatus::Error;
-  }
 
   // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
-  int len = parseFile_.read(buf, PARSE_BUFFER_SIZE);
+  int len = parseFile_.read(parseBuffer_, PARSE_BUFFER_SIZE);
   parseFileOffset_ = parseFile_.position();
   if (len < 0 || (len == 0 && parseFile_.available() > 0)) {
     LOG_ERR("EHP", "File read error");
@@ -4868,10 +4871,10 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
     return ParseStatus::Error;
   }
 
-  if (firstChunk) len = static_cast<int>(insertExternalDoctype(static_cast<char*>(buf), static_cast<size_t>(len)));
+  if (firstChunk) len = static_cast<int>(insertExternalDoctype(parseBuffer_, static_cast<size_t>(len)));
 
   const bool done = parseFile_.available() == 0;
-  const XML_Status parseStatus = XML_ParseBuffer(activeParser, len, done);
+  const XML_Status parseStatus = ampersands_.parse(activeParser, std::string_view(parseBuffer_, len), done);
   if (parseStatus == XML_STATUS_ERROR && !previewStopRequested) {
     if (htmlEnded_) {
       LOG_DBG("EHP", "Ignoring trailing data after </html>: %s", XML_ErrorString(XML_GetErrorCode(activeParser)));
@@ -4912,6 +4915,7 @@ void ChapterHtmlSlimParser::abortParse() {
   parseFileSize_ = 0;
   parseArena_.release();
   inlineStyleBuf_ = nullptr;
+  parseBuffer_ = nullptr;
   inlineStyleCount_ = 0;
   blockStyleBuf_ = nullptr;
   blockStyleCount_ = 0;
@@ -4936,6 +4940,7 @@ bool ChapterHtmlSlimParser::finishParse() {
     if (lowMemoryAbort) {
       parseArena_.release();
       inlineStyleBuf_ = nullptr;
+      parseBuffer_ = nullptr;
       blockStyleBuf_ = nullptr;
       return false;
     }
@@ -4976,12 +4981,14 @@ bool ChapterHtmlSlimParser::finishParse() {
     LOG_ERR("EHP", "Failed to append malformed markup warning page");
     parseArena_.release();
     inlineStyleBuf_ = nullptr;
+    parseBuffer_ = nullptr;
     blockStyleBuf_ = nullptr;
     return false;
   }
 
   parseArena_.release();
   inlineStyleBuf_ = nullptr;
+  parseBuffer_ = nullptr;
   blockStyleBuf_ = nullptr;
 
   return true;

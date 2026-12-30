@@ -1,4 +1,5 @@
 #pragma once
+#include <AmpersandGuard.h>
 #include <Arena.h>
 #include <Print.h>
 
@@ -6,6 +7,7 @@
 #include <memory>
 #include <vector>
 
+#include "../htmlEntities.h"
 #include "Epub.h"
 #include "expat.h"
 
@@ -34,6 +36,7 @@ class ContentOpfParser final : public Print {
   const std::string& baseContentPath;
   size_t remainingSize;
   XML_Parser parser = nullptr;
+  AmpersandGuard ampersands{lookupHtmlEntity};
   ParserState state = START;
   BookMetadataCache* cache;
   const bool metadataOnly;

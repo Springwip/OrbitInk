@@ -2854,6 +2854,29 @@ TEST_F(ChapterHtmlSlimParserTest, HtmlEntitiesDoNotCutTheChapterWhateverItsDocty
   }
 }
 
+// A bare '&' is not XML, but the rest of the chapter must not be lost to it.
+TEST_F(ChapterHtmlSlimParserTest, BareAmpersandsDoNotCutTheChapter) {
+  const std::string tail = "</p><p>" + std::string(3000, 'x') + "</p></body></html>";
+  uint32_t expected = 0;
+  // The padding moves the '&' across the end of the first 1,024 bytes read.
+  for (const size_t padding : {size_t{0}, size_t{1003}, size_t{1004}, size_t{1005}, size_t{1006}, size_t{1007}}) {
+    for (const std::string text : {"AT&amp;T, Tom &amp; Jerry", "AT&T, Tom & Jerry"}) {
+      SCOPED_TRACE(std::to_string(padding) + text);
+      Storage.files[filepath] = "<html><!--" + std::string(padding, 'c') + "--><body><p>" + text + tail;
+      parser.visibleTextOffset = 0;
+      ASSERT_TRUE(parser.beginParse());
+      auto status = ChapterHtmlSlimParser::ParseStatus::More;
+      while (status == ChapterHtmlSlimParser::ParseStatus::More) status = parser.parseStep();
+      EXPECT_EQ(status, ChapterHtmlSlimParser::ParseStatus::Done);
+      EXPECT_FALSE(parser.malformedMarkupTruncated);
+      parser.abortParse();
+      if (expected == 0) expected = parser.visibleTextOffset;
+      EXPECT_GT(parser.visibleTextOffset, 3000u);
+      EXPECT_EQ(parser.visibleTextOffset, expected);
+    }
+  }
+}
+
 TEST_F(ChapterHtmlSlimParserTest, BrokenMarkupStillEndsTheChapterEarly) {
   Storage.files[filepath] = "<html><body><p>abc&nbsp;def</div></body></html>";
   ASSERT_TRUE(parser.beginParse());

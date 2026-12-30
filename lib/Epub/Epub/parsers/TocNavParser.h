@@ -1,8 +1,11 @@
 #pragma once
+#include <AmpersandGuard.h>
 #include <Print.h>
 #include <expat.h>
 
 #include <string>
+
+#include "../htmlEntities.h"
 
 class BookMetadataCache;
 
@@ -22,6 +25,7 @@ class TocNavParser final : public Print {
   const std::string& baseContentPath;
   size_t remainingSize;
   XML_Parser parser = nullptr;
+  AmpersandGuard ampersands{lookupHtmlEntity};
   ParserState state = START;
   BookMetadataCache* cache;
 

@@ -3,7 +3,11 @@ find_package(EXPAT REQUIRED)
 add_executable(ContentOpfParserTest
   ContentOpfParserTest.cpp
   EncryptionManifestProbeTest.cpp
+  AmpersandGuardTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/ContentOpfParser.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/parsers/TocNavParser.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/parsers/TocNcxParser.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/htmlEntities.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
 )
 

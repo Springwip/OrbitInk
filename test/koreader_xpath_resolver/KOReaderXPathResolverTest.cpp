@@ -647,6 +647,28 @@ TEST(KOReaderXPathResolver, CountsHtmlEntitiesAsTheLayoutDoes) {
   }
 }
 
+// The layout shows a bare '&' as written: positions after it are those of the same text in good XML,
+// however the chapter is cut into chunks.
+TEST(KOReaderXPathResolver, CountsABareAmpersandAsTheLayoutDoes) {
+  const auto chapter = [](const std::string& amp) {
+    return "<html><body><p>AT" + amp + "T " + amp + " R" + amp + "D</p><p>Bravo " + amp + "</p></body></html>";
+  };
+  const auto good = epubWith(chapter("&amp;"));
+  const auto bare = epubWith(chapter("&"));
+  for (const size_t chunk : {1, 7, 4096}) {
+    bare->streamChunkSize = chunk;
+    for (uint32_t offset = 0; offset < 16; ++offset) {
+      SCOPED_TRACE(offset);
+      const std::string expected = ChapterXPathResolver::findXPathForVisibleTextOffset(good, 0, offset);
+      EXPECT_FALSE(expected.empty());
+      EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(bare, 0, offset), expected);
+    }
+    EXPECT_EQ(ChapterXPathResolver::findXPathForParagraph(bare, 0, 2), "/body/DocFragment[1]/body/p[2]");
+    EXPECT_EQ(ChapterXPathResolver::findXPathForProgress(bare, 0, 1.0f),
+              ChapterXPathResolver::findXPathForProgress(good, 0, 1.0f));
+  }
+}
+
 // A start that cannot be decided is parsed as it stands: no second DOCTYPE, no broken prolog.
 TEST(KOReaderXPathResolver, LeavesAnUndecidablePrologAlone) {
   const std::string body = "<html><body><p>Alpha</p><p>Bravo</p></body></html>";

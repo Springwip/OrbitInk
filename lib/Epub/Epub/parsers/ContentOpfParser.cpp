@@ -291,20 +291,11 @@ size_t ContentOpfParser::write(const uint8_t* buffer, const size_t size) {
   auto remainingInBuffer = size;
 
   while (remainingInBuffer > 0) {
-    void* const buf = XML_GetBuffer(parser, 1024);
-
-    if (!buf) {
-      LOG_ERR("COF", "Couldn't allocate memory for buffer");
-      lowMemoryFailure = true;
-      destroyXmlParser(parser);
-      return 0;
-    }
-
     const auto toRead = remainingInBuffer < 1024 ? remainingInBuffer : 1024;
-    memcpy(buf, currentBufferPos, toRead);
-
-    const XML_Status parseStatus = XML_ParseBuffer(parser, static_cast<int>(toRead), remainingSize == toRead);
+    const std::string_view chunk(reinterpret_cast<const char*>(currentBufferPos), toRead);
+    const XML_Status parseStatus = ampersands.parse(parser, chunk, remainingSize == toRead);
     if (parseStatus != XML_STATUS_OK) {
+      if (XML_GetErrorCode(parser) == XML_ERROR_NO_MEMORY) lowMemoryFailure = true;
       if (!parseFailed) {
         LOG_DBG("COF", "Parse error at line %lu: %s", XML_GetCurrentLineNumber(parser),
                 XML_ErrorString(XML_GetErrorCode(parser)));

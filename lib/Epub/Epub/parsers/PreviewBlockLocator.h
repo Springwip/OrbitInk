@@ -1,5 +1,6 @@
 #pragma once
 
+#include <AmpersandGuard.h>
 #include <expat.h>
 
 #include <cstdint>
@@ -54,6 +55,7 @@ class PreviewBlockLocator {
   const char* anchorId_;
   IsBlockTagFn isBlockTag_;
   XML_Parser parser_ = nullptr;
+  AmpersandGuard ampersands_;
   int depth_ = 0;
   uint32_t ordinal_ = 0;
   uint32_t startOrdinal_ = 0;

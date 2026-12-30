@@ -103,7 +103,7 @@ class CollapsedParagraphStream final : public Print {
     if (!parser || !parseOk || stopped) {
       return parseOk;
     }
-    if (XML_Parse(parser, "", 0, XML_TRUE) == XML_STATUS_ERROR) {
+    if (finishChapter(parser, ampersands) == XML_STATUS_ERROR) {
       LOG_ERR("KOX", "Final XML parse error: %s", XML_ErrorString(XML_GetErrorCode(parser)));
       parseOk = false;
     }
@@ -116,7 +116,7 @@ class CollapsedParagraphStream final : public Print {
     if (!parser || !parseOk || stopped) {
       return size;
     }
-    if (parseChapterChunk(parser, firstChunk, buffer, size) != XML_STATUS_OK) {
+    if (parseChapterChunk(parser, ampersands, firstChunk, buffer, size) != XML_STATUS_OK) {
       const enum XML_Error error = XML_GetErrorCode(parser);
       if (error != XML_ERROR_ABORTED) {
         LOG_ERR("KOX", "XML parse error: %s", XML_ErrorString(error));
@@ -241,6 +241,7 @@ class CollapsedParagraphStream final : public Print {
 
   Consumer& consumer;
   XML_Parser parser = nullptr;
+  AmpersandGuard ampersands;
   bool firstChunk = true;
   bool parseOk = true;
   bool insideBody = false;

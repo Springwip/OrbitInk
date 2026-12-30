@@ -4,6 +4,7 @@
  * the same text as the page layout (ChapterHtmlSlimParser). Internal to lib/EpubPosition.
  * Adapted from Matcha Reader 3a3078d (MIT, Copyright (c) 2026 Eszter Schuffert).
  */
+#include <AmpersandGuard.h>
 #include <Epub/htmlEntities.h>
 #include <Epub/parsers/XhtmlDoctype.h>
 #include <expat.h>
@@ -12,11 +13,13 @@
 #include <cstdint>
 #include <string_view>
 
-// Feeds expat the next bytes of a chapter; `firstChunk` starts true and belongs to the caller.
-inline XML_Status parseChapterChunk(XML_Parser parser, bool& firstChunk, const uint8_t* buffer, const size_t size) {
+// Feeds expat the next bytes of a chapter; `firstChunk` starts true and, like `ampersands`, belongs
+// to the caller. The end of the chapter goes through finishChapter().
+inline XML_Status parseChapterChunk(XML_Parser parser, AmpersandGuard& ampersands, bool& firstChunk,
+                                    const uint8_t* buffer, const size_t size) {
   std::string_view text(reinterpret_cast<const char*>(buffer), size);
-  const auto feed = [parser](const std::string_view part) {
-    return XML_Parse(parser, part.data(), static_cast<int>(part.size()), XML_FALSE);
+  const auto feed = [parser, &ampersands](const std::string_view part) {
+    return ampersands.parse(parser, part, false);
   };
   if (firstChunk) {
     firstChunk = false;
@@ -29,6 +32,10 @@ inline XML_Status parseChapterChunk(XML_Parser parser, bool& firstChunk, const u
     }
   }
   return feed(text);
+}
+
+inline XML_Status finishChapter(XML_Parser parser, AmpersandGuard& ampersands) {
+  return ampersands.parse(parser, {}, true);
 }
 
 // The text of an entity reference that expat hands over unexpanded, as the layout shows it: its

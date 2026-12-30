@@ -100,6 +100,11 @@ TEST(PreviewBlockLocatorTest, MalformedMarkupReportsNotFound) {
   EXPECT_EQ(locate(xml, "a"), 0u);
 }
 
+TEST(PreviewBlockLocatorTest, BareAmpersandBeforeTheAnchorIsSkipped) {
+  const std::string xml = R"(<html><body><p>AT&T & co</p><p><span id="a"/></p></body></html>)";
+  EXPECT_EQ(locate(xml, "a"), 4u);
+}
+
 TEST(PreviewBlockLocatorTest, EmptyAnchorIsRejected) {
   PreviewBlockLocator locator("", isBlockTag);
   EXPECT_FALSE(locator.ok());

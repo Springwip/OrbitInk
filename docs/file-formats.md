@@ -1746,6 +1746,10 @@ removed; the current revision made for other levels stays.
 
 ## `section.bin`
 
+### Version 121
+
+Complete sections use version 121 and partial sections use `0xEA`. The binary layout matches version 120. A chapter no longer ends at an `&` that starts no entity (`AT&T`), so layouts cut there rebuild.
+
 ### Version 120
 
 Complete sections use version 120 and partial sections use `0xE9`. The binary layout matches version 119. A chapter without a DOCTYPE, or with `<!DOCTYPE html>` alone, no longer ends at its first HTML entity such as `&nbsp;`, so layouts cut there rebuild.

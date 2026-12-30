@@ -57,11 +57,12 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // v119: Drop caps measure their own letter when the cap font lacks 'H' and stay inside
 //       the lines they span.
 // v120: Chapters without a full DOCTYPE no longer stop at their first HTML entity.
-constexpr uint8_t SECTION_FILE_VERSION = 120;
+// v121: A bare '&' no longer ends its chapter.
+constexpr uint8_t SECTION_FILE_VERSION = 121;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xE9;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xEA;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +

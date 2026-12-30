@@ -27,7 +27,7 @@ bool PreviewBlockLocator::feed(const char* data, const int len, const bool isFin
     return true;
   }
 
-  const XML_Status status = XML_Parse(parser_, data, len, isFinal ? XML_TRUE : XML_FALSE);
+  const XML_Status status = ampersands_.parse(parser_, std::string_view(data, len), isFinal);
   if (status != XML_STATUS_OK) {
     // XML_StopParser in the start handler reports XML_ERROR_ABORTED; that is our success path.
     return XML_GetErrorCode(parser_) == XML_ERROR_ABORTED;

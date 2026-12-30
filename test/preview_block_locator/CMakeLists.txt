@@ -7,6 +7,7 @@ add_executable(PreviewBlockLocatorTest
 
 target_include_directories(PreviewBlockLocatorTest PRIVATE
   ${REPO_ROOT}/lib/Epub/Epub/parsers
+  ${REPO_ROOT}/lib/XmlParserUtils
 )
 
 target_link_libraries(PreviewBlockLocatorTest PRIVATE

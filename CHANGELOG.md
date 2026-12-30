@@ -74,6 +74,10 @@ The development line that preceded OrbitInk is archived in
   be moved instead of 512.
 - **Full card**: on an exFAT card without any free space, a write is now refused. It could never end, and the
   reader stopped responding. Reproduced and fixed on a computer, not tried on a reader yet.
+- **Books with a stray "&"**: a chapter where "&" is written alone ("AT&T") is shown to its end instead of
+  stopping there, and the same mistake in the title or the contents no longer keeps the book from opening
+  or its contents from showing. Every chapter is laid out again the first time it is opened. A book already
+  opened without its contents shows them once its cache is cleared. Not tried on a reader yet.
 - **Page Overlay**: PNG drawings saved with 2, 4 or 16 colors are drawn properly.
 - **BookOrbit downloads** no longer open a second secure connection for each book. The file comes on the
   connection its details came on, and the next book uses it too. On the EEGO A4 a connection takes over
