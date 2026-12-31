@@ -42,7 +42,7 @@ void recordCardWrites();
 // Main loop.
 void service();
 
-enum class VcomState : uint8_t { NotApplicable, Simulated, NotMeasured, Failed, Partial, Calibrated, EachStart };
+enum class VcomState : uint8_t { NotApplicable, Simulated, NotMeasured, Failed, Partial, Calibrated, MakerValue };
 struct Vcom {
   VcomState state = VcomState::NotApplicable;
   uint8_t readings = 0;  // EEGO A4: valid readings recorded by the SDK (history of 3)

@@ -7,7 +7,8 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
 - metalio_eink4plus: a second touch detection when the controller did not answer at boot
   (0004), a display whose framebuffers are refused reported as not ready (0011, which
   also changes the SDK's nested submodule libs/display/epdiy), and the SD card at the maker's
-  20 MHz (0013). The SDK has driven this board itself since dae6a49: patches 0001 and 0002
+  20 MHz (0013). The maker's settings too for the I2C bus, 100 kHz (0016), VCOM, 1200 mV and
+  no longer a measurement at each start (0017), and the Wi-Fi power (0019). The SDK has driven this board itself since dae6a49: patches 0001 and 0002
   are gone (do not reuse those numbers).
 
 - eego_a4: menu and screen changes drive unchanged black again, as before freeink-sdk

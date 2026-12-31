@@ -16,9 +16,10 @@
   (CloudZao/Metalio-E-INK4-Plus) et non d'un schéma officiel. Le fabricant distingue les révisions matérielles 1.2,
   1.3 et 1.4 : par exemple XSTL est sur GPIO4 en 1.3/1.4 et MODE sur GPIO19 en 1.4. Le profil suit la 1.4. La
   révision de l'appareil reçu doit être identifiée avant le premier essai.
-- **VCOM mesuré à chaque démarrage.** Le SDK mesure le VCOM de la dalle au démarrage et le note dans le journal
-  (`VCOM -… mV (measured)`). Si la mesure échoue, il garde la valeur générique du fabricant, 1200 mV. La valeur
-  calibrée en usine reste dans la puce Bluetooth et sert de point de comparaison.
+- **VCOM à la valeur du fabricant, 1200 mV.** Le SDK mesurait le VCOM à chaque démarrage et l'appliquait. Cette
+  mesure n'a pas de référence : la valeur calibrée en usine, quand elle existe, est dans la puce Bluetooth, et le
+  firmware d'origine prend 1200 mV quand elle manque. OrbitInk fait de même (patch SDK 0017). Le build de contrôle
+  note la mesure dans son journal sans l'appliquer.
 - **Bus I²C partagé.** L'alimentation de l'écran (TPS65185 et son expandeur) partage les broches SDA0/SCL1 avec le
   tactile, l'horloge, la jauge et l'accéléromètre. La bibliothèque d'écran réutilise le bus ouvert par le firmware
   et le même verrou. C'est le point le plus délicat à valider sur l'appareil.
@@ -39,16 +40,17 @@
   C'est donc un contrôle prioritaire à réception. La carte tourne à 20 MHz (patch SDK 0013) au lieu des 40 MHz du
   SDK, comme avec le firmware d'origine 2.0.91 (20,00 MHz dans son journal de démarrage). Jamais essayé avec
   OrbitInk sur l'appareil.
-- **Bus I²C à 400 kHz** : vitesse du SDK. Matcha avait vu la jauge bloquer ce bus à 400 kHz ; nos anciens builds
-  étaient à 100 kHz. À surveiller à réception.
-- **Wi-Fi limité à 802.11 b/g/n et à 15 dBm** (`src/platform/metalio/WifiPolicy.cpp`), sans économie modem :
-  réglage du firmware d'origine repris par CrossMux, après des connexions instables en 802.11ax notées sur ce
-  modèle. Jamais essayé sur l'appareil.
+- **Bus I²C à 100 kHz** (patch SDK 0016), comme le firmware d'origine, au lieu des 400 kHz du SDK. Matcha avait vu
+  la jauge bloquer ce bus à 400 kHz.
+- **PSRAM à 200 MHz**, comme le firmware d'origine, au lieu des 250 MHz des bibliothèques Arduino.
+- **Wi-Fi limité à 802.11 b/g/n** (`src/platform/metalio/WifiPolicy.cpp`) **et à 12 dBm** (patch SDK 0019), sans
+  économie modem : la puissance est celle du firmware d'origine, le mode 802.11 est repris de CrossMux, après des
+  connexions instables en 802.11ax notées sur ce modèle. Jamais essayé sur l'appareil.
 - **Éclairage plafonné à 10 % du rapport cyclique** par canal : limite du fabricant, appliquée par le SDK.
-- **Veille légère** : jamais utilisée, et elle ne doit pas l'être sur l'ESP32-S31 sans correctif de l'ESP-IDF.
-  Sur l'ESP-IDF 6.1 de pioarduino, les tampons de la dalle en PSRAM reviennent corrompus après une veille légère
-  (mesure de la branche FreeInk S31, reprise par CrossMux, projet sous licence MIT). OrbitInk ne fait que la veille
-  profonde : aucun appel à la veille légère dans le firmware ni dans le SDK (vérifié le 15/12/2026).
+- **Veille légère** : jamais utilisée. Sur l'ESP-IDF 6.1, les tampons de la dalle en PSRAM revenaient corrompus après
+  une veille légère (mesure de la branche FreeInk S31, reprise par CrossMux, projet sous licence MIT). L'ESP-IDF 6.1.1
+  du build contient les deux corrections dont le fabricant se sert en veille, mais un arrêt en veille légère reste
+  signalé sur cette version. Elle demande un essai séparé, avec contrôle de la PSRAM, avant tout usage.
 - **Tactile absent au démarrage** : si le contrôleur ne répond pas sur le bus I²C, le démarrage le cherche une
   seconde fois, puis affiche « Écran tactile non détecté » ; les boutons restent utilisables jusqu'au redémarrage
   suivant. La détection réelle du FT6336U (patch SDK 0004) n'a jamais tourné sur l'appareil.

@@ -14,9 +14,8 @@ void installStationPolicy() {
         const esp_err_t protocol =
             esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
         const esp_err_t powerSave = esp_wifi_set_ps(WIFI_PS_NONE);
-        const bool txPower = WiFi.setTxPower(WIFI_POWER_15dBm);
-        LOG_INF("WIFI", "Metalio 4 Plus station policy: b/g/n %s, power save off %s, 15 dBm %s",
-                protocol == ESP_OK ? "ok" : "failed", powerSave == ESP_OK ? "ok" : "failed", txPower ? "ok" : "failed");
+        LOG_INF("WIFI", "Metalio 4 Plus station policy: b/g/n %s, power save off %s",
+                protocol == ESP_OK ? "ok" : "failed", powerSave == ESP_OK ? "ok" : "failed");
       },
       ARDUINO_EVENT_WIFI_STA_START);
 }

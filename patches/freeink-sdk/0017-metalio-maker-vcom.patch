@@ -1,0 +1,80 @@
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+index 218b6d6..6b90376 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -518,6 +518,7 @@ PanelGeometry EpdiyDriver::geometry() const {
+   return {w, h, wb, static_cast<uint32_t>(wb) * h};
+ }
+ 
++#if FREEINK_METALIO_LOG_VCOM_KICKBACK
+ // TPS65185 kick-back measurement: frames with EPDiy's NULL waveform scan the
+ // gates without driving any pixel while the chip samples the VCOM pin. Readings
+ // outside the range count as failures (0).
+@@ -537,12 +538,17 @@ static int measureVcomMv() {
+       mv = metalioplus::vcomKickbackRead();
+     }
+     metalioplus::vcomKickbackStop();
++    int celsius = 0;
++    if (metalioplus::panelTemperature(celsius)) LOG_INF(TAG, "TPS65185 thermistor input: %d C", celsius);
+   }
+   epd_poweroff();
+   epd_hl_waveform(&g_hl, &MY_WAVEFORM);
+   LOG_INF(TAG, "VCOM kick-back read %d mV", mv);
+   return mv >= kMinMv && mv <= kMaxMv ? mv : 0;
+ }
++#else
++static int measureVcomMv() { return 0; }
++#endif
+ 
+ void EpdiyDriver::begin(EpdBus& bus) {
+   (void)bus;
+@@ -568,8 +574,9 @@ void EpdiyDriver::begin(EpdBus& bus) {
+   // Measured on every boot, before phase skipping is on: the
+   // measurement needs every (empty) phase clocked through the panel.
+   const int vcomMv = measureVcomMv();
+-  if (vcomMv > 0) epd_set_vcom(vcomMv);
+-  LOG_INF(TAG, "VCOM -%d mV%s", vcomMv > 0 ? vcomMv : metalioplus::DEFAULT_VCOM_MV, vcomMv > 0 ? " (measured)" : "");
++  // Only in builds that ask for the reading, and never applied: this board has no reference
++  // to check it against, so the panel keeps the maker's value.
++  LOG_INF(TAG, "VCOM -%d mV%s", metalioplus::DEFAULT_VCOM_MV, vcomMv > 0 ? " (a reading was logged)" : "");
+   // Skip leading phases only when none of the selected transitions drive a pixel.
+   epd_set_leading_skip(true);
+   // The glass is not cleared here: the first frame starts with a clear cycle
+diff --git a/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h b/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h
+index e9b5ec1..37a03fb 100644
+--- a/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h
++++ b/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h
+@@ -34,5 +34,9 @@ bool vcomKickbackStart();
+ int vcomKickbackRead();
+ void vcomKickbackStop();
+ 
++// The TPS65185's thermistor input in whole degrees, with the rails up. Whether a sensor is
++// fitted is not known: an extreme value means there is none.
++bool panelTemperature(int& celsius);
++
+ }  // namespace metalioplus
+ }  // namespace freeink
+diff --git a/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp b/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp
+index b8bb5c4..c0922bb 100644
+--- a/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp
++++ b/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp
+@@ -310,6 +310,19 @@ void vcomKickbackStop() {
+   tpsWrite(TPS_VCOM1, code & 0xFF);
+ }
+ 
++bool panelTemperature(int& celsius) {
++  constexpr uint8_t TMST_VALUE = 0x00, TMST1 = 0x0D, READ_THERM = 0x80, CONV_END = 0x20;
++  if (!tpsOk || !tpsWrite(TMST1, READ_THERM)) return false;
++  uint8_t state = 0, value = 0;
++  for (int i = 0; i < 20 && !(state & CONV_END); ++i) {
++    delay(1);
++    if (!tpsRead(TMST1, state)) return false;
++  }
++  if (!(state & CONV_END) || !tpsRead(TMST_VALUE, value)) return false;
++  celsius = static_cast<int8_t>(value);
++  return true;
++}
++
+ bool panelPowerGood() { return tpsOk; }
+ 
+ }  // namespace metalioplus

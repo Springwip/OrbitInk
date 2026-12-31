@@ -1,7 +1,8 @@
 # Installation et restauration
 
 > La bêta n'a jamais tourné sur un 4 Plus. Le premier essai ne se fait qu'**après** la sauvegarde intégrale
-> ci-dessous et sa restauration testée une fois.
+> ci-dessous et sa restauration testée une fois. Cette sauvegarde et sa restauration ont été vérifiées sur un appareil
+> réel : flash relue identique à l'octet près, firmware d'origine 2.0.91 fonctionnel ensuite.
 
 ## Avant toute installation
 
@@ -66,10 +67,10 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
 5. Relevez le **VCOM calibré** de l'écran, toujours sur le firmware d'origine. Chaque dalle est réglée en usine.
    - Le fabricant range ce réglage dans la puce Bluetooth séparée, pas dans la flash de l'ESP32-S31 : la
      sauvegarde de l'étape 3 ne le contient donc pas.
-   - L'outil `metalio-probe` (dossier `tools/metalio-probe/`) le demande au firmware d'origine par la requête de
+   - L'outil `metalio-probe` (étiquette `archive/tools-metalio-probe` du dépôt) le demande au firmware d'origine par la requête de
      lecture `@VCOM panel.get`. Notez la valeur en mV et l'identifiant de dalle.
-   - Si le firmware livré ne répond pas à cette requête, notez-le. OrbitInk mesure de toute façon le VCOM à chaque
-     démarrage ; cette valeur sert à vérifier sa mesure.
+   - Certains exemplaires n'ont pas de valeur d'usine lisible. Le firmware d'origine prend alors 1200 mV, comme
+     OrbitInk. Si votre valeur est différente, signalez-la : OrbitInk ne sait pas encore la reprendre.
 
 ## 2. Installation de la bêta OrbitInk
 
@@ -101,9 +102,10 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    ci-dessus. Une mise à jour par la carte SD ou par le Wi-Fi n'écrit que l'application : elle ne change jamais la
    table, et une application prévue pour une autre table peut ne pas démarrer (constats de CrossPink et CrossMux).
    Les notes de version disent quand c'est le cas.
-3. Au premier démarrage, comparez la ligne `VCOM -… mV (measured)` du journal avec le VCOM relevé plus haut. Un
-   écart important est à signaler avant d'aller plus loin : un VCOM faux ne fait pas de dégât connu, mais il donne
-   un contraste médiocre et plus de fantômes.
+   L'image `factory` remet aussi à zéro les réglages internes (NVS) et le choix de la partition de démarrage. Seule
+   la restauration de la sauvegarde complète ramène ceux du firmware d'origine.
+3. Au premier démarrage, le journal doit contenir `VCOM -1200 mV` et aucune ligne `line stream fault` ou
+   `panel power failed`. Un contraste médiocre ou des fantômes marqués sont à signaler avant d'aller plus loin.
 4. Préparez la carte microSD comme pour l'EEGO A4 (dossier `/books`). Les données OrbitInk vivent dans
    `.orbitink/` sur la carte.
 

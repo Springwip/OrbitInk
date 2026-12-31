@@ -156,8 +156,8 @@ void readVcom(Vcom& out) {
 #elif FREEINK_DEVICE_EEGO_A4
   readEegoVcom(out);
 #elif ORBITINK_DEVICE_METALIO_EINK4PLUS
-  // The SDK driver measures it while the display starts and only logs the value.
-  out.state = VcomState::EachStart;
+  // The panel runs at the maker's value: SDK patch 0017.
+  out.state = VcomState::MakerValue;
 #else
   out.state = VcomState::NotApplicable;
 #endif
@@ -300,8 +300,8 @@ const char* vcomStateName(VcomState state) {
       return "partially measured";
     case VcomState::Calibrated:
       return "measured";
-    case VcomState::EachStart:
-      return "measured at each start (value in the log)";
+    case VcomState::MakerValue:
+      return "maker's value, not measured";
   }
   return "unknown";
 }
