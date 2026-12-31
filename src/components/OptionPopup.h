@@ -3,8 +3,10 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -24,12 +26,19 @@
 
 // A list of actions or choices, or a confirmation. With the OrbitInk chrome in portrait it is a
 // full page (MenuPage: back arrow, title, rows); elsewhere a dialog over the current screen.
+//
+// The render task draws it, under the render lock, while the main task feeds it input, without
+// that lock. What both touch is under mutex_, with two rules that keep them from waiting for
+// each other: the main task never calls a callback nor measures text while it holds mutex_ (a
+// font takes the render lock), so only drawing makes the layout, and input reads the last one
+// drawn, which is what the reader sees.
 class OptionPopup {
  public:
 #ifdef SIMULATOR
   int simulatorSelectedIndex() const { return selectedIndex; }
   bool simulatorFocusShown() const { return !focusManaged || focusShown; }
   Rect simulatorOptionRect(const int index) const {
+    std::lock_guard lock(mutex_);
     const int visibleIndex = index - layout.firstOptionIndex;
     if (visibleIndex < 0 || visibleIndex >= static_cast<int>(layout.options.size())) return Rect{};
     return layout.options[visibleIndex];
@@ -53,6 +62,7 @@ class OptionPopup {
 
   void show(StrId titleId, const StrId* optionIds, int optionCount, int currentIndex, std::function<void(int)> onSelect,
             Note note = Note()) {
+    std::lock_guard lock(mutex_);
     title = I18N.get(titleId);
     ownedStrings.resize(optionCount);
     for (int i = 0; i < optionCount; i++) {
@@ -66,6 +76,7 @@ class OptionPopup {
 
   void show(const char* titleStr, const char* const* options, int optionCount, int currentIndex,
             std::function<void(int)> onSelect, Note note = Note()) {
+    std::lock_guard lock(mutex_);
     title = titleStr;
     ownedStrings.resize(optionCount);
     for (int i = 0; i < optionCount; i++) {
@@ -79,6 +90,7 @@ class OptionPopup {
 
   void show(StrId titleId, const std::vector<std::string>& options, int currentIndex, std::function<void(int)> onSelect,
             Note note = Note()) {
+    std::lock_guard lock(mutex_);
     title = I18N.get(titleId);
     ownedStrings = options;
     onSelectCallback = std::move(onSelect);
@@ -90,6 +102,7 @@ class OptionPopup {
   void showConfirmed(StrId titleId, const std::vector<std::string>& options, int currentIndex,
                      std::function<void(int)> onActivate, std::function<void()> onSave,
                      std::function<void()> onCancel) {
+    std::lock_guard lock(mutex_);
     borrowedLabels = {};
     title = I18N.get(titleId);
     ownedStrings = options;
@@ -106,7 +119,8 @@ class OptionPopup {
 
   void showBorrowed(StrId titleId, OptionLabels labels, int currentIndex, std::function<void(int)> onSelect,
                     Note note = Note()) {
-    clear();
+    std::lock_guard lock(mutex_);
+    clearLocked();
     title = I18N.get(titleId);
     onSelectCallback = std::move(onSelect);
     popupNote = note;
@@ -118,19 +132,30 @@ class OptionPopup {
   // Notes borrow their text, which must outlive the popup. Allocate the small
   // per-option list once when opening, then reuse it while moving the highlight.
   void setOptionNotes(std::vector<Note> notes) {
+    std::lock_guard lock(mutex_);
     optionNotes = std::move(notes);
     layoutValid = false;
   }
 
   // The page's icon for every row, or one for each row in order. Call after show().
-  void setIcon(const freeink::Icon& icon) { rowIcons.assign(1, &icon); }
-  void setIcons(std::vector<const freeink::Icon*> icons) { rowIcons = std::move(icons); }
+  void setIcon(const freeink::Icon& icon) {
+    std::lock_guard lock(mutex_);
+    rowIcons.assign(1, &icon);
+  }
+  void setIcons(std::vector<const freeink::Icon*> icons) {
+    std::lock_guard lock(mutex_);
+    rowIcons = std::move(icons);
+  }
   // The page's small value for each row ("On"), in order; empty strings show none. A dialog
   // has no room for them: its caller puts the value in the label.
-  void setRowValues(std::vector<std::string> values) { rowValues = std::move(values); }
+  void setRowValues(std::vector<std::string> values) {
+    std::lock_guard lock(mutex_);
+    rowValues = std::move(values);
+  }
   // The page's question and the detail under it, for a confirmation whose dialog runs both in
   // its title; for a list, the detail is the small line under the title.
   void setPageText(std::string question, std::string detail) {
+    std::lock_guard lock(mutex_);
     pageQuestion = std::move(question);
     pageDetail = std::move(detail);
     layoutValid = false;
@@ -144,6 +169,7 @@ class OptionPopup {
   // Disabled rows stay visible for context but cannot receive touch or button
   // selection. The caller supplies one flag per option after show().
   void setDisabledOptions(std::vector<bool> disabled) {
+    std::lock_guard lock(mutex_);
     disabledOptions = std::move(disabled);
     if (disabledOptions.size() != ownedStrings.size()) disabledOptions.assign(ownedStrings.size(), false);
     selectedIndex = firstEnabledIndex(selectedIndex, 1);
@@ -154,22 +180,31 @@ class OptionPopup {
   // Confirmation-style option lists can mark one option as the primary action
   // without changing the appearance of ordinary option selectors.
   void setPrimaryOptionIndex(const int index) {
+    std::lock_guard lock(mutex_);
     primaryOptionIndex = index;
     layoutValid = false;
   }
 
-  void setDividerAfterOption(const int index) { dividerAfterOption = index; }
-  void setSelectionArrow(const bool enabled) { selectionArrow = enabled; }
+  void setDividerAfterOption(const int index) {
+    std::lock_guard lock(mutex_);
+    dividerAfterOption = index;
+  }
+  void setSelectionArrow(const bool enabled) {
+    std::lock_guard lock(mutex_);
+    selectionArrow = enabled;
+  }
 
   // Informational rows keep their normal appearance without dismissing the popup.
   // Marks an option as shown normally but not selectable (for example a built-in
   // entry). Several options can be inert; only the first 32 can be marked.
   void markOptionInert(const int index) {
+    std::lock_guard lock(mutex_);
     if (index >= 0 && index < 32) inertOptions |= uint32_t{1} << index;
   }
 
   void show(const char* titleStr, const std::vector<std::string>& options, int currentIndex,
             std::function<void(int)> onSelect, Note note = Note()) {
+    std::lock_guard lock(mutex_);
     title = titleStr;
     ownedStrings = options;
     onSelectCallback = std::move(onSelect);
@@ -189,17 +224,8 @@ class OptionPopup {
   // Retire a completed popup before starting memory-intensive work. Call only
   // after its selection callback returns, while holding the render lock.
   void clear() {
-    setActive(false);
-    borrowedLabels = {};
-    std::vector<std::string>().swap(ownedStrings);
-    std::vector<bool>().swap(disabledOptions);
-    std::vector<Note>().swap(optionNotes);
-    onSelectCallback = nullptr;
-    onSaveCallback = nullptr;
-    onCancelCallback = nullptr;
-    popupNote = Note();
-    layout = Layout{};
-    layoutValid = false;
+    std::lock_guard lock(mutex_);
+    clearLocked();
   }
 
   // Action menus (a book's actions, Quick Actions) have no current choice: opened with a
@@ -207,6 +233,7 @@ class OptionPopup {
   // first row (OrbitInk charter, ListFocus). Value pickers keep their current value marked.
   // Call after show(); the next show() forgets it.
   void hideFocusWhenTouchOpened() {
+    std::lock_guard lock(mutex_);
     if (!active || confirmationMode) return;
     actionMenu = true;
     layoutValid = false;
@@ -220,6 +247,7 @@ class OptionPopup {
     if (page && !focusManaged && labels().size() > 1) {
       // The active value is written on its row: a page opened with a finger shows no focus.
       // A single button has nothing to choose: any Confirm press takes it.
+      std::lock_guard lock(mutex_);
       focusManaged = true;
       focusShown = InputFocus::focusVisible(gpio.hasTouch());
     }
@@ -234,7 +262,8 @@ class OptionPopup {
     if (input.wasScreenTouchDown(tx, ty)) {
       touchDownOptionIndex = -1;
       touchDownTarget = TouchTarget::None;
-      const auto& hitLayout = getLayout(input.getRenderer());
+      const auto hitLayout = drawnLayout();
+      if (hitLayout.options.empty()) return true;  // not on the screen yet: nothing to touch
       for (int i = 0; i < static_cast<int>(hitLayout.options.size()); i++) {
         if (contains(hitLayout.options[i], tx, ty)) {
           const int optionIndex = hitLayout.firstOptionIndex + i;
@@ -264,7 +293,8 @@ class OptionPopup {
     }
 
     if (input.wasScreenTapped(tx, ty)) {
-      const auto& hitLayout = getLayout(input.getRenderer());
+      const auto hitLayout = drawnLayout();
+      if (hitLayout.options.empty()) return true;
       if (page && contains(MenuPage::backRect(), tx, ty)) {
         cancel(input, requestUpdate, false);
         return true;
@@ -282,7 +312,7 @@ class OptionPopup {
         return true;
       }
       if (touchDownTarget == TouchTarget::Option && touchDownOptionIndex >= 0) {
-        selectedIndex = touchDownOptionIndex;
+        select(touchDownOptionIndex);
         touchDownOptionIndex = -1;
         selectTouchOption(input, requestUpdate);
         return true;
@@ -291,7 +321,7 @@ class OptionPopup {
         if (contains(hitLayout.options[i], tx, ty)) {
           const int optionIndex = hitLayout.firstOptionIndex + i;
           if (!isDisabled(optionIndex) && !isInert(optionIndex)) {
-            selectedIndex = optionIndex;
+            select(optionIndex);
             selectTouchOption(input, requestUpdate);
           }
           return true;
@@ -305,15 +335,19 @@ class OptionPopup {
 
     const auto swipe = input.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const auto& hitLayout = getLayout(input.getRenderer());
+      const auto hitLayout = drawnLayout();
       const int visibleCount = static_cast<int>(hitLayout.options.size());
-      if (visibleCount < count) {
-        const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleCount : -visibleCount;
-        const int next = page ? MenuPage::turnPage(pageList(input.getRenderer()), hitLayout.firstOptionIndex, delta > 0)
-                              : std::clamp(hitLayout.firstOptionIndex + delta, 0, count - visibleCount);
-        if (next != firstOptionIndex) {
+      if (visibleCount > 0 && visibleCount < count) {
+        const bool forward = swipe == MappedInputManager::SwipeDir::Up;
+        std::unique_lock lock(mutex_);
+        // From where the last input left the list, which may not be drawn yet.
+        const int first = std::max(0, firstOptionIndex);
+        const int next = page ? MenuPage::turnPage(hitLayout.list, first, forward)
+                              : std::clamp(first + (forward ? visibleCount : -visibleCount), 0, count - visibleCount);
+        if (next != first) {
           firstOptionIndex = next;
           layoutValid = false;
+          lock.unlock();
           requestUpdate();
         }
       }
@@ -324,41 +358,50 @@ class OptionPopup {
 
     if (focusManaged) {
       bool repaint = false;
-      const bool stop = ListFocus::step(input, focusShown, repaint);
+      bool shown = focusShown;
+      const bool stop = ListFocus::step(input, shown, repaint);
+      if (shown != focusShown) {
+        std::lock_guard lock(mutex_);
+        focusShown = shown;
+      }
       if (repaint) requestUpdate();
       if (stop) return true;
     }
 
-    const auto& buttonLayout = getLayout(input.getRenderer());
-    const int visibleCount = static_cast<int>(buttonLayout.options.size());
     const auto movePrevious = [&](const bool page) {
+      std::unique_lock lock(mutex_);
+      const int visibleCount = static_cast<int>(layout.options.size());
       if (confirmationMode && footerFocused) {
         footerFocused = false;
         selectedIndex = count - 1;
       } else if (confirmationMode && selectedIndex == 0) {
         footerFocused = true;
       } else {
-        const int next = page ? ButtonNavigator::previousPageIndex(selectedIndex, count, visibleCount)
+        const int next = page ? ButtonNavigator::previousPageIndex(selectedIndex, count, std::max(1, visibleCount))
                               : ButtonNavigator::previousIndex(selectedIndex, count);
         selectedIndex = firstEnabledIndex(next, -1);
       }
       followSelection(visibleCount, count);
       layoutValid = false;
+      lock.unlock();
       requestUpdate();
     };
     const auto moveNext = [&](const bool page) {
+      std::unique_lock lock(mutex_);
+      const int visibleCount = static_cast<int>(layout.options.size());
       if (confirmationMode && footerFocused) {
         footerFocused = false;
         selectedIndex = 0;
       } else if (confirmationMode && selectedIndex == count - 1) {
         footerFocused = true;
       } else {
-        const int next = page ? ButtonNavigator::nextPageIndex(selectedIndex, count, visibleCount)
+        const int next = page ? ButtonNavigator::nextPageIndex(selectedIndex, count, std::max(1, visibleCount))
                               : ButtonNavigator::nextIndex(selectedIndex, count);
         selectedIndex = firstEnabledIndex(next, 1);
       }
       followSelection(visibleCount, count);
       layoutValid = false;
+      lock.unlock();
       requestUpdate();
     };
     buttonNavigator.onPreviousRelease([&movePrevious] { movePrevious(false); });
@@ -406,6 +449,32 @@ class OptionPopup {
   }
 
   void render(const GfxRenderer& renderer) const {
+    std::lock_guard lock(mutex_);
+    renderLocked(renderer);
+  }
+
+  bool isActive() const { return active; }
+
+  void dismiss(MappedInputManager& input, const std::function<void()>& requestUpdate) {
+    if (active) cancel(input, requestUpdate, false);
+  }
+
+ private:
+  void clearLocked() {
+    setActive(false);
+    borrowedLabels = {};
+    std::vector<std::string>().swap(ownedStrings);
+    std::vector<bool>().swap(disabledOptions);
+    std::vector<Note>().swap(optionNotes);
+    onSelectCallback = nullptr;
+    onSaveCallback = nullptr;
+    onCancelCallback = nullptr;
+    popupNote = Note();
+    layout = Layout{};
+    layoutValid = false;
+  }
+
+  void renderLocked(const GfxRenderer& renderer) const {
     if (!active) return;
     const auto& renderLayout = getLayout(renderer);
     const auto& note = selectedNote();
@@ -437,20 +506,14 @@ class OptionPopup {
     }
   }
 
-  bool isActive() const { return active; }
-
-  void dismiss(MappedInputManager& input, const std::function<void()>& requestUpdate) {
-    if (active) cancel(input, requestUpdate, false);
-  }
-
- private:
   bool drawWithHints(GfxRenderer& renderer, const MappedInputManager& input) const {
+    std::lock_guard lock(mutex_);
     if (!active) return false;
     const auto popupLabels = input.mapLabels(
         confirmationMode ? MappedInputManager::Label(tr(STR_CANCEL)) : input.withBackArrow(tr(STR_BACK)),
         confirmationMode && footerFocused ? tr(STR_SAVE) : tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4, true);
-    render(renderer);
+    renderLocked(renderer);
     return true;
   }
 
@@ -460,13 +523,25 @@ class OptionPopup {
     Rect cancel{0, 0, 0, 0};
     Rect save{0, 0, 0, 0};
     TouchActionButtons::Layout footer;
+    MenuPage::List list;  // of a page
     int firstOptionIndex = 0;
   };
 
   enum class TouchTarget : uint8_t { None, Option, Cancel, Save, Outside };
 
-  // Text measurement is expensive and wasScreenTouchDown() is level-triggered, so the
-  // layout is computed once per show() and cached rather than rebuilt every loop().
+  // What is on the screen, for a touch: empty until the popup is drawn.
+  Layout drawnLayout() const {
+    std::lock_guard lock(mutex_);
+    return layout;
+  }
+
+  void select(const int index) {
+    std::lock_guard lock(mutex_);
+    selectedIndex = index;
+  }
+
+  // For drawing only, with mutex_ held: measuring text can take the render lock. The layout is
+  // kept until something it depends on changes, because text measurement is expensive.
   const Layout& getLayout(const GfxRenderer& renderer) const {
     if (layoutValid) return layout;
     if (pageApplies(renderer)) {
@@ -650,6 +725,7 @@ class OptionPopup {
                                            : MenuPage::clampFirst(list, firstOptionIndex);
     firstOptionIndex = first;
     layout.firstOptionIndex = first;
+    layout.list = list;
     const int shown = MenuPage::visibleRows(list, first);
     layout.options.reserve(shown);
     for (int i = 0; i < shown; ++i) layout.options.push_back(MenuPage::rowRect(renderer, list, first, first + i));
@@ -705,7 +781,8 @@ class OptionPopup {
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
   }
 
-  bool active = false;
+  mutable std::mutex mutex_;
+  std::atomic<bool> active{false};
 
   // Detailed trace (Diagnostics): popups are screens of their own for the reader. Only the
   // fixed word "popup" is written, never the title or the options.
@@ -764,6 +841,7 @@ class OptionPopup {
     rowValues.clear();
     pageQuestion.clear();
     pageDetail.clear();
+    layout = Layout{};
     layoutValid = false;
     firstOptionIndex = -1;
     touchDownOptionIndex = -1;
@@ -872,6 +950,7 @@ class OptionPopup {
   }
 
   void followSelection(const int visibleCount, const int count) {
+    if (visibleCount == 0) return;  // not drawn yet: the first drawing shows the selected row
     const int maxTop = std::max(0, count - visibleCount);
     int top = std::clamp(firstOptionIndex, 0, maxTop);
     if (selectedIndex < top) {

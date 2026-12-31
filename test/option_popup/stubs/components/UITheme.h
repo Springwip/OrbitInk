@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+#include <string>
 #include <vector>
 
 #include "components/OptionLabels.h"
@@ -13,6 +15,7 @@ class ThemeStub {
   void drawOptionPopup(const GfxRenderer&, const char*, OptionLabels, const int selectedIndex, bool, const char*,
                        const char*, bool, int, const char* noteLabel, const char* noteBody, const int firstOptionIndex,
                        const char* secondNoteLabel = nullptr, const char* secondNoteBody = nullptr) const {
+    if (whileDrawing) whileDrawing();
     lastSelectedIndex = selectedIndex;
     lastFirstOptionIndex = firstOptionIndex;
     lastNoteLabel = noteLabel ? noteLabel : "";
@@ -24,6 +27,7 @@ class ThemeStub {
   int getLastSelectedIndex() const { return lastSelectedIndex; }
   int getLastFirstOptionIndex() const { return lastFirstOptionIndex; }
 
+  mutable std::function<void()> whileDrawing;
   mutable std::string lastNoteLabel;
   mutable std::string lastNoteBody;
   mutable std::string lastSecondNoteLabel;

@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <functional>
+#include <future>
+#include <string>
+#include <vector>
 
 #include "components/OptionPopup.h"
 
@@ -260,6 +264,7 @@ TEST(OptionPopup, OutsideTouchDismissesWhenEnabled) {
   const char* options[] = {"Action"};
   popup.show("Image actions", options, 1, 0, [](const int) {});
   popup.setDismissOnOutsideTouchDown(true);
+  popup.render(renderer);
 
   input.injectTouchDown(0, 0);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
@@ -300,6 +305,7 @@ TEST(OptionPopup, SwipeMovesByAVisiblePage) {
   std::vector<std::string> options;
   for (int i = 0; i < 25; ++i) options.push_back(std::to_string(i));
   popup.show("Long popup", options, 0, [&](const int index) { selectedIndex = index; });
+  popup.render(renderer);
 
   input.injectSwipe(MappedInputManager::SwipeDir::Up);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
@@ -309,6 +315,7 @@ TEST(OptionPopup, SwipeMovesByAVisiblePage) {
   EXPECT_EQ(selectedIndex, 10);
 
   popup.show("Long popup", options, 24, [&](const int index) { selectedIndex = index; });
+  popup.render(renderer);
   input.injectSwipe(MappedInputManager::SwipeDir::Down);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   popup.render(renderer);
@@ -326,6 +333,7 @@ TEST(OptionPopup, SwipeDoesNotHighlightTheTouchDownOption) {
   std::vector<std::string> options;
   for (int i = 0; i < 25; ++i) options.push_back(std::to_string(i));
   popup.show("Long popup", options, 0, [](const int) {});
+  popup.render(renderer);
 
   // The second visible row is a tentative touch target. Do not redraw it as
   // selected until the contact completes as a tap rather than a swipe.
@@ -355,9 +363,11 @@ TEST(OptionPopup, SwipeKeepsDisabledDestinationUnselectableWithoutWrapping) {
   std::vector<bool> disabled(25, false);
   disabled[10] = true;
   popup.setDisabledOptions(std::move(disabled));
+  popup.render(renderer);
 
   input.injectSwipe(MappedInputManager::SwipeDir::Up);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
+  popup.render(renderer);
   touch.touchPopup(popup, 80, [] {});
   EXPECT_EQ(selectedIndex, -1);
   EXPECT_TRUE(popup.isActive());
@@ -457,4 +467,57 @@ TEST(OptionPopup, TaskFramesHoldThePageBetweenItsStartAndItsResult) {
   for (int frame = 0; frame < 3; ++frame) popup.processTaskRender(renderer, input, transition, true);
   for (int frame = 0; frame < 2; ++frame) popup.processTaskRender(renderer, input, transition, false);
   EXPECT_EQ(renderer.frames, "HPPHF");
+}
+
+// The render task draws the popup while the main task reads the buttons and the screen, without
+// the render lock. A press during a drawing used to rebuild the rows being drawn (freed twice or
+// read once freed): it waits for the drawing.
+TEST(OptionPopup, APressWaitsForTheDrawingInProgress) {
+  GfxRenderer renderer;
+  MappedInputManager input(gpio, renderer);
+  OptionPopup popup;
+  popup.show("Popup", std::vector<std::string>{"One", "Two", "Three"}, 0, [](int) {});
+  popup.render(renderer);
+
+  std::future<void> press;
+  bool pressedDuringDrawing = false;
+  GUI.whileDrawing = [&] {
+    ButtonNavigator::injectNextRelease();
+    press = std::async(std::launch::async, [&] { popup.handleInput(input, [] {}); });
+    pressedDuringDrawing = press.wait_for(std::chrono::milliseconds(200)) == std::future_status::ready;
+  };
+  popup.render(renderer);
+  GUI.whileDrawing = nullptr;
+  press.get();
+  EXPECT_FALSE(pressedDuringDrawing);
+  EXPECT_EQ(GUI.getLastSelectedIndex(), 0);
+  popup.render(renderer);
+  EXPECT_EQ(GUI.getLastSelectedIndex(), 1);
+}
+
+// Measuring a text takes the render lock on the reader, so only drawing does it: input goes by
+// the rows last drawn, and a touch before the first drawing touches nothing.
+TEST(OptionPopup, OnlyDrawingMeasuresText) {
+  GfxRenderer renderer;
+  MappedInputManager input(gpio, renderer);
+  OptionPopup popup;
+  int selected = -1;
+  popup.show("Popup", std::vector<std::string>{"One", "Two", "Three"}, 0, [&](int index) { selected = index; });
+  PopupTouchHarness touch(input);
+  touch.touchPopup(popup, 240, [] {});
+  EXPECT_EQ(renderer.measures, 0);
+  EXPECT_TRUE(popup.isActive());
+  EXPECT_EQ(selected, -1);
+
+  popup.render(renderer);
+  const int drawn = renderer.measures;
+  EXPECT_GT(drawn, 0);
+  for (int press = 0; press < 2; ++press) {
+    ButtonNavigator::injectNextRelease();
+    popup.handleInput(input, [] {});
+  }
+  const Rect row = popup.simulatorOptionRect(1);
+  touch.touchPopup(popup, row.y + row.height / 2, [] {});
+  EXPECT_EQ(renderer.measures, drawn);
+  EXPECT_EQ(selected, 1);
 }
