@@ -480,8 +480,9 @@ BenchResult runBenchmarks(GfxRenderer& renderer) {
     uint32_t hash = 2166136261u;
     const unsigned long start = millis();
     for (int pass = 0; pass < 1024; ++pass) hash = fnv1a(hash, buffer.get(), CHUNK);
+    // Stored before the clock is read: releases drop LOG_DBG, and the loop went with it (0 ms).
+    [[maybe_unused]] volatile uint32_t kept = hash;
     result.cpuMs = static_cast<uint32_t>(millis() - start);
-    if (hash == 0) LOG_DBG("BENCH", "hash %lu", static_cast<unsigned long>(hash));  // keeps the loop
   }
 
   if (psramHeapAvailable()) {
