@@ -138,7 +138,7 @@ class EpubReaderActivity {
 
   // Reader parts outside the progress save.
   bool sectionTotalIsExact() const { return exactTotal; }
-  std::optional<uint32_t> visibleTextOffsetForPage(uint16_t page) const { return 1000u + page * 250u; }
+  std::optional<uint32_t> placeTextOffset(uint16_t page) const { return 1000u + page * 250u; }
   void flushDeferredEntryStorage() { std::printf("  entry storage flushed\n"); }
 };
 '''

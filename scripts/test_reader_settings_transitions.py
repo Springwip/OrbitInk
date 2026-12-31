@@ -94,6 +94,7 @@ struct Stats {
   uint32_t spanSeconds = 0, savedSeconds = 0, completedBooks = 0, estimatedTimeLeftSeconds = 0;
   int saves = 0;
   bool saveFails = false, startDateManual = false, finishedDateManual = false, isCompleted = false;
+  bool unreadable = false;  // the card gave nothing at load: BookReadingStats adds, never replaces
   Date startDate, finishedDate;
   Stats* disk = nullptr;  // Where save() publishes, standing in for the SD file.
   static Stats diskBook, diskGlobal;
@@ -110,6 +111,7 @@ struct Stats {
     assert(start.date.value == (spanSeconds == 0 ? 1 : 2));
     spanSeconds += seconds;
   }
+  bool addToSaved(const std::string& path) { return save(path); }
   bool save(const std::string& = "") {
     ++saves;
     if (saveFails) return false;
