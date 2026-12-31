@@ -58,8 +58,13 @@ The icon sources (OrbitInk, Lucide, Tabler) are drawn on a 24-unit grid and show
 before rasterising it (`scripts/icon_pixel_grid.py`):
 
 - strokes become a whole number of pixels (2 px when the scaled stroke is over 1.25 px);
-- end points sit on pixel edges (even strokes) or pixel centres (odd strokes), curve control
-  points move with them, half circles keep a round shape;
+- end points sit on pixel edges (even strokes) or pixel centres (odd strokes), at a whole
+  number of pixels from the middle of the drawing, so a symmetrical icon stays symmetrical;
+  curve control points move with them, and half circles take a whole radius around their centre;
+- where that middle falls between two pixels, the icon goes to the side that cuts no ink off
+  and centres it best;
+- the battery and its charging bolt were chosen pixel for pixel: `data-grid="corner"` in their
+  SVG rounds each point from the corner instead;
 - dots drawn as zero-length strokes become squares on the grid;
 - a pixel is ink when the fitted shape covers at least half of it.
 

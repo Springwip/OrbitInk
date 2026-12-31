@@ -18,6 +18,8 @@ The development line that preceded OrbitInk is archived in
   spacing. On the EEGO A4, the default margins are 10 at the top and bottom and 15 on the sides. A reader that
   is already set up keeps its size, spacing and margins. Lexend Deca becomes a download in Manage Fonts: until
   it is on the card, a reader set to Lexend Deca shows Bitter, and it comes back once downloaded.
+- **EEGO A4 icons**: circles are round again, symmetrical icons are symmetrical, and the strokes of the
+  offline sign no longer run together.
 - **Downloads**: dictionaries, interface languages, hyphenation packs, fonts and OPDS books show
   their progress on the same page as the BookOrbit Catalog, and sizes follow the interface
   language ("21,0 / 48,3 Mo" in French).

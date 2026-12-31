@@ -86,6 +86,29 @@ def rasterize_svg_text(svg_text, px):
     return background.convert("L")
 
 
+def rasterize_fitted(source, px):
+    """The icon fitted to the pixel grid. Where its middle can fall on either of two pixels, the
+    side that cuts the least ink off, then the one that centres the ink best. An icon that
+    rounding still pushes over the edge is drawn one pixel smaller."""
+    margin = 3
+    ink_of = [255] * GRID_THRESHOLD + [0] * (256 - GRID_THRESHOLD)
+    best = None
+    for drawn in (px, px - 1):
+        for side in ((True, True), (False, True), (True, False), (False, False)):
+            svg = icon_pixel_grid.fit_svg(source, px, side, margin, drawn)
+            full = rasterize_svg_text(svg, px + 2 * margin)
+            ink = full.point(ink_of)
+            image = full.crop((margin, margin, margin + px, margin + px))
+            lost = ink.histogram()[255] - image.point(ink_of).histogram()[255]
+            left, top, right, bottom = ink.getbbox()
+            off_centre = abs(left + right - full.width) + abs(top + bottom - full.height)
+            if best is None or (lost, off_centre) < best[0]:
+                best = ((lost, off_centre), image)
+        if best[0][0] == 0:
+            break
+    return best[1]
+
+
 def generate_grid_fitted(sdk, manifest, svg_dir, sizes, output, library):
     """Same header layout as the SDK generator, from grid-fitted SVGs."""
     sdk.THRESHOLD = GRID_THRESHOLD
@@ -107,7 +130,7 @@ def generate_grid_fitted(sdk, manifest, svg_dir, sizes, output, library):
         source = svg.read_text()
         out.append(f"// {alias}  ({library.split('-')[0]}: {source_name})")
         for px in sizes:
-            data, center = sdk.pack(rasterize_svg_text(icon_pixel_grid.fit_svg(source, px), px), px)
+            data, center = sdk.pack(rasterize_fitted(source, px), px)
             array = f"icon_{sdk.ident(alias)}_{px}_bits"
             body = ", ".join(f"0x{b:02X}" for b in data)
             out.append(f"static const uint8_t {array}[] = {{{body}}};")

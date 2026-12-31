@@ -35,6 +35,10 @@ def _round_half_up(value):
     return math.floor(value + 0.5)
 
 
+def _round_half_down(value):
+    return math.ceil(value - 0.5)
+
+
 def _tag(element):
     return element.tag.split("}", 1)[-1]
 
@@ -155,12 +159,49 @@ def stroke_pixels(width, scale):
 
 
 class _Grid:
-    def __init__(self, scale, offset):
-        self.scale = scale
-        self.offset = offset
+    """Snaps distances from the middle of the drawing, so that what is symmetrical in the
+    drawing stays so in pixels. With an odd size and an even stroke (or the reverse) the
+    middle falls between two grid points: the icon then sits half a pixel off, right and down
+    or left and up as `side` says for x and y. With `corner`, each point goes to the grid point
+    nearest to its scaled place, counted from the corner, whatever the symmetry."""
 
-    def snap(self, value):
-        return _round_half_up(value * self.scale - self.offset) + self.offset
+    def __init__(self, scale, offset, middle, side, px, corner=False):
+        self.scale = scale
+        if corner:
+            self.middle = offset / scale
+            self.origin = (offset, offset)
+            return
+        self.middle = middle
+        self.origin = tuple((_round_half_up if after else _round_half_down)(px / 2 - offset) + offset
+                            for after in side)
+
+    def distance(self, value):
+        scaled = (value - self.middle) * self.scale
+        return math.copysign(_round_half_up(abs(scaled)), scaled)
+
+    def x(self, value):
+        return self.origin[0] + self.distance(value)
+
+    def y(self, value):
+        return self.origin[1] + self.distance(value)
+
+
+def _half_circles(segments, grid):
+    """Snapped ends of the level half circles, by their drawn ends. The centre and the radius
+    are snapped, not the two ends: an odd width would leave the top between two pixels."""
+    ends = {}
+    start = None
+    for cmd, args in segments:
+        if cmd == "Z":
+            continue
+        end = tuple(args[-2:])
+        if cmd == "A" and args[0] == args[1] and start[1] == end[1] and abs(abs(end[0] - start[0]) - 2 * args[0]) < 1e-6:
+            centre = grid.x((start[0] + end[0]) / 2)
+            radius = max(1, _round_half_up(args[0] * grid.scale))
+            for x, y in (start, end):
+                ends[(x, y)] = (centre + math.copysign(radius, x - (start[0] + end[0]) / 2), grid.y(y))
+        start = end
+    return ends
 
 
 def fit_path(d, grid, stroke_px):
@@ -183,10 +224,16 @@ def fit_path(d, grid, stroke_px):
         subpath = []
         moved = False
 
-    for cmd, args in parse_path(d):
+    segments = parse_path(d)
+    fixed = _half_circles(segments, grid)
+
+    def snap_point(point):
+        return fixed.get(tuple(point)) or (grid.x(point[0]), grid.y(point[1]))
+
+    for cmd, args in segments:
         if cmd == "M":
             close_subpath()
-            point = (grid.snap(args[0]), grid.snap(args[1]))
+            point = snap_point(args)
             subpath.append(f"M{_fmt(point[0])} {_fmt(point[1])}")
             sub_start = point
             cur, cur_orig = point, args
@@ -196,7 +243,7 @@ def fit_path(d, grid, stroke_px):
             cur = sub_start
             continue
         end_orig = args[-2:]
-        end = (grid.snap(end_orig[0]), grid.snap(end_orig[1]))
+        end = snap_point(end_orig)
         start_delta = (cur[0] - cur_orig[0] * grid.scale, cur[1] - cur_orig[1] * grid.scale)
         end_delta = (end[0] - end_orig[0] * grid.scale, end[1] - end_orig[1] * grid.scale)
         if cmd == "L":
@@ -245,13 +292,16 @@ def _style(element, parents):
     return style
 
 
-def fit_svg(svg_text, px):
-    """Return the SVG rewritten for a px x px raster with its geometry on the pixel grid."""
+def fit_svg(svg_text, px, side=(True, True), margin=0, drawn=None):
+    """Return the SVG rewritten for a px x px raster with its geometry on the pixel grid, and
+    `margin` more pixels on every side. The drawing is scaled to `drawn` pixels, px by default.
+    `data-grid="corner"` on the SVG keeps the fit of a drawing chosen pixel for pixel."""
     root = ET.fromstring(svg_text)
     view_box = [float(v) for v in root.attrib.get("viewBox", "0 0 24 24").replace(",", " ").split()]
     if view_box[0] != 0 or view_box[1] != 0 or view_box[2] != view_box[3]:
         raise ValueError(f"unsupported viewBox {view_box}")
-    scale = px / view_box[2]
+    scale = (drawn or px) / view_box[2]
+    corner = root.attrib.pop("data-grid", None) == "corner"
 
     def visit(node, parents):
         for child in list(node):
@@ -271,7 +321,7 @@ def fit_svg(svg_text, px):
                 continue
             stroke_px = stroke_pixels(_number(style["stroke-width"]), scale) if stroked else 0
             offset = 0.5 if stroke_px % 2 else 0.0
-            grid = _Grid(scale, offset)
+            grid = _Grid(scale, offset, view_box[2] / 2, side, px, corner)
             if stroked:
                 child.set("stroke-width", str(stroke_px))
                 if "style" in child.attrib:
@@ -308,7 +358,7 @@ def fit_svg(svg_text, px):
                 else:
                     rx_src, ry_src = _number(child.get("rx")), _number(child.get("ry"))
                 if stroked:
-                    cx, cy = grid.snap(cx_src), grid.snap(cy_src)
+                    cx, cy = grid.x(cx_src), grid.y(cy_src)
                     half = stroke_px / 2
                     rx = max(0.5, _round_half_up(cx + rx_src * scale + half) - cx - half)
                     ry = max(0.5, _round_half_up(cy + ry_src * scale + half) - cy - half)
@@ -330,8 +380,8 @@ def fit_svg(svg_text, px):
             elif tag == "rect":
                 x, y = _number(child.get("x")), _number(child.get("y"))
                 w, h = _number(child.get("width")), _number(child.get("height"))
-                x0, y0 = grid.snap(x), grid.snap(y)
-                x1, y1 = grid.snap(x + w), grid.snap(y + h)
+                x0, y0 = grid.x(x), grid.y(y)
+                x1, y1 = grid.x(x + w), grid.y(y + h)
                 child.set("x", _fmt(x0))
                 child.set("y", _fmt(y0))
                 child.set("width", _fmt(max(1, x1 - x0)))
@@ -345,7 +395,7 @@ def fit_svg(svg_text, px):
         if key in root.attrib:
             stroke_px = stroke_pixels(_number(root.attrib[key]), scale)
             root.set(key, str(stroke_px))
-    root.set("viewBox", f"0 0 {px} {px}")
-    root.set("width", str(px))
-    root.set("height", str(px))
+    root.set("viewBox", f"{-margin} {-margin} {px + 2 * margin} {px + 2 * margin}")
+    root.set("width", str(px + 2 * margin))
+    root.set("height", str(px + 2 * margin))
     return ET.tostring(root, encoding="unicode")
