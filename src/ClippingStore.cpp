@@ -251,6 +251,12 @@ bool writeOrphans(const std::string& stateDir, const std::vector<OrphanRef>& ref
   if (!ok) LOG_ERR("CLIP", "Failed writing orphaned-highlight list: %s", path.c_str());
   return ok;
 }
+
+// What a highlight's text takes on the card: up to CLIPPING_TEXT_MAX, never cutting a character.
+uint16_t storedTextLength(const std::string& text) {
+  const size_t capped = std::min(text.size(), CLIPPING_TEXT_MAX);
+  return static_cast<uint16_t>(utf8SafeTruncateBuffer(text.data(), static_cast<int>(capped)));
+}
 }  // namespace
 
 ClippingStore ClippingStore::instance;
@@ -383,8 +389,7 @@ ClippingStore::AddResult ClippingStore::addClipping(
   }
   clipping.tableSelection = tableSelection;
   copyBounded(clipping.chapterTitle, sizeof(clipping.chapterTitle), chapterTitle);
-  const size_t cappedLength = std::min(text.size(), CLIPPING_TEXT_MAX);
-  clipping.textLength = static_cast<uint16_t>(utf8SafeTruncateBuffer(text.data(), static_cast<int>(cappedLength)));
+  clipping.textLength = storedTextLength(text);
 
   if (!clippings.push_back(clipping)) {
     LOG_ERR("CLIP", "OOM: clipping index");
@@ -402,7 +407,11 @@ ClippingStore::AddResult ClippingStore::addClipping(
 
 bool ClippingStore::replaceClippingText(const size_t index, const std::string& text) {
   if (!loaded || index >= clippings.size() || text.empty()) return false;
+  // The rewrite stores as many bytes as the record says.
+  const uint16_t previousLength = clippings[index].textLength;
+  clippings[index].textLength = storedTextLength(text);
   if (!writeToFile({.index = index, .text = &text})) {
+    clippings[index].textLength = previousLength;
     LOG_ERR("CLIP", "Failed to replace clipping text %u", (unsigned)index);
     return false;
   }

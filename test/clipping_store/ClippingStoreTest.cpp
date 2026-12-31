@@ -221,5 +221,32 @@ int main() {
   assert(!store.removeClippingAt(0));
   assert(store.clippingCount() == 2 && bytes(path()) == good);
   assert(store.saveToFile());
+  // A replaced text keeps its own length: shorter, longer or over the limit, in memory and on
+  // the card, with the other highlights untouched.
+  const std::string euro = "\xE2\x82\xAC";
+  std::string tooLong(CLIPPING_TEXT_MAX - 1, 'x');
+  tooLong += euro;  // the limit falls inside this character
+  for (const std::string& text : {std::string("p."), std::string("passage, and what follows it"), tooLong}) {
+    const std::string expected = text == tooLong ? text.substr(0, CLIPPING_TEXT_MAX - 1) : text;
+    reset();
+    fake::add(path(), good);
+    assert(load());
+    assert(store.replaceClippingText(0, text));
+    for (int reloaded = 0; reloaded < 2; ++reloaded) {
+      std::string first, second;
+      assert(store.readClippingText(0, first) && first == expected);
+      assert(store.readClippingText(1, second) && second == "passage");
+      store.unload();
+      assert(load());
+    }
+  }
+  // A replacement that cannot be written leaves the old text readable.
+  reset();
+  fake::add(path(), good);
+  assert(load());
+  fake::failWrite = 0;
+  assert(!store.replaceClippingText(0, "a longer text than before"));
+  std::string unchanged;
+  assert(store.readClippingText(0, unchanged) && unchanged == "passage" && bytes(path()) == good);
   reset();
 }

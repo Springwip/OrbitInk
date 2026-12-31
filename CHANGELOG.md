@@ -126,6 +126,8 @@ The development line that preceded OrbitInk is archived in
   identical to the last byte is removed. Not tried on a reader yet.
 - **Place received from BookOrbit**: in a chapter with insets or quotes, a place or a bookmark coming from another
   device no longer opens several pages too early. Not tried on a reader yet.
+- **Highlights with a BookOrbit account**: the text kept for a highlight was sometimes cut, or ended with stray
+  characters. A highlight already damaged stays as it is. Not tried on a reader yet.
 - **Replaced books**: an EPUB copied over an older one from a computer is indexed again, and keeps your place.
 - **Card errors while reading**: a passing read error no longer looks like the end of the book, and a chapter or a
   picture read by half is not kept. These three changes are not tried on a reader yet.
