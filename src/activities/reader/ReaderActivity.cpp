@@ -16,6 +16,8 @@
 #include "activities/util/BmpViewerActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
 #include "components/UITheme.h"
+#include "util/BookCacheUtils.h"
+#include "util/BookSourceIdentity.h"
 #include "util/BookUpdateMigration.h"
 
 bool ReaderActivity::isTxtFile(const std::string& path) {
@@ -59,6 +61,15 @@ ReaderActivity::EpubOpenResult ReaderActivity::loadEpub(const std::string& path)
     result.failure = Epub::OpenFailure::OutOfMemory;
     return result;
   }
+  // A copy made outside the firmware under the same name: its cache is the old book's.
+  BookSourceIdentity::Identity source{};
+  const bool sourceKnown = BookSourceIdentity::read(path, source);
+  const auto sourceState =
+      sourceKnown ? BookSourceIdentity::compare(epub->getCachePath(), source) : BookSourceIdentity::State::Unknown;
+  if (sourceState == BookSourceIdentity::State::Changed) {
+    LOG_INF("READER", "Book file replaced; indexing it again: %s", path.c_str());
+    if (!clearBookCachePreservingUserState(path)) LOG_ERR("READER", "Could not clear the replaced book's cache");
+  }
   // Resolve the book orientation before any opening notice, without changing global settings.
   result.readerSettings = EpubReaderActivity::readBookReaderSettings(*epub);
   const auto previousOrientation = renderer.getOrientation();
@@ -93,6 +104,10 @@ ReaderActivity::EpubOpenResult ReaderActivity::loadEpub(const std::string& path)
   // The reader applies its settings on entry; failed opens return to the original UI.
   renderer.setOrientation(previousOrientation);
   if (loaded) {
+    if (sourceKnown && sourceState != BookSourceIdentity::State::Same &&
+        BookSourceIdentity::compare(epub->getCachePath(), source) != BookSourceIdentity::State::Changed) {
+      BookSourceIdentity::save(epub->getCachePath(), source);
+    }
     // After an update, before anything reads the highlights: orphans those whose chapter changed.
     BookUpdateMigration::finish(*epub);
     result.epub = std::move(epub);

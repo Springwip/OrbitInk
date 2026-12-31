@@ -30,6 +30,7 @@
 namespace fault_storage {
 struct Data {
   std::vector<uint8_t> bytes;
+  uint32_t modified = 1;  // FAT date and time
 };
 
 struct Card {
@@ -114,6 +115,7 @@ class HalFile {
   size_t position() const { return cursor_; }
   size_t size() const { return data_ ? data_->bytes.size() : 0; }
   size_t fileSize() const { return size(); }
+  uint32_t modificationTime() const { return data_ ? data_->modified : 0; }
   int available() const {
     return data_ ? static_cast<int>(data_->bytes.size() - std::min(cursor_, data_->bytes.size())) : 0;
   }
