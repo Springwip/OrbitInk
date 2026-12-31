@@ -502,8 +502,9 @@ void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
 #if FREEINK_DEVICE_EEGO_A4
   // The other panels keep their fast refreshes until a reader shows they need this.
   renderer.setRefreshPolicy(&ActivityManager::menuRefreshPolicy, this);
-  renderer.setFrameHook([] { TouchRegistry::getInstance().publish(); });
 #endif
+  // Every reader: MappedInputManager refuses the touches that began before this.
+  renderer.setFrameHook([] { TouchRegistry::getInstance().publish(); });
 #if defined(configNUM_CORES) && configNUM_CORES > 1
   constexpr BaseType_t renderTaskCore = 1;
 #else

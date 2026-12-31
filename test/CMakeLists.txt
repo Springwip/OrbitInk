@@ -233,6 +233,8 @@ add_test(NAME CatalogChildConnectionRelease
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_catalog_child_release.py)
 add_test(NAME RedrawTouchQueueWiring
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_redraw_touch_queue_wiring.py)
+add_test(NAME TouchTargetsWiring
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_touch_targets_wiring.py)
 add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
