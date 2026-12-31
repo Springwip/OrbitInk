@@ -21,6 +21,8 @@ class HalGPIO {
 #if CROSSPOINT_EMULATED == 0
   InputManager inputMgr;
   ButtonInputBuffer::Frame buttonFrame;
+  // Whether event() is true for a key the touch controller reports.
+  bool touchKeyEvent(bool (HalGPIO::*event)(uint8_t) const) const;
 #endif
 
   bool lastUsbConnected = false;

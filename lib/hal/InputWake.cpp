@@ -22,6 +22,14 @@ StaticSemaphore_t sampleStorage, stoppedStorage, modeStorage;
 SemaphoreHandle_t sampleSignal = nullptr, stoppedSignal = nullptr, modeMutex = nullptr;
 uint64_t wakePins = 0;
 constexpr uint32_t ADC_POLL_MS = 10;
+// Digital keys wake the sampler by their GPIO edge; this only bounds a missed one.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+// The volume and power keys sit on the I2C expander and raise no edge here: this is their
+// sampling period, so it has to stay under half of the shortest press (about 45 ms).
+constexpr uint32_t IDLE_SAMPLE_MS = 20;
+#else
+constexpr uint32_t IDLE_SAMPLE_MS = 250;
+#endif
 constexpr uint32_t CAPTURE_STACK_BYTES = 2048;
 // A separate, never-begun decoder reads existing SDK button mappings without
 // initializing touch/I2C a second time. Only this task accesses its state.
@@ -142,7 +150,9 @@ void captureButtons(void*) {
     const bool analog = BoardConfig::ACTIVE.inputStyle == BoardConfig::InputStyle::XteinkAdcLadder;
     const bool sharedHeld = BoardConfig::ACTIVE.inputStyle == BoardConfig::InputStyle::DigitalConfirmPowerHold &&
                             captureDecoder.isPowerButtonPhysicallyPressed();
-    const uint32_t waitMs = debouncing || (analog && held) ? 2 : analog || sharedHeld || wakePins == 0 ? 10 : 250;
+    const uint32_t waitMs = debouncing || (analog && held)          ? 2
+                            : analog || sharedHeld || wakePins == 0 ? 10
+                                                                    : IDLE_SAMPLE_MS;
     const TickType_t ticks = pdMS_TO_TICKS(waitMs);
     xSemaphoreTake(sampleSignal, ticks > 0 ? ticks : 1);
   }

@@ -8,7 +8,7 @@
 #define IRAM_ATTR
 constexpr int HIGH = 1, LOW = 0, INPUT = 1, OUTPUT = 3, INPUT_PULLUP = 5, INPUT_PULLDOWN = 6, FALLING = 2, ADC_11db = 3;
 inline unsigned long fakeNow = 1000;
-inline int gpioLevels[49] = {};
+inline int gpioLevels[64] = {};
 inline int criticalDepth = 0;
 inline void (*beforeInputRead)() = nullptr;
 inline void (*touchIsr)() = nullptr;

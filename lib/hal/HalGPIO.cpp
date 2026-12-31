@@ -38,6 +38,18 @@ constexpr uint8_t A4_TOUCH_LINE_GPIO = 9;
 TouchLineWatch a4TouchLine;
 #endif
 
+// Keys the touch controller reports, which only inputMgr sees: the capture task reads none.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#if !FREEINK_METALIO_PLUS_FRONT_PAGE_KEYS
+#error "The bezel keys must arrive as Left and Right: as Up and Down they would double the volume keys"
+#endif
+constexpr uint8_t TOUCH_KEYS = (1u << HalGPIO::BTN_LEFT) | (1u << HalGPIO::BTN_RIGHT);
+#else
+constexpr uint8_t TOUCH_KEYS = 0;
+#endif
+
+constexpr bool isTouchKey(const uint8_t button) { return (TOUCH_KEYS & (1u << button)) != 0; }
+
 }  // namespace
 
 #if FREEINK_DEVICE_EEGO_A4
@@ -53,8 +65,20 @@ void HalGPIO::begin() {
 }
 
 bool HalGPIO::waitForInput(const uint32_t timeoutMs) { return InputWake::wait(timeoutMs, inputMgr); }
-void HalGPIO::startButtonCapture() { InputWake::startCapture(); }
-void HalGPIO::stopButtonCapture() { InputWake::stopCapture(); }
+void HalGPIO::startButtonCapture() {
+  InputWake::startCapture();
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // The SDK samples the panel in its own task, so a tap made while the main loop waits for a
+  // refresh or the card is replayed instead of lost. Without it, update() polls as before.
+  if (!inputMgr.beginBufferedTouch()) LOG_ERR("INPUT", "Touch sampling task unavailable; polling from the main loop");
+#endif
+}
+void HalGPIO::stopButtonCapture() {
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  inputMgr.endBufferedTouch();
+#endif
+  InputWake::stopCapture();
+}
 uint32_t HalGPIO::buttonSampleTime() const { return InputWake::capturing() ? buttonFrame.timestamp : millis(); }
 
 bool HalGPIO::hasPendingButtonInput() const { return InputWake::hasPendingButtons() || inputMgr.isDebouncePending(); }
@@ -103,27 +127,42 @@ void HalGPIO::update() {
 bool HalGPIO::wasUsbStateChanged() const { return usbStateChanged; }
 
 bool HalGPIO::isPressed(uint8_t buttonIndex) const {
-  return InputWake::capturing() ? buttonFrame.state & (1u << buttonIndex) : inputMgr.isPressed(buttonIndex);
+  return InputWake::capturing() && !isTouchKey(buttonIndex) ? buttonFrame.state & (1u << buttonIndex)
+                                                            : inputMgr.isPressed(buttonIndex);
 }
 
 bool HalGPIO::wasPressed(uint8_t buttonIndex) const {
-  return InputWake::capturing() ? buttonFrame.pressed & (1u << buttonIndex) : inputMgr.wasPressed(buttonIndex);
-}
-
-bool HalGPIO::wasAnyPressed() const {
-  return InputWake::capturing() ? buttonFrame.pressed != 0 : inputMgr.wasAnyPressed();
+  return InputWake::capturing() && !isTouchKey(buttonIndex) ? buttonFrame.pressed & (1u << buttonIndex)
+                                                            : inputMgr.wasPressed(buttonIndex);
 }
 
 bool HalGPIO::wasReleased(uint8_t buttonIndex) const {
-  return InputWake::capturing() ? buttonFrame.released & (1u << buttonIndex) : inputMgr.wasReleased(buttonIndex);
+  return InputWake::capturing() && !isTouchKey(buttonIndex) ? buttonFrame.released & (1u << buttonIndex)
+                                                            : inputMgr.wasReleased(buttonIndex);
+}
+
+bool HalGPIO::touchKeyEvent(bool (HalGPIO::*event)(uint8_t) const) const {
+  if constexpr (TOUCH_KEYS != 0) return (this->*event)(BTN_LEFT) || (this->*event)(BTN_RIGHT);
+  return false;
+}
+
+bool HalGPIO::wasAnyPressed() const {
+  return InputWake::capturing() ? buttonFrame.pressed != 0 || touchKeyEvent(&HalGPIO::wasPressed)
+                                : inputMgr.wasAnyPressed();
 }
 
 bool HalGPIO::wasAnyReleased() const {
-  return InputWake::capturing() ? buttonFrame.released != 0 : inputMgr.wasAnyReleased();
+  return InputWake::capturing() ? buttonFrame.released != 0 || touchKeyEvent(&HalGPIO::wasReleased)
+                                : inputMgr.wasAnyReleased();
 }
 
 unsigned long HalGPIO::getHeldTime() const {
-  return InputWake::capturing() ? buttonFrame.heldMs : inputMgr.getHeldTime();
+  if (!InputWake::capturing()) return inputMgr.getHeldTime();
+  // A key of the frame wins; a touch key alone has its own time.
+  const bool frameKey = buttonFrame.state || buttonFrame.pressed || buttonFrame.released;
+  if (!frameKey && (touchKeyEvent(&HalGPIO::isPressed) || touchKeyEvent(&HalGPIO::wasReleased)))
+    return inputMgr.getHeldTime();
+  return buttonFrame.heldMs;
 }
 
 unsigned long HalGPIO::getPowerButtonHeldTime() const {

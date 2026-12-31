@@ -105,6 +105,11 @@ The development line that preceded OrbitInk is archived in
   hidden stayed in black and white.
 - **Metalio E-Ink 4 Plus**: the sleep screen turns the whole panel white before it is drawn, so that the last screen
   does not show through.
+- **Metalio E-Ink 4 Plus**: a short press on a volume key counts. The keys were read four times a second at rest, and
+  about half of the short presses were missed on the device.
+- **Metalio E-Ink 4 Plus**: Previous and Next under the screen turn the pages and move in the lists. They did nothing.
+- **Metalio E-Ink 4 Plus**: a touch made while the reader is busy is no longer lost. These three changes are
+  not tried on the device yet.
 
 ### 1.1.0 (2026-12-27)
 
