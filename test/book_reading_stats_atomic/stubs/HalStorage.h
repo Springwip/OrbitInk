@@ -111,7 +111,7 @@ class HalStorage {
     return true;
   }
 
-  HalFile open(const char* path, int flags) {
+  HalFile open(const char* path, int flags = 0) {
     auto found = files_.find(path);
     if (found == files_.end() && (flags & O_CREAT)) files_[path] = std::make_shared<HostFileData>();
     found = files_.find(path);

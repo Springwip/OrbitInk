@@ -105,8 +105,9 @@ bool openRecoverableStatsFile(const std::string& path, FsFile& f, const uint8_t 
   if (local.empty()) return false;
   const std::string selected = two_slot::preferredPath("STATS", local, statsSizeForVersion(version), true);
   // openFileForRead logs every missing file, and a book never read has none: that was
-  // most of the A4 journal (beta.2, J5). The lookup is a directory scan the open repeats.
-  if (Storage.exists(selected.c_str()) && Storage.openFileForRead("STATS", selected, f)) return true;
+  // most of the A4 journal (beta.2, J5). open() is silent, and walks the folder only once.
+  f = Storage.open(selected.c_str());
+  if (f) return true;
 
   for (const char* suffix : {".tmp", ".bak"}) {
     const std::string recoveryPath = local + suffix;

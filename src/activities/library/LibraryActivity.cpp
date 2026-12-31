@@ -164,8 +164,10 @@ void formatStackCounts(const int volumes, const int finished, char* out, const s
 }
 
 bool hasValidGridThumb(const std::string& path, const int width, const int height) {
-  FsFile file;
-  if (path.empty() || !Storage.exists(path.c_str()) || !Storage.openFileForRead("LIB", path, file)) return false;
+  if (path.empty()) return false;
+  // One lookup, silent when the cover is missing: exists() then open walks the folder twice.
+  FsFile file = Storage.open(path.c_str());
+  if (!file) return false;
   Bitmap bitmap(file);
   const bool valid =
       bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() == width && bitmap.getHeight() == height;
