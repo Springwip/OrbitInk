@@ -17,12 +17,19 @@ outWidth()/outHeight() give the emitted size.
 The eight Huffman tables (about 3.7 KB) moved from parse()'s stack to the heap: decodes run
 on render tasks.
 
+The entropy decoder reads its bits from a 32-bit reservoir and finds the codes of 8 bits or
+less in a table, where it took one bit at a time. At a reduced scale, reducedAc() works on
+the kept coefficients and the mask directly; each block and each scan used to be expanded to
+64 values and folded back. The two sets of four tables are allocated apart to stay under
+4 KB each, hence in the ESP32's internal RAM. decode() reads through a 4 KB buffer when it
+can have one.
+
 Tested by test/host/run.py (generated progressive files, restart intervals, odd sizes,
 truncation; full scale against djpeg's luma, reduced scales against the box average of
 djpeg's full decode) and, in OrbitInk, by test/progressive_jpeg (committed fixtures).
 
 diff --git a/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h b/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h
-index bcaf476e..2ed25676 100644
+index bcaf476e..533ec575 100644
 --- a/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h
 +++ b/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h
 @@ -8,6 +8,12 @@
@@ -62,8 +69,12 @@ index bcaf476e..2ed25676 100644
  
    // Decodes the whole stream from its first byte (rewind the source after
    // begin()), then emits rows 0..height-1 in order.
-@@ -50,12 +64,20 @@ class ProgressiveJpeg {
+@@ -48,14 +62,24 @@ class ProgressiveJpeg {
+   void scan(Reader& r, const Comp* comps, uint8_t ns, const uint8_t* idx, const Huff& acTable, const Huff* dc,
+             const uint8_t* td, uint8_t ss, uint8_t se, uint8_t ah, uint8_t al, uint16_t restartInterval,
              uint16_t mcusX, uint16_t mcusY);
++  bool reducedAc(Reader& r, int16_t* stored, uint64_t& mask, const Huff& acTable, uint8_t ss, uint8_t se, uint8_t ah,
++                 int32_t p1, uint32_t& eobrun) const;
    Status emit(RowFn rowFn, void* user);
    void release();
 +  static uint16_t scaled(uint16_t v, uint8_t keep) { return static_cast<uint16_t>((v * keep + 7) / 8); }
@@ -85,7 +96,7 @@ index bcaf476e..2ed25676 100644
    uint8_t _lumaTq = 0;
  };
 diff --git a/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp b/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp
-index 60d31544..3d23ddef 100644
+index 60d31544..b471072d 100644
 --- a/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp
 +++ b/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp
 @@ -4,6 +4,8 @@
@@ -97,7 +108,7 @@ index 60d31544..3d23ddef 100644
  #if __has_include(<esp_heap_caps.h>)
  #include <esp_heap_caps.h>
  #define FREEINK_PJ_HEAP_CAPS 1
-@@ -69,6 +71,50 @@ void idctBlock(const int16_t* coef, const uint16_t* qt, uint8_t* out, uint32_t s
+@@ -69,19 +71,71 @@ void idctBlock(const int16_t* coef, const uint16_t* qt, uint8_t* out, uint32_t s
      }
  }
  
@@ -148,7 +159,157 @@ index 60d31544..3d23ddef 100644
  }  // namespace
  
  struct ProgressiveJpeg::Huff {
-@@ -238,27 +284,70 @@ struct ProgressiveJpeg::Reader {
++  static constexpr int kFastBits = 8;
+   int32_t maxCode[18];
+   int32_t valPtr[17];
+   int32_t minCode[17];
+   uint8_t symbols[256];
++  uint16_t fast[1 << kFastBits];  // (length << 8) | symbol for codes of kFastBits or less, 0 otherwise
+   bool ready = false;
+ 
+   void build(const uint8_t counts[16]) {
+     int32_t code = 0, index = 0;
++    memset(fast, 0, sizeof(fast));
+     for (int len = 1; len <= 16; ++len) {
+       const uint8_t n = counts[len - 1];
++      for (int i = 0; len <= kFastBits && i < n; ++i) {
++        const int first = (code + i) << (kFastBits - len);
++        for (int j = 0; j < (1 << (kFastBits - len)) && first + j < (1 << kFastBits); ++j)
++          fast[first + j] = static_cast<uint16_t>(len << 8 | symbols[index + i]);
++      }
+       valPtr[len] = index;
+       minCode[len] = code;
+       code += n;
+@@ -100,10 +154,16 @@ struct ProgressiveJpeg::Comp {
+ };
+ 
+ struct ProgressiveJpeg::Reader {
+-  Reader(ReadFn fn, void* c) : read(fn), ctx(c) {}
++  // `big` is an optional larger buffer: a card reads several sectors faster in one go.
++  Reader(ReadFn fn, void* c, uint8_t* big = nullptr, uint32_t bigSize = 0)
++      : read(fn), ctx(c), buf(big ? big : own), capacity(big ? bigSize : sizeof(own)) {}
++  Reader(const Reader&) = delete;
++  Reader& operator=(const Reader&) = delete;
+   ReadFn read;
+   void* ctx;
+-  uint8_t buf[512];
++  uint8_t own[512];
++  uint8_t* buf;
++  uint32_t capacity;
+   uint32_t len = 0, pos = 0;
+   bool eof = false, ioError = false;
+   uint32_t bits = 0;
+@@ -113,7 +173,7 @@ struct ProgressiveJpeg::Reader {
+   int raw() {
+     if (pos >= len) {
+       if (eof) return -1;
+-      const int32_t n = read(ctx, buf, sizeof(buf));
++      const int32_t n = read(ctx, buf, capacity);
+       if (n <= 0) {
+         eof = true;
+         ioError = n < 0;
+@@ -146,44 +206,62 @@ struct ProgressiveJpeg::Reader {
+     marker = 0;
+   }
+ 
+-  int bit() {
+-    if (bitCount == 0) {
+-      int b = 0;
++  // Tops the 32-bit reservoir (MSB first, bitCount valid bits) up to 25 bits or more.
++  // After a marker or the end of the data, bits read as 0.
++  void fill() {
++    do {
++      uint32_t b = 0;
+       if (!marker) {
+-        b = raw();
+-        if (b < 0) {
+-          b = 0;
+-        } else if (b == 0xFF) {
++        const int v = pos < len ? buf[pos++] : raw();
++        if (v == 0xFF) {
+           int m = raw();
+           while (m == 0xFF) m = raw();
+-          if (m > 0) {
++          if (m > 0)
+             marker = m;
+-            b = 0;
+-          } else if (m < 0) {
+-            b = 0;
+-          }
++          else if (m == 0)
++            b = 0xFF;
++        } else if (v > 0) {
++          b = static_cast<uint32_t>(v);
+         }
+       }
+-      bits = static_cast<uint32_t>(b);
+-      bitCount = 8;
+-    }
+-    --bitCount;
+-    return static_cast<int>((bits >> bitCount) & 1u);
++      bits |= b << (24 - bitCount);
++      bitCount += 8;
++    } while (bitCount <= 24);
+   }
+ 
+-  int32_t get(int n) {
+-    int32_t v = 0;
+-    for (int i = 0; i < n; ++i) v = (v << 1) | bit();
++  void drop(int n) {
++    bits <<= n;
++    bitCount -= n;
++  }
++
++  int bit() {
++    if (bitCount == 0) fill();
++    const int b = static_cast<int>(bits >> 31);
++    drop(1);
++    return b;
++  }
++
++  int32_t get(int n) {  // n <= 16
++    if (n == 0) return 0;
++    if (bitCount < n) fill();
++    const int32_t v = static_cast<int32_t>(bits >> (32 - n));
++    drop(n);
+     return v;
+   }
+ 
+   static int32_t extend(int32_t v, int s) { return (s > 0 && v < (1 << (s - 1))) ? v - (1 << s) + 1 : v; }
+ 
+   int huff(const Huff& h) {
+-    int32_t code = 0;
++    if (bitCount < 16) fill();
++    const uint16_t hit = h.fast[bits >> (32 - Huff::kFastBits)];
++    if (hit) {
++      drop(hit >> 8);
++      return hit & 0xFF;
++    }
+     for (int len = 1; len <= 16; ++len) {
+-      code = (code << 1) | bit();
++      const int32_t code = static_cast<int32_t>(bits >> (32 - len));
+       if (code <= h.maxCode[len]) {
++        drop(len);
+         const int32_t i = h.valPtr[len] + code - h.minCode[len];
+         return i >= 0 && i < 256 ? h.symbols[i] : -1;
+       }
+@@ -193,6 +271,7 @@ struct ProgressiveJpeg::Reader {
+ 
+   // Discards entropy data up to the next marker other than RSTn; 0 at end of data.
+   int nextMarker() {
++    bits = 0;
+     bitCount = 0;
+     if (marker && (marker < 0xD0 || marker > 0xD7)) {
+       const int m = marker;
+@@ -213,6 +292,7 @@ struct ProgressiveJpeg::Reader {
+ 
+   // Restart: byte-align and consume RSTn. False when a different marker ends the scan.
+   bool restart() {
++    bits = 0;
+     bitCount = 0;
+     if (marker >= 0xD0 && marker <= 0xD7) {
+       marker = 0;
+@@ -238,28 +318,76 @@ struct ProgressiveJpeg::Reader {
  ProgressiveJpeg::~ProgressiveJpeg() { release(); }
  
  void ProgressiveJpeg::release() {
@@ -161,8 +322,9 @@ index 60d31544..3d23ddef 100644
 +  }
    _coef = nullptr;
 +  _nonzero = nullptr;
-+}
-+
+ }
+ 
+-size_t ProgressiveJpeg::storeBytes(uint16_t w, uint16_t h, uint8_t hmax, uint8_t vmax) {
 +namespace {
 +bool keepFor(uint8_t scaleDenom, uint8_t* keep) {
 +  switch (scaleDenom) {
@@ -172,9 +334,8 @@ index 60d31544..3d23ddef 100644
 +    case 8: *keep = 1; return true;
 +    default: return false;
 +  }
- }
- 
--size_t ProgressiveJpeg::storeBytes(uint16_t w, uint16_t h, uint8_t hmax, uint8_t vmax) {
++}
++
 +uint64_t bytesPerBlock(uint8_t keep) { return keep * keep * sizeof(int16_t) + (keep < 8 ? sizeof(uint64_t) : 0); }
 +}  // namespace
 +
@@ -219,29 +380,42 @@ index 60d31544..3d23ddef 100644
  ProgressiveJpeg::Status ProgressiveJpeg::decode(ReadFn read, void* ctx, RowFn rowFn, void* user) {
    if (!_coef) return Status::Unsupported;
 -  memset(_coef, 0, static_cast<size_t>(_blocksW) * _blocksH * 64 * sizeof(int16_t));
+-  Reader r(read, ctx);
 +  memset(_coef, 0, blockCount() * _keep * _keep * sizeof(int16_t));
 +  if (_nonzero) memset(_nonzero, 0, blockCount() * sizeof(uint64_t));
-   Reader r(read, ctx);
++  constexpr uint32_t kReadBytes = 4096;
++  struct Buffer {
++    uint8_t* bytes = static_cast<uint8_t*>(malloc(kReadBytes));
++    ~Buffer() { free(bytes); }
++  } big;  // without it, the reader's own 512 bytes
++  Reader r(read, ctx, big.bytes, kReadBytes);
    const Status status = parse(r, false);
    return status == Status::Ok ? emit(rowFn, user) : status;
-@@ -268,7 +357,15 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
+ }
+@@ -268,7 +396,21 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
    uint8_t soi[2];
    if (!r.bytes(soi, 2) || soi[0] != 0xFF || soi[1] != 0xD8) return r.ioError ? Status::IoError : Status::ParseError;
  
 -  Huff dc[4], ac[4];
-+  // The eight Huffman tables (about 3.7 KB) live on the heap: decodes run on
-+  // render tasks whose stacks are sized for drawing, not for parsing.
++  // The eight Huffman tables live on the heap: decodes run on render tasks whose
++  // stacks are sized for drawing, not for parsing. Two blocks under 4 KB each, so
++  // that they stay in the ESP32's internal RAM: every coefficient reads them.
++  static_assert(sizeof(Huff[4]) < 4096, "a set of tables would move to PSRAM");
 +  struct Tables {
-+    Huff* t = new (std::nothrow) Huff[8];
-+    ~Tables() { delete[] t; }
++    Huff* dc = new (std::nothrow) Huff[4];
++    Huff* ac = new (std::nothrow) Huff[4];
++    ~Tables() {
++      delete[] dc;
++      delete[] ac;
++    }
 +  } tables;
-+  if (!tables.t) return Status::OutOfMemory;
-+  Huff* const dc = tables.t;
-+  Huff* const ac = tables.t + 4;
++  if (!tables.dc || !tables.ac) return Status::OutOfMemory;
++  Huff* const dc = tables.dc;
++  Huff* const ac = tables.ac;
    Comp comps[4];
    uint8_t ncomp = 0, hmax = 1, vmax = 1;
    uint16_t mcusX = 0, mcusY = 0, restartInterval = 0;
-@@ -351,14 +448,28 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
+@@ -351,14 +493,28 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
        mcusX = static_cast<uint16_t>((w + 8 * hmax - 1) / (8 * hmax));
        mcusY = static_cast<uint16_t>((h + 8 * vmax - 1) / (8 * vmax));
        if (headerOnly) {
@@ -275,27 +449,94 @@ index 60d31544..3d23ddef 100644
          return Status::Ok;
        }
        if (w != _width || h != _height || mcusX * hmax != _blocksW || mcusY * vmax != _blocksH)
-@@ -430,10 +541,40 @@ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8
-             int16_t scratch[64];
-             scratch[0] = 0;
-             int16_t* blk = scratch;
-+            // Reduced scale, luma AC scan: the band is expanded into scratch
-+            // (kept values, 1 for a dropped coefficient already nonzero) and
-+            // folded back when this block is done, whatever way it ends.
-+            struct Fold {
-+              const ProgressiveJpeg* pj = nullptr;
-+              int16_t* stored = nullptr;
-+              uint64_t* mask = nullptr;
-+              const int16_t* band = nullptr;
-+              uint8_t ss = 0, se = 0;
-+              ~Fold() {
-+                if (!stored) return;
-+                for (int k = ss; k <= se; ++k) {
-+                  if (band[k]) *mask |= 1ull << k;
-+                  if (pj->_keptAt[k] >= 0) stored[pj->_keptAt[k]] = band[k];
-+                }
-+              }
-+            } fold;
+@@ -398,6 +554,86 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
+   return frame ? Status::Ok : Status::ParseError;
+ }
+ 
++// One block of a luma AC scan at a reduced scale. Only the kept coefficients have a value;
++// the mask tells which of the others are nonzero, which is all a refinement scan reads.
++bool ProgressiveJpeg::reducedAc(Reader& r, int16_t* stored, uint64_t& mask, const Huff& acTable, const uint8_t ss,
++                                const uint8_t se, const uint8_t ah, const int32_t p1, uint32_t& eobrun) const {
++  if (ah == 0) {
++    if (eobrun) {
++      --eobrun;
++      return true;
++    }
++    for (int k = ss; k <= se;) {
++      const int rs = r.huff(acTable);
++      if (rs < 0) return false;
++      const int run = rs >> 4, s = rs & 15;
++      if (s == 0) {
++        if (run < 15) {
++          eobrun = (1u << run) - 1;
++          if (run) eobrun += static_cast<uint32_t>(r.get(run));
++          break;
++        }
++        k += 16;
++        continue;
++      }
++      k += run;
++      if (k > 63) return false;
++      const int32_t v = Reader::extend(r.get(s), s);
++      const int16_t coef = static_cast<int16_t>(v * p1);
++      if (k <= se && _keptAt[k] >= 0) stored[_keptAt[k]] = coef;
++      if (k <= se && coef) mask |= 1ull << k;
++      ++k;
++    }
++    return true;
++  }
++  const auto refine = [&](const int k) {
++    const int bit = r.bit();
++    if (!bit || _keptAt[k] < 0) return;
++    int16_t& coef = stored[_keptAt[k]];
++    if ((coef & p1) == 0) coef = static_cast<int16_t>(coef + (coef > 0 ? p1 : -p1));
++    if (!coef) mask &= ~(1ull << k);  // damaged file only
++  };
++  int k = ss;
++  while (!eobrun && k <= se) {
++    const int rs = r.huff(acTable);
++    if (rs < 0) return false;
++    int run = rs >> 4;
++    const int s = rs & 15;
++    int32_t value = 0;
++    if (s == 0) {
++      if (run < 15) {
++        eobrun = 1u << run;  // this block included
++        if (run) eobrun += static_cast<uint32_t>(r.get(run));
++        break;
++      }
++    } else {
++      if (s != 1) return false;
++      value = r.bit() ? p1 : -p1;
++    }
++    for (; k <= se; ++k) {
++      if (mask >> k & 1u) {
++        refine(k);
++      } else if (run-- == 0) {
++        if (value) {
++          if (_keptAt[k] >= 0) stored[_keptAt[k]] = static_cast<int16_t>(value);
++          mask |= 1ull << k;
++        }
++        ++k;
++        break;
++      }
++    }
++  }
++  if (eobrun) {
++    for (uint64_t left = (mask >> k) << k; left; left &= left - 1) {
++      const int at = __builtin_ctzll(left);
++      if (at > se) break;
++      refine(at);
++    }
++    --eobrun;
++  }
++  return true;
++}
++
+ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8_t* idx, const Huff& acTable,
+                            const Huff* dc, const uint8_t* td, uint8_t ss, uint8_t se, uint8_t ah, uint8_t al,
+                            uint16_t restartInterval, uint16_t mcusX, uint16_t mcusY) {
+@@ -433,7 +669,12 @@ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8
              if (idx[i] == 0) {
                const uint32_t col = interleaved ? ux * c.h + bx : ux;
                const uint32_t row = interleaved ? uy * c.v + by : uy;
@@ -303,21 +544,13 @@ index 60d31544..3d23ddef 100644
 +              const size_t block = static_cast<size_t>(row) * _blocksW + col;
 +              blk = _coef + block * _keep * _keep;  // DC is store index 0 at every scale
 +              if (_keep < 8 && lumaAc) {
-+                uint64_t* mask = _nonzero + block;
-+                for (int k = ss; k <= se; ++k)
-+                  scratch[k] = _keptAt[k] >= 0 ? blk[_keptAt[k]] : static_cast<int16_t>((*mask >> k) & 1u);
-+                fold.pj = this;
-+                fold.stored = blk;
-+                fold.mask = mask;
-+                fold.band = scratch;
-+                fold.ss = ss;
-+                fold.se = se;
-+                blk = scratch;
++                if (!reducedAc(r, blk, _nonzero[block], acTable, ss, se, ah, p1, eobrun)) return;
++                continue;
 +              }
              }
              if (!lumaAc) {
                if (ah == 0) {
-@@ -519,16 +660,24 @@ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8
+@@ -519,16 +760,24 @@ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8
  }
  
  ProgressiveJpeg::Status ProgressiveJpeg::emit(RowFn rowFn, void* user) {
