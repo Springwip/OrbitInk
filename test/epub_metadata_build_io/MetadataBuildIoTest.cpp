@@ -54,7 +54,27 @@ struct FakeFile {
 struct FakeStorage {
   unsigned removals = 0;
   FakeFile* cacheFile = nullptr;
+  unsigned opens = 0;
+  unsigned openFailures = 0;   // this many opens fail first
+  bool recoverOnOpen = false;  // a passing card error: a fresh handle reads again
 
+  // SdFat keeps an error on the open file until it is closed and opened again.
+  bool openFileForRead(const char*, const std::string& path, FakeFile& file) {
+    assert(path == "/cache/book.bin" && !file.active);
+    ++opens;
+    if (removals > 0) return false;
+    if (openFailures > 0) {
+      --openFailures;
+      return false;
+    }
+    file.active = true;
+    file.cursor = 0;
+    if (recoverOnOpen) {
+      file.failAt = std::numeric_limits<size_t>::max();
+      file.failSeek = false;
+    }
+    return true;
+  }
   bool remove(const char* path) {
     assert(std::string(path) == "/cache/book.bin");
     assert(cacheFile && !cacheFile->active);
@@ -96,7 +116,8 @@ class BookMetadataCache {
   size_t getSpineCumulativeSize(int index);
   TocEntry getTocEntry(int index);
   bool readEntryBounds(bool spineEntry, int index, size_t& start, size_t& end, bool& ioFailure);
-  void invalidateReadCache(bool discardCache);
+  template <typename Read>
+  bool readEntry(bool spineEntry, int index, Read&& read);
 };
 
 constexpr uint16_t MAX_CACHED_CUMULATIVE_SIZES = 1024;
@@ -146,7 +167,7 @@ void makeValidCache(BookMetadataCache& cache) {
   writeAt(cache.bookFile, cache.lutOffset + sizeof(uint32_t), tocPosition);
   cache.bookFile.cursor = 0;
   cache.bookFile.active = true;
-  Storage.removals = 0;
+  Storage = {};
   Storage.cacheFile = &cache.bookFile;
 }
 
@@ -284,27 +305,55 @@ int main() {
   assert(valid.loaded && validToc.title == "Chapter One" && validToc.spineIndex == 0);
   assert(Storage.removals == 0);
 
+  // Damaged content drops the file, once, and is not mistaken for a book without chapters:
+  // the reader compares its place with the spine count to know that a book is finished.
   BookMetadataCache truncated;
   makeValidCache(truncated);
   truncated.bookFile.bytes.pop_back();
   assert(truncated.getTocEntry(0).title.empty());
-  assert(!truncated.loaded && Storage.removals == 1 && !truncated.bookFile.active);
-
-  BookMetadataCache shortLiveRead;
-  makeValidCache(shortLiveRead);
-  shortLiveRead.bookFile.failAt = 12 + sizeof(uint32_t);
-  assert(shortLiveRead.getSpineEntry(0).href.empty());
-  assert(!shortLiveRead.loaded && Storage.removals == 0 && !shortLiveRead.bookFile.active);
+  assert(truncated.loaded && truncated.spineCount == 1);
+  assert(Storage.removals == 1 && !truncated.bookFile.active);
+  assert(truncated.getSpineEntry(0).href.empty() && Storage.removals == 1);
 
   BookMetadataCache badLut;
   makeValidCache(badLut);
   writeAt(badLut.bookFile, badLut.lutOffset, 1000);
   assert(badLut.getSpineEntry(0).href.empty());
-  assert(!badLut.loaded && Storage.removals == 1);
+  assert(badLut.loaded && Storage.removals == 1);
 
-  BookMetadataCache failedSeek;
-  makeValidCache(failedSeek);
-  failedSeek.bookFile.failSeek = true;
-  assert(failedSeek.getSpineEntry(0).href.empty());
-  assert(!failedSeek.loaded && Storage.removals == 0);
+  // A card error never drops the file. A passing one is read again at once...
+  for (int fault = 0; fault < 4; ++fault) {
+    BookMetadataCache passing;
+    makeValidCache(passing);
+    if (fault == 3) {
+      passing.bookFile.failSeek = true;
+    } else {
+      const size_t failures[] = {passing.lutOffset, 12, 12 + sizeof(uint32_t)};
+      passing.bookFile.failAt = failures[fault];
+    }
+    Storage.recoverOnOpen = true;
+    assert(passing.getSpineEntry(0).href == "chapter.xhtml");
+    assert(passing.loaded && Storage.opens == 1 && Storage.removals == 0);
+    assert(passing.getTocEntry(0).title == "Chapter One" && Storage.opens == 1);
+  }
+
+  // ...and one that lasts fails that entry only: the next access works once the card does.
+  BookMetadataCache lasting;
+  makeValidCache(lasting);
+  lasting.bookFile.failAt = 12 + sizeof(uint32_t);
+  assert(lasting.getSpineEntry(0).href.empty() && lasting.getSpineCumulativeSize(0) == 4096);
+  assert(lasting.loaded && lasting.spineCount == 1 && Storage.removals == 0);
+  lasting.bookFile.failAt = std::numeric_limits<size_t>::max();
+  assert(lasting.getSpineEntry(0).href == "chapter.xhtml");
+
+  // The card gone for a while: a file that does not open again is not a damaged one.
+  BookMetadataCache gone;
+  makeValidCache(gone);
+  gone.bookFile.failSeek = true;
+  Storage.openFailures = 3;
+  assert(gone.getSpineEntry(0).href.empty());
+  assert(gone.getSpineEntry(0).href.empty());
+  assert(gone.loaded && Storage.removals == 0);
+  Storage.recoverOnOpen = true;
+  assert(gone.getSpineEntry(0).href == "chapter.xhtml");
 }

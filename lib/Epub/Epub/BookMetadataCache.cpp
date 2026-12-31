@@ -756,16 +756,23 @@ bool BookMetadataCache::exists(const std::string& cachePath) {
 namespace {
 // A book.bin metadata field is length-prefixed and ends before the LUT.
 // Check it against that boundary before resizing, not after a short read.
-bool readMetadataField(HalFile& file, std::string& value, const size_t metadataEnd) {
+// ioFailure is set when the bytes are inside the file but the card did not give them.
+bool readMetadataField(HalFile& file, std::string& value, const size_t metadataEnd, bool& ioFailure) {
   const size_t start = file.position();
   uint32_t length = 0;
-  if (start > metadataEnd || metadataEnd - start < sizeof(length) || !serialization::tryReadPod(file, length) ||
-      length > metadataEnd - start - sizeof(length) || length > value.max_size() ||
+  if (start > metadataEnd || metadataEnd - start < sizeof(length)) return false;
+  if (!serialization::tryReadPod(file, length)) {
+    ioFailure = true;
+    return false;
+  }
+  if (length > metadataEnd - start - sizeof(length) || length > value.max_size() ||
       length > static_cast<uint32_t>(std::numeric_limits<int>::max())) {
     return false;
   }
   value.resize(length);
-  return length == 0 || file.read(value.data(), length) == static_cast<int>(length);
+  if (length == 0 || file.read(value.data(), length) == static_cast<int>(length)) return true;
+  ioFailure = true;
+  return false;
 }
 }  // namespace
 
@@ -791,23 +798,35 @@ bool BookMetadataCache::load() {
     Storage.remove(bookBinPath.c_str());
     return false;
   };
+  // The file is whole and may read again: it stays, with the reading data that depends on it.
+  const auto keepUnreadable = [&] {
+    LOG_ERR("BMC", "Book index read error, keeping %s", bookBinPath.c_str());
+    bookFile.close();
+    return false;
+  };
   uint32_t magic = 0;
   uint8_t version = 0;
-  if (!serialization::tryReadPod(bookFile, magic) || magic != BOOK_CACHE_MAGIC) {
+  const size_t fileSize = bookFile.size();
+  if (fileSize < sizeof(magic) + sizeof(version) + sizeof(lutOffset) + sizeof(spineCount) + sizeof(tocCount)) {
+    LOG_DBG("BMC", "Cache header is truncated");
+    return rejectCache();
+  }
+  if (!serialization::tryReadPod(bookFile, magic) || !serialization::tryReadPod(bookFile, version)) {
+    return keepUnreadable();
+  }
+  if (magic != BOOK_CACHE_MAGIC) {
     LOG_DBG("BMC", "Cache magic missing or invalid");
     return rejectCache();
   }
-  if (!serialization::tryReadPod(bookFile, version) || version != BOOK_CACHE_VERSION) {
+  if (version != BOOK_CACHE_VERSION) {
     LOG_DBG("BMC", "Cache version mismatch: expected %d, got %d", BOOK_CACHE_VERSION, version);
     return rejectCache();
   }
   if (!serialization::tryReadPod(bookFile, lutOffset) || !serialization::tryReadPod(bookFile, spineCount) ||
       !serialization::tryReadPod(bookFile, tocCount)) {
-    LOG_DBG("BMC", "Cache header is truncated");
-    return rejectCache();
+    return keepUnreadable();
   }
 
-  const size_t fileSize = bookFile.size();
   const size_t lutSize = (static_cast<size_t>(spineCount) + tocCount) * sizeof(uint32_t);
   if (lutOffset > fileSize || lutSize > fileSize - lutOffset) {
     LOG_DBG("BMC", "Cache lookup table is outside the file");
@@ -823,7 +842,9 @@ bool BookMetadataCache::load() {
   for (size_t i = 0; i < std::size(fields); ++i) {
     // A field cannot consume even the required length prefixes of later fields.
     const size_t fieldEnd = lutOffset - (std::size(fields) - i - 1) * sizeof(uint32_t);
-    if (!readMetadataField(bookFile, *fields[i], fieldEnd)) {
+    bool ioFailure = false;
+    if (!readMetadataField(bookFile, *fields[i], fieldEnd, ioFailure)) {
+      if (ioFailure) return keepUnreadable();
       LOG_DBG("BMC", "Cache metadata is truncated or inconsistent");
       return rejectCache();
     }
@@ -887,6 +908,35 @@ void BookMetadataCache::cacheSpineCumulativeSizes() {
   cumulativeSizeCount = spineCount;
 }
 
+template <typename Read>
+bool BookMetadataCache::readEntry(const bool spineEntry, const int index, Read&& read) {
+  // A card error can be a passing one, and an SdFat file stays in error until it is opened
+  // again: one second try on a fresh handle. The counts read at load() stay valid whatever
+  // happens here, so a failed read never makes the book look empty or finished.
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    if (attempt > 0) bookFile.close();
+    if (!bookFile && !Storage.openFileForRead("BMC", cachePath + bookBinFile, bookFile)) continue;
+    bool ioFailure = false;
+    size_t start = 0;
+    size_t end = 0;
+    if (readEntryBounds(spineEntry, index, start, end, ioFailure)) {
+      if (!bookFile.seek(start)) {
+        ioFailure = true;
+      } else if (read(end, ioFailure) && bookFile.position() == end) {
+        return true;
+      }
+    }
+    if (!ioFailure) {
+      LOG_ERR("BMC", "Book index is damaged; it will be rebuilt at the next opening");
+      bookFile.close();
+      if (!Storage.remove((cachePath + bookBinFile).c_str())) LOG_ERR("BMC", "Could not remove the damaged book index");
+      return false;
+    }
+  }
+  LOG_ERR("BMC", "Could not read %s entry %d", spineEntry ? "spine" : "toc", index);
+  return false;
+}
+
 BookMetadataCache::SpineEntry BookMetadataCache::getSpineEntry(const int index) {
   if (!loaded) {
     LOG_ERR("BMC", "getSpineEntry called but cache not loaded");
@@ -898,23 +948,11 @@ BookMetadataCache::SpineEntry BookMetadataCache::getSpineEntry(const int index) 
     return {};
   }
 
-  bool ioFailure = false;
-  size_t start = 0;
-  size_t end = 0;
-  if (!readEntryBounds(true, index, start, end, ioFailure)) {
-    invalidateReadCache(!ioFailure);
-    return {};
-  }
-  if (!bookFile.seek(start)) {
-    invalidateReadCache(false);
-    return {};
-  }
   SpineEntry entry;
-  if (!readSpineEntryChecked(bookFile, entry, end, &ioFailure) || bookFile.position() != end) {
-    invalidateReadCache(!ioFailure);
-    return {};
-  }
-  return entry;
+  const bool read = readEntry(true, index, [&](const size_t end, bool& ioFailure) {
+    return readSpineEntryChecked(bookFile, entry, end, &ioFailure);
+  });
+  return read ? entry : SpineEntry{};
 }
 
 size_t BookMetadataCache::getSpineCumulativeSize(const int index) {
@@ -932,35 +970,22 @@ size_t BookMetadataCache::getSpineCumulativeSize(const int index) {
     return cumulativeSizes[index];
   }
 
-  bool ioFailure = false;
-  size_t start = 0;
-  size_t end = 0;
-  if (!readEntryBounds(true, index, start, end, ioFailure)) {
-    invalidateReadCache(!ioFailure);
-    return 0;
-  }
-  if (!bookFile.seek(start)) {
-    invalidateReadCache(false);
-    return 0;
-  }
-  uint32_t hrefLen = 0;
-  if (!readPodChecked(bookFile, hrefLen, end, &ioFailure) || hrefLen > MAX_BUILD_ENTRY_STRING_BYTES ||
-      hrefLen > end - bookFile.position()) {
-    invalidateReadCache(!ioFailure);
-    return 0;
-  }
-  if (!bookFile.seekCur(hrefLen)) {
-    invalidateReadCache(false);
-    return 0;
-  }
   uint32_t cumulativeSize = 0;
-  int16_t tocIndex = -1;
-  if (!readPodChecked(bookFile, cumulativeSize, end, &ioFailure) ||
-      !readPodChecked(bookFile, tocIndex, end, &ioFailure) || bookFile.position() != end) {
-    invalidateReadCache(!ioFailure);
-    return 0;
-  }
-  return static_cast<size_t>(cumulativeSize);
+  const bool read = readEntry(true, index, [&](const size_t end, bool& ioFailure) {
+    uint32_t hrefLen = 0;
+    if (!readPodChecked(bookFile, hrefLen, end, &ioFailure) || hrefLen > MAX_BUILD_ENTRY_STRING_BYTES ||
+        hrefLen > end - bookFile.position()) {
+      return false;
+    }
+    if (!bookFile.seekCur(hrefLen)) {
+      ioFailure = true;
+      return false;
+    }
+    int16_t tocIndex = -1;
+    return readPodChecked(bookFile, cumulativeSize, end, &ioFailure) &&
+           readPodChecked(bookFile, tocIndex, end, &ioFailure);
+  });
+  return read ? static_cast<size_t>(cumulativeSize) : 0;
 }
 
 BookMetadataCache::TocEntry BookMetadataCache::getTocEntry(const int index) {
@@ -974,23 +999,11 @@ BookMetadataCache::TocEntry BookMetadataCache::getTocEntry(const int index) {
     return {};
   }
 
-  bool ioFailure = false;
-  size_t start = 0;
-  size_t end = 0;
-  if (!readEntryBounds(false, index, start, end, ioFailure)) {
-    invalidateReadCache(!ioFailure);
-    return {};
-  }
-  if (!bookFile.seek(start)) {
-    invalidateReadCache(false);
-    return {};
-  }
   TocEntry entry;
-  if (!readTocEntryChecked(bookFile, entry, end, &ioFailure) || bookFile.position() != end) {
-    invalidateReadCache(!ioFailure);
-    return {};
-  }
-  return entry;
+  const bool read = readEntry(false, index, [&](const size_t end, bool& ioFailure) {
+    return readTocEntryChecked(bookFile, entry, end, &ioFailure);
+  });
+  return read ? entry : TocEntry{};
 }
 
 bool BookMetadataCache::readEntryBounds(const bool spineEntry, const int index, size_t& start, size_t& end,
@@ -1033,15 +1046,4 @@ bool BookMetadataCache::readEntryBounds(const bool spineEntry, const int index, 
   if (!readPodChecked(bookFile, nextPosition, fileSize, &ioFailure)) return false;
   end = nextPosition;
   return start >= tableEnd && start < end && end <= fileSize;
-}
-
-void BookMetadataCache::invalidateReadCache(const bool discardCache) {
-  LOG_ERR("BMC", "Metadata cache read failed, disabling cache");
-  loaded = false;
-  cumulativeSizes.reset();
-  cumulativeSizeCount = 0;
-  const bool closed = !bookFile || bookFile.close();
-  if (discardCache && closed && !Storage.remove((cachePath + bookBinFile).c_str())) {
-    LOG_ERR("BMC", "Could not remove invalid metadata cache");
-  }
 }

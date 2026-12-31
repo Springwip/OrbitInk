@@ -12,6 +12,7 @@
 #include <vector>
 
 #define LOG_DBG(...)
+#define LOG_ERR(...)
 #define LOG_INF(...)
 
 struct HalFile {
@@ -19,6 +20,7 @@ struct HalFile {
   size_t pos = 0;
   size_t maxReadEnd = 0;
   unsigned closeCount = 0;
+  size_t failAt = SIZE_MAX;  // reads that reach this byte fail, as a card error does
 
   explicit operator bool() const { return bytes != nullptr; }
   size_t position() const { return pos; }
@@ -29,6 +31,7 @@ struct HalFile {
     return true;
   }
   int read(void* out, const size_t len) {
+    if (pos + len > failAt) return -1;
     const size_t n = std::min(len, bytes->size() - pos);
     std::memcpy(out, bytes->data() + pos, n);
     pos += n;
@@ -40,6 +43,7 @@ struct HalFile {
 struct FakeStorage {
   std::vector<uint8_t> book;
   unsigned removals = 0;
+  size_t failAt = SIZE_MAX;
 
   bool exists(const char* path) const { return std::string(path) == "/cache/book.bin"; }
   bool openFileForRead(const char*, const std::string& path, HalFile& file) {
@@ -47,6 +51,7 @@ struct FakeStorage {
     assert(!file);  // SdFat allows only one reader on the same path.
     file.bytes = &book;
     file.pos = file.maxReadEnd = 0;
+    file.failAt = failAt;
     return true;
   }
   void remove(const char* path) {
@@ -140,6 +145,21 @@ int main() {
   Storage.book = empty;
   assert(cache.load() && cache.loaded && cache.bookFile.closeCount == 1);
   assert(cache.coreMetadata.title.empty());
+
+  // Whichever read the card refuses, the index is whole: it stays and opens later.
+  Storage.book = valid;
+  for (size_t failAt = 0; failAt < cache.lutOffset + 40; ++failAt) {
+    BookMetadataCache unreadable;
+    Storage.failAt = failAt;
+    const bool loadedAnyway = unreadable.load();
+    assert(Storage.removals == 0 && unreadable.loaded == loadedAnyway);
+    assert(loadedAnyway || !unreadable.bookFile);
+  }
+  Storage.failAt = 5;
+  BookMetadataCache unreadable;
+  assert(!unreadable.load());
+  Storage.failAt = SIZE_MAX;
+  assert(unreadable.load() && unreadable.coreMetadata.title == "A title");
 
   auto tooLong = valid;
   replace(tooLong, METADATA_START, uint32_t{300});

@@ -101,7 +101,9 @@ class BookMetadataCache {
   }
 
   bool readEntryBounds(bool spineEntry, int index, size_t& start, size_t& end, bool& ioFailure);
-  void invalidateReadCache(bool discardCache);
+  // Runs read(end, ioFailure) on an entry, once more after a card error; drops a damaged file.
+  template <typename Read>
+  bool readEntry(bool spineEntry, int index, Read&& read);
   void cacheSpineCumulativeSizes();
 
  public:
