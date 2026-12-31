@@ -201,4 +201,44 @@ bool removeTree(Volume& volume, const char* path) {
   return ok && removeEmptyDir(volume, path);
 }
 
+// Same result as SdFat rename(), except that a folder is never moved into itself or one of its
+// subfolders. SdFat accepts it and answers success: the folder then hangs below itself, out of
+// reach from the root with all it holds. The folder met at the same depth on the new path is
+// compared by first cluster, so case and short names (FAT ignores the first) cannot hide it.
+template <class Volume>
+bool rename(Volume& volume, const char* from, const char* to) {
+  if (!from || !to) return false;
+  const auto skipName = [](const char*& at) {
+    while (*at == '/') at++;
+    if (!*at) return false;
+    while (*at && *at != '/') at++;
+    return true;
+  };
+  const char* source = from;
+  const char* target = to;
+  size_t names = 0;
+  while (skipName(source)) {
+    names++;
+    if (!skipName(target)) break;
+  }
+  const char* ancestorEnd = target;
+  if (names > 0 && skipName(target)) {  // the new path is deeper than the old one
+    FsFile moved = volume.open(from, O_RDONLY);
+    const auto first = moved && moved.isDir() ? moved.firstCluster() : 0;
+    moved.close();
+    if (first != 0) {
+      char path[256];  // as in sharesFirstCluster()
+      const size_t length = static_cast<size_t>(ancestorEnd - to);
+      if (length >= sizeof(path)) return false;
+      memcpy(path, to, length);
+      path[length] = '\0';
+      FsFile ancestor = volume.open(path, O_RDONLY);
+      const bool inside = ancestor && ancestor.isDir() && ancestor.firstCluster() == first;
+      ancestor.close();
+      if (inside) return false;
+    }
+  }
+  return volume.rename(from, to);
+}
+
 }  // namespace sdfat_safe

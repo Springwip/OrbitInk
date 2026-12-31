@@ -130,6 +130,8 @@ The development line that preceded OrbitInk is archived in
   characters. A highlight already damaged stays as it is. Not tried on a reader yet.
 - **Reading time of a book**: it no longer restarts from zero when the card fails to answer while the book is opened.
   What you read meanwhile is added to it when you leave the book, if the card answers again. Not tried on a reader yet.
+- **Moving a folder into itself**: over WebDAV or USB, a folder moved into one of its own subfolders disappeared with
+  its books, and the reader answered that all went well. The move is now refused. Not tried on a reader yet.
 - **Replaced books**: an EPUB copied over an older one from a computer is indexed again, and keeps your place.
 - **Card errors while reading**: a passing read error no longer looks like the end of the book, and a chapter or a
   picture read by half is not kept. These three changes are not tried on a reader yet.

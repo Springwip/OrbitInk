@@ -238,6 +238,15 @@ def sweep(program, work, kind, layout, leaks):
           f"recovered; tolerated fsck findings after recovery: {tolerated}", flush=True)
 
 
+def loops(program, work, kind):
+    """A folder moved into one of its own subfolders is refused, ordinary moves still work."""
+    image = make_image(work, kind, "loops", program)
+    result = subprocess.run([str(program), "loops", str(image)], capture_output=True, text=True)
+    assert result.returncode == 0, f"{kind}: {result.stderr.strip()}"
+    assert fsck_problems(kind, image) == [], fsck_problems(kind, image)
+    print(f"PASS {kind}: a folder is never moved into itself", flush=True)
+
+
 def check_tools():
     """The tools are there and fsck's version is one whose wordings were checked."""
     for tool in ("c++", "mkfs.fat", "fsck.fat", "mkfs.exfat", "fsck.exfat"):
@@ -270,6 +279,7 @@ def main():
         program = build(work, Path(sys.argv[1]).resolve())
         leaks = {}
         for kind in ("fat32", "exfat"):
+            loops(program, work, kind)
             for layout in LAYOUTS:
                 sweep(program, work, kind, layout, leaks)
         for kind, (clusters, size) in sorted(leaks.items()):

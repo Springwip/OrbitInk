@@ -425,7 +425,8 @@ bool HalStorage::remove(const char* path) {
   return sdfat_safe::removeFile(SDCard, path);
 }
 bool HalStorage::rename(const char* oldPath, const char* newPath) {
-  HAL_STORAGE_WRAPPED_CALL(rename, oldPath, newPath);
+  StorageLock lock;
+  return sdfat_safe::rename(SDCard, oldPath, newPath);
 }
 
 bool HalStorage::rmdir(const char* path) {

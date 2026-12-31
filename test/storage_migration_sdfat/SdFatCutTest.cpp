@@ -6,10 +6,12 @@
 //   SdFatCutTest count IMAGE OP               sector writes of an uncut OP (migrate|revert)
 //   SdFatCutTest cut IMAGE OUT OP N           OP with a power cut after N sector writes
 //   SdFatCutTest run IMAGE OUT OP             OP to the end, then the listing on stdout
+//   SdFatCutTest loops IMAGE                  a folder moved into itself is refused, nothing is lost
 //   SdFatCutTest list IMAGE                   the listing (path, size, FNV-1a of content)
 
 #include <FsLib/FsLib.h>
 #include <SdFatMigrationFs.h>
+#include <SdFatSafeRemove.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -154,6 +156,32 @@ bool populate(FsVolume& volume, const std::string& layout) {
   return ok;
 }
 
+// HalStorage::rename on the device. SdFat itself accepts the first kind of move: the folder's
+// entry then hangs below the folder, out of reach from the root, with every book in it.
+bool loops(FsVolume& volume) {
+  bool ok = volume.mkdir("/Books/Series/Tome", true) && put(volume, "/Books/one.epub", 3000, '1') &&
+            put(volume, "/Books/Series/two.epub", 3000, '2') && volume.mkdir("/Books 2", true);
+  const auto expect = [&](const char* from, const char* to, const bool moved) {
+    const bool result = sdfat_safe::rename(volume, from, to);
+    const bool there = volume.exists(moved ? to : from);
+    if (result == moved && there) return;
+    fprintf(stderr, "%s -> %s: returned %d, %s\n", from, to, result, there ? "in place" : "LOST");
+    ok = false;
+  };
+  if (!ok) fprintf(stderr, "cannot write the test folders\n");
+  for (const char* to : {"/Books/Books", "/Books/Series/Books", "/Books/Series/Tome/Books", "/books/SERIES/Books",
+                         "//Books//Books", "Books/Books"})
+    expect("/Books", to, false);
+  expect("/Books/Series", "/Books/Series/Tome/Series", false);
+  // Ordinary moves still work: a sibling with the same start, a deeper folder, a new name or case.
+  expect("/Books/Series", "/Books 2/Series", true);
+  expect("/Books 2", "/Books/Moved", true);
+  expect("/Books/one.epub", "/Books/Moved/Series/one.epub", true);
+  expect("/Books", "/Library", true);
+  return ok && volume.exists("/Library/Moved/Series/one.epub") && volume.exists("/Library/Moved/Series/two.epub") &&
+         volume.exists("/Library/Moved/Series/Tome");
+}
+
 int usage() {
   fprintf(stderr, "usage: see the header of SdFatCutTest.cpp\n");
   return 2;
@@ -183,6 +211,7 @@ int main(int argc, char** argv) {
     if (!populate(volume, argv[3]) || !card.save(argv[2])) return 1;
     return 0;
   }
+  if (mode == "loops") return loops(volume) && card.save(argv[2]) ? 0 : 1;
   if (mode == "list") {
     printListing(volume);
     return 0;
