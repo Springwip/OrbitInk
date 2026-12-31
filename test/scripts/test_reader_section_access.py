@@ -96,7 +96,7 @@ struct Section {
   void abandonBuild() {}
   void clearCache() const { ++cleared; }
   bool lastBuildLayoutAbortedForLowMemory() const { return lowMemory; }
-  bool lastBuildStoppedByReadError() const { return readError; }
+  bool lastBuildStoppedByCardError() const { return readError; }
 };
 struct TocItem { std::string title = "Chapter"; };
 struct Epub {

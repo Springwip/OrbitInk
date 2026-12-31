@@ -89,6 +89,16 @@ uint32_t wordLayoutIdentity(const ReaderRenderSpec& spec, const std::string& lan
   return identity;
 }
 
+// A chapter laid out without the book's styles is cached like any other. When the rules are on
+// the card but cannot be read, even on a second try, drop them: the next opening of the book
+// parses the style sheets again and lays every chapter out anew. A book without rules has no file.
+bool loadBookCss(CssParser& css) {
+  if (css.loadFromCache() || css.loadFromCache()) return true;
+  css.clear();
+  css.deleteCache();
+  return false;
+}
+
 void prepareSectionZipInflate(GfxRenderer& renderer, const int fontId) {
   if (ESP.getMaxAllocHeap() < InflateStream::requiredInternalStorageSize(true) && renderer.isSdCardFont(fontId)) {
     renderer.releaseSdCardFontForLowMemory(fontId);
@@ -250,11 +260,11 @@ void Section::releaseBuildFile() {
   }
   if (file) {
     file.flush();
-    if (!file.sync()) {
-      LOG_ERR("SCT", "Failed to sync incremental section temp file before release");
-    }
-    if (!file.close()) {
-      LOG_ERR("SCT", "Failed to close incremental section temp file before progress save");
+    const bool synced = file.sync();
+    // The pages already indexed may not be on the card: they must never be committed.
+    if (!file.close() || !synced) {
+      LOG_ERR("SCT", "Section temp file not written before release; dropping this build");
+      build_->pageCompletionFailed = build_->cardWriteFailed = true;
     }
   }
   if (build_->parser) {
@@ -551,6 +561,59 @@ bool Section::clearCache() const {
   return true;
 }
 
+// The unzipped chapter is reused for every later layout, so one that is not whole would cut
+// the chapter for good: the parser ends the chapter where the text stops. Its size must be
+// the one the book states; when the book cannot say, the file is taken as it is.
+bool Section::chapterHtmlUsable(const std::string& href, const std::string& htmlPath) const {
+  HalFile html;
+  if (!Storage.exists(htmlPath.c_str())) return false;
+  if (!Storage.openFileForRead("SCT", htmlPath, html)) return true;  // The parser reports the card error.
+  const size_t size = html.size();
+  html.close();
+  size_t expected = 0;
+  if (!epub->getItemSize(href, &expected) || size == expected) return true;
+  LOG_ERR("SCT", "Unzipped chapter %d is %u bytes, the book says %u; extracting it again", spineIndex,
+          static_cast<unsigned>(size), static_cast<unsigned>(expected));
+  Storage.remove(htmlPath.c_str());  // If it stays, the chapter is laid out from the temporary file.
+  return false;
+}
+
+// Unzip the chapter to its persistent cache. On success the text is at htmlPath (htmlCached
+// set) or, when the rename fails, still at tmpHtmlPath.
+bool Section::extractChapterHtml(const std::string& href, const std::string& htmlPath, const std::string& tmpHtmlPath,
+                                 const int fontId, const bool preview, bool& htmlCached) {
+  Storage.mkdir(htmlPath.substr(0, htmlPath.find_last_of('/')).c_str());
+  bool streamed = false;
+  for (int attempt = 0; attempt < 3 && !streamed; attempt++) {
+    if (attempt > 0) {
+      LOG_DBG("SCT", "Retrying stream (attempt %d)...", attempt + 1);
+      delay(50);  // Brief delay before retry
+    }
+    if (Storage.exists(tmpHtmlPath.c_str())) Storage.remove(tmpHtmlPath.c_str());
+
+    HalFile tmpHtml;
+    if (!Storage.openFileForWrite("SCT", tmpHtmlPath, tmpHtml)) continue;
+    const size_t htmlStreamChunkSize = sectionHtmlStreamChunkSize(preview);
+    prepareSectionZipInflate(renderer, fontId);
+    {
+      trace::Span unzipSpan(trace::Phase::Unzip);
+      streamed = epub->readItemContentsToStream(href, tmpHtml, htmlStreamChunkSize);
+    }
+    // close() writes the last sector and the file's size: until it succeeds the text may be cut.
+    streamed = tmpHtml.close() && streamed;
+    if (!streamed && Storage.exists(tmpHtmlPath.c_str())) Storage.remove(tmpHtmlPath.c_str());
+  }
+  if (!streamed) {
+    LOG_ERR("SCT", "Failed to stream item contents to temp file after retries");
+    return false;
+  }
+  // Promoted at once: the text is valid whether or not the layout finishes, so reopening even
+  // a chapter that never finalizes its .bin skips the inflate.
+  htmlCached = Storage.rename(tmpHtmlPath.c_str(), htmlPath.c_str());
+  if (!htmlCached) LOG_DBG("SCT", "Failed to promote HTML cache; parsing from temp");
+  return true;
+}
+
 bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::function<void()>& popupFn,
                                 bool* imagesWereSuppressed, bool* layoutAbortedForLowMemory,
                                 const SectionBuildOptions buildOptions) {
@@ -616,8 +679,8 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
   // that wipes the layout (.bin) caches when font/margin/orientation change -- rebuilds then skip zip
   // inflation entirely. It's promoted by an atomic rename as soon as the inflate succeeds (below), so
   // even a window-only giant spine -- whose .bin never finalizes -- still caches its HTML, letting a
-  // reopen skip the multi-second inflate. If htmlPath exists it is known-complete.
-  const bool reusedHtml = Storage.exists(htmlPath.c_str());
+  // reopen skip the multi-second inflate. chapterHtmlUsable() tells whether it is complete.
+  const bool reusedHtml = chapterHtmlUsable(localPath, htmlPath);
   bool htmlCached = reusedHtml;
   const auto cleanupTempHtml = [&]() {
     if (!htmlCached && Storage.exists(tmpHtmlPath.c_str())) {
@@ -628,57 +691,9 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     LOG_DBG("SCT", "Section build cancelled before HTML inflate: spine=%d", spineIndex);
     return false;
   }
-  if (!reusedHtml) {
-    Storage.mkdir(htmlDir.c_str());
-
-    // Retry logic for SD card timing issues
-    bool streamed = false;
-    uint32_t fileSize = 0;
-    for (int attempt = 0; attempt < 3 && !streamed; attempt++) {
-      if (attempt > 0) {
-        LOG_DBG("SCT", "Retrying stream (attempt %d)...", attempt + 1);
-        delay(50);  // Brief delay before retry
-      }
-
-      // Remove any incomplete file from previous attempt before retrying
-      if (Storage.exists(tmpHtmlPath.c_str())) {
-        Storage.remove(tmpHtmlPath.c_str());
-      }
-
-      HalFile tmpHtml;
-      if (!Storage.openFileForWrite("SCT", tmpHtmlPath, tmpHtml)) {
-        continue;
-      }
-      const size_t htmlStreamChunkSize = sectionHtmlStreamChunkSize(buildOptions.isPreview());
-      prepareSectionZipInflate(renderer, fontId);
-      {
-        trace::Span unzipSpan(trace::Phase::Unzip);
-        streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
-      }
-      fileSize = tmpHtml.size();
-      // Explicitly close() file before calling Storage.remove()
-      tmpHtml.close();
-
-      // If streaming failed, remove the incomplete file immediately
-      if (!streamed && Storage.exists(tmpHtmlPath.c_str())) {
-        Storage.remove(tmpHtmlPath.c_str());
-        LOG_DBG("SCT", "Removed incomplete temp file after failed attempt");
-      }
-    }
-
-    if (!streamed) {
-      LOG_ERR("SCT", "Failed to stream item contents to temp file after retries");
-      return false;
-    }
-
-    // Promote to the persistent HTML cache immediately -- the inflate is complete and the bytes are
-    // valid regardless of whether the layout build finishes, so reopening (even a window-only spine
-    // that never finalizes its .bin) skips re-inflation. If the rename fails we just parse the temp.
-    if (Storage.rename(tmpHtmlPath.c_str(), htmlPath.c_str())) {
-      htmlCached = true;
-    } else {
-      LOG_DBG("SCT", "Failed to promote HTML cache; parsing from temp");
-    }
+  if (!reusedHtml &&
+      !extractChapterHtml(localPath, htmlPath, tmpHtmlPath, fontId, buildOptions.isPreview(), htmlCached)) {
+    return false;
   }
   const std::string& parsePath = htmlCached ? htmlPath : tmpHtmlPath;
 
@@ -719,7 +734,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     cssParser = epub->getCssParser();
     if (cssParser) {
       const auto cssHeapBefore = MemoryBudget::snapshot();
-      const bool cssLoaded = cssParser->loadFromCache();
+      const bool cssLoaded = loadBookCss(*cssParser);
       const auto cssHeapAfter = MemoryBudget::snapshot();
       LOG_DBG("SCT", "CSS cache load: ok=%u partial=%u rules=%u free=%u->%u delta=%d maxAlloc=%u->%u delta=%d",
               cssLoaded ? 1U : 0U, cssParser->isCachePartial() ? 1U : 0U, static_cast<unsigned>(cssParser->ruleCount()),
@@ -887,6 +902,9 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     LOG_ERR("SCT", "Failed to write section page index");
     file.close();
     Storage.remove(tmpSectionPath.c_str());
+    if (cssParser) {
+      cssParser->clear();
+    }
     return false;
   }
 
@@ -966,7 +984,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   buildComplete_ = false;
   lastImagesWereSuppressed_ = false;
   lastLayoutAbortedForLowMemory_ = false;
-  lastBuildStoppedByReadError_ = false;
+  lastBuildStoppedByCardError_ = false;
 
   if (Storage.exists(tmpSectionPath.c_str())) {
     Storage.remove(tmpSectionPath.c_str());
@@ -984,53 +1002,16 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
     Storage.mkdir(sectionsDir.c_str());
   }
 
-  const bool reusedHtml = Storage.exists(htmlPath.c_str());
+  const bool reusedHtml = chapterHtmlUsable(localPath, htmlPath);
   bool htmlCached = reusedHtml;
   const auto cleanupTempHtml = [&]() {
     if (!htmlCached && Storage.exists(tmpHtmlPath.c_str())) {
       Storage.remove(tmpHtmlPath.c_str());
     }
   };
-  if (!reusedHtml) {
-    Storage.mkdir(htmlDir.c_str());
-
-    bool streamed = false;
-    uint32_t fileSize = 0;
-    for (int attempt = 0; attempt < 3 && !streamed; attempt++) {
-      if (attempt > 0) {
-        LOG_DBG("SCT", "Retrying stream (attempt %d)...", attempt + 1);
-        delay(50);
-      }
-      if (Storage.exists(tmpHtmlPath.c_str())) {
-        Storage.remove(tmpHtmlPath.c_str());
-      }
-
-      HalFile tmpHtml;
-      if (!Storage.openFileForWrite("SCT", tmpHtmlPath, tmpHtml)) {
-        continue;
-      }
-      const size_t htmlStreamChunkSize = sectionHtmlStreamChunkSize(buildOptions.isPreview());
-      prepareSectionZipInflate(renderer, fontId);
-      {
-        trace::Span unzipSpan(trace::Phase::Unzip);
-        streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
-      }
-      fileSize = tmpHtml.size();
-      tmpHtml.close();
-      if (!streamed && Storage.exists(tmpHtmlPath.c_str())) {
-        Storage.remove(tmpHtmlPath.c_str());
-      }
-    }
-
-    if (!streamed) {
-      LOG_ERR("SCT", "Failed to stream item contents to temp file after retries");
-      return false;
-    }
-    if (Storage.rename(tmpHtmlPath.c_str(), htmlPath.c_str())) {
-      htmlCached = true;
-    } else {
-      LOG_DBG("SCT", "Failed to promote HTML cache; parsing from temp");
-    }
+  if (!reusedHtml &&
+      !extractChapterHtml(localPath, htmlPath, tmpHtmlPath, fontId, buildOptions.isPreview(), htmlCached)) {
+    return false;
   }
 
   if (!Storage.openFileForWrite("SCT", tmpSectionPath, file)) {
@@ -1070,7 +1051,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
     ctx->cssParser = epub->getCssParser();
     if (ctx->cssParser) {
       const auto cssHeapBefore = MemoryBudget::snapshot();
-      const bool cssLoaded = ctx->cssParser->loadFromCache();
+      const bool cssLoaded = loadBookCss(*ctx->cssParser);
       const auto cssHeapAfter = MemoryBudget::snapshot();
       LOG_DBG("SCT", "CSS cache load: ok=%u partial=%u rules=%u free=%u->%u delta=%d maxAlloc=%u->%u delta=%d",
               cssLoaded ? 1U : 0U, ctx->cssParser->isCachePartial() ? 1U : 0U,
@@ -1121,7 +1102,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
         }
         const uint32_t fileOffset = this->onPageComplete(std::move(page));
         if (fileOffset == 0) {
-          ctxPtr->pageCompletionFailed = true;
+          ctxPtr->pageCompletionFailed = ctxPtr->cardWriteFailed = true;
           return;
         }
         ctxPtr->pageIndex.appendPrepared(
@@ -1149,12 +1130,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   if (!build_->parser->beginParse()) {
     LOG_ERR("SCT", "Failed to begin incremental section parse");
     lastLayoutAbortedForLowMemory_ = build_->parser->wasLowMemoryAbortTriggered();
-    lastBuildStoppedByReadError_ = build_->parser->wasInputReadFailure();
-    if ((lastLayoutAbortedForLowMemory_ || lastBuildStoppedByReadError_) && partial_) {
-      suspendBuild();
-    } else {
-      abandonBuild();
-    }
+    stopFailedBuild();
     return false;
   }
   build_->totalBytes = build_->parser->parseTotalBytes();
@@ -1179,15 +1155,7 @@ bool Section::buildSomeMore(const int maxPages) {
     lastLayoutAbortedForLowMemory_ = lastLayoutAbortedForLowMemory_ || build_->parser->wasLowMemoryAbortTriggered();
     if (build_->pageCompletionFailed || status == ChapterHtmlSlimParser::ParseStatus::Error) {
       LOG_ERR("SCT", "Failed during incremental section build");
-      lastBuildStoppedByReadError_ = build_->parser->wasInputReadFailure();
-      // Low memory or an SD read error says nothing against the pages already laid out: keep
-      // them. A replay over an existing partial may fail before rebuilding page 0; suspend in
-      // that case too so suspendBuild() keeps the older readable partial.
-      if ((lastLayoutAbortedForLowMemory_ || lastBuildStoppedByReadError_) && (builtPageCount_ > 0 || partial_)) {
-        suspendBuild();
-      } else {
-        abandonBuild();
-      }
+      stopFailedBuild();
       return false;
     }
     if (status == ChapterHtmlSlimParser::ParseStatus::Done) {
@@ -1458,7 +1426,7 @@ bool Section::finalizeBuild() {
   lastLayoutAbortedForLowMemory_ = lastLayoutAbortedForLowMemory_ || build_->parser->wasLowMemoryAbortTriggered();
   if (!success || build_->pageCompletionFailed) {
     LOG_ERR("SCT", "Failed to finalize parser output");
-    abandonBuild();
+    stopFailedBuild();
     return false;
   }
 
@@ -1483,12 +1451,25 @@ bool Section::finalizeBuild() {
   return true;
 }
 
+// Low memory or a card error says nothing against the pages laid out so far, nor against an
+// older partial: keep what can be read. Anything else would fail again on the same content.
+void Section::stopFailedBuild() {
+  lastBuildStoppedByCardError_ = build_->parser->wasInputReadFailure() || build_->cardWriteFailed;
+  if ((lastLayoutAbortedForLowMemory_ || lastBuildStoppedByCardError_) && (builtPageCount_ > 0 || partial_)) {
+    suspendBuild();
+  } else {
+    abandonBuild();
+  }
+}
+
 void Section::suspendBuild() {
   if (!build_) return;
 
   // Only worth persisting if this build produced pages a pre-existing partial doesn't
   // already cover; otherwise keep the older (bigger) partial and just drop the tmp.
-  const bool worthKeeping = builtPageCount_ > 0 && (!partial_ || builtPageCount_ > partialPageCount_);
+  // Pages of a file the card failed to write cannot be trusted.
+  const bool worthKeeping =
+      builtPageCount_ > 0 && !build_->cardWriteFailed && (!partial_ || builtPageCount_ > partialPageCount_);
 
   bool committed = false;
   if (worthKeeping) {
@@ -1580,7 +1561,11 @@ std::unique_ptr<Page> Section::loadPageDuringBuild(const int page) {
       return nullptr;
     }
     pageData = Page::deserialize(file);
-    file.seek(writePos);
+    // Left where it is, the next page would be written over this one. A new handle opens at
+    // the end of the file, which is where the build writes.
+    if (!file.seek(writePos) && !file.close()) {
+      build_->pageCompletionFailed = build_->cardWriteFailed = true;
+    }
   }
   if (pageData) {
     // Same values getTextOffsetForPage() serves from the build's page table.

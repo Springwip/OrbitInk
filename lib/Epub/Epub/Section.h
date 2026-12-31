@@ -65,6 +65,7 @@ class Section {
     std::string tmpSectionPath;
     bool reusedHtml = false;
     bool pageCompletionFailed = false;
+    bool cardWriteFailed = false;  // The .part file lacks pages: none of it can be committed.
     CssParser* cssParser = nullptr;
     // HTML byte progress, for estimating the section's total page count while it's still building.
     uint32_t bytesConsumed = 0;
@@ -84,7 +85,7 @@ class Section {
   bool buildComplete_ = false;
   bool lastImagesWereSuppressed_ = false;
   bool lastLayoutAbortedForLowMemory_ = false;
-  bool lastBuildStoppedByReadError_ = false;
+  bool lastBuildStoppedByCardError_ = false;
   uint16_t imageEstimateViewportHeight_ = 0;
   uint16_t imageEstimateViewportWidth_ = 0;
   uint32_t protectedImageUnits_ = 0;
@@ -111,6 +112,10 @@ class Section {
   uint32_t onPageComplete(std::unique_ptr<Page> page);
   bool ensureBuildFileOpen();
   bool finalizeBuild();
+  void stopFailedBuild();
+  bool chapterHtmlUsable(const std::string& href, const std::string& htmlPath) const;
+  bool extractChapterHtml(const std::string& href, const std::string& htmlPath, const std::string& tmpHtmlPath,
+                          int fontId, bool preview, bool& htmlCached);
   // Write the LUTs/anchor map (and, for a partial, the watermark trailer), patch the
   // header, stamp the version byte, and swap the tmp .bin over filePath.
   bool commitBuildFile(uint8_t version, uint32_t bytesConsumed, uint32_t totalBytes);
@@ -167,7 +172,8 @@ class Section {
   uint32_t publisherBodyFontFamily();
   bool lastBuildImagesWereSuppressed() const { return lastImagesWereSuppressed_; }
   bool lastBuildLayoutAbortedForLowMemory() const { return lastLayoutAbortedForLowMemory_; }
-  bool lastBuildStoppedByReadError() const { return lastBuildStoppedByReadError_; }
+  // The card failed to read the chapter or to write its pages; what could be kept stays readable.
+  bool lastBuildStoppedByCardError() const { return lastBuildStoppedByCardError_; }
   bool isBuilding() const { return static_cast<bool>(build_); }
   bool isBuildComplete() const { return buildComplete_; }
   bool activeBuildHasCaughtReadablePages() const { return !build_ || builtPageCount_ >= pageCount; }

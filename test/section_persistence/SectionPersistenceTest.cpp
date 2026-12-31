@@ -22,6 +22,7 @@
 extern uint32_t testHyphenationIdentity;
 extern bool testParserReadFails;
 extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
+extern std::string testChapterHtml;
 
 namespace {
 constexpr uint8_t kFullVersion = 121;
@@ -117,6 +118,7 @@ class SectionPersistenceTest : public testing::Test {
     testTocEntries.clear();
     testHyphenationIdentity = 1;
     testParserReadFails = false;
+    testChapterHtml.clear();
   }
 };
 
@@ -222,7 +224,7 @@ TEST_F(SectionPersistenceTest, BuildStoppedByAReadErrorKeepsThePagesLaidOut) {
   harness.begin({{"chapter", 0}});
   harness.appendPages(5);
   EXPECT_FALSE(harness.section.buildSomeMore(1));
-  EXPECT_TRUE(harness.section.lastBuildStoppedByReadError());
+  EXPECT_TRUE(harness.section.lastBuildStoppedByCardError());
   EXPECT_FALSE(harness.section.isBuilding());
   EXPECT_TRUE(harness.section.isPartial());
   EXPECT_EQ(harness.section.pageCount, 5);
@@ -242,7 +244,7 @@ TEST_F(SectionPersistenceTest, BuildStoppedByAReadErrorKeepsThePagesLaidOut) {
   SectionHarness rebuild;
   ASSERT_TRUE(rebuild.section.loadSectionFile(rebuild.spec));
   EXPECT_FALSE(rebuild.section.startBuild(rebuild.spec));
-  EXPECT_TRUE(rebuild.section.lastBuildStoppedByReadError());
+  EXPECT_TRUE(rebuild.section.lastBuildStoppedByCardError());
   EXPECT_EQ(rebuild.section.pageCount, 5);
   ASSERT_TRUE(Storage.exists(rebuild.section.filePath.c_str()));
   EXPECT_EQ(Storage.bytes(rebuild.section.filePath), partial);
@@ -259,9 +261,119 @@ TEST_F(SectionPersistenceTest, BuildStoppedByItsContentStillDropsThePartial) {
   ASSERT_TRUE(replay.section.loadSectionFile(replay.spec));
   replay.begin();
   EXPECT_FALSE(replay.section.buildSomeMore(1));
-  EXPECT_FALSE(replay.section.lastBuildStoppedByReadError());
+  EXPECT_FALSE(replay.section.lastBuildStoppedByCardError());
   EXPECT_EQ(replay.section.pageCount, 0);
   EXPECT_FALSE(Storage.exists(replay.section.filePath.c_str()));
+}
+
+TEST_F(SectionPersistenceTest, FullCardKeepsTheOlderPartial) {
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(5);
+  ASSERT_TRUE(harness.commit(kPartialVersion, 10, 100));
+  harness.finishSuccessfulCommit();
+  const std::vector<uint8_t> partial = Storage.bytes(harness.section.filePath);
+
+  // The extension of those pages stops because the card takes no more bytes.
+  SectionHarness replay;
+  ASSERT_TRUE(replay.section.loadSectionFile(replay.spec));
+  replay.begin();
+  replay.appendPages(2);
+  Storage.failWritesAt(replay.section.build_->tmpSectionPath, replay.section.file.position());
+  EXPECT_EQ(replay.section.onPageComplete(std::make_unique<Page>()), 0U);
+  replay.section.build_->pageCompletionFailed = replay.section.build_->cardWriteFailed = true;
+  EXPECT_FALSE(replay.section.buildSomeMore(1));
+  EXPECT_TRUE(replay.section.lastBuildStoppedByCardError());
+  EXPECT_EQ(replay.section.pageCount, 5);
+  ASSERT_TRUE(Storage.exists(replay.section.filePath.c_str()));
+  EXPECT_EQ(Storage.bytes(replay.section.filePath), partial);
+  EXPECT_NE(replay.section.loadPage(4), nullptr);
+}
+
+TEST_F(SectionPersistenceTest, PagesNotWrittenBeforeAReleaseAreNeverCommitted) {
+  for (const bool syncFails : {true, false}) {
+    Storage.reset();
+    SectionHarness harness;
+    harness.begin({{"chapter", 0}});
+    harness.appendPages(5);
+    auto& part = Storage.data(harness.section.build_->tmpSectionPath);
+    (syncFails ? part.failSync : part.failClose) = true;
+    harness.section.releaseBuildFile();
+    part.failSync = part.failClose = false;
+    EXPECT_FALSE(harness.section.buildSomeMore(1));
+    EXPECT_TRUE(harness.section.lastBuildStoppedByCardError());
+    EXPECT_FALSE(harness.section.isPartial());
+    EXPECT_FALSE(Storage.exists(harness.section.filePath.c_str()));
+    EXPECT_FALSE(Storage.exists(harness.section.binTmpPath().c_str()));
+  }
+}
+
+TEST_F(SectionPersistenceTest, ReadingAPageNeverMovesWhereTheBuildWrites) {
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(3);
+  const std::string part = harness.section.build_->tmpSectionPath;
+  const std::vector<uint8_t> before = Storage.bytes(part);
+  Storage.data(part).failSeekTo = before.size();
+  EXPECT_NE(harness.section.loadPageDuringBuild(0), nullptr);
+  Storage.data(part).failSeekTo = std::numeric_limits<size_t>::max();
+  harness.appendPages(1);
+  const std::vector<uint8_t>& after = Storage.bytes(part);
+  ASSERT_GT(after.size(), before.size());
+  EXPECT_TRUE(std::equal(before.begin(), before.end(), after.begin()));
+}
+
+TEST_F(SectionPersistenceTest, UnzippedChapterIsKeptOnlyWhole) {
+  testChapterHtml = "<html><body><p>All of it</p></body></html>";
+  const std::string path = "/cache/content/0/0.html";
+  const std::vector<uint8_t> whole(testChapterHtml.begin(), testChapterHtml.end());
+  // The parser of this suite stops at once: only what startBuild() leaves on the card counts.
+  const auto build = [] {
+    SectionHarness harness;
+    harness.section.startBuild(harness.spec);
+  };
+
+  // A file the card does not close cleanly is unzipped again...
+  Storage.failCloses = 1;
+  build();
+  ASSERT_TRUE(Storage.exists(path.c_str()));
+  EXPECT_EQ(Storage.bytes(path), whole);
+
+  // ...and is not kept when it never closes.
+  Storage.reset();
+  Storage.failCloses = 3;
+  build();
+  EXPECT_FALSE(Storage.exists(path.c_str()));
+
+  // A cut file left by an earlier version is replaced; a whole one is not written again.
+  Storage.put(path, std::vector<uint8_t>(whole.begin(), whole.begin() + 20));
+  build();
+  EXPECT_EQ(Storage.bytes(path), whole);
+  Storage.data(path).bytes[0] = '!';
+  build();
+  EXPECT_EQ(Storage.bytes(path)[0], '!');
+
+  // When the EPUB cannot tell, the unzipped text stays usable.
+  testChapterHtml.clear();
+  Storage.put(path, {1, 2, 3});
+  build();
+  EXPECT_TRUE(Storage.exists(path.c_str()));
+}
+
+TEST_F(SectionPersistenceTest, UnreadableStylesAreParsedAgainAtTheNextOpening) {
+  testChapterHtml = "<html/>";
+  const std::string rules = "/cache/css_rules.cache";
+  SectionHarness harness;
+  harness.epub.cssParser = std::make_unique<CssParser>("/cache");
+  harness.spec.embeddedStyle = true;
+  ASSERT_TRUE(harness.epub.cssParser->saveToCache());
+  ASSERT_TRUE(Storage.exists(rules.c_str()));
+  harness.section.startBuild(harness.spec);
+  EXPECT_TRUE(Storage.exists(rules.c_str()));
+
+  Storage.failReadsAfter(rules, 3);  // The header reads, the rules do not.
+  harness.section.startBuild(harness.spec);
+  EXPECT_FALSE(Storage.exists(rules.c_str()));
 }
 
 TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyondTheLivePrefix) {

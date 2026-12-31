@@ -24,6 +24,9 @@ struct HostFileData {
   size_t failAt = std::numeric_limits<size_t>::max();
   // Reads after this many return nothing, as a card read error would.
   size_t failReadsAfter = std::numeric_limits<size_t>::max();
+  size_t failSeekTo = std::numeric_limits<size_t>::max();
+  bool failSync = false;
+  bool failClose = false;  // reported once the file is closed, as SdFat does
 };
 
 class HalFile : public Print {
@@ -48,7 +51,7 @@ class HalFile : public Print {
   }
 
   bool seek(const size_t position) {
-    if (!data_ || position > data_->bytes.size()) return false;
+    if (!data_ || position > data_->bytes.size() || position == data_->failSeekTo) return false;
     ++data_->seeks;
     cursor_ = position;
     return true;
@@ -66,11 +69,12 @@ class HalFile : public Print {
   }
   size_t write(const void* input, const size_t length) { return write(static_cast<const uint8_t*>(input), length); }
 
-  bool sync() const { return static_cast<bool>(data_); }
+  bool sync() const { return data_ && !data_->failSync; }
   bool close() {
+    const bool closed = !data_ || !data_->failClose;
     data_.reset();
     cursor_ = 0;
-    return true;
+    return closed;
   }
   bool isOpen() const { return static_cast<bool>(data_); }
   explicit operator bool() const { return isOpen(); }
@@ -93,12 +97,14 @@ class HalStorage {
     files_.clear();
     writeOpens = removes = renames = 0;
     failWrite = false;
+    failCloses = 0;
     failRenameFrom.clear();
   }
   size_t writeOpens = 0;
   size_t removes = 0;
   size_t renames = 0;
   bool failWrite = false;
+  size_t failCloses = 0;  // the next files opened for writing do not close cleanly
   std::string failRenameFrom;
   size_t reads(const std::string& path) const { return files_.at(path)->reads; }
   size_t seeks(const std::string& path) const { return files_.at(path)->seeks; }
@@ -142,6 +148,10 @@ class HalStorage {
       data->failAt = 0;
       failWrite = false;
     }
+    if (failCloses > 0) {
+      --failCloses;
+      data->failClose = true;
+    }
     files_[path] = data;
     file = HalFile(std::move(data));
     return true;
@@ -149,6 +159,7 @@ class HalStorage {
 
   void failWritesAt(const std::string& path, size_t offset) { files_.at(path)->failAt = offset; }
   void failReadsAfter(const std::string& path, size_t reads) { files_.at(path)->failReadsAfter = reads; }
+  HostFileData& data(const std::string& path) { return *files_.at(path); }
   const std::vector<uint8_t>& bytes(const std::string& path) const { return files_.at(path)->bytes; }
   void put(const std::string& path, std::vector<uint8_t> bytes) {
     auto data = std::make_shared<HostFileData>();

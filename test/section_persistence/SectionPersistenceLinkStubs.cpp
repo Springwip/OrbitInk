@@ -26,7 +26,17 @@ int Epub::getTocIndexForSpineIndex(int spine) const {
     if (testTocEntries[i].spineIndex == spine) return i;
   return -1;
 }
-bool Epub::readItemContentsToStream(const std::string&, Print&, size_t, bool) const { return false; }
+// What the book holds for every chapter; empty: the EPUB cannot be read.
+std::string testChapterHtml;
+bool Epub::readItemContentsToStream(const std::string&, Print& out, size_t, bool) const {
+  return !testChapterHtml.empty() && out.write(reinterpret_cast<const uint8_t*>(testChapterHtml.data()),
+                                               testChapterHtml.size()) == testChapterHtml.size();
+}
+bool Epub::getItemSize(const std::string&, size_t* size) const {
+  if (testChapterHtml.empty()) return false;
+  *size = testChapterHtml.size();
+  return true;
+}
 
 uint32_t testHyphenationIdentity = 1;
 uint32_t Hyphenator::patternIdentity(const std::string&) { return testHyphenationIdentity; }

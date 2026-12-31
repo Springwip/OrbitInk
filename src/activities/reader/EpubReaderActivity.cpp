@@ -2337,7 +2337,7 @@ bool EpubReaderActivity::advanceBackgroundSectionBuild() {
             LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
             return false;
           }
-          if (section->lastBuildStoppedByReadError() && section->pageCount > 0) {
+          if (section->lastBuildStoppedByCardError() && section->pageCount > 0) {
             // The pages laid out so far stay readable. render() tries again when the reader
             // reaches the last of them.
             partialRebuildStartFailed = true;
