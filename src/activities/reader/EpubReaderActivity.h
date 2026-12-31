@@ -604,7 +604,8 @@ class EpubReaderActivity final : public Activity {
   // (used after a settings change re-paginates a chapter). Returns true if currentPage moved.
   bool isRelayoutCatchUpComplete() const;
   std::optional<uint32_t> placeTextOffset(uint16_t page) const;
-  std::optional<uint16_t> pageForCachedTextOffset() const;
+  std::optional<uint16_t> pageForCachedTextOffset(const Section& in) const;
+  bool savedPlaceIsIn(const Section& in) const;
   bool applyDeferredReposition();
   void clearCachedPosition();
   // Saves are suppressed while a footnote preview is on screen so the preview's own

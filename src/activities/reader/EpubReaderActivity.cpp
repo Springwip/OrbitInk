@@ -6158,9 +6158,10 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
           return page.has_value() &&
                  (static_cast<int>(*page) < static_cast<int>(section->pageCount) || section->isBuildComplete());
         };
-        const bool deferPartialBuild = section->isPartial() && isRelayoutCatchUpComplete() && (anchorJump ? anchorPageReady()
-                                                                           : target + PARTIAL_REBUILD_START_MARGIN <
-                                                                                 static_cast<int>(section->pageCount));
+        const bool deferPartialBuild =
+            section->isPartial() && isRelayoutCatchUpComplete() &&
+            (anchorJump ? anchorPageReady()
+                        : target + PARTIAL_REBUILD_START_MARGIN < static_cast<int>(section->pageCount));
         if (deferPartialBuild) {
           LOG_DBG("ERS", "Partial covers target %d of %d; deferring extension build", target, section->pageCount);
           buildSucceeded = true;
@@ -6285,9 +6286,10 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
     }
 
     if (!fallbackBuildSucceeded && readablePartialFallback && !buildingFootnotePreview && !pendingPercentJump &&
-        pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX && !pendingRelayoutReposition) {
+        pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX) {
       const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
-      bool targetAvailable = target < static_cast<int>(readablePartialFallback->pageCount);
+      bool targetAvailable = pendingRelayoutReposition ? savedPlaceIsIn(*readablePartialFallback)
+                                                       : target < static_cast<int>(readablePartialFallback->pageCount);
       if (!pendingAnchor.empty()) {
         const auto anchorPage = readablePartialFallback->findAnchor(pendingAnchor);
         targetAvailable = anchorPage.has_value() && *anchorPage < readablePartialFallback->pageCount;
@@ -6305,7 +6307,8 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
 
     if (!fallbackBuildSucceeded && layoutAbortedForLowMemory && section && section->isPartial() &&
         section->pageCount > 0 && !buildingFootnotePreview && !pendingPercentJump && pendingAnchor.empty() &&
-        pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX && !pendingRelayoutReposition) {
+        pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX &&
+        (!pendingRelayoutReposition || savedPlaceIsIn(*section))) {
       LOG_ERR("ERS", "Incremental build stopped for low heap; retaining readable partial cache (%u pages)",
               section->pageCount);
       fallbackBuildSucceeded = true;
@@ -7015,7 +7018,7 @@ bool EpubReaderActivity::isRelayoutCatchUpComplete() const {
 
   bool positionResolved = static_cast<int>(section->pageCount) > cachedChapterPageNumber;
   if (cachedVisibleTextOffset) {
-    positionResolved = pageForCachedTextOffset().has_value();
+    positionResolved = pageForCachedTextOffset(*section).has_value();
   } else if (cachedPageParagraphIndex != UINT16_MAX) {
     positionResolved = section->isBuilding() ? section->findParagraphDuringBuild(cachedPageParagraphIndex).has_value()
                                              : section->getPageForParagraphIndex(cachedPageParagraphIndex).has_value();
@@ -7048,15 +7051,20 @@ std::optional<uint32_t> EpubReaderActivity::placeTextOffset(const uint16_t page)
 // The page of the cached text offset. Pages without words (pictures) start at the same offset
 // as the page after them: among those, the saved rank or page number tells which one was read.
 // Nothing while the running build has not reached that page.
-std::optional<uint16_t> EpubReaderActivity::pageForCachedTextOffset() const {
-  const auto first = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, true);
+std::optional<uint16_t> EpubReaderActivity::pageForCachedTextOffset(const Section& in) const {
+  const auto first = in.getPageForVisibleTextOffset(*cachedVisibleTextOffset, true);
   if (!first) return std::nullopt;
   const int wanted = cachedOffsetPageRank >= 0 ? *first + cachedOffsetPageRank : cachedChapterPageNumber;
   if (wanted <= *first) return first;
-  const auto last = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, false);
+  const auto last = in.getPageForVisibleTextOffset(*cachedVisibleTextOffset, false);
   if (!last || wanted <= *last) return last ? std::optional<uint16_t>(static_cast<uint16_t>(wanted)) : first;
-  if (section->isBuilding() && *last + 1 >= static_cast<int>(section->pageCount)) return std::nullopt;
+  if (in.isBuilding() && *last + 1 >= static_cast<int>(in.pageCount)) return std::nullopt;
   return cachedOffsetPageRank >= 0 ? last : first;
+}
+
+// Whether the pages of `in` hold the place a reopening or a relayout has to bring back.
+bool EpubReaderActivity::savedPlaceIsIn(const Section& in) const {
+  return cachedVisibleTextOffset && pageForCachedTextOffset(in).has_value();
 }
 
 bool EpubReaderActivity::applyDeferredReposition() {
@@ -7072,7 +7080,7 @@ bool EpubReaderActivity::applyDeferredReposition() {
   if (currentSpineIndex == cachedSpineIndex) {
     bool restoredFromContent = false;
     if (cachedVisibleTextOffset) {
-      if (const auto contentPage = pageForCachedTextOffset()) {
+      if (const auto contentPage = pageForCachedTextOffset(*section)) {
         section->currentPage = *contentPage;
         relayoutAnchor = {*cachedVisibleTextOffset, currentSpineIndex, section->currentPage};
         restoredFromContent = true;
