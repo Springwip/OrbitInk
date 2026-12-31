@@ -13,6 +13,7 @@
 #include <Utf8.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -370,12 +371,20 @@ void TxtReaderActivity::rebuildTextLayout() {
     LOG_ERR("TXT", "Failed to save reader font setting");
   }
   sdFontSystem.ensureLoaded(renderer);
+  dropLayout();
+  requestUpdate();
+}
+
+void TxtReaderActivity::dropLayout() {
+  // The next layout opens on the text being read. progress.bin cannot tell: its save is
+  // debounced, up to ten pages behind.
+  if (initialized && currentPage >= 0 && currentPage < static_cast<int>(pageOffsets.size())) {
+    if (currentPage != relayoutPage || !relayoutOffset) relayoutOffset = pageOffsets[currentPage];
+    relayoutPending = true;
+  }
   pageOffsets.clear();
   currentPageLines.clear();
-  statusBarRelayoutOffset.reset();
-  statusBarRelayoutPage = -1;
   initialized = false;
-  requestUpdate();
 }
 
 bool TxtReaderActivity::handlePinchFontResize() {
@@ -427,9 +436,7 @@ bool TxtReaderActivity::applyReaderOrientation(const uint8_t orientation) {
     SETTINGS.orientation = orientation;
     SETTINGS.saveToFile();
     ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
-    pageOffsets.clear();
-    currentPageLines.clear();
-    initialized = false;
+    dropLayout();
   }
   requestUpdate();
   return true;
@@ -679,9 +686,16 @@ void TxtReaderActivity::initializeReader() {
   // Try to load cached page index first
   if (!loadPageIndexCache()) {
     // Cache not found, build page index
-    buildPageIndex();
-    // Save to cache for next time
-    savePageIndexCache();
+    indexComplete = buildPageIndex();
+    // Save to cache for next time. A partial index would cut the book short for good.
+    if (indexComplete) {
+      savePageIndexCache();
+    } else {
+      LOG_ERR("TRS", "Page index stopped at %u of %u bytes; not cached", static_cast<unsigned>(pageOffsets.back()),
+              static_cast<unsigned>(txt->getFileSize()));
+    }
+  } else {
+    indexComplete = true;
   }
 
   // Load saved progress
@@ -690,7 +704,7 @@ void TxtReaderActivity::initializeReader() {
   initialized = true;
 }
 
-void TxtReaderActivity::buildPageIndex() {
+bool TxtReaderActivity::buildPageIndex() {
   pageOffsets.clear();
   pageOffsets.push_back(0);  // First page starts at offset 0
 
@@ -705,12 +719,14 @@ void TxtReaderActivity::buildPageIndex() {
   if (!scratch) {
     LOG_ERR("TRS", "Failed to allocate TXT indexing scratch");
     totalPages = pageOffsets.size();
-    return;
+    return false;
   }
   while (offset < fileSize) {
     size_t nextOffset = offset;
 
-    if (!loadPageAtOffset(offset, nullptr, nextOffset, scratch.get())) {
+    // A failed read is often passing: try the same page once more.
+    if (!loadPageAtOffset(offset, nullptr, nextOffset, scratch.get()) &&
+        !loadPageAtOffset(offset, nullptr, nextOffset, scratch.get())) {
       break;
     }
 
@@ -731,6 +747,7 @@ void TxtReaderActivity::buildPageIndex() {
   }
 
   totalPages = pageOffsets.size();
+  return offset >= fileSize;
 }
 
 bool TxtReaderActivity::loadPageAtOffset(size_t offset, std::vector<PageLine>* outLines, size_t& nextOffset,
@@ -782,31 +799,23 @@ void TxtReaderActivity::render(RenderLock&&) {
     return;
   }
 
-  bool relayout = false;
-  size_t readingOffset = 0;
-  if (initialized && currentPage != statusBarRelayoutPage) statusBarRelayoutOffset.reset();
+  if (initialized && currentPage != relayoutPage) relayoutOffset.reset();
   if (initialized && ((cachedRuledViewport >= 0) != (SETTINGS.ruledLines != 0) ||
                       cachedRowHeight != getReaderLineHeight(renderer, cachedFontId) ||
                       cachedViewableInsets != renderer.getCalibrationInsets() ||
                       cachedTopStatusBarHeight != ReaderUtils::getTopStatusBarReservedHeight(renderer) ||
                       cachedFooterReservedHeight != ReaderUtils::getReaderFooterReservedHeight(renderer, false))) {
-    if (currentPage >= 0 && currentPage < static_cast<int>(pageOffsets.size())) {
-      if (!statusBarRelayoutOffset) statusBarRelayoutOffset = pageOffsets[currentPage];
-      readingOffset = *statusBarRelayoutOffset;
-      relayout = true;
-    }
-    if (!flushQueuedProgress()) LOG_ERR("TRS", "Failed to save progress before status bar relayout");
-    initialized = false;
+    dropLayout();
   }
 
   // Initialize reader if not done
   if (!initialized) {
     initializeReader();
-    if (relayout && !pageOffsets.empty()) {
-      const auto nextPage = std::upper_bound(pageOffsets.begin(), pageOffsets.end(), readingOffset);
+    if (std::exchange(relayoutPending, false) && !pageOffsets.empty()) {
+      const auto nextPage = std::upper_bound(pageOffsets.begin(), pageOffsets.end(), *relayoutOffset);
       currentPage = std::max(0, static_cast<int>(nextPage - pageOffsets.begin()) - 1);
-      statusBarRelayoutPage = currentPage;
-      if (!saveProgress(currentPage)) LOG_ERR("TRS", "Failed to save progress after status bar relayout");
+      relayoutPage = currentPage;
+      if (!saveProgress(currentPage)) LOG_ERR("TRS", "Failed to save progress after a new layout");
     }
   }
 
@@ -960,10 +969,13 @@ bool TxtReaderActivity::saveProgress(const int page) {
     return false;
   }
 
+  // On a partial index the page shown may only be the last one indexed: keep the saved position.
+  if (!indexComplete) return true;
+
   // 6-byte format: page(2 bytes LE) + file offset(4 bytes LE)
   // The offset lets drawCurrentPageToBuffer render without requiring index.bin.
   const bool offsetKnown = page >= 0 && page < static_cast<int>(pageOffsets.size());
-  const size_t offset = offsetKnown ? pageOffsets[page] : UINT32_MAX;
+  const size_t offset = offsetKnown ? pageOffsets[page] : relayoutPending ? *relayoutOffset : UINT32_MAX;
   uint8_t data[6];
   data[0] = page & 0xFF;
   data[1] = (page >> 8) & 0xFF;
@@ -1123,7 +1135,12 @@ bool TxtReaderActivity::loadPageIndexCache() {
 
   for (uint32_t i = 0; i < numPages; i++) {
     uint32_t offset;
-    serialization::readPod(f, offset);
+    if (!serialization::tryReadPod(f, offset)) {
+      LOG_ERR("TRS", "Page index cache cut short, rebuilding");
+      pageOffsets.clear();
+      f.close();
+      return false;
+    }
     pageOffsets.push_back(offset);
   }
 

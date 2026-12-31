@@ -63,9 +63,11 @@ class TxtReaderActivity final : public Activity {
   int cachedOrientedMarginRight = 0;
   int cachedOrientedMarginBottom = 0;
   int cachedOrientedMarginLeft = 0;
-  // Keep one content anchor through repeated bar edits until the reader turns a page.
-  std::optional<size_t> statusBarRelayoutOffset;
-  int statusBarRelayoutPage = -1;
+  // Keep one content anchor through repeated layout changes until the reader turns a page.
+  std::optional<size_t> relayoutOffset;
+  int relayoutPage = -1;
+  bool relayoutPending = false;  // the next layout opens on relayoutOffset
+  bool indexComplete = true;     // false: the index stopped before the end of the file
 
   void renderPage();
   void renderStatusBar() const;
@@ -77,7 +79,8 @@ class TxtReaderActivity final : public Activity {
                                   std::vector<PageLine>* outLines, int8_t characterSpacing, int ruledViewportHeight,
                                   int requestedHeight);
   bool loadPageAtOffset(size_t offset, std::vector<PageLine>* outLines, size_t& nextOffset, uint8_t* scratch = nullptr);
-  void buildPageIndex();
+  // False when the index stopped before the end of the file (card error, memory).
+  bool buildPageIndex();
   bool loadPageIndexCache();
   void savePageIndexCache() const;
   bool saveProgress(int page);
@@ -97,6 +100,7 @@ class TxtReaderActivity final : public Activity {
   void cycleReaderFont();
   // Font changes and layout invalidation share the caller's RenderLock.
   void rebuildTextLayout();
+  void dropLayout();
   bool applyReaderOrientation(uint8_t orientation);
   bool handlePinchFontResize();
   void resetPinchFontGesture();

@@ -2433,6 +2433,37 @@ struct StatusBarFeatureSmokeTest {
     second.render(std::move(lock));
     if (!contains(second, turnedOffset)) return false;
 
+    // Pages turned since the last save: a rotation and a font change stay on the same text.
+    const auto orientation = SETTINGS.orientation;
+    const auto fontSize = SETTINGS.readerFontPointSize;
+    second.currentPage = std::min(second.currentPage + 7, second.totalPages - 1);
+    second.render(std::move(lock));
+    const auto unsavedOffset = second.pageOffsets[second.currentPage];
+    for (const bool changed : {true, false}) {
+      SETTINGS.orientation =
+          changed ? (orientation + 1) % CrossPointSettings::ORIENTATION_COUNT : static_cast<int>(orientation);
+      ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
+      second.dropLayout();
+      second.render(std::move(lock));
+      if (!contains(second, unsavedOffset)) return false;
+    }
+    SETTINGS.readerFontPointSize = fontSize == 16 ? 12 : 16;
+    second.dropLayout();
+    second.render(std::move(lock));
+    if (!contains(second, unsavedOffset)) return false;
+    SETTINGS.readerFontPointSize = fontSize;
+    second.dropLayout();
+    second.render(std::move(lock));
+    if (!contains(second, unsavedOffset)) return false;
+
+    // An index that a card error cut short: the saved position stays as it was.
+    if (!second.saveProgress(second.currentPage)) return false;
+    second.indexComplete = false;
+    if (!second.saveProgress(0)) return false;
+    second.indexComplete = true;
+    second.loadProgress();
+    if (!contains(second, unsavedOffset)) return false;
+
     // Preserve legacy page-only progress and tolerate an invalid modern offset.
     const auto progressPath = third.txt->getCachePath() + "/progress.bin";
     for (const size_t bytes : {2, 4, 6}) {
