@@ -53,7 +53,8 @@ UI_CALL = re.compile(
 )
 # Literals that are not words to translate: units, abbreviations, symbols.
 UI_LITERAL_ALLOWED = {"UTC", "OrbitInk"}
-UI_SKIP_DIRS = ("src/simulator/",)
+# The hardware tests are in English, and only in the hand-built diagnostic firmware.
+UI_SKIP_DIRS = ("src/simulator/", "src/diagnostics/HardwareTest")
 # What every interface font draws, the title fonts included.
 DOWNLOADABLE_GLYPHS = re.compile("[ -~\u00a0-\u00ff\u0152\u0153\u2010-\u2026\u202f\u2039\u203a\n]*")
 FR_PLAIN_SPACE = re.compile(r" [:;!?]")

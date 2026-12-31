@@ -1,0 +1,544 @@
+#include "diagnostics/HardwareTestActivity.h"
+
+#if ORBITINK_HW_TEST
+
+#include <HalClock.h>
+#include <HalDeviceInfo.h>
+#include <HalFrontlight.h>
+#include <HalPowerManager.h>
+#include <HalStorage.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <fontIds.h>
+
+#include <algorithm>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <iterator>
+
+#include "StoragePaths.h"
+
+#ifndef SIMULATOR
+#include <I2cBusLock.h>
+#include <Imu.h>
+#include <Wire.h>
+#include <nvs.h>
+#endif
+
+namespace {
+
+enum Test { Grays, Margins, Ghosting, Refreshes, Touch, Keys, Light, Sensors, Bus, Card, FlashWrites, Psram, Memory };
+constexpr const char* TITLES[] = {"1  16 grays",
+                                  "2  Visible margins",
+                                  "3  Ghosting",
+                                  "4  Refresh times",
+                                  "5  Touch",
+                                  "6  Keys",
+                                  "7  Front light",
+                                  "8  Sensors, clock, battery",
+                                  "9  I2C devices",
+                                  "10  SD card",
+                                  "11  Flash writes during refreshes",
+                                  "12  PSRAM during refreshes",
+                                  "13  Memory"};
+constexpr const char* MENU_TITLE = "Hardware tests";
+constexpr const char* MENU_HINT = "Home key: back to the list, then to OrbitInk";
+constexpr const char* MARGIN_HINT[] = {"On each side, note the smallest", "number whose line is visible."};
+constexpr int TEST_COUNT = std::size(TITLES);
+
+constexpr MappedInputManager::Button BUTTONS[] = {
+    MappedInputManager::Button::Up,    MappedInputManager::Button::Down,     MappedInputManager::Button::Confirm,
+    MappedInputManager::Button::Power, MappedInputManager::Button::PageBack, MappedInputManager::Button::PageForward};
+constexpr const char* BUTTON_NAMES[] = {"Up", "Down", "Confirm", "Power", "Previous page", "Next page"};
+constexpr int HOME_KEY = std::size(BUTTONS);  // its count comes after those of the buttons
+
+struct LightStep {
+  uint8_t brightness, warmth;
+};
+constexpr LightStep LIGHT_STEPS[] = {{0, 0},    {1, 0},     {5, 0},    {25, 0},  {50, 0}, {100, 0},
+                                     {100, 50}, {100, 100}, {25, 100}, {1, 100}, {0, 0}};
+
+struct Times {
+  uint32_t minimum = UINT32_MAX, maximum = 0, total = 0, count = 0;
+  void add(uint32_t value) {
+    minimum = std::min(minimum, value);
+    maximum = std::max(maximum, value);
+    total += value;
+    ++count;
+  }
+  unsigned long average() const { return count ? total / count : 0; }
+};
+
+void checkerboard(const GfxRenderer& renderer, int cell, int phase) {
+  renderer.clearScreen();
+  for (int y = 0; y < renderer.getScreenHeight(); y += cell) {
+    for (int x = ((y / cell + phase) % 2) * cell; x < renderer.getScreenWidth(); x += 2 * cell) {
+      renderer.fillRect(x, y, cell, cell, true);
+    }
+  }
+}
+
+}  // namespace
+
+void HardwareTestActivity::onEnter() {
+  Activity::onEnter();
+  readBus();
+  requestUpdate();
+}
+
+bool HardwareTestActivity::handleHomeGesture() {
+  if (test_ == NONE) return false;
+  if (test_ == Keys && keyCount_[HOME_KEY] == 0) {
+    ++keyCount_[HOME_KEY];
+    LOG_INF("HWT", "key Home");
+    pollTest();
+    requestUpdate();
+    return true;
+  }
+  test_ = NONE;
+  requestUpdate();
+  return true;
+}
+
+void HardwareTestActivity::line(const char* format, ...) {
+  if (lineCount_ >= LINES) return;
+  va_list args;
+  va_start(args, format);
+  vsnprintf(lines_[lineCount_], sizeof(lines_[0]), format, args);
+  va_end(args);
+  LOG_INF("HWT", "%s", lines_[lineCount_]);
+  ++lineCount_;
+}
+
+void HardwareTestActivity::open(const int test) {
+  {
+    RenderLock lock(*this);
+    test_ = test;
+    step_ = 0;
+    touchX_ = touchY_ = -1;
+    lineCount_ = 0;
+    std::fill(std::begin(keyCount_), std::end(keyCount_), 0);
+    LOG_INF("HWT", "test %s", TITLES[test]);
+    switch (test) {
+      case Refreshes:
+        measureRefreshes();
+        break;
+      case Card:
+        measureCard();
+        break;
+      case FlashWrites:
+        measureFlashDuringRefresh();
+        break;
+      case Psram:
+        measurePsram();
+        break;
+      case Bus:
+        readBus();
+        break;
+      case Memory:
+        readMemory();
+        break;
+      default:
+        break;
+    }
+  }
+  lastPollMs_ = 0;
+  requestUpdate();
+}
+
+void HardwareTestActivity::nextStep() {
+  {
+    RenderLock lock(*this);
+    ++step_;
+  }
+  if (test_ == Light) lastPollMs_ = 0;
+  requestUpdate();
+}
+
+void HardwareTestActivity::loop() {
+  int x = 0, y = 0;
+  const bool tapped = mappedInput.wasScreenTapped(x, y);
+  if (test_ == NONE) {
+    const int row = renderer.getScreenHeight() / (TEST_COUNT + 2);
+    if (tapped && y >= row && y < row * (TEST_COUNT + 1)) {
+      selected_ = y / row - 1;
+      open(selected_);
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      open(selected_);
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
+      selected_ = (selected_ + 1) % TEST_COUNT;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
+      selected_ = (selected_ + TEST_COUNT - 1) % TEST_COUNT;
+      requestUpdate();
+    }
+    return;
+  }
+  if (test_ == Touch) {
+    if (!tapped) return;
+    {
+      RenderLock lock(*this);
+      touchX_ = x;
+      touchY_ = y;
+    }
+    LOG_INF("HWT", "touch %d %d", x, y);
+    requestUpdate();
+    return;
+  }
+  if (test_ == Keys) {
+    for (int i = 0; i < HOME_KEY; ++i) {
+      if (!mappedInput.wasReleased(BUTTONS[i])) continue;
+      ++keyCount_[i];
+      LOG_INF("HWT", "key %s", BUTTON_NAMES[i]);
+      lastPollMs_ = 0;
+    }
+  } else if (tapped || mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    nextStep();
+    return;
+  }
+  // Values that move: sensors every two seconds, the others once per change.
+  if (lastPollMs_ == 0 || (test_ == Sensors && millis() - lastPollMs_ > 2000)) {
+    lastPollMs_ = std::max(1ul, static_cast<unsigned long>(millis()));
+    pollTest();
+  }
+}
+
+void HardwareTestActivity::pollTest() {
+  if (test_ != Sensors && test_ != Keys && test_ != Light) return;
+  {
+    RenderLock lock(*this);
+    lineCount_ = 0;
+    if (test_ == Sensors) {
+      readSensors();
+    } else if (test_ == Keys) {
+      for (int i = 0; i < HOME_KEY; ++i) line("%s: %lu", BUTTON_NAMES[i], static_cast<unsigned long>(keyCount_[i]));
+      line("Home: %lu (a second press leaves)", static_cast<unsigned long>(keyCount_[HOME_KEY]));
+    } else {
+      const LightStep& light = LIGHT_STEPS[step_ % std::size(LIGHT_STEPS)];
+      Frontlight.setWarmth(light.warmth);
+      Frontlight.setBrightness(light.brightness);
+      Frontlight.setOn(light.brightness > 0);
+      line("Brightness %u %%, warmth %u %%", light.brightness, light.warmth);
+      line("Tap for the next step.");
+    }
+  }
+  requestUpdate();
+}
+
+void HardwareTestActivity::render(RenderLock&&) {
+  renderer.clearScreen();
+  auto refresh = HalDisplay::FAST_REFRESH;
+  switch (test_) {
+    case NONE:
+      drawMenu();
+      break;
+    case Grays:
+      drawGrays();
+      refresh = HalDisplay::FULL_REFRESH;
+      break;
+    case Margins:
+      drawMargins();
+      refresh = HalDisplay::FULL_REFRESH;
+      break;
+    case Ghosting:
+      drawGhosting();
+      if (step_ % 12 == 0 || step_ % 12 == 11) refresh = HalDisplay::FULL_REFRESH;
+      break;
+    case Touch:
+      drawTouch();
+      break;
+    default:
+      drawLines(TITLES[test_]);
+      break;
+  }
+  renderer.displayBuffer(refresh);
+}
+
+void HardwareTestActivity::drawMenu() {
+  const int row = renderer.getScreenHeight() / (TEST_COUNT + 2);
+  renderer.drawText(UI_12_FONT_ID, 30, row / 4, MENU_TITLE);
+  for (int i = 0; i < TEST_COUNT; ++i) {
+    const int top = row * (i + 1);
+    if (i == selected_) renderer.fillRect(0, top, renderer.getScreenWidth(), row, true);
+    renderer.drawText(UI_12_FONT_ID, 30, top + row / 4, TITLES[i], i != selected_);
+  }
+  renderer.drawText(UI_10_FONT_ID, 30, row * (TEST_COUNT + 1) + row / 4, MENU_HINT);
+}
+
+// Steps: the 16 levels as bars, then as wide bands beside their neighbours.
+void HardwareTestActivity::drawGrays() {
+  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  constexpr int LEVELS = 16;
+  const bool grid = step_ % 2;
+  for (int level = 0; level < LEVELS; ++level) {
+    const int columns = grid ? 4 : 1;
+    const int cellWidth = grid ? width / columns : width - 140;
+    const int cellHeight = height * columns / LEVELS;
+    const int left = grid ? (level % columns) * cellWidth : 120;
+    const int top = (level / columns) * cellHeight;
+    renderer.toneSurface(left, top, cellWidth, cellHeight, level * ToneLayer::kFull);
+    if (grid) continue;
+    char label[4];
+    snprintf(label, sizeof(label), "%d", level);
+    renderer.drawText(UI_12_FONT_ID, 40, top + cellHeight / 4, label);
+  }
+}
+
+// A one-pixel frame every four pixels from each edge, longer and numbered every twenty.
+void HardwareTestActivity::drawMargins() {
+  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  for (int inset = 0; inset <= 40; inset += 4) {
+    const int length = inset % 20 == 0 ? 160 : 80;
+    const int h = width / 2 - 250 + inset * 10, v = height / 2 - 300 + inset * 14;
+    renderer.drawLine(h, inset, h + length / 2, inset);
+    renderer.drawLine(h, height - 1 - inset, h + length / 2, height - 1 - inset);
+    renderer.drawLine(inset, v, inset, v + length / 2);
+    renderer.drawLine(width - 1 - inset, v, width - 1 - inset, v + length / 2);
+    char label[4];
+    snprintf(label, sizeof(label), "%d", inset);
+    renderer.drawText(UI_10_FONT_ID, h, 60, label);
+    renderer.drawText(UI_10_FONT_ID, h, height - 100, label);
+    renderer.drawText(UI_10_FONT_ID, 60, v, label);
+    renderer.drawText(UI_10_FONT_ID, width - 110, v, label);
+  }
+  renderer.drawText(UI_12_FONT_ID, 130, height - 300, MARGIN_HINT[0]);
+  renderer.drawText(UI_12_FONT_ID, 130, height - 240, MARGIN_HINT[1]);
+}
+
+// Step 0: a clean pattern. Steps 1 to 9: fast changes. 10: white, fast. 11: white, full.
+void HardwareTestActivity::drawGhosting() {
+  const int step = step_ % 12;
+  if (step < 10) checkerboard(renderer, 96, step);
+  char label[48];
+  snprintf(label, sizeof(label),
+           step < 10    ? "Step %d / 11"
+           : step == 10 ? "Step %d: fast white, photo"
+                        : "Step %d: full white, photo",
+           step);
+  renderer.fillRect(0, 0, renderer.getScreenWidth(), 60, false);
+  renderer.drawText(UI_10_FONT_ID, 30, 12, label);
+}
+
+void HardwareTestActivity::drawTouch() {
+  const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+  constexpr int MARGIN = 60, ARM = 30;
+  for (const int x : {MARGIN, width / 2, width - MARGIN}) {
+    for (const int y : {MARGIN, height / 2, height - MARGIN}) {
+      renderer.drawLine(x - ARM, y, x + ARM, y);
+      renderer.drawLine(x, y - ARM, x, y + ARM);
+    }
+  }
+  char label[32] = "Tap each cross";
+  if (touchX_ >= 0) {
+    snprintf(label, sizeof(label), "x %d  y %d", touchX_, touchY_);
+    renderer.fillRect(touchX_ - 6, touchY_ - 6, 12, 12, true);
+  }
+  renderer.drawText(UI_12_FONT_ID, width / 4, height / 4, label);
+}
+
+void HardwareTestActivity::drawLines(const char* title) {
+  const int step = renderer.getLineHeight(UI_12_FONT_ID) + 16;
+  renderer.drawText(UI_12_FONT_ID, 30, 30, title);
+  for (int i = 0; i < lineCount_; ++i) renderer.drawText(UI_10_FONT_ID, 30, 30 + step * (i + 2), lines_[i]);
+}
+
+void HardwareTestActivity::measureRefreshes() {
+  HalPowerManager::Lock cpuLock;
+  constexpr int RUNS = 5;
+  const struct {
+    const char* name;
+    HalDisplay::RefreshMode mode;
+    bool whole;
+  } cases[] = {{"Full", HalDisplay::FULL_REFRESH, true},
+               {"Half", HalDisplay::HALF_REFRESH, true},
+               {"Fast, whole screen", HalDisplay::FAST_REFRESH, true},
+               {"Fast, small area", HalDisplay::FAST_REFRESH, false}};
+  for (const auto& test : cases) {
+    Times times;
+    for (int run = 0; run < RUNS; ++run) {
+      checkerboard(renderer, 48, test.whole ? run : 0);
+      if (!test.whole) renderer.fillRect(96, 96, 192, 96, run % 2);
+      const unsigned long start = millis();
+      renderer.displayBuffer(test.mode);
+      display.waitRefreshComplete();
+      times.add(millis() - start);
+    }
+    line("%s: %lu / %lu / %lu ms", test.name, static_cast<unsigned long>(times.minimum), times.average(),
+         static_cast<unsigned long>(times.maximum));
+  }
+  line("Lowest / average / highest of %d.", RUNS);
+}
+
+void HardwareTestActivity::measureCard() {
+  HalPowerManager::Lock cpuLock;
+  constexpr size_t CHUNK = 32 * 1024, FILE_BYTES = 16 * 1024 * 1024;
+  constexpr char PATH[] = ORBITINK_DATA_DIR "/diagnostics/hwtest.tmp";
+  auto buffer = makePsramByteBufferNoThrow(CHUNK);
+  if (!buffer || !Storage.ready() || !Storage.ensureDirectoryExists(ORBITINK_DATA_DIR "/diagnostics")) {
+    line("No card or no memory.");
+    return;
+  }
+  const auto word = [](size_t index) { return static_cast<uint32_t>(index * 2654435761u) ^ 0x5bd1e995u; };
+  uint32_t* words = reinterpret_cast<uint32_t*>(buffer.get());
+  constexpr size_t WORDS = CHUNK / sizeof(uint32_t);
+  Times writes, reads;
+  size_t errors = 0, done = 0;
+  HalFile file = Storage.open(PATH, O_WRONLY | O_CREAT | O_TRUNC);
+  for (; file && done < FILE_BYTES; done += CHUNK) {
+    for (size_t i = 0; i < WORDS; ++i) words[i] = word(done / 4 + i);
+    const unsigned long start = micros();
+    if (file.write(buffer.get(), CHUNK) != CHUNK) break;
+    writes.add(micros() - start);
+  }
+  file.close();
+  if (done != FILE_BYTES) line("Write stopped at %lu KB.", static_cast<unsigned long>(done / 1024));
+  file = Storage.open(PATH, O_RDONLY);
+  for (size_t at = 0; file && at < done; at += CHUNK) {
+    const unsigned long start = micros();
+    if (file.read(buffer.get(), CHUNK) != static_cast<int>(CHUNK)) {
+      line("Read stopped at %lu KB.", static_cast<unsigned long>(at / 1024));
+      break;
+    }
+    reads.add(micros() - start);
+    for (size_t i = 0; i < WORDS; ++i) errors += words[i] != word(at / 4 + i);
+  }
+  file.close();
+  Storage.remove(PATH);
+  const auto speed = [](const Times& t) {
+    return static_cast<unsigned long>(t.total ? t.count * (CHUNK / 1024) * 1000000ull / t.total : 0);
+  };
+  line("Write: %lu KB/s, slowest 32 KB %lu ms", speed(writes), static_cast<unsigned long>(writes.maximum / 1000));
+  line("Read: %lu KB/s, slowest 32 KB %lu ms", speed(reads), static_cast<unsigned long>(reads.maximum / 1000));
+  line("Wrong words: %lu of %lu", static_cast<unsigned long>(errors), static_cast<unsigned long>(done / 4));
+}
+
+// Settings saved while the screen changes: each write must wait for the end of the waveform.
+void HardwareTestActivity::measureFlashDuringRefresh() {
+#ifndef SIMULATOR
+  HalPowerManager::Lock cpuLock;
+  nvs_handle_t handle;
+  if (nvs_open("hwtest", NVS_READWRITE, &handle) != ESP_OK) {
+    line("NVS did not open.");
+    return;
+  }
+  constexpr int RUNS = 10;
+  Times times;
+  int failed = 0;
+  for (int run = 0; run < RUNS; ++run) {
+    checkerboard(renderer, 48, run);
+    renderer.displayBufferAsync(HalDisplay::FAST_REFRESH);
+    delay(100 + run * 20);  // inside the waveform, at a different place each time
+    const unsigned long start = millis();
+    if (nvs_set_u32(handle, "run", millis()) != ESP_OK || nvs_commit(handle) != ESP_OK) ++failed;
+    times.add(millis() - start);
+    display.waitRefreshComplete();
+  }
+  nvs_erase_all(handle);
+  nvs_commit(handle);
+  nvs_close(handle);
+  line("%d writes, %d failed", RUNS, failed);
+  line("Write and wait: %lu / %lu / %lu ms", static_cast<unsigned long>(times.minimum), times.average(),
+       static_cast<unsigned long>(times.maximum));
+  line("The log must show no \"line stream fault\".");
+#endif
+}
+
+// Fills and rereads the largest free PSRAM block while the panel is fed from the same memory.
+void HardwareTestActivity::measurePsram() {
+  HalPowerManager::Lock cpuLock;
+  constexpr size_t MARGIN = 2 * 1024 * 1024;  // left to the refreshes
+  const size_t largest = HalDeviceInfo::capture().psramLargest;
+  const size_t bytes = largest > 2 * MARGIN ? (largest - MARGIN) & ~size_t{3} : 0;
+  auto block = makePsramByteBufferNoThrow(bytes);
+  if (!bytes || !block) {
+    line("No PSRAM block to test.");
+    return;
+  }
+  uint32_t* words = reinterpret_cast<uint32_t*>(block.get());
+  const size_t count = bytes / 4;
+  constexpr int PASSES = 4;
+  size_t errors = 0;
+  const unsigned long start = millis();
+  for (int pass = 0; pass < PASSES; ++pass) {
+    const uint32_t seed = pass % 2 ? 0xffffffffu : 0u;
+    checkerboard(renderer, 48, pass);
+    renderer.displayBufferAsync(HalDisplay::FULL_REFRESH);
+    for (size_t i = 0; i < count; ++i) words[i] = static_cast<uint32_t>(i * 2654435761u) ^ seed;
+    for (size_t i = 0; i < count; ++i) errors += words[i] != (static_cast<uint32_t>(i * 2654435761u) ^ seed);
+    display.waitRefreshComplete();
+    delay(1);
+  }
+  line("%lu KB, %d passes, %lu ms", static_cast<unsigned long>(bytes / 1024), PASSES, millis() - start);
+  line("Wrong words: %lu", static_cast<unsigned long>(errors));
+  line("The log must show no \"line stream fault\".");
+}
+
+void HardwareTestActivity::readSensors() {
+#ifndef SIMULATOR
+  static Imu imu;
+  Imu::Sample sample{};
+  if (!imu.present()) imu.begin();
+  if (imu.present() && imu.read(sample)) {
+    line("Acceleration: x %.2f  y %.2f  z %.2f g", static_cast<double>(sample.ax), static_cast<double>(sample.ay),
+         static_cast<double>(sample.az));
+  } else {
+    line("Acceleration: %s", imu.present() ? "no sample" : "sensor absent");
+  }
+#endif
+  uint16_t year = 0;
+  uint8_t month = 0, day = 0, hour = 0, minute = 0;
+  if (halClock.getDateTime(year, month, day, hour, minute)) {
+    line("Clock (UTC): %04u-%02u-%02u %02u:%02u", year, month, day, hour, minute);
+  } else {
+    line("Clock: no valid time");
+  }
+#ifndef SIMULATOR
+  HalPowerManager::BatteryDiagnostics battery;
+  if (powerManager.getBatteryDiagnostics(battery)) {
+    line("Battery: %u %%%s, %u mV%s, charging %s", battery.soc, battery.socKnown ? "" : " (?)", battery.millivolts,
+         battery.millivoltsKnown ? "" : " (?)",
+         !battery.chargingKnown ? "?"
+         : battery.charging     ? "yes"
+                                : "no");
+  } else {
+    line("Battery: no answer");
+  }
+#endif
+}
+
+void HardwareTestActivity::readBus() {
+  lineCount_ = 0;
+#ifndef SIMULATOR
+  // SY7636A and CX2271 are the other parts the maker fits on some readers. OrbitInk drives neither.
+  constexpr struct {
+    uint8_t address;
+    const char* name;
+  } PARTS[] = {{0x20, "TCA9555, keys and power"}, {0x38, "FT6336U, touch"},   {0x68, "TPS65185, screen power"},
+               {0x62, "SY7636A, not supported"},  {0x55, "BQ27220, battery"}, {0x18, "CX2271, not supported"},
+               {0x6B, "CX25601N, charger"},       {0x51, "PCF8563, clock"},   {0x19, "SC7A20H, motion"}};
+  constexpr int TRIES = 50;
+  for (const auto& part : PARTS) {
+    int answers = 0;
+    for (int i = 0; i < TRIES; ++i) {
+      const freeink::I2cBusLock lock;
+      Wire.beginTransmission(part.address);
+      answers += Wire.endTransmission() == 0;
+    }
+    line("0x%02X %s: %d / %d", part.address, part.name, answers, TRIES);
+  }
+  line("The screen power part answers only while it is awake.");
+#endif
+}
+
+void HardwareTestActivity::readMemory() {
+  const auto info = HalDeviceInfo::capture();
+  const auto kb = [](uint32_t bytes) { return static_cast<unsigned long>(bytes / 1024); };
+  line("Internal: %lu KB free, largest %lu, lowest %lu", kb(info.internalFree), kb(info.internalLargest),
+       kb(info.internalMinimum));
+  line("PSRAM: %lu KB, %lu free, largest %lu", kb(info.psramTotal), kb(info.psramFree), kb(info.psramLargest));
+  line("CPU: %u MHz, chip revision %u", info.cpuMHz, info.chipRevision);
+  line("Flash: %lu KB", kb(info.flashBytes));
+}
+
+#endif  // ORBITINK_HW_TEST

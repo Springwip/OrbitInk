@@ -94,6 +94,7 @@
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "diagnostics/Diagnostics.h"
+#include "diagnostics/HardwareTestActivity.h"
 #include "fontIds.h"
 #include "network/ServerTrust.h"
 #include "network/UsbSerialFileTransfer.h"
@@ -780,6 +781,10 @@ static void routeFirstScreen(const bool recoveryFirmwareMode, const bool reboote
     // openEpubPath + lastSleepFromReader from a prior session.
     // HALF refresh: the same single-pass clean transition used by network screens.
     activityManager.goHome(HomeMenuItem::NONE, HalDisplay::HALF_REFRESH);
+#if ORBITINK_HW_TEST
+  } else if (resume == BootResume::Splash) {
+    activityManager.replaceActivity(std::make_unique<HardwareTestActivity>(renderer, mappedInputManager));
+#endif
   } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
              mappedInputManager.isPressed(MappedInputManager::Button::Back) || APP_STATE.readerActivityLoadCount > 0) {
     // Boot to home screen if no book is open, last sleep was not from reader, back button is held, or reader activity

@@ -1,6 +1,6 @@
 # Metalio E-Ink 4 Plus
 
-Je prépare le portage d'OrbitInk sur la Metalio, en complément de mon EEGO A4. Le firmware ESP32-S31 compile et l'interface fonctionne dans le simulateur, mais je n'ai pas encore pu l'essayer sur la liseuse.
+Je prépare le portage d'OrbitInk sur la Metalio, en complément de mon EEGO A4. Le firmware ESP32-S31 compile et l'interface fonctionne dans le simulateur, mais je ne l'ai pas encore installé sur la liseuse. La sauvegarde et la restauration du firmware d'origine, elles, ont été vérifiées sur un appareil réel.
 
 **Ne pas installer ce firmware avant d'avoir sauvegardé celui d'origine et vérifié le matériel.**
 
@@ -18,6 +18,8 @@ pio run -e metalio_eink4plus
 pio run -e metalio-4plus-simulator
 python3 scripts/simulator_gallery.py
 ```
+
+L'environnement `metalio_eink4plus-diag` ajoute au firmware des écrans de contrôle du matériel, affichés après un démarrage à froid. Il se compile à la main et n'est jamais publié.
 
 Le premier environnement construit le firmware expérimental (Arduino-ESP32 4.0 / ESP-IDF 6.1), le second le simulateur 1216 × 684. Les captures sont dans `.pio/gallery/`.
 

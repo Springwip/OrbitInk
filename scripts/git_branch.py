@@ -239,7 +239,7 @@ def inject_version(env):
         ])
         print(f'OrbitInk test build version: {ci_version}{suffix}')
 
-    elif pioenv == 'eego_a4-debug':
+    elif pioenv in ('eego_a4-debug', 'metalio_eink4plus-diag'):
         branch = get_git_branch(project_dir)
         short_hash = get_git_short_hash(project_dir)
         ci_version = get_orbitink_version(project_dir)
