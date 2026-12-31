@@ -1449,18 +1449,7 @@ void EpubReaderActivity::endGlobalSettingsEdit() {
   // stay protected, while inherited global fields and status-bar space update.
   if (section && ((effectiveChanges & READER_LAYOUT_SETTING_OVERRIDES) || layout.viewportWidth != buildViewportWidth ||
                   layout.viewportHeight != buildViewportHeight)) {
-    const bool statusBarOnly = !(effectiveChanges & READER_LAYOUT_SETTING_OVERRIDES) &&
-                               layout.viewportWidth == buildViewportWidth && !activeFootnotePreview;
-    if (statusBarOnly) {
-      if (!pendingRelayoutReposition &&
-          (statusBarRelayoutSpine != currentSpineIndex || statusBarRelayoutPage != section->currentPage))
-        statusBarRelayoutOffset.reset();
-      if (!statusBarRelayoutOffset)
-        statusBarRelayoutOffset = section->getVisibleTextOffsetForPage(section->currentPage);
-      statusBarRelayoutSpine = currentSpineIndex;
-      statusBarRelayoutPage = section->currentPage;
-    }
-    prepareCurrentSectionForRelayout(statusBarOnly);
+    prepareCurrentSectionForRelayout();
     section.reset();
   }
 }
@@ -1859,7 +1848,7 @@ void EpubReaderActivity::openReaderMenu() {
       }
       {
         RenderLock lock(*this);
-        clearFootnotePreviewState();
+        leaveCurrentPlace();
         currentSpineIndex = chapter->spineIndex;
         pendingAnchor = chapter->anchor;
         nextPageNumber = 0;
@@ -3005,7 +2994,7 @@ void EpubReaderActivity::jumpToPercent(float percent) {
   int locationSpineIndex = 0;
   float locationSpineProgress = 0.0f;
   if (epub->resolveLocationPercentToSpineProgress(percent, locationSpineIndex, locationSpineProgress)) {
-    clearFootnotePreviewState();
+    leaveCurrentPlace();
     currentSpineIndex = locationSpineIndex;
     pendingSpineProgress = locationSpineProgress;
     nextPageNumber = 0;
@@ -3045,7 +3034,7 @@ void EpubReaderActivity::jumpToPercent(float percent) {
   }
 
   // Reset state so render() reloads and repositions on the target spine.
-  clearFootnotePreviewState();
+  leaveCurrentPlace();
   currentSpineIndex = targetSpineIndex;
   nextPageNumber = 0;
   pendingPercentJump = true;
@@ -3071,7 +3060,7 @@ void EpubReaderActivity::jumpToStablePage(const uint32_t page) {
     return;
   }
 
-  clearFootnotePreviewState();
+  leaveCurrentPlace();
   currentSpineIndex = targetSpineIndex;
   pendingSpineProgress = targetSpineProgress;
   pendingReferenceUnitOffset = targetSpineUnitOffset;
@@ -3087,7 +3076,7 @@ void EpubReaderActivity::jumpToStablePage(const uint32_t page) {
 void EpubReaderActivity::handleClippingJump(const ClippingJumpResult& clipping) {
   clearPendingManualPageTurns();
   RenderLock lock(*this);
-  clearFootnotePreviewState();
+  leaveCurrentPlace();
   currentSpineIndex = clipping.spineIndex;
   pendingPageJump = clipping.page;
   pendingParagraphIndex = clipping.paragraphIndex;
@@ -3444,7 +3433,7 @@ void EpubReaderActivity::onReaderMenuNavigationAction(const EpubReaderMenuAction
           const auto& chapterResult = std::get<ChapterResult>(result.data);
           RenderLock lock(*this);
 
-          clearFootnotePreviewState();
+          leaveCurrentPlace();
           currentSpineIndex = chapterResult.spineIndex;
 
           // If anchor is not empty, it will be used later to calculate the page number.
@@ -4056,7 +4045,7 @@ void EpubReaderActivity::onReaderMenuBookmarkAction(const EpubReaderMenuAction a
         if (!result.isCancelled) {
           const auto& bm = std::get<BookmarkResult>(result.data);
           RenderLock lock(*this);
-          clearFootnotePreviewState();
+          leaveCurrentPlace();
           if (section && currentSpineIndex == bm.spineIndex) {
             bool resolved = false;
             const uint16_t fallbackPage =
@@ -5710,7 +5699,7 @@ bool EpubReaderActivity::isAtBookStart() const {
 void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   // Keep the chapter alive while the render task can replace it during loading.
   RenderLock lock(*this);
-  if (!activeFootnotePreview) statusBarRelayoutOffset.reset();
+  if (!activeFootnotePreview) relayoutAnchor.reset();
   if (!section) {
     clearPendingManualPageTurns();
     requestUpdate();
@@ -6169,7 +6158,7 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
           return page.has_value() &&
                  (static_cast<int>(*page) < static_cast<int>(section->pageCount) || section->isBuildComplete());
         };
-        const bool deferPartialBuild = section->isPartial() && (anchorJump ? anchorPageReady()
+        const bool deferPartialBuild = section->isPartial() && isRelayoutCatchUpComplete() && (anchorJump ? anchorPageReady()
                                                                            : target + PARTIAL_REBUILD_START_MARGIN <
                                                                                  static_cast<int>(section->pageCount));
         if (deferPartialBuild) {
@@ -7027,7 +7016,7 @@ bool EpubReaderActivity::isRelayoutCatchUpComplete() const {
 
   bool positionResolved = static_cast<int>(section->pageCount) > cachedChapterPageNumber;
   if (cachedVisibleTextOffset) {
-    positionResolved = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset).has_value();
+    positionResolved = pageForCachedTextOffset().has_value();
   } else if (cachedPageParagraphIndex != UINT16_MAX) {
     positionResolved = section->isBuilding() ? section->findParagraphDuringBuild(cachedPageParagraphIndex).has_value()
                                              : section->getPageForParagraphIndex(cachedPageParagraphIndex).has_value();
@@ -7049,6 +7038,28 @@ std::optional<uint32_t> EpubReaderActivity::visibleTextOffsetForPage(const uint1
   return section->getVisibleTextOffsetForPage(page);
 }
 
+// The text offset that stands for `page`: the words the reader chose when this page was only
+// reached by laying the chapter out again, its first word otherwise.
+std::optional<uint32_t> EpubReaderActivity::placeTextOffset(const uint16_t page) const {
+  if (relayoutAnchor && relayoutAnchor->spine == currentSpineIndex && relayoutAnchor->page == static_cast<int>(page))
+    return relayoutAnchor->offset;
+  return visibleTextOffsetForPage(page);
+}
+
+// The page of the cached text offset. Pages without words (pictures) start at the same offset
+// as the page after them: among those, the saved rank or page number tells which one was read.
+// Nothing while the running build has not reached that page.
+std::optional<uint16_t> EpubReaderActivity::pageForCachedTextOffset() const {
+  const auto first = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, true);
+  if (!first) return std::nullopt;
+  const int wanted = cachedOffsetPageRank >= 0 ? *first + cachedOffsetPageRank : cachedChapterPageNumber;
+  if (wanted <= *first) return first;
+  const auto last = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, false);
+  if (!last || wanted <= *last) return last ? std::optional<uint16_t>(static_cast<uint16_t>(wanted)) : first;
+  if (section->isBuilding() && *last + 1 >= static_cast<int>(section->pageCount)) return std::nullopt;
+  return cachedOffsetPageRank >= 0 ? last : first;
+}
+
 bool EpubReaderActivity::applyDeferredReposition() {
   if ((!cachedVisibleTextOffset && cachedChapterTotalPageCount == 0) || !section) {
     return false;
@@ -7058,13 +7069,13 @@ bool EpubReaderActivity::applyDeferredReposition() {
     return false;
   }
 
-  const bool completedRelayout = pendingRelayoutReposition;
   bool changed = false;
   if (currentSpineIndex == cachedSpineIndex) {
     bool restoredFromContent = false;
     if (cachedVisibleTextOffset) {
-      if (const auto contentPage = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, true)) {
+      if (const auto contentPage = pageForCachedTextOffset()) {
         section->currentPage = *contentPage;
+        relayoutAnchor = {*cachedVisibleTextOffset, currentSpineIndex, section->currentPage};
         restoredFromContent = true;
         changed = true;
         LOG_DBG("ERS", "Resolved visible text offset %lu to page %d",
@@ -7124,21 +7135,21 @@ bool EpubReaderActivity::applyDeferredReposition() {
     }
   }
 
-  if (completedRelayout && statusBarRelayoutOffset && currentSpineIndex == statusBarRelayoutSpine)
-    statusBarRelayoutPage = section->currentPage;
+  if (pendingRelayoutReposition) progressSaveRequiredAfterRelayout = true;
+  clearCachedPosition();
+  return changed;
+}
 
+void EpubReaderActivity::clearCachedPosition() {
   cachedTocIndex = -1;
   cachedChapterPageNumber = 0;
   cachedChapterTotalPageCount = 0;
   cachedVisibleTextOffset.reset();
+  cachedOffsetPageRank = -1;
   pendingRelayoutReposition = false;
   cachedPageParagraphIndex = UINT16_MAX;
   cachedPageParagraphOffset = 0;
   cachedPageParagraphSpan = 0;
-  if (completedRelayout) {
-    progressSaveRequiredAfterRelayout = true;
-  }
-  return changed;
 }
 
 bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageCount,
@@ -7154,7 +7165,7 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   // its offsets must never be attached to the reading-origin save.
   if (!activeFootnotePreview && section && spineIndex == currentSpineIndex && currentPage >= 0 &&
       currentPage < section->pageCount) {
-    visibleTextOffset = visibleTextOffsetForPage(static_cast<uint16_t>(currentPage));
+    visibleTextOffset = placeTextOffset(static_cast<uint16_t>(currentPage));
   }
   if (section && section->isBuilding() && spineIndex == currentSpineIndex) {
     // Free lazy-build cache files before opening progress.bin; X4/SdFat can reject
@@ -7336,7 +7347,7 @@ void EpubReaderActivity::goToRecentPage(const int index) {
   pageLoadRetryCount = 0;
   clearPendingManualPageTurns();
   RenderLock lock(*this);
-  clearFootnotePreviewState();
+  leaveCurrentPlace();
   pendingPercentJump = false;
   pendingPageJump.reset();
   pendingParagraphIndex = UINT16_MAX;
@@ -7348,6 +7359,7 @@ void EpubReaderActivity::goToRecentPage(const int index) {
   cachedChapterPageNumber = place.page;
   cachedChapterTotalPageCount = std::max<int>(place.totalPages, place.page + 1);
   cachedVisibleTextOffset = place.hasOffset ? std::optional<uint32_t>(place.offset) : std::nullopt;
+  cachedOffsetPageRank = -1;
   cachedPageParagraphIndex = UINT16_MAX;
   cachedPageParagraphOffset = 0;
   cachedPageParagraphSpan = 0;
@@ -7676,6 +7688,7 @@ void EpubReaderActivity::cacheCurrentSectionPosition() {
   cachedTocIndex = section->getTocIndexForPage(section->currentPage);
   cachedChapterTotalPageCount = section->estimatedTotalPages();
   cachedVisibleTextOffset.reset();
+  cachedOffsetPageRank = -1;
   pendingRelayoutReposition = true;
   cachedPageParagraphIndex = UINT16_MAX;
   cachedPageParagraphOffset = 0;
@@ -7684,7 +7697,11 @@ void EpubReaderActivity::cacheCurrentSectionPosition() {
 
   if (section->currentPage >= 0 && section->currentPage < section->pageCount) {
     const uint16_t currentPage = static_cast<uint16_t>(section->currentPage);
-    cachedVisibleTextOffset = visibleTextOffsetForPage(currentPage);
+    cachedVisibleTextOffset = placeTextOffset(currentPage);
+    if (cachedVisibleTextOffset && currentPage > 0) {
+      const auto first = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, true);
+      if (first && *first <= currentPage) cachedOffsetPageRank = currentPage - *first;
+    }
     if (const auto position = section->getParagraphPositionForPage(currentPage)) {
       cachedPageParagraphIndex = position->index;
       cachedPageParagraphOffset = position->offset;
@@ -7693,15 +7710,14 @@ void EpubReaderActivity::cacheCurrentSectionPosition() {
   }
 }
 
-void EpubReaderActivity::prepareCurrentSectionForRelayout(const bool preserveStatusBarAnchor) {
+void EpubReaderActivity::prepareCurrentSectionForRelayout() {
   dropLookaheadPage();
   hasStableTextPosition = false;
   pendingStableReadSeconds = 0;
   bookPageEstimate = {};
-  if (!preserveStatusBarAnchor) statusBarRelayoutOffset.reset();
-  if (!section) return;
-  cacheCurrentSectionPosition();
-  if (preserveStatusBarAnchor && statusBarRelayoutOffset) cachedVisibleTextOffset = statusBarRelayoutOffset;
+  if (section) cacheCurrentSectionPosition();
+  // It names a page of the layout being left; applyDeferredReposition() sets it for the next one.
+  relayoutAnchor.reset();
 }
 
 bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fontId, const int orientedMarginTop,
@@ -8908,9 +8924,10 @@ std::string EpubReaderActivity::footnotePreviewCacheSuffix(const EpubRenderMode 
   return std::string(sectionCacheSuffixForRenderMode(renderMode)) + previewSuffix;
 }
 
-void EpubReaderActivity::clearFootnotePreviewState() {
+void EpubReaderActivity::leaveCurrentPlace() {
   pendingFootnotePreviewAnchor.clear();
   activeFootnotePreview = false;
+  clearCachedPosition();
   invalidateChapterTitle();
   dropLookaheadPage();
 }
@@ -8977,6 +8994,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     pendingAnchor = anchor;
     pendingFootnotePreviewAnchor = useFootnotePreview ? anchor : std::string{};
     activeFootnotePreview = false;
+    clearCachedPosition();
     invalidateChapterTitle();
     dropLookaheadPage();
     currentSpineIndex = targetSpineIndex;
@@ -8998,7 +9016,7 @@ bool EpubReaderActivity::restoreSavedPosition(const int deferredDepth) {
     clearPendingManualPageTurns();
     const auto& pos = savedPositions[depth - 1];
     footnoteDepth.store(depth - 1, std::memory_order_relaxed);
-    clearFootnotePreviewState();
+    leaveCurrentPlace();
     pendingAnchor.clear();
     currentSpineIndex = pos.spineIndex;
     nextPageNumber = pos.pageNumber;

@@ -145,10 +145,18 @@ class EpubReaderActivity final : public Activity {
   int cachedTocIndex = -1;  // resolved against the old layout before a settings-driven reset
   int cachedChapterTotalPageCount = 0;
   std::optional<uint32_t> cachedVisibleTextOffset;
-  // Consecutive status-bar edits retain one content anchor until navigation.
-  std::optional<uint32_t> statusBarRelayoutOffset;
-  int statusBarRelayoutSpine = -1;
-  int statusBarRelayoutPage = -1;
+  // How many pages with the same cachedVisibleTextOffset came before the page read; -1 when
+  // only its page number is known (saved progress).
+  int cachedOffsetPageRank = -1;
+  // The words a relayout or a reopening brought back, and the page they landed on. The next
+  // relayout starts from them, not from the first word of that page, or each change of font
+  // or orientation would move the place back a little. Ends with the first page turn.
+  struct RelayoutAnchor {
+    uint32_t offset;
+    int spine;
+    int page;
+  };
+  std::optional<RelayoutAnchor> relayoutAnchor;
   ChapterGroupEstimate chapterGroupEstimate;
   bool pendingRelayoutReposition = false;
   uint16_t cachedPageParagraphIndex = UINT16_MAX;
@@ -516,7 +524,8 @@ class EpubReaderActivity final : public Activity {
   bool isTocChapterDestination(int targetSpineIndex, const std::string& anchor) const;
   bool shouldUseFootnotePreview(int targetSpineIndex, const std::string& anchor) const;
   std::string footnotePreviewCacheSuffix(EpubRenderMode renderMode, const std::string& anchor) const;
-  void clearFootnotePreviewState();
+  // Before every explicit jump: ends a note preview and forgets the place a relayout was to restore.
+  void leaveCurrentPlace();
   // render() helpers: feedback screens, the Back cancel check and the low-memory restart of
   // a chapter build. Called on the render task, under its lock.
   void showPendingSyncSaveError();
@@ -593,7 +602,10 @@ class EpubReaderActivity final : public Activity {
   // Remap the cached reading position once the saved paragraph and prior readable watermark are rebuilt
   // (used after a settings change re-paginates a chapter). Returns true if currentPage moved.
   bool isRelayoutCatchUpComplete() const;
+  std::optional<uint32_t> placeTextOffset(uint16_t page) const;
+  std::optional<uint16_t> pageForCachedTextOffset() const;
   bool applyDeferredReposition();
+  void clearCachedPosition();
   // Saves are suppressed while a footnote preview is on screen so the preview's own
   // position cannot overwrite the reader's. Set allowDuringFootnotePreview for the
   // deliberate on-exit save of the pre-footnote origin, which is the position the
@@ -696,7 +708,7 @@ class EpubReaderActivity final : public Activity {
   void jumpToPercent(float percent);
   void jumpToStablePage(uint32_t page);
   void reindexCurrentSection();
-  void prepareCurrentSectionForRelayout(bool preserveStatusBarAnchor = false);
+  void prepareCurrentSectionForRelayout();
   void executeReaderQuickAction(CrossPointSettings::LONG_PRESS_MENU_ACTION action,
                                 bool dictionaryLookupFramebufferContainsPage = true,
                                 QuickLockTrigger quickLockTrigger = QuickLockTrigger::LongMenu);
