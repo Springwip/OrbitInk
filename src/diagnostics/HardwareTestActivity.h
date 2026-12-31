@@ -48,6 +48,7 @@ class HardwareTestActivity final : public Activity {
   void measureCard();
   void measureFlashDuringRefresh();
   void measurePsram();
+  void measureProcessor();
   void readSensors();
   void readBus();
   void readMemory();

@@ -29,6 +29,12 @@
 #include <I2cBusLock.h>
 #include <Imu.h>
 #include <Wire.h>
+#include <esp_cpu.h>
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+// EPDiy keeps them in its private headers.
+extern "C" void epd_lcd_get_timing(int* average, int* minimum, int* maximum);
+extern "C" int epd_lcd_get_scan_time_us(void);
+#endif
 #include <nvs.h>
 #endif
 
@@ -50,7 +56,8 @@ enum Test {
   Memory,
   Whites,
   GreySteps,
-  Reference
+  Reference,
+  Processor
 };
 constexpr const char* TITLES[] = {"1  16 grays",
                                   "2  Visible margins",
@@ -67,7 +74,8 @@ constexpr const char* TITLES[] = {"1  16 grays",
                                   "13  Memory",
                                   "14  White over time",
                                   "15  Grey steps",
-                                  "16  Reference chart"};
+                                  "16  Reference chart",
+                                  "17  Processor and stack watch"};
 constexpr const char* MENU_TITLE = "Hardware tests";
 constexpr const char* MENU_HINT = "Home key: back to the list, then to OrbitInk";
 constexpr const char* MARGIN_HINT[] = {"On each side, note the smallest", "number whose line is visible."};
@@ -172,6 +180,9 @@ void HardwareTestActivity::open(const int test) {
         break;
       case Psram:
         measurePsram();
+        break;
+      case Processor:
+        measureProcessor();
         break;
       case Bus:
         readBus();
@@ -546,6 +557,12 @@ void HardwareTestActivity::measureRefreshes() {
          static_cast<unsigned long>(times.maximum));
   }
   line("Lowest / average / highest of %d.", RUNS);
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS && !defined(SIMULATOR)
+  // A phase is the scan of the panel and what comes before it: rows prepared in advance.
+  int average = 0, minimum = 0, maximum = 0;
+  epd_lcd_get_timing(&average, &minimum, &maximum);
+  line("Phase of the last one: %d / %d / %d us, scan %d us", minimum, average, maximum, epd_lcd_get_scan_time_us());
+#endif
 }
 
 void HardwareTestActivity::measureCard() {
@@ -650,6 +667,64 @@ void HardwareTestActivity::measurePsram() {
   line("%lu KB, %d passes, %lu ms", static_cast<unsigned long>(bytes / 1024), PASSES, millis() - start);
   line("Wrong words: %lu", static_cast<unsigned long>(errors));
   line("The log must show no \"line stream fault\".");
+}
+
+// What FreeRTOS's watch on the end of each stack costs. It is taken off for one loop at a time,
+// and the next task switch puts it back: the firmware keeps it.
+void HardwareTestActivity::measureProcessor() {
+#ifdef SIMULATOR
+  line("Not measured on the simulator.");
+#else
+  HalPowerManager::Lock cpuLock;
+  constexpr size_t WORDS = 2048;
+  constexpr int ROUNDS = 20;
+  auto internal = makeInternalByteBufferNoThrow(WORDS * 4);
+  auto psram = makePsramByteBufferNoThrow(WORDS * 4);
+  if (!internal || !psram) {
+    line("No memory for the test.");
+    return;
+  }
+  const auto count = [](volatile uint32_t* words) {
+    uint32_t sum = 1;
+    for (int round = 0; round < ROUNDS; ++round) {
+      for (size_t i = 0; i < WORDS; ++i) sum = sum * 1664525u + words[i];
+    }
+    words[0] = sum;
+  };
+  const auto store = [](volatile uint32_t* words) {
+    for (int round = 0; round < ROUNDS; ++round) {
+      for (size_t i = 0; i < WORDS; ++i) words[i] = static_cast<uint32_t>(i);
+    }
+  };
+  const auto cycles = [](const auto& work, volatile uint32_t* words, const bool watched) {
+    uint32_t best = UINT32_MAX;
+    for (int i = 0; i < 5; ++i) {
+      delay(1);  // the task switch sets the watch
+      portDISABLE_INTERRUPTS();
+      if (!watched) esp_cpu_clear_watchpoint(SOC_CPU_WATCHPOINTS_NUM - 1);
+      const uint32_t start = esp_cpu_get_cycle_count();
+      work(words);
+      best = std::min<uint32_t>(best, esp_cpu_get_cycle_count() - start);
+      portENABLE_INTERRUPTS();
+    }
+    delay(1);
+    return best;
+  };
+  const auto compare = [&](const char* name, const auto& work, uint8_t* bytes) {
+    auto* words = reinterpret_cast<volatile uint32_t*>(bytes);
+    const uint32_t with = cycles(work, words, true);
+    const uint32_t without = cycles(work, words, false);
+    line("%s: %lu cycles, %lu without (x %.2f)", name, static_cast<unsigned long>(with),
+         static_cast<unsigned long>(without), static_cast<double>(with) / static_cast<double>(without));
+  };
+  compare("Reads, internal", count, internal.get());
+  compare("Writes, internal", store, internal.get());
+  compare("Reads, PSRAM", count, psram.get());
+  compare("Writes, PSRAM", store, psram.get());
+#if CONFIG_ESP_SYSTEM_HW_STACK_GUARD
+  line("The chip's own stack guard is on as well.");
+#endif
+#endif
 }
 
 void HardwareTestActivity::readSensors() {
