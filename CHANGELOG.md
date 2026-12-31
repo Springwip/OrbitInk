@@ -119,6 +119,11 @@ The development line that preceded OrbitInk is archived in
   the volume keys change the brightness in the light panel.
 - **Metalio E-Ink 4 Plus, reading**: once a page of an EPUB is shown, the next one is drawn ahead in memory, as on the
   EEGO A4. A page with a picture takes one refresh instead of two. The gain is not measured on the device yet.
+- **Reading place**: changing the font or turning the screen back and forth no longer moves you back in an EPUB, and
+  coming back from a note lands on the same words. A page with only a picture is found again too.
+- **Replaced books**: an EPUB copied over an older one from a computer is indexed again, and keeps your place.
+- **Card errors while reading**: a passing read error no longer looks like the end of the book, and a chapter or a
+  picture read by half is not kept. These three changes are not tried on a reader yet.
 - **Text files**: turning the screen, or changing the font or its size, stays on the text you were reading. It could go
   back up to ten pages.
 - **Text files**: a passing card error while a book opens no longer cuts the book short for good.
