@@ -103,6 +103,22 @@ bool validPaceFraction(const uint8_t* data) {
 // The number of times a load is tried when the card fails to give the bytes of a stats file.
 constexpr int LOAD_ATTEMPTS = 3;
 
+// Whether a temp file holds a complete snapshot of `version`. `readError` as below.
+bool holdsCompleteStats(const std::string& path, const uint8_t version, bool& readError) {
+  FsFile candidate;
+  if (!Storage.openFileForRead("STATS", path, candidate)) {
+    readError = true;
+    return false;
+  }
+  uint8_t data[STATS_FILE_SIZE] = {};
+  const size_t fileSize = candidate.fileSize();
+  const int n = candidate.read(data, STATS_FILE_SIZE);
+  candidate.close();
+  if (n < 0) readError = true;
+  return fileSize == static_cast<size_t>(statsSizeForVersion(version)) && n == statsSizeForVersion(version) &&
+         data[0] == version && (version < STATS_FILE_VERSION_V6 || validPaceFraction(data));
+}
+
 // `readError` is set, never cleared, when a file is on the card and the card did not give it.
 bool openRecoverableStatsFile(const std::string& path, FsFile& f, bool& readError,
                               const uint8_t version = STATS_FILE_VERSION) {
@@ -126,21 +142,7 @@ bool openRecoverableStatsFile(const std::string& path, FsFile& f, bool& readErro
     // A temp file is newer than the backup, but it is safe to prefer only
     // after the complete current payload reached storage. A partial temp falls
     // through to the older, known-good backup.
-    if (strcmp(suffix, ".tmp") == 0) {
-      FsFile candidate;
-      if (!Storage.openFileForRead("STATS", recoveryPath, candidate)) {
-        readError = true;
-        continue;
-      }
-      uint8_t data[STATS_FILE_SIZE] = {};
-      const size_t fileSize = candidate.fileSize();
-      const int n = candidate.read(data, STATS_FILE_SIZE);
-      candidate.close();
-      if (n < 0) readError = true;
-      if (fileSize != static_cast<size_t>(statsSizeForVersion(version)) || n != statsSizeForVersion(version) ||
-          data[0] != version || (version >= STATS_FILE_VERSION_V6 && !validPaceFraction(data)))
-        continue;
-    }
+    if (strcmp(suffix, ".tmp") == 0 && !holdsCompleteStats(recoveryPath, version, readError)) continue;
 
     if (Storage.rename(recoveryPath.c_str(), local.c_str())) {
       LOG_INF("STATS", "Recovered interrupted stats save: %s", path.c_str());
@@ -310,29 +312,9 @@ bool BookReadingStats::loadForUpload(const std::string& cachePath, BookReadingSt
   return read(cachePath, stats, readError);
 }
 
-bool BookReadingStats::read(const std::string& cachePath, BookReadingStats& stats, bool& readError) {
-  stats = {};
-  FsFile f;
-  if (!openStatsFileForRead(cachePath, f, readError)) {
-    return false;
-  }
-  uint8_t data[STATS_FILE_SIZE] = {};
-  // Older versioned filenames may also contain checksum-protected slots.
-  uint8_t version = 0;
-  if (f.read(&version, 1) != 1 || !f.seekSet(0)) {
-    if (f.fileSize() > 0) readError = true;
-    f.close();
-    return false;
-  }
-  const size_t fileSize = two_slot::payloadLength(f, statsSizeForVersion(version), &readError);
-  const int n = f.read(data, std::min(fileSize, sizeof(data)));
-  f.close();
-  if (n < 0 || static_cast<size_t>(n) != fileSize) {
-    LOG_ERR("STATS", "Incomplete or oversized stats snapshot");
-    if (n < 0 || static_cast<size_t>(n) < std::min(fileSize, sizeof(data))) readError = true;
-    return false;
-  }
-
+namespace {
+// The three layouts written before the version was in the file name.
+bool decodeUnversionedStats(const uint8_t* data, const int n, BookReadingStats& stats) {
   if (n == STATS_FILE_SIZE_V1 && data[0] == STATS_FILE_VERSION_V1) {
     readCommonStats(data, stats);
     return true;
@@ -351,21 +333,12 @@ bool BookReadingStats::read(const std::string& cachePath, BookReadingStats& stat
     stats.paceSampleCount = readLe16(data, 14);
     return true;
   }
+  return false;
+}
 
-  if (n != STATS_FILE_SIZE && n != STATS_FILE_SIZE_V6 && n != STATS_FILE_SIZE_V5 && n != STATS_FILE_SIZE_V4) {
-    LOG_DBG("STATS", "Stats missing or version mismatch, starting fresh");
-    return false;
-  }
-  if (n == STATS_FILE_SIZE_V4 && data[0] != STATS_FILE_VERSION_V4) {
-    LOG_DBG("STATS", "Stats missing or version mismatch, starting fresh");
-    return false;
-  }
-  if (n == STATS_FILE_SIZE_V5 && data[0] != STATS_FILE_VERSION_V5) {
-    LOG_DBG("STATS", "Stats missing or version mismatch, starting fresh");
-    return false;
-  }
-  if (n == STATS_FILE_SIZE_V6 && data[0] != STATS_FILE_VERSION_V6) return false;
-  if (n == STATS_FILE_SIZE && data[0] != STATS_FILE_VERSION) {
+bool decodeVersionedStats(const uint8_t* data, const int n, BookReadingStats& stats) {
+  if (data[0] < OLDEST_VERSIONED_STATS_FILE_VERSION || data[0] > STATS_FILE_VERSION ||
+      n != statsSizeForVersion(data[0])) {
     LOG_DBG("STATS", "Stats missing or version mismatch, starting fresh");
     return false;
   }
@@ -399,6 +372,33 @@ bool BookReadingStats::read(const std::string& cachePath, BookReadingStats& stat
   if (n == STATS_FILE_SIZE)
     memcpy(stats.counterId.bytes.data(), data + STATS_FILE_SIZE_V6, stats.counterId.bytes.size());
   return true;
+}
+}  // namespace
+
+bool BookReadingStats::read(const std::string& cachePath, BookReadingStats& stats, bool& readError) {
+  stats = {};
+  FsFile f;
+  if (!openStatsFileForRead(cachePath, f, readError)) {
+    return false;
+  }
+  uint8_t data[STATS_FILE_SIZE] = {};
+  // Older versioned filenames may also contain checksum-protected slots.
+  uint8_t version = 0;
+  if (f.read(&version, 1) != 1 || !f.seekSet(0)) {
+    if (f.fileSize() > 0) readError = true;
+    f.close();
+    return false;
+  }
+  const size_t fileSize = two_slot::payloadLength(f, statsSizeForVersion(version), &readError);
+  const int n = f.read(data, std::min(fileSize, sizeof(data)));
+  f.close();
+  if (n < 0 || static_cast<size_t>(n) != fileSize) {
+    LOG_ERR("STATS", "Incomplete or oversized stats snapshot");
+    if (n < 0 || static_cast<size_t>(n) < std::min(fileSize, sizeof(data))) readError = true;
+    return false;
+  }
+
+  return decodeUnversionedStats(data, n, stats) || decodeVersionedStats(data, n, stats);
 }
 
 uint32_t BookReadingStats::averageForwardPageMillis() const {

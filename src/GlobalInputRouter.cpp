@@ -461,6 +461,16 @@ bool handleHomeKeyQuickLockUnlock() {
   return tapped;
 }
 
+bool dispatchSingleHomeTap() {
+  if (SETTINGS.homeButtonTapAction == CrossPointSettings::HOME_BUTTON_BACK_HOME) {
+    // Keep reader menus and other overlays on their existing local Home route.
+    mappedInputManager.queueDeferredHomeGesture();
+    return false;
+  }
+  executeHomeButtonAction(SETTINGS.homeButtonTapAction, QuickLockTrigger::HomeTap);
+  return true;
+}
+
 bool handleHomeKeyShortcuts() {
   if (!mappedInputManager.hasHomeKey()) {
     return false;
@@ -468,16 +478,10 @@ bool handleHomeKeyShortcuts() {
 
   // A modal owns Home too. Clear a pending single tap so a gesture started
   // while Quick Actions is open cannot fire after the popup closes.
-  if (activityManager.blocksGlobalInput()) {
-    const bool hadPendingTap = homeKeyTaps.cancel();
-    mappedInputManager.clearDeferredHomeGesture();
-    return hadPendingTap || wasHomeKeyTapped() || wasHomeKeyLongPressed();
-  }
-
   // Reader menus set the touchscreen override while they are active, which
   // intentionally lets Home work there. On a page, consume every Home edge
   // and discard a deferred single tap so nothing fires after it is re-enabled.
-  if (mappedInputManager.isHomeButtonLockedInReader()) {
+  if (activityManager.blocksGlobalInput() || mappedInputManager.isHomeButtonLockedInReader()) {
     const bool hadPendingTap = homeKeyTaps.cancel();
     mappedInputManager.clearDeferredHomeGesture();
     return hadPendingTap || wasHomeKeyTapped() || wasHomeKeyLongPressed();
@@ -492,22 +496,13 @@ bool handleHomeKeyShortcuts() {
     return false;
   }
 
-  const auto dispatchSingleTap = [] {
-    if (SETTINGS.homeButtonTapAction == CrossPointSettings::HOME_BUTTON_BACK_HOME) {
-      // Keep reader menus and other overlays on their existing local Home route.
-      mappedInputManager.queueDeferredHomeGesture();
-      return false;
-    }
-    executeHomeButtonAction(SETTINGS.homeButtonTapAction, QuickLockTrigger::HomeTap);
-    return true;
-  };
   // No second tap to wait for when it does nothing (CrossInk 5fe4039). A Quick Lock opened by a
   // double tap has its own handler, called before this one.
   const bool doubleTapIgnored = SETTINGS.homeButtonDoubleTapAction == CrossPointSettings::IGNORE;
 
   if (wasHomeKeyLongPressed()) {
     // A hold is a separate gesture, not the second half of a double tap: the first tap goes alone.
-    const bool completedPendingTap = homeKeyTaps.cancel() && dispatchSingleTap();
+    const bool completedPendingTap = homeKeyTaps.cancel() && dispatchSingleHomeTap();
     if (SETTINGS.homeButtonLongPressAction == CrossPointSettings::HOME_BUTTON_READER_MENU) return completedPendingTap;
     executeHomeButtonAction(SETTINGS.homeButtonLongPressAction, QuickLockTrigger::HomeLongPress);
     return true;
@@ -516,12 +511,12 @@ bool handleHomeKeyShortcuts() {
   const bool tapped = wasHomeKeyTapped();
   if (doubleTapIgnored) {
     homeKeyTaps.cancel();
-    return tapped && dispatchSingleTap();
+    return tapped && dispatchSingleHomeTap();
   }
 
   switch (homeKeyTaps.update(wasHomeKeyPressed(), tapped, millis())) {
     case HomeKeyTaps::Tap::Single:
-      return dispatchSingleTap();
+      return dispatchSingleHomeTap();
     case HomeKeyTaps::Tap::Double:
       executeHomeButtonAction(SETTINGS.homeButtonDoubleTapAction, QuickLockTrigger::HomeDoubleTap);
       return true;

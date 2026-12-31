@@ -207,23 +207,27 @@ void HardwareTestActivity::nextStep() {
   requestUpdate();
 }
 
+void HardwareTestActivity::menuLoop(const bool tapped, const int y) {
+  const int row = renderer.getScreenHeight() / (TEST_COUNT + 2);
+  if (tapped && y >= row && y < row * (TEST_COUNT + 1)) {
+    selected_ = y / row - 1;
+    open(selected_);
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    open(selected_);
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
+    selected_ = (selected_ + 1) % TEST_COUNT;
+    requestUpdate();
+  } else if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
+    selected_ = (selected_ + TEST_COUNT - 1) % TEST_COUNT;
+    requestUpdate();
+  }
+}
+
 void HardwareTestActivity::loop() {
   int x = 0, y = 0;
   const bool tapped = mappedInput.wasScreenTapped(x, y);
   if (test_ == NONE) {
-    const int row = renderer.getScreenHeight() / (TEST_COUNT + 2);
-    if (tapped && y >= row && y < row * (TEST_COUNT + 1)) {
-      selected_ = y / row - 1;
-      open(selected_);
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      open(selected_);
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
-      selected_ = (selected_ + 1) % TEST_COUNT;
-      requestUpdate();
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
-      selected_ = (selected_ + TEST_COUNT - 1) % TEST_COUNT;
-      requestUpdate();
-    }
+    menuLoop(tapped, y);
     return;
   }
   if (test_ == Touch) {

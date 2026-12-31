@@ -201,6 +201,25 @@ bool removeTree(Volume& volume, const char* path) {
   return ok && removeEmptyDir(volume, path);
 }
 
+// Moves `at` past the next name of a path. False when there is none left.
+inline bool skipPathName(const char*& at) {
+  while (*at == '/') at++;
+  if (!*at) return false;
+  while (*at && *at != '/') at++;
+  return true;
+}
+
+// The end, in `to`, of the folder met at the depth of `from`; null when `to` is not deeper.
+inline const char* ancestorEndAtDepthOf(const char* from, const char* to) {
+  size_t names = 0;
+  while (skipPathName(from)) {
+    names++;
+    if (!skipPathName(to)) return nullptr;
+  }
+  const char* const end = to;
+  return names > 0 && skipPathName(to) ? end : nullptr;
+}
+
 // Same result as SdFat rename(), except that a folder is never moved into itself or one of its
 // subfolders. SdFat accepts it and answers success: the folder then hangs below itself, out of
 // reach from the root with all it holds. The folder met at the same depth on the new path is
@@ -208,21 +227,8 @@ bool removeTree(Volume& volume, const char* path) {
 template <class Volume>
 bool rename(Volume& volume, const char* from, const char* to) {
   if (!from || !to) return false;
-  const auto skipName = [](const char*& at) {
-    while (*at == '/') at++;
-    if (!*at) return false;
-    while (*at && *at != '/') at++;
-    return true;
-  };
-  const char* source = from;
-  const char* target = to;
-  size_t names = 0;
-  while (skipName(source)) {
-    names++;
-    if (!skipName(target)) break;
-  }
-  const char* ancestorEnd = target;
-  if (names > 0 && skipName(target)) {  // the new path is deeper than the old one
+  const char* const ancestorEnd = ancestorEndAtDepthOf(from, to);
+  if (ancestorEnd) {
     FsFile moved = volume.open(from, O_RDONLY);
     const auto first = moved && moved.isDir() ? moved.firstCluster() : 0;
     moved.close();

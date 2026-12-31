@@ -29,6 +29,7 @@ class HardwareTestActivity final : public Activity {
 
   void open(int test);
   void nextStep();
+  void menuLoop(bool tapped, int y);
   void pollTest();
   void line(const char* format, ...) __attribute__((format(printf, 2, 3)));
 
