@@ -128,8 +128,7 @@ void OpdsJsonParser::assignBounded(std::string& target, const char* value, const
 void OpdsJsonParser::resetLink() {
   link.href.clear();
   link.title.clear();
-  link.relSearch = link.relNext = link.relPrev = link.relFirst = link.relLast = link.relSelf = false;
-  link.relShelf = link.relWishlist = link.relHistory = false;
+  link.relSearch = link.relNext = link.relPrev = link.relSelf = false;
   link.acqRank = -1;
   link.typeEpub = false;
   link.typeIndirect = false;
@@ -143,12 +142,7 @@ void OpdsJsonParser::applyRel(const char* rel) {
   if (strcmp(rel, "search") == 0) link.relSearch = true;
   if (strcmp(rel, "next") == 0) link.relNext = true;
   if (strcmp(rel, "previous") == 0 || strcmp(rel, "prev") == 0) link.relPrev = true;
-  if (strcmp(rel, "first") == 0) link.relFirst = true;
-  if (strcmp(rel, "last") == 0) link.relLast = true;
   if (strcmp(rel, "self") == 0) link.relSelf = true;
-  if (strstr(rel, "opds-spec.org/shelf") != nullptr) link.relShelf = true;
-  if (strstr(rel, "opds-spec.org/wishlist") != nullptr) link.relWishlist = true;
-  if (strstr(rel, "opds-spec.org/history") != nullptr) link.relHistory = true;
   const int rank = opdsAcquisitionRank(rel);
   if (rank > link.acqRank) link.acqRank = rank;
 }
@@ -445,11 +439,6 @@ void OpdsJsonParser::commitFeedLink() {
   }
   if (link.relNext && nextPageUrl.empty()) nextPageUrl = link.href;
   if (link.relPrev && prevPageUrl.empty()) prevPageUrl = link.href;
-  if (link.relFirst && firstPageUrl.empty()) firstPageUrl = link.href;
-  if (link.relLast && lastPageUrl.empty()) lastPageUrl = link.href;
-  if (link.relShelf && shelfUrl.empty()) shelfUrl = link.href;
-  if (link.relWishlist && wishlistUrl.empty()) wishlistUrl = link.href;
-  if (link.relHistory && historyUrl.empty()) historyUrl = link.href;
 }
 
 void OpdsJsonParser::commitNavLink() {

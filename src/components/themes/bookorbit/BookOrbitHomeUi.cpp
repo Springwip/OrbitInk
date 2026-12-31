@@ -203,19 +203,6 @@ void BookOrbitHomeUi::coverPlan(BookOrbitHomeStore::CoverPlan& out) const {
   }
 }
 
-bool BookOrbitHomeUi::shelvesSynced() const {
-  if (!model.snapshot) return true;
-  for (int i = 0; i < config.pageCount; i++) {
-    if (!pageShown(i)) continue;
-    const BookOrbitHomePages::Page& page = pages[static_cast<size_t>(i)];
-    for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, page.layout); slot++) {
-      if (page.widgets[slot] != Widget::Shelf) continue;
-      if (model.shelfIndex(BookOrbitHomeCovers::shelfSource(config, page.shelves[slot])) < 0) return false;
-    }
-  }
-  return true;
-}
-
 std::string BookOrbitHomeUi::coverPath(const RecentBook& book, const int width, const int height) {
   return BookOrbitHomeTiles::coverPath(book, width, height);
 }

@@ -144,8 +144,6 @@ class MappedInputManager {
   }
   bool wasItemTapped(int& id) const;
   bool wasItemTouchedDown(int& id) const;
-  bool wasTabTapped(int& id) const;
-  bool wasTabTouchedDown(int& id) const;
   bool wasCoverTapped(int& id) const;
   bool wasCoverTouchedDown(int& id) const;
   // Raw release edge, also true when the contact ended in a swipe or drag-off
@@ -153,16 +151,9 @@ class MappedInputManager {
   // off-target so FreeInkUI routing clears its pressed-element state.
   bool wasScreenTouchReleased() const;
   bool wasTapInRect(int x, int y, int width, int height) const;
-  bool wasListItemTapped(int& index, int itemCount, int selectedIndex, int listTop, int listHeight,
-                         bool hasSubtitle) const;
-  bool wasListItemTouchedDown(int& index, int itemCount, int selectedIndex, int listTop, int listHeight,
-                              bool hasSubtitle) const;
-  bool isListItemTouchLongPressed(int& index, int itemCount, int selectedIndex, int listTop, int listHeight,
-                                  bool hasSubtitle, unsigned long thresholdMs) const;
   void suppressNextTouchTap() { suppressTouchTap = true; }
   RowTouch rowTouch(int& row, int top, int rowStep, int rowCount, int xStart = 0, int xEnd = INT32_MAX,
                     int rowHeight = 0) const;
-  RowTouch colTouch(int& col, int left, int colStep, int colCount, int yStart, int yEnd, int colWidth = 0) const;
   SwipeDir wasSwipe() const;
   bool wasSwipeWithPoints(SwipeDir& direction, int& startX, int& startY, int& endX, int& endY) const;
   bool wasLeftEdgeGesture() const;
@@ -289,8 +280,6 @@ class MappedInputManager {
   bool wasTopEdgeDownSwipe() const;
   // Fetch the pending swipe (if any) and map both endpoints to logical screen coords.
   bool decodeSwipe(int& sx, int& sy, int& ex, int& ey) const;
-  bool listItemFromPoint(int x, int y, int& index, int itemCount, int selectedIndex, int listTop, int listHeight,
-                         bool hasSubtitle) const;
   bool wasRegistryTargetTapped(uint8_t kind, int& id) const;
   bool wasRegistryTargetTouchedDown(uint8_t kind, int& id) const;
   bool wasFrontButtonHintTapped(uint8_t buttonIndex) const;

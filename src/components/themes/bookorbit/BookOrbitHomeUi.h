@@ -69,10 +69,7 @@ class BookOrbitHomeUi final {
   // The shelves the shown pages list and the covers they draw, at which sizes. Rescaling
   // a dithered 1-bit image aliases badly, so thumbnails are generated at each of them.
   void coverPlan(BookOrbitHomeStore::CoverPlan& out) const;
-  // False when a page shown lists a shelf the snapshot lacks, which the next sync fetches.
-  bool shelvesSynced() const;
 
-  int pageOnScreen() const { return stops.pageAt(stops.currentPageIndex()); }
   void showPage(int page);
 
   // Empty when the book has no cover file to draw.

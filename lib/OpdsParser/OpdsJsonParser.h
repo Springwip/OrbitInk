@@ -30,7 +30,6 @@ class OpdsJsonParser final : public Print {
   bool truncated() const { return feedTruncated; }
 
   size_t getEntryCount() const { return entryCount; }
-  const std::string& getFeedTitle() const { return feedTitle; }
   // Feed pagination (metadata numberOfItems/itemsPerPage/currentPage); 0 when
   // the feed does not report it.
   int currentPage() const { return feedCurrentPage > 0 ? feedCurrentPage : 0; }
@@ -38,15 +37,10 @@ class OpdsJsonParser final : public Print {
     if (feedNumberOfItems <= 0 || feedItemsPerPage <= 0) return 0;
     return static_cast<int>((static_cast<int64_t>(feedNumberOfItems) + feedItemsPerPage - 1) / feedItemsPerPage);
   }
+  const std::string& getFeedTitle() const { return feedTitle; }
   const std::string& getSearchTemplate() const { return searchTemplate; }
   const std::string& getNextPageUrl() const { return nextPageUrl; }
   const std::string& getPrevPageUrl() const { return prevPageUrl; }
-  const std::string& getFirstPageUrl() const { return firstPageUrl; }
-  const std::string& getLastPageUrl() const { return lastPageUrl; }
-  // Standard OPDS user-collection links (empty when the feed omits them).
-  const std::string& getShelfUrl() const { return shelfUrl; }
-  const std::string& getWishlistUrl() const { return wishlistUrl; }
-  const std::string& getHistoryUrl() const { return historyUrl; }
 
  private:
   // Semantic role of each open JSON container, decided from the parent scope
@@ -166,12 +160,7 @@ class OpdsJsonParser final : public Print {
     bool relSearch = false;
     bool relNext = false;
     bool relPrev = false;
-    bool relFirst = false;
-    bool relLast = false;
     bool relSelf = false;
-    bool relShelf = false;
-    bool relWishlist = false;
-    bool relHistory = false;
     int acqRank = -1;
     bool typeEpub = false;
     bool typeIndirect = false;  // application/opds-publication+json acquisition
@@ -203,9 +192,4 @@ class OpdsJsonParser final : public Print {
   std::string searchTemplate;
   std::string nextPageUrl;
   std::string prevPageUrl;
-  std::string firstPageUrl;
-  std::string lastPageUrl;
-  std::string shelfUrl;
-  std::string wishlistUrl;
-  std::string historyUrl;
 };

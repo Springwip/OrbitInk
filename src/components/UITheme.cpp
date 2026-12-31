@@ -126,20 +126,6 @@ const ThemeMetrics& UITheme::getMetrics() const {
   return metricVariants[size + (gpio.hasTouch() ? 3 : 0)];
 }
 
-int UITheme::getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
-                                     bool hasSubtitle, int extraReservedHeight) {
-  const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = getInstance().getScreenSafeArea(renderer, hasButtonHints, false);
-  int contentTop = std::max(safe.y, static_cast<int>(metrics.topPadding));
-  if (hasHeader) {
-    const auto header = getHeaderRect(renderer, metrics.headerHeight, safe);
-    contentTop = header.y + header.height + metrics.verticalSpacing;
-  }
-  if (hasTabBar) contentTop += metrics.tabBarHeight;
-  const int availableHeight = std::max(0, safe.y + safe.height - contentTop - extraReservedHeight);
-  return UITheme::getInstance().getTheme().getListPageItems(availableHeight, hasSubtitle);
-}
-
 // Screen area excluding the button hints
 Rect UITheme::getScreenSafeArea(const GfxRenderer& renderer, bool hasFrontButtonHints, bool hasSideButtonHints) {
   auto orientation = renderer.getOrientation();
@@ -381,39 +367,9 @@ void UITheme::drawCenteredText(const GfxRenderer& renderer, Rect screen, int fon
   renderer.drawText(fontId, x, y, text, black, style);
 }
 
-int UITheme::drawCenteredStatusRow(const GfxRenderer& renderer, const Rect screen, const int fontId, const int y,
-                                   const char* label, const char* value) {
-  const int labelWidth = renderer.getTextWidth(fontId, label, EpdFontFamily::BOLD);
-  const int separatorWidth =
-      renderer.getTextWidth(fontId, tr(STR_LABEL_COLON), EpdFontFamily::BOLD) + renderer.getSpaceWidth(fontId);
-  const int width = labelWidth + separatorWidth + renderer.getTextWidth(fontId, value);
-  if (width > screen.width) {
-    // Long translations still keep this result separate from the next status.
-    const int labelHeight =
-        drawCenteredWrappedText(renderer, screen, fontId, y, label, 2, true, EpdFontFamily::BOLD, 4);
-    return labelHeight + 4 +
-           drawCenteredWrappedText(renderer, screen, fontId, y + labelHeight + 4, value, 2, true,
-                                   EpdFontFamily::REGULAR, 4);
-  }
-  const int x = screen.x + (screen.width - width) / 2;
-  renderer.drawText(fontId, x, y, label, true, EpdFontFamily::BOLD);
-  renderer.drawText(fontId, x + labelWidth, y, tr(STR_LABEL_COLON), true, EpdFontFamily::BOLD);
-  renderer.drawText(fontId, x + labelWidth + separatorWidth, y, value);
-  return renderer.getLineHeight(fontId);
-}
-
 int UITheme::drawCenteredWrappedText(const GfxRenderer& renderer, const Rect screen, const int fontId, int y,
                                      const char* text, const int maxLines, const bool black,
                                      const EpdFontFamily::Style style, const int lineSpacing) {
   const auto lines = renderer.wrappedText(fontId, text, screen.width, maxLines, style);
   return drawCenteredTextLines(renderer, screen, fontId, y, lines, black, style, lineSpacing);
-}
-
-int UITheme::drawCenteredWrappedTextAtCenter(const GfxRenderer& renderer, const Rect screen, const int fontId,
-                                             const int y, const char* text, const int maxLines, const bool black,
-                                             const EpdFontFamily::Style style, const int lineSpacing) {
-  const auto lines = renderer.wrappedText(fontId, text, screen.width, maxLines, style);
-  const int lineStep = renderer.getLineHeight(fontId) + lineSpacing;
-  const int top = y - std::max(0, static_cast<int>(lines.size()) - 1) * lineStep / 2;
-  return drawCenteredTextLines(renderer, screen, fontId, top, lines, black, style, lineSpacing);
 }

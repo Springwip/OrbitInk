@@ -77,9 +77,6 @@ class CrossPointWebServer {
     uploadCancelContext = context;
   }
 
-  // Get the port number
-  uint16_t getPort() const { return port; }
-
  private:
   std::unique_ptr<WebServer> server = nullptr;
   std::unique_ptr<WebSocketsServer> wsServer = nullptr;
@@ -105,7 +102,6 @@ class CrossPointWebServer {
   // File scanning
   using FileVisitor = void (*)(const FileInfo& info, void* context);
   bool scanFiles(const char* path, FileVisitor visitor, void* context) const;
-  String formatFileSize(size_t bytes) const;
   bool isEpubFile(const String& filename) const;
 
   // Request handlers

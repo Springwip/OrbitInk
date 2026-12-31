@@ -148,13 +148,6 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   // "Finished" or "Abandoned" for a closed book of the page, in place of its progress bar.
   RecentBookProgress::Closed gridClosed[GRID_PAGE_MAX]{};
   int gridPercentPage = -1;
-  // The list view's progress on the rows in view (Monoleaf-style "42 %" at the row's end),
-  // read once per page like the grid's: one small progress record per book, never the book.
-  static constexpr int LIST_PAGE_MAX = 16;
-  float listPercents[LIST_PAGE_MAX]{};
-  char listPercentText[LIST_PAGE_MAX][8]{};
-  int listPercentTop = -1;
-  void loadListPercents(int top, int rows);
   bool initialScanPending = false;
   bool confirmLongPressCaptured = false;
   bool ignoreConfirmRelease = false;

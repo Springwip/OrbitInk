@@ -1416,15 +1416,6 @@ bool ActivityManager::openReaderSettingsForTouchscreenEscapeHatch() {
   return true;
 }
 
-bool ActivityManager::hasActivityNamed(const char* activityName) const {
-  const auto matches = [activityName](const auto& activity) { return activity && activity->name == activityName; };
-  if (matches(currentActivity) || matches(pendingActivity)) {
-    return true;
-  }
-
-  return std::any_of(stackActivities.begin(), stackActivities.end(), matches);
-}
-
 #ifdef SIMULATOR
 bool ActivityManager::isCurrentActivityNamed(const char* activityName) const {
   return currentActivity && currentActivity->name == activityName;

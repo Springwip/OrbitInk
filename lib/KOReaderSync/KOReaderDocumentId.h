@@ -32,7 +32,6 @@ class KOReaderDocumentId {
    * @param filePath Path to the file (only the filename portion is used)
    * @return 32-character lowercase hex MD5 of the filename
    */
-  static std::string calculateFromFilename(const std::string& filePath);
 
  private:
   // Size of each chunk to read at each offset

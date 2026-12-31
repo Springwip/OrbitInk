@@ -195,7 +195,6 @@ void LibraryActivity::onEnter() {
     app.setDevice(uiTarget.deviceContext());
     r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
     gridPercentPage = -1;
-    listPercentTop = -1;
     if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
     applySharedUiTheme(app, uiTarget);
     seriesScratch.reserve(128);
@@ -1443,7 +1442,6 @@ void LibraryActivity::resetViewport() {
   topIndex = 0;
   gridPageStart = 0;
   gridPercentPage = -1;
-  listPercentTop = -1;
   loadedGridPageStart = -1;
   nextGridCoverRow = -1;
   gridProgressRow = -1;
@@ -1465,7 +1463,6 @@ void LibraryActivity::reloadAfterBookAction() {
   nextGridCoverRow = -1;
   gridProgressRow = -1;
   gridPercentPage = -1;
-  listPercentTop = -1;
   loadGridProgress();
   requestUpdate();
 }
@@ -1489,7 +1486,6 @@ void LibraryActivity::openDialog(std::unique_ptr<Activity>&& child, ActivityResu
     finishedCache.clear();
     forgetFilterCompletion();
     gridPercentPage = -1;
-    listPercentTop = -1;
     requestUpdate();
   });
 }
@@ -2190,13 +2186,6 @@ void LibraryActivity::provideRow(void* user, const uint16_t row, fui::ListItem& 
   const bool finished = self->isFinishedRow(row);
   const UIIcon icon = finished ? UIIcon::BookCheck : UITheme::getFileIcon(self->rowScratch.path);
   item.icon = listIconFor(icon, 32);
-  // A book started and not finished says how far in it is; the icon already marks a
-  // finished one. Only on the R3 list, whose rows were read for the page in view.
-  const int slot = static_cast<int>(row) - self->listPercentTop;
-  if (self->r3Layout && !finished && self->listPercentTop >= 0 && slot >= 0 && slot < LIST_PAGE_MAX &&
-      self->listPercentText[slot][0] != '\0') {
-    item.value = self->listPercentText[slot];
-  }
   item.actionValue = static_cast<int16_t>(row);
   // Grouped tabs read the index in series order but show no series headings.
   if (!SETTINGS.libraryListExpanded || self->grouped()) return;
@@ -2732,23 +2721,6 @@ void LibraryActivity::loadGridPercents() {
     const auto state = RecentBookProgress::loadListState(book, abandoned);
     gridPercents[slot] = state.percent;
     gridClosed[slot] = state.closed;
-  }
-}
-
-void LibraryActivity::loadListPercents(const int top, const int rows) {
-  if (!r3Layout || top == listPercentTop) return;
-  listPercentTop = top;
-  const int visible = std::min({rows, LIST_PAGE_MAX, rowCount() - top});
-  RecentBook book;
-  for (int slot = 0; slot < LIST_PAGE_MAX; ++slot) {
-    listPercents[slot] = -1.0f;
-    listPercentText[slot][0] = '\0';
-    if (slot >= visible || isStack(top + slot) || !readBook(top + slot, book)) continue;
-    listPercents[slot] = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                                : RecentBookProgress::loadPercent(book);
-    if (!RecentBookProgress::hasPercent(listPercents[slot]) || listPercents[slot] <= 0.0f) continue;
-    snprintf(listPercentText[slot], sizeof(listPercentText[slot]), "%s",
-             RecentBookProgress::formatPercent(listPercents[slot]).c_str());
   }
 }
 

@@ -24,17 +24,10 @@ class UITheme {
                          bool hasSideButtonHints = false);
   static void drawCenteredText(const GfxRenderer& renderer, Rect screen, int fontId, int y, const char* text,
                                bool black = true, EpdFontFamily::Style style = EpdFontFamily::REGULAR);
-  // Draw one status row with a bold label and regular value. Returns its rendered height.
-  static int drawCenteredStatusRow(const GfxRenderer& renderer, Rect screen, int fontId, int y, const char* label,
-                                   const char* value);
   // Draw a word-wrapped text block centered within screen. Returns its rendered height.
   static int drawCenteredWrappedText(const GfxRenderer& renderer, Rect screen, int fontId, int y, const char* text,
                                      int maxLines, bool black = true,
                                      EpdFontFamily::Style style = EpdFontFamily::REGULAR, int lineSpacing = 0);
-  // Draw a word-wrapped text block centered around y's line baseline. Returns its rendered height.
-  static int drawCenteredWrappedTextAtCenter(const GfxRenderer& renderer, Rect screen, int fontId, int y,
-                                             const char* text, int maxLines, bool black = true,
-                                             EpdFontFamily::Style style = EpdFontFamily::REGULAR, int lineSpacing = 0);
   void reload();
   // OrbitInk's own screens (R3) wherever the device has touch. The simulator's smokes can
   // turn them off to run their button flows on the screens a reader without working touch
@@ -45,8 +38,6 @@ class UITheme {
 #else
   static constexpr bool hasBookOrbitHome() { return true; }
 #endif
-  static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
-                                     bool hasSubtitle, int extraReservedHeight = 0);
   // Returns the cache path for a generated thumbnail using the default 3:5
   // (width:height) aspect derived from coverHeight. Returns an empty string
   // when coverHeight is invalid.

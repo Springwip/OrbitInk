@@ -135,12 +135,6 @@ void ScreenshotUtil::takeScreenshot(GfxRenderer& renderer) {
   renderer.displayBuffer(HalDisplay::RefreshMode::HALF_REFRESH);
 }
 
-size_t ScreenshotUtil::framebufferBmpSize(const int width, const int height) {
-  // Turned upright: the BMP's rows run along the framebuffer's height.
-  const uint32_t rowSizePadded = (height + 31) / 32 * 4;
-  return sizeof(BmpHeader) + rowSizePadded * width;
-}
-
 bool ScreenshotUtil::writeFramebufferBmp(const uint8_t* framebuffer, const int width, const int height,
                                          const BmpWrite write, void* context) {
   // Note: the width and height, we rotate the image 90d counter-clockwise to match the default display orientation

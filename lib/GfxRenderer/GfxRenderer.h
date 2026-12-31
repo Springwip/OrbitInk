@@ -214,8 +214,6 @@ class GfxRenderer {
   // as before, concentrated in a single pointer instead of four fields.
   mutable FontCacheManager* fontCacheManager_ = nullptr;
 
-  void renderChar(const EpdFontFamily& fontFamily, uint32_t cp, int* x, int* y, bool pixelState,
-                  EpdFontFamily::Style style) const;
   void freeBwBufferChunks();
   void freeBitmapScratchBuffers();
   bool ensureBitmapScratchBuffers(size_t outputRowSize, size_t rowBytesSize) const;
@@ -266,7 +264,6 @@ class GfxRenderer {
     ruledFontCached_ = false;
     sdCardFonts_[fontId] = font;
   }
-  void unregisterSdCardFont(int fontId) { removeFont(fontId); }
   void clearSdCardFonts() {
     ruledFontCached_ = false;
     sdCardFonts_.clear();
@@ -509,9 +506,6 @@ class GfxRenderer {
   bool supportsTextGrayscale() const;
   bool combinesGrayscaleBase() const;
   bool displayRetainedGrayscaleOverlay(int x, int y, int width, int height, bool restore = false) const;
-  // Trapezoidal blit used by Flow/iPod-style carousels. Fits the bitmap into a
-  // bounding box of width `w` and height `max(hL, hR)` whose top-left is (x, y).
-  void drawPerspectiveBitmap(const Bitmap& bitmap, int x, int y, int w, int hL, int hR) const;
   void fillPolygon(const int* xPoints, const int* yPoints, int numPoints, bool state = true) const;
   // Snapshot / restore a screen-coordinate framebuffer region. The renderer
   // byte-aligns the panel-memory rectangle internally, so callers must pass the

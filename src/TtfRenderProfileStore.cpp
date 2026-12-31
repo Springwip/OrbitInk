@@ -116,5 +116,3 @@ bool TtfRenderProfileStore::setProfile(const char* family, const TtfRenderProfil
     return false;
   }
 }
-
-bool TtfRenderProfileStore::resetProfile(const char* family) { return setProfile(family, {}); }
