@@ -296,6 +296,8 @@ class MappedInputManager {
   bool wasFrontButtonHintTapped(uint8_t buttonIndex) const;
   bool wasFrontButtonHintTouchedDown(uint8_t buttonIndex) const;
   void rememberTouchHeldTime() const;
+  // The finger came down while a frame of the current screen was on the panel, not before its first one.
+  mutable bool touchBeganOnShownScreen = true;
   mutable bool touchHeldOverrideValid = false;
   mutable unsigned long touchHeldOverrideMs = 0;
   mutable unsigned long touchHeldOverrideAt = 0;

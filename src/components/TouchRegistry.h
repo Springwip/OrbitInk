@@ -1,9 +1,9 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 
 #include "AppCapabilities.h"
 #include "components/themes/BaseTheme.h"
@@ -19,8 +19,13 @@ class TouchRegistry {
 
   void beginFrame();
   void add(const Rect& rect, int id, Kind kind);
+  // The frame leaves for the panel: its targets answer while the image forms. Nothing outside a
+  // frame. Targets added later in the same frame wait for endFrame().
   void publish();
+  void endFrame();
   void clear();
+  // False between two screens: clear() was called and no frame has left since.
+  bool isPublished() const;
   bool hitTest(int x, int y, Kind kind, int& outId) const;
 
  private:
@@ -35,10 +40,15 @@ class TouchRegistry {
     uint8_t kind;
   };
 
-  uint8_t backIndex() const { return live_.load(std::memory_order_relaxed) ^ 1u; }
+  struct Targets {
+    std::array<Target, CAPACITY> items{};
+    size_t count = 0;
+  };
 
-  std::array<std::array<Target, CAPACITY>, 2> buffers_{};
-  std::array<size_t, 2> counts_{0, 0};
-  std::atomic<uint8_t> live_{0};
+  mutable std::mutex mutex_;  // the render task composes, the main task reads
+  Targets composed_;
+  Targets live_;
+  bool composing_ = false;
+  bool published_ = true;
   bool enabled_ = false;
 };

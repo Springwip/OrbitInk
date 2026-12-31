@@ -1225,7 +1225,7 @@ void loop() {
       lastActivityTime = millis();
       return;
     }
-    if (handleX4ProHomeKeyQuickLockUnlock()) {
+    if (handleHomeKeyQuickLockUnlock()) {
       lastActivityTime = millis();
       return;
     }
@@ -1262,7 +1262,7 @@ void loop() {
 #endif
   // Home-key taps are consumed until their single- or double-tap action is
   // known.
-  if (handleX4ProHomeKeyShortcuts()) {
+  if (handleHomeKeyShortcuts()) {
     // Simulator Home-key events bypass HalGPIO's raw touch activity signal.
     activityManager.notifyUserInput();
     return;

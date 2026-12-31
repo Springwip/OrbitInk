@@ -21,6 +21,7 @@
 #include "activities/home/BookActions.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/icons/tablerFilledIcons.h"
+#include "util/HomeKeyTaps.h"
 #include "util/QuickLockTrigger.h"
 #include "util/ScreenshotUtil.h"
 #ifdef SIMULATOR
@@ -37,8 +38,6 @@ extern MappedInputManager mappedInputManager;
 ButtonShortcutController buttonShortcutController;
 
 namespace {
-constexpr unsigned long X4PRO_HOME_KEY_DOUBLE_TAP_MS = 300;
-
 struct QuickLockBadgeBackdrop {
   static constexpr int SIZE = 40;
   // A 40 px square can straddle at most six 1-bit framebuffer bytes per row.
@@ -70,8 +69,7 @@ struct QuickLockBadgeBackdrop {
 };
 
 QuickLockBadgeBackdrop quickLockBadgeBackdrop;
-unsigned long lastX4ProHomeKeyTapAt = 0;
-bool x4ProHomeKeyTapPending = false;
+HomeKeyTaps homeKeyTaps;
 }  // namespace
 
 bool isGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action) {
@@ -108,7 +106,7 @@ CrossPointSettings::SHORT_PWRBTN getPowerButtonAction() {
 
 void notifyQuickLockChanged() {
   const bool locked = buttonShortcutController.isQuickLocked();
-  x4ProHomeKeyTapPending = false;
+  homeKeyTaps.cancel();
   mappedInputManager.clearInjectedReleases();
   LOG_DBG("MAIN", "Quick Lock %s", locked ? "enabled" : "disabled");
   if (locked) {
@@ -376,8 +374,7 @@ bool dispatchButtonShortcut(const ButtonShortcutController::Result& result) {
 namespace {
 // Home key shortcuts. The "X4Pro" names come from upstream, but the EEGO A4 has the same
 // capacitive Home key (BoardConfig EEGO_A4 touch.hasHomeKey = true): this code is live there.
-bool executeX4ProHomeButtonAction(const uint8_t action,
-                                  const QuickLockTrigger quickLockTrigger = QuickLockTrigger::None) {
+bool executeHomeButtonAction(const uint8_t action, const QuickLockTrigger quickLockTrigger = QuickLockTrigger::None) {
   switch (action) {
     case CrossPointSettings::HOME_BUTTON_BACK_HOME:
       return activityManager.handleHomeButtonBackOrHome();
@@ -407,7 +404,15 @@ bool executeX4ProHomeButtonAction(const uint8_t action,
   return true;
 }
 
-bool wasX4ProHomeKeyTapped() {
+bool wasHomeKeyPressed() {
+#ifdef SIMULATOR
+  return false;
+#else
+  return gpio.wasHomeKeyPressed();
+#endif
+}
+
+bool wasHomeKeyTapped() {
 #ifdef SIMULATOR
   return simulatorHomeKeyInput.wasTapped();
 #else
@@ -415,7 +420,7 @@ bool wasX4ProHomeKeyTapped() {
 #endif
 }
 
-bool wasX4ProHomeKeyLongPressed() {
+bool wasHomeKeyLongPressed() {
 #ifdef SIMULATOR
   return simulatorHomeKeyInput.wasLongPressed();
 #else
@@ -423,7 +428,7 @@ bool wasX4ProHomeKeyLongPressed() {
 #endif
 }
 
-bool unlockX4ProHomeQuickLock(const QuickLockTrigger trigger) {
+bool unlockHomeQuickLock(const QuickLockTrigger trigger) {
   if (!buttonShortcutController.tryUnlockWithTrigger(mappedInputManager.buttonSampleTime(), trigger)) {
     return false;
   }
@@ -433,40 +438,30 @@ bool unlockX4ProHomeQuickLock(const QuickLockTrigger trigger) {
 
 }  // namespace
 
-bool handleX4ProHomeKeyQuickLockUnlock() {
+bool handleHomeKeyQuickLockUnlock() {
   if (!mappedInputManager.hasHomeKey()) {
     return false;
   }
 
   const QuickLockTrigger trigger = buttonShortcutController.quickLockTrigger();
   if (trigger == QuickLockTrigger::HomeTap) {
-    return wasX4ProHomeKeyTapped() && unlockX4ProHomeQuickLock(trigger);
+    return wasHomeKeyTapped() && unlockHomeQuickLock(trigger);
   }
   if (trigger == QuickLockTrigger::HomeLongPress) {
-    return wasX4ProHomeKeyLongPressed() && unlockX4ProHomeQuickLock(trigger);
+    return wasHomeKeyLongPressed() && unlockHomeQuickLock(trigger);
   }
   if (trigger != QuickLockTrigger::HomeDoubleTap) {
     return false;
   }
 
-  const unsigned long now = millis();
-  if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > X4PRO_HOME_KEY_DOUBLE_TAP_MS) {
-    x4ProHomeKeyTapPending = false;
+  const bool tapped = wasHomeKeyTapped();
+  if (homeKeyTaps.update(wasHomeKeyPressed(), tapped, millis()) == HomeKeyTaps::Tap::Double) {
+    return unlockHomeQuickLock(trigger);
   }
-  if (!wasX4ProHomeKeyTapped()) {
-    return false;
-  }
-  if (!x4ProHomeKeyTapPending) {
-    lastX4ProHomeKeyTapAt = now;
-    x4ProHomeKeyTapPending = true;
-    return true;
-  }
-
-  x4ProHomeKeyTapPending = false;
-  return unlockX4ProHomeQuickLock(trigger);
+  return tapped;
 }
 
-bool handleX4ProHomeKeyShortcuts() {
+bool handleHomeKeyShortcuts() {
   if (!mappedInputManager.hasHomeKey()) {
     return false;
   }
@@ -474,27 +469,25 @@ bool handleX4ProHomeKeyShortcuts() {
   // A modal owns Home too. Clear a pending single tap so a gesture started
   // while Quick Actions is open cannot fire after the popup closes.
   if (activityManager.blocksGlobalInput()) {
-    const bool hadPendingTap = x4ProHomeKeyTapPending;
-    x4ProHomeKeyTapPending = false;
+    const bool hadPendingTap = homeKeyTaps.cancel();
     mappedInputManager.clearDeferredHomeGesture();
-    return hadPendingTap || wasX4ProHomeKeyTapped() || wasX4ProHomeKeyLongPressed();
+    return hadPendingTap || wasHomeKeyTapped() || wasHomeKeyLongPressed();
   }
 
   // Reader menus set the touchscreen override while they are active, which
   // intentionally lets Home work there. On a page, consume every Home edge
   // and discard a deferred single tap so nothing fires after it is re-enabled.
   if (mappedInputManager.isHomeButtonLockedInReader()) {
-    const bool hadPendingTap = x4ProHomeKeyTapPending;
-    x4ProHomeKeyTapPending = false;
+    const bool hadPendingTap = homeKeyTaps.cancel();
     mappedInputManager.clearDeferredHomeGesture();
-    return hadPendingTap || wasX4ProHomeKeyTapped() || wasX4ProHomeKeyLongPressed();
+    return hadPendingTap || wasHomeKeyTapped() || wasHomeKeyLongPressed();
   }
 
   // A lower-bezel swipe can report a capacitive Home tap as well. Let the
   // screen gesture win and cancel any delayed single-tap interpretation so it
   // cannot navigate Home after the list has already handled the swipe.
   if (mappedInputManager.wasSwipe() != MappedInputManager::SwipeDir::None) {
-    x4ProHomeKeyTapPending = false;
+    homeKeyTaps.cancel();
     mappedInputManager.clearDeferredHomeGesture();
     return false;
   }
@@ -505,46 +498,35 @@ bool handleX4ProHomeKeyShortcuts() {
       mappedInputManager.queueDeferredHomeGesture();
       return false;
     }
-    executeX4ProHomeButtonAction(SETTINGS.homeButtonTapAction, QuickLockTrigger::HomeTap);
+    executeHomeButtonAction(SETTINGS.homeButtonTapAction, QuickLockTrigger::HomeTap);
     return true;
   };
   // No second tap to wait for when it does nothing (CrossInk 5fe4039). A Quick Lock opened by a
   // double tap has its own handler, called before this one.
   const bool doubleTapIgnored = SETTINGS.homeButtonDoubleTapAction == CrossPointSettings::IGNORE;
 
-  const unsigned long now = millis();
-  bool completedPendingTap = false;
-  if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > X4PRO_HOME_KEY_DOUBLE_TAP_MS) {
-    // A single-tap action must wait briefly so the reader does not navigate
-    // away before a second capacitive-key tap can be recognized.
-    x4ProHomeKeyTapPending = false;
-    completedPendingTap = dispatchSingleTap();
-  }
-
-  if (wasX4ProHomeKeyLongPressed()) {
-    // A hold is a separate gesture, not the second half of a double tap.
-    x4ProHomeKeyTapPending = false;
-    if (SETTINGS.homeButtonLongPressAction == CrossPointSettings::HOME_BUTTON_READER_MENU) {
-      return completedPendingTap;
-    }
-    executeX4ProHomeButtonAction(SETTINGS.homeButtonLongPressAction, QuickLockTrigger::HomeLongPress);
+  if (wasHomeKeyLongPressed()) {
+    // A hold is a separate gesture, not the second half of a double tap: the first tap goes alone.
+    const bool completedPendingTap = homeKeyTaps.cancel() && dispatchSingleTap();
+    if (SETTINGS.homeButtonLongPressAction == CrossPointSettings::HOME_BUTTON_READER_MENU) return completedPendingTap;
+    executeHomeButtonAction(SETTINGS.homeButtonLongPressAction, QuickLockTrigger::HomeLongPress);
     return true;
   }
 
-  if (!wasX4ProHomeKeyTapped()) return completedPendingTap;
-
+  const bool tapped = wasHomeKeyTapped();
   if (doubleTapIgnored) {
-    x4ProHomeKeyTapPending = false;
-    return dispatchSingleTap();
+    homeKeyTaps.cancel();
+    return tapped && dispatchSingleTap();
   }
 
-  if (!x4ProHomeKeyTapPending) {
-    lastX4ProHomeKeyTapAt = now;
-    x4ProHomeKeyTapPending = true;
-    return true;
+  switch (homeKeyTaps.update(wasHomeKeyPressed(), tapped, millis())) {
+    case HomeKeyTaps::Tap::Single:
+      return dispatchSingleTap();
+    case HomeKeyTaps::Tap::Double:
+      executeHomeButtonAction(SETTINGS.homeButtonDoubleTapAction, QuickLockTrigger::HomeDoubleTap);
+      return true;
+    case HomeKeyTaps::Tap::None:
+      break;
   }
-
-  x4ProHomeKeyTapPending = false;
-  executeX4ProHomeButtonAction(SETTINGS.homeButtonDoubleTapAction, QuickLockTrigger::HomeDoubleTap);
-  return true;
+  return tapped;
 }

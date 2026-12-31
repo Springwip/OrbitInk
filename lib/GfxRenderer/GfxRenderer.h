@@ -158,6 +158,10 @@ class GfxRenderer {
   mutable uint32_t framesShown_ = 0;
   HalDisplay::RefreshMode (*refreshPolicy_)(void* ctx, HalDisplay::RefreshMode asked, bool progress) = nullptr;
   void* refreshPolicyCtx_ = nullptr;
+  void (*frameHook_)() = nullptr;
+  void frameLeaves() const {
+    if (frameHook_) frameHook_();
+  }
 #if ORBITINK_UI_TONES
   mutable ToneLayer tones_;
   mutable uint32_t shownTones_ = 0;  // signature of the greys on the panel, 0 for none
@@ -306,6 +310,8 @@ class GfxRenderer {
     refreshPolicy_ = policy;
     refreshPolicyCtx_ = ctx;
   }
+  // Called each time a finished frame goes to the panel, before the wait for it.
+  void setFrameHook(void (*hook)()) { frameHook_ = hook; }
   // With `wait`, a small change of an interface screen goes to the panel in black and white, and
   // the caller redraws its greys once the reader stops (HalDisplay::settleGreys()).
   void setGreysCanWait([[maybe_unused]] const bool wait) {

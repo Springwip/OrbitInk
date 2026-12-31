@@ -136,8 +136,10 @@ void MappedInputManager::update() const {
   int touchY = 0;
   if (buttonPressed)
     InputFocus::buttonsInUse() = true;
-  else if (wasScreenTouchDown(touchX, touchY))
+  else if (wasScreenTouchDown(touchX, touchY)) {
     InputFocus::buttonsInUse() = false;
+    touchBeganOnShownScreen = TouchRegistry::getInstance().isPublished();
+  }
   for (const auto button : {HalGPIO::BTN_BACK, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT}) {
     if (!gpio.isPressed(button) && !gpio.wasReleased(button)) suppressedFrontReleases &= ~(1u << button);
   }
@@ -562,7 +564,7 @@ bool MappedInputManager::isScreenTouchHeld(int& x, int& y) const {
 bool MappedInputManager::wasRegistryTargetTapped(const uint8_t kind, int& id) const {
   int tx = 0;
   int ty = 0;
-  return wasScreenTapped(tx, ty) &&
+  return wasScreenTapped(tx, ty) && touchBeganOnShownScreen &&
          TouchRegistry::getInstance().hitTest(tx, ty, static_cast<TouchRegistry::Kind>(kind), id);
 }
 
@@ -642,7 +644,7 @@ bool MappedInputManager::wasListItemTapped(int& index, const int itemCount, cons
                                            const int listHeight, const bool hasSubtitle) const {
   int tx = 0;
   int ty = 0;
-  if (!wasScreenTapped(tx, ty)) return false;
+  if (!wasScreenTapped(tx, ty) || !touchBeganOnShownScreen) return false;
   if (TouchRegistry::getInstance().hitTest(tx, ty, TouchRegistry::Item, index) && index >= 0 && index < itemCount) {
     return true;
   }
@@ -653,7 +655,7 @@ bool MappedInputManager::wasListItemTouchedDown(int& index, const int itemCount,
                                                 const int listTop, const int listHeight, const bool hasSubtitle) const {
   int tx = 0;
   int ty = 0;
-  if (!wasScreenTouchDown(tx, ty)) return false;
+  if (!wasScreenTouchDown(tx, ty) || !touchBeganOnShownScreen) return false;
   if (TouchRegistry::getInstance().hitTest(tx, ty, TouchRegistry::Item, index) && index >= 0 && index < itemCount) {
     return true;
   }
@@ -665,7 +667,7 @@ bool MappedInputManager::isListItemTouchLongPressed(int& index, const int itemCo
                                                     const unsigned long thresholdMs) const {
   int tx = 0;
   int ty = 0;
-  if (!isScreenTouchLongPress(tx, ty, thresholdMs)) return false;
+  if (!isScreenTouchLongPress(tx, ty, thresholdMs) || !touchBeganOnShownScreen) return false;
   if (TouchRegistry::getInstance().hitTest(tx, ty, TouchRegistry::Item, index) && index >= 0 && index < itemCount) {
     return true;
   }

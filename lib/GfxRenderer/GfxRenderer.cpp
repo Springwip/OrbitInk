@@ -2958,6 +2958,7 @@ bool GfxRenderer::displayTones(HalDisplay::RefreshMode, bool) const { return fal
 void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode asked, const bool turnOffScreen) const {
   const HalDisplay::RefreshMode refreshMode = refreshPolicy_ ? refreshPolicy_(refreshPolicyCtx_, asked, false) : asked;
   ++framesShown_;
+  frameLeaves();
   if (displayTones(refreshMode, turnOffScreen)) return;
   display.displayBuffer(refreshMode, turnOffScreen);
 }
@@ -2965,6 +2966,7 @@ void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode asked, const bool 
 bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx),
                                 void* ctx) const {
   ++framesShown_;
+  frameLeaves();
   if (displayTones(refreshMode, false)) return false;  // idleWork did not run
 #ifdef SIMULATOR
   display.displayBuffer(refreshMode);
@@ -2977,6 +2979,7 @@ bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void 
 
 void GfxRenderer::displayProgressFrame() const {
   ++framesShown_;
+  frameLeaves();
   if (refreshPolicy_) {
     const auto mode = refreshPolicy_(refreshPolicyCtx_, HalDisplay::FAST_REFRESH, true);
     if (mode != HalDisplay::FAST_REFRESH) {
@@ -3055,6 +3058,7 @@ void GfxRenderer::writeFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uin
 }
 
 void GfxRenderer::displayBufferAsync(const HalDisplay::RefreshMode refreshMode) const {
+  frameLeaves();
   if (displayTones(refreshMode, false)) return;
   display.displayBufferAsync(refreshMode);
 }
@@ -3887,6 +3891,7 @@ bool GfxRenderer::displayRetainedGrayscaleOverlay(int x, int y, int width, int h
 
 void GfxRenderer::displayGrayscaleBase(HalDisplay::RefreshMode fallback, const bool turnOffScreen) const {
   absoluteGrayPlanes = false;
+  frameLeaves();
   display.displayGrayscaleBase(fallback, turnOffScreen);
 }
 
@@ -4077,6 +4082,7 @@ bool GfxRenderer::displayAbsoluteGrayscaleBase(HalDisplay::RefreshMode fallback)
 #ifdef SIMULATOR
   return false;
 #else
+  frameLeaves();
   if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, fallback, false)) return false;
   absoluteGrayPlanes = true;
   return true;
@@ -4088,6 +4094,7 @@ bool GfxRenderer::displayDirectGrayscaleBase(HalDisplay::RefreshMode fallback) c
 #ifdef SIMULATOR
   return false;
 #else
+  frameLeaves();
   if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, fallback, false)) return false;
   // Direct uploads complete planes, so grayPlanePixel() must use the absolute
   // encoding rather than overlay masks.
@@ -4170,6 +4177,7 @@ bool GfxRenderer::supportsDeferredGrayscaleBase() const { return display.support
 
 bool GfxRenderer::displayGrayscaleBaseAsync(HalDisplay::RefreshMode fallback) const {
   absoluteGrayPlanes = false;
+  frameLeaves();
   return display.displayGrayscaleBaseAsync(fallback);
 }
 

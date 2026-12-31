@@ -279,6 +279,8 @@ add_subdirectory(asset_catalog_signature)
 add_subdirectory(tls_trust)
 add_subdirectory(swipe_delete)
 add_subdirectory(touch_action_buttons)
+add_subdirectory(home_key_taps)
+add_subdirectory(touch_targets)
 add_test(NAME HyphenationAssetPublicationRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_hyphenation_asset_publication.py)
 add_test(NAME DisplaySdkCompatibilityRegression

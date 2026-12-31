@@ -18,5 +18,5 @@ ButtonShortcutController::ChordAction configuredSideButtonChordAction();
 // Runs a recognised chord or side-button shortcut; true when it consumed the input.
 bool dispatchButtonShortcut(const ButtonShortcutController::Result& result);
 // The Home key: unlocks Quick Lock, then runs its tap, double-tap and long-press actions.
-bool handleX4ProHomeKeyQuickLockUnlock();
-bool handleX4ProHomeKeyShortcuts();
+bool handleHomeKeyQuickLockUnlock();
+bool handleHomeKeyShortcuts();
