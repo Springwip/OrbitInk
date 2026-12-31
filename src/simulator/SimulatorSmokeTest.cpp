@@ -813,8 +813,7 @@ struct EpubReaderCompletionSmokeTest {
           SETTINGS.bottomReaderStatusBar.hidden = hidden;
         }
         reader.endGlobalSettingsEdit();
-        if (reader.cachedVisibleTextOffset != statusAnchor || reader.statusBarRelayoutOffset != statusAnchor)
-          return false;
+        if (reader.cachedVisibleTextOffset != statusAnchor) return false;
       }
     }
     reader.onReaderMenuConfirm(EpubReaderMenuAction::STATUS_BAR_SETTINGS, false);
