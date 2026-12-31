@@ -309,6 +309,7 @@ class ParagraphStreamer final : public Print {
   int siblingCounters[MAX_XPATH_DEPTH] = {};
   bool insideStep[MAX_XPATH_DEPTH] = {};
   int htmlDepth = 0;
+  int bodyDepth = -1;  // depth of <body>, -1 until it opens
   int stepEnteredAtDepth[MAX_XPATH_DEPTH] = {};
 
   // Tag name accumulation
@@ -577,12 +578,19 @@ class ParagraphStreamer final : public Print {
     if (strcasecmp(tagName, "p") == 0) pCount++;
     if (strcasecmp(tagName, "li") == 0) liCount++;
 
+    if (bodyDepth < 0 && strcasecmp(tagName, "body") == 0) {
+      bodyDepth = htmlDepth;
+      return;
+    }
+
     if (matchedDepth < stepCount) {
       const XPathStep& target = steps[matchedDepth];
       if (strcasecmp(tagName, target.tag) == 0) {
-        // Count only direct children of the previously matched ancestor step.
-        // For step 0 any depth is valid; subsequent steps must be exactly one level deeper.
-        const bool atCorrectDepth = (matchedDepth == 0) || (htmlDepth == stepEnteredAtDepth[matchedDepth - 1] + 1);
+        // Count only direct children of the previously matched ancestor step, <body> for the
+        // first one: a paragraph inside an inset or a quote is not a sibling of the target.
+        // Without a <body> (a bare fragment), the first step is taken at any depth.
+        const int parentDepth = matchedDepth == 0 ? bodyDepth : stepEnteredAtDepth[matchedDepth - 1];
+        const bool atCorrectDepth = parentDepth < 0 || htmlDepth == parentDepth + 1;
         if (!atCorrectDepth) return;
         siblingCounters[matchedDepth]++;
         if (siblingCounters[matchedDepth] == target.siblingIndex) {

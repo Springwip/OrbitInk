@@ -192,6 +192,33 @@ TEST(KOReaderXPathResolver, RemoteXPointerResolvesToItsVisibleTextOffset) {
   }
 }
 
+// The first step of a path counts the children of <body> only: paragraphs inside an inset or a
+// quote before the target are not its siblings. Every position written by the reader must come back.
+TEST(KOReaderXPathResolver, PositionsComeBackPastInsetsAndQuotes) {
+  std::string html =
+      "<html><head><title>t</title></head><body class=\"text\"><div><p>Chapter three</p><p>The start</p></div>";
+  size_t visible = 13 + 9;
+  for (int i = 1; i <= 12; ++i) {
+    html += "<p>" + std::string(40, 'a') + "</p>";
+    visible += 40;
+    if (i % 4 == 0) {
+      html +=
+          "<blockquote><p>" + std::string(12, 'b') + "</p><div><p>" + std::string(12, 'c') + "</p></div></blockquote>";
+      visible += 24;
+    }
+  }
+  html += "<div><p>The end</p></div></body></html>";
+  visible += 7;
+  const auto epub = epubWith(html);
+  for (uint32_t offset = 1; offset < visible; ++offset) {
+    const auto xpath = ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, offset);
+    ASSERT_FALSE(xpath.empty()) << offset;
+    const auto position = ProgressMapper::toCrossPoint(epub, {xpath, 0.05f}, 0, 10);
+    ASSERT_TRUE(position.valid && position.hasVisibleTextOffset) << xpath;
+    ASSERT_NEAR(position.visibleTextOffset, offset, 1) << xpath;
+  }
+}
+
 TEST(KOReaderXPathResolver, ResolvesExactOffsetWithFullAncestry) {
   EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epubWith(kNestedFixture), 0, 6),
             "/body/DocFragment[1]/body/div[1]/section[1]/p[1]/text()[1].6");
