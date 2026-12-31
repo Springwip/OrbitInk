@@ -1,28 +1,32 @@
 # Limites connues
 
-## Bloquant
+## À valider avant une version stable
 
-- **Pilote d'écran jamais essayé avec OrbitInk.** Le build `metalio_eink4plus` utilise le profil de carte et le
-  pilote `EpdiyDriver` du SDK FreeInk (dae6a49), sur la bibliothèque EPDiy (LGPL-3.0, sous-module du SDK). Le SDK
-  indique l'avoir vérifié sur un exemplaire réel avec CrossPoint : dalle, gris, tactile, boutons, microSD, batterie,
-  éclairage, extinction et réveil (`freeink-sdk/docs/metalio-eink4-plus-support.md`). Ce n'est pas une validation
-  d'OrbitInk.
-  - L'interface, les couvertures et le texte des livres utilisent les 16 niveaux de gris du pilote, à la demande du
-    mainteneur (24 décembre 2026) et avant tout essai sur l'appareil. Rendu réel, rémanence et durée du
-    rafraîchissement sont inconnus. Repli en noir et blanc :
-    `PLATFORMIO_BUILD_FLAGS="-DORBITINK_METALIO_GRAYSCALE=0"`.
+Premiers essais sur un exemplaire réel le 31 décembre 2026 : la liseuse démarre, la PSRAM, la microSD, le tactile et
+les composants I²C répondent, le Wi-Fi se connecte. Les corrections qui ont suivi sont testées sur ordinateur, sauf
+mention contraire.
+
+- **Écran.** Le build `metalio_eink4plus` utilise le pilote `EpdiyDriver` du SDK FreeInk (dae6a49), sur la bibliothèque
+  EPDiy (LGPL-3.0, sous-module du SDK), avec des patchs (`patches/freeink-sdk/`).
+  - Qualité des gris et des noirs, traces et durée des phases : à mesurer avec la mire du build de contrôle. Repli en
+    noir et blanc : `PLATFORMIO_BUILD_FLAGS="-DORBITINK_METALIO_GRAYSCALE=0"`.
+  - Une image que la dalle n'a pas reçue en entier est comptée, puis redessinée au plus trois fois (patch SDK 0022).
+    Les diagnostics donnent le nombre d'échecs et le dernier code d'erreur. Jamais provoqué sur l'appareil.
   - Le processeur doit tourner à 320 MHz pendant l'affichage (`lib/hal/HalPowerManager.cpp`).
+- **Touches.** Volume perdait la moitié des appuis et Suivant tous (vu sur l'appareil). Les touches sont maintenant lues
+  toutes les 20 ms et leurs appuis gardés pendant un rafraîchissement. À confirmer sur l'appareil.
+- **Page suivante préparée d'avance**, après l'onde de la page affichée. Gain et mémoire à mesurer sur l'appareil.
 - **Brochage non confirmé, et variable selon la révision.** Les broches viennent du projet du fabricant
   (CloudZao/Metalio-E-INK4-Plus) et non d'un schéma officiel. Le fabricant distingue les révisions matérielles 1.2,
-  1.3 et 1.4 : par exemple XSTL est sur GPIO4 en 1.3/1.4 et MODE sur GPIO19 en 1.4. Le profil suit la 1.4. La
-  révision de l'appareil reçu doit être identifiée avant le premier essai.
+  1.3 et 1.4 : par exemple XSTL est sur GPIO4 en 1.3/1.4 et MODE sur GPIO19 en 1.4. Le profil suit la 1.4. Le
+  logiciel ne peut pas lire la révision.
 - **VCOM à la valeur du fabricant, 1200 mV.** Le SDK mesurait le VCOM à chaque démarrage et l'appliquait. Cette
   mesure n'a pas de référence : la valeur calibrée en usine, quand elle existe, est dans la puce Bluetooth, et le
   firmware d'origine prend 1200 mV quand elle manque. OrbitInk fait de même (patch SDK 0017). Le build de contrôle
   note la mesure dans son journal sans l'appliquer.
 - **Bus I²C partagé.** L'alimentation de l'écran (TPS65185 et son expandeur) partage les broches SDA0/SCL1 avec le
   tactile, l'horloge, la jauge et l'accéléromètre. La bibliothèque d'écran réutilise le bus ouvert par le firmware
-  et le même verrou. C'est le point le plus délicat à valider sur l'appareil.
+  et le même verrou. Il répond sur l'appareil ; reste une longue session.
 
 ## Désactivé ou absent
 
@@ -32,20 +36,21 @@
   d'alimentation redémarre la liseuse. Si la coupure échoue, il passe en veille profonde et se réveille par
   l'interruption de l'expandeur (GPIO2). Ce repli n'a jamais été vérifié, y compris par le SDK.
 - **Éclairage chaud/froid, jauge BQ27220, horloge PCF8563, accéléromètre, tactile FT6336U** : déclarés dans le
-  profil de carte avec les broches du fabricant. Jamais essayés ; le sens des axes du tactile est à confirmer.
+  profil de carte avec les broches du fabricant. Ils répondent sur l'appareil ; leurs valeurs restent à contrôler.
 - **Vibreur** : pris en charge par le SDK, non utilisé par OrbitInk.
 - **Lecture audio** : hors périmètre de cette bêta (voir les fiches « Metalio » du [projet GitHub](https://github.com/users/Springwip/projects/1)).
 - **Carte SD en 4 bits** : mode du SDK, qui indique l'avoir vérifié sur l'appareil. Les écritures en 4 bits avaient
   échoué sur ce modèle chez CrossMux (projet sous licence MIT), d'où le mode 1 bit à 20 MHz de nos anciens builds.
-  C'est donc un contrôle prioritaire à réception. La carte tourne à 20 MHz (patch SDK 0013) au lieu des 40 MHz du
-  SDK, comme avec le firmware d'origine 2.0.91 (20,00 MHz dans son journal de démarrage). Jamais essayé avec
-  OrbitInk sur l'appareil.
+  La carte tourne à 20 MHz (patch SDK 0013) au lieu des 40 MHz du
+  SDK, comme avec le firmware d'origine 2.0.91 (20,00 MHz dans son journal de démarrage). Elle répond
+  sur l'appareil ; reste une longue session d'écritures.
 - **Bus I²C à 100 kHz** (patch SDK 0016), comme le firmware d'origine, au lieu des 400 kHz du SDK. Matcha avait vu
   la jauge bloquer ce bus à 400 kHz.
 - **PSRAM à 200 MHz**, comme le firmware d'origine, au lieu des 250 MHz des bibliothèques Arduino.
 - **Écritures en mémoire flash entre deux rafraîchissements.** Une écriture arrête les tâches qui alimentent la dalle
   et couperait l'image en cours. Les réglages, les mises à jour et le cache des polices attendent donc la fin du
-  rafraîchissement (patch SDK 0018, `src/platform/metalio/FlashGate.cpp`). Jamais essayé sur l'appareil.
+  rafraîchissement (patch SDK 0018, `src/platform/metalio/FlashGate.cpp`), dix
+  secondes au plus.
 - **Port série écouté par un ordinateur.** Arduino 4.0.0 reçoit alors environ 126 000 interruptions par seconde (mesuré
   sur l'appareil), soit la moitié du temps d'un cœur : chaque rafraîchissement s'arrêtait au tiers de l'écran. Elles
   ne passent plus que par instants, cent fois par seconde (`src/platform/metalio/UsbPolling.cpp`).
@@ -64,7 +69,8 @@
   (patch SDK 0020). L'effet reste à confirmer sur l'appareil.
 - **Wi-Fi limité à 802.11 b/g/n** (`src/platform/metalio/WifiPolicy.cpp`) **et à 12 dBm** (patch SDK 0019), sans
   économie modem : la puissance est celle du firmware d'origine, le mode 802.11 est repris de CrossMux, après des
-  connexions instables en 802.11ax notées sur ce modèle. Jamais essayé sur l'appareil.
+  connexions instables en 802.11ax notées sur ce modèle. La connexion marche sur l'appareil ; reste une synchronisation
+  complète.
 - **Éclairage plafonné à 10 % du rapport cyclique** par canal : limite du fabricant, appliquée par le SDK.
 - **Veille légère** : jamais utilisée. Sur l'ESP-IDF 6.1, les tampons de la dalle en PSRAM revenaient corrompus après
   une veille légère (mesure de la branche FreeInk S31, reprise par CrossMux, projet sous licence MIT). L'ESP-IDF 6.1.1
@@ -72,10 +78,10 @@
   signalé sur cette version. Elle demande un essai séparé, avec contrôle de la PSRAM, avant tout usage.
 - **Tactile absent au démarrage** : si le contrôleur ne répond pas sur le bus I²C, le démarrage le cherche une
   seconde fois, puis affiche « Écran tactile non détecté » ; les boutons restent utilisables jusqu'au redémarrage
-  suivant. La détection réelle du FT6336U (patch SDK 0004) n'a jamais tourné sur l'appareil.
+  suivant. Le FT6336U répond sur l'appareil ; son absence n'a pas été provoquée.
 - **Deux doigts côte à côte = un seul toucher** : le FT6336U confond deux doigts très proches et les rapporte comme
   un toucher unique (constat de CrossPink et CrossMux, projet sous licence MIT). Les gestes à deux doigts proposés
-  dans les réglages du lecteur peuvent donc être manqués si les doigts sont trop proches. À vérifier à réception.
+  dans les réglages du lecteur peuvent donc être manqués si les doigts sont trop proches. À vérifier sur l'appareil.
 
 ## Interface
 
