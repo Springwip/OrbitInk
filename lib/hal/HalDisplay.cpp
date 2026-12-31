@@ -163,9 +163,20 @@ bool HalDisplay::settleGreys([[maybe_unused]] const bool mayClean) {
 #if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
-  return freeink::epdiySettleGrays(mayClean);
+  // A frame that failed is drawn again first; if it fails once more, the greys wait too.
+  if (freeink::epdiyRedrawFailed()) return true;
+  return health().failedFrames == 0 && freeink::epdiySettleGrays(mayClean);
 #else
   return false;
+#endif
+}
+
+HalDisplay::Health HalDisplay::health() const {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+  const freeink::EpdiyStatus status = freeink::epdiyStatus();
+  return {status.ready, status.failedFrames, status.totalFailed, status.lastError};
+#else
+  return {};
 #endif
 }
 

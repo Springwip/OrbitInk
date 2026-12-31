@@ -110,6 +110,8 @@ The development line that preceded OrbitInk is archived in
 - **Metalio E-Ink 4 Plus**: Previous and Next under the screen turn the pages and move in the lists. They did nothing.
 - **Metalio E-Ink 4 Plus**: a touch made while the reader is busy is no longer lost. These three changes are
   not tried on the device yet.
+- **Metalio E-Ink 4 Plus**: an image that the screen did not take is drawn again within a second, and before the
+  reader sleeps. It was taken for shown, and the old screen stayed. Not tried on the device yet.
 - **Text files**: turning the screen, or changing the font or its size, stays on the text you were reading. It could go
   back up to ten pages.
 - **Text files**: a passing card error while a book opens no longer cuts the book short for good.

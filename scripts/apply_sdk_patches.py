@@ -10,7 +10,8 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   20 MHz (0013). The maker's settings too for the I2C bus, 100 kHz (0016), VCOM, 1200 mV and
   no longer a measurement at each start (0017), and the Wi-Fi power (0019). Internal flash
   writes can wait for the end of a refresh (0018, src/platform/metalio/FlashGate.cpp), and
-  the greys of a small change for the reader to stop (0020). The SDK has driven this board
+  the greys of a small change for the reader to stop (0020). A frame that failed is counted and
+  drawn again (0022). The SDK has driven this board
   itself since dae6a49: patches 0001 and 0002 are gone (do not reuse those numbers).
 
 - eego_a4: menu and screen changes drive unchanged black again, as before freeink-sdk

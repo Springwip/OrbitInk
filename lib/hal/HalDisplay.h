@@ -63,6 +63,15 @@ class HalDisplay {
   // do, and false, when the panel shows them already. With `mayClean`, a complete refresh instead
   // once 15 fast ones went by, whatever they showed.
   bool settleGreys(bool mayClean);
+  // Frames that did not reach the panel. The 4 Plus keeps the last one for settleGreys(); the
+  // other panels report none.
+  struct Health {
+    bool ready = true;          // false: the display has no memory and shows nothing
+    uint32_t failedFrames = 0;  // in a row
+    uint32_t totalFailed = 0;   // since the start
+    int lastError = 0;          // the driver's code
+  };
+  Health health() const;
 #if ORBITINK_HW_TEST
   // The pushes that draw each grey from white (FreeInkDisplay::setGray16Levels), nullptr for the usual ones.
   bool setGray16Levels(const uint8_t (*paths)[3]) { return einkDisplay.setGray16Levels(paths); }

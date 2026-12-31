@@ -1,5 +1,5 @@
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 6b90376..969d1b6 100644
+index 6b90376..754fd09 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 @@ -70,6 +70,8 @@ constexpr uint64_t kPowerHoldUs = 1000 * 1000;
@@ -11,16 +11,20 @@ index 6b90376..969d1b6 100644
  
  void powerOffLocked() {
    if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
-@@ -410,14 +412,21 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -410,14 +412,25 @@ bool drawFront(Draw how, const bool grayApprox = false) {
      }
      return EPD_DRAW_SUCCESS;
    };
 -  enum EpdDrawError err = run();
 +  // Nothing is logged under the scan lock: a flash writer may hold the log's card.
 +  const auto runAlone = [&]() -> enum EpdDrawError {
-+    if (g_scanLock) xSemaphoreTake(g_scanLock, portMAX_DELAY);
++    // A flash writer holds it for one block at most. Past this wait the frame goes ahead: a cut
++    // waveform is drawn again, a screen that waits for ever is not.
++    constexpr uint32_t kFlashWriteLimitMs = 10000;
++    const bool held = g_scanLock && xSemaphoreTake(g_scanLock, pdMS_TO_TICKS(kFlashWriteLimitMs)) == pdTRUE;
 +    const enum EpdDrawError result = run();
-+    if (g_scanLock) xSemaphoreGive(g_scanLock);
++    if (held) xSemaphoreGive(g_scanLock);
++    if (g_scanLock && !held) LOG_ERR(TAG, "a flash write held the panel back for 10 s");
 +    return result;
 +  };
 +  enum EpdDrawError err = runAlone();
@@ -35,7 +39,7 @@ index 6b90376..969d1b6 100644
      // Still failing: drive every pixel on the next frame.
      if (err != EPD_DRAW_SUCCESS) {
        g_resyncPending = true;
-@@ -556,6 +565,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
+@@ -556,6 +569,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
    g_started = true;
    buildExpandTable();
    g_powerLock = xSemaphoreCreateMutex();
@@ -43,7 +47,7 @@ index 6b90376..969d1b6 100644
    const esp_timer_create_args_t timerArgs = {.callback = powerOffTimerFired, .name = "epd_power_off"};
    if (g_powerLock) esp_timer_create(&timerArgs, &g_powerOffTimer);
    // EPD_LUT_64K selects the S31 pixel-pair lookup; the 1K lookup underruns the
-@@ -809,6 +819,12 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+@@ -809,6 +823,12 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
    return false;
  }
  

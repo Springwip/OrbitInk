@@ -629,6 +629,11 @@ ExportResult exportReport() {
          h.chip ? h.chip : "-", h.chipRevision, h.cores, h.cpuMHz, static_cast<unsigned long>(h.flashBytes));
   w.line("display=%s/%s %ux%u touch=%s", h.displayController ? h.displayController : "-",
          h.displayPanel ? h.displayPanel : "-", h.width, h.height, h.touchController ? h.touchController : "-");
+#ifndef SIMULATOR
+  const HalDisplay::Health panel = display.health();
+  w.line("display_ready=%d display_failures=%lu display_last_error=%d", panel.ready ? 1 : 0,
+         static_cast<unsigned long>(panel.totalFailed), panel.lastError);
+#endif
   w.line("reset=%s wake=%s", resetReasonName(s.resetReason), s.wakeRoute ? s.wakeRoute : "-");
   w.line("");
 #if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4

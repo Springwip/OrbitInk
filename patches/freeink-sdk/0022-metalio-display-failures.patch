@@ -1,0 +1,189 @@
+A frame of the 4 Plus that does not reach the glass is no longer taken for drawn: the driver
+counts it (epdiyStatus) and keeps it, and epdiyRedrawFailed() draws it again on every pixel, as
+going to sleep does. A panel power-down that the I/O expander did not take is tried again, since
+VCOM would stay on the glass. A pass stuck for 30 s restarts the reader with a crash report
+instead of freezing it.
+
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+index 9b479dd..8d509c6 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -72,6 +72,8 @@ RefreshMode g_baseMode = RefreshMode::Fast;
+ // succession (typing, list scrolling) skip the ~85 ms power-up. EPDiy advises
+ // against holding VCOM on the glass, so the hold is kept short.
+ constexpr uint64_t kPowerHoldUs = 1000 * 1000;
++// The last power-down did not reach the supply: its rails, VCOM included, may still be on the glass.
++bool g_powerOffOwed = false;
+ bool g_powered = false;
+ esp_timer_handle_t g_powerOffTimer = nullptr;
+ SemaphoreHandle_t g_powerLock = nullptr;
+@@ -80,8 +82,29 @@ SemaphoreHandle_t g_scanLock = nullptr;
+ 
+ void powerOffLocked() {
+   if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
+-  if (g_powered) epd_poweroff();
++  if (g_powered || g_powerOffOwed) {
++    epd_poweroff();
++    g_powerOffOwed = !metalioplus::panelPowerLinesWritten();
++  }
+   g_powered = false;
++  if (g_powerOffOwed) {
++    LOG_ERR(TAG, "panel power-down not confirmed; trying again");
++    if (g_powerOffTimer) esp_timer_start_once(g_powerOffTimer, kPowerHoldUs);
++  }
++}
++
++std::atomic<uint32_t> g_failedFrames{0};       // since the last one that succeeded
++std::atomic<uint32_t> g_totalFailedFrames{0};  // since the start
++std::atomic<int> g_lastDrawError{0};
++
++void noteFrame(const int error) {
++  if (error == 0) {
++    g_failedFrames = 0;
++    return;
++  }
++  ++g_failedFrames;
++  ++g_totalFailedFrames;
++  g_lastDrawError = error;
+ }
+ 
+ void powerOffTimerFired(void*) {
+@@ -380,6 +403,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+     g_resyncPending = true;
+     if (clean) g_firstFrameAllPixels = true;
+     g_glassMatchesFront = false;
++    noteFrame(kEpdiyPowerFailed);
+     if (g_powerLock) xSemaphoreGive(g_powerLock);
+     return false;
+   }
+@@ -518,6 +542,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+     g_builtinInk = how == Draw::Gc16All || how == Draw::Gc16Clean || how == Draw::Gc16Reinforced;
+   }
+   if (err != EPD_DRAW_SUCCESS) LOG_ERR(TAG, "EPDiy update failed: 0x%x", static_cast<unsigned>(err));
++  // Any failure leaves pixels half driven, not only a line-stream fault: every pixel next time.
++  if (err != EPD_DRAW_SUCCESS) g_resyncPending = true;
++  noteFrame(static_cast<int>(err));
+   if (g_powerLock) xSemaphoreGive(g_powerLock);
+   return err == EPD_DRAW_SUCCESS;
+ }
+@@ -530,6 +557,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+ // The rails' hold/drop is the driver's power-off timer's job (see kPowerHoldUs).
+ constexpr int kPassStackSize = 4096;
+ constexpr int kPassTimeoutMs = 10000;
++constexpr int kPassTimeouts = 3;
+ TaskHandle_t g_passTask = nullptr;
+ SemaphoreHandle_t g_passDone = nullptr;
+ bool g_passInFlight = false;
+@@ -578,8 +606,11 @@ bool ensurePassTask() {
+ // before reusing its waveform or framebuffer, even when the worker finished early.
+ void waitPass() {
+   if (!g_passInFlight) return;
+-  while (xSemaphoreTake(g_passDone, pdMS_TO_TICKS(kPassTimeoutMs)) != pdTRUE) {
++  for (int waits = 1; xSemaphoreTake(g_passDone, pdMS_TO_TICKS(kPassTimeoutMs)) != pdTRUE; ++waits) {
+     LOG_ERR(TAG, "waiting for deferred pass");
++    // Every step of a pass has its own limit, so this one is stuck. It still owns the frame
++    // buffers: only a restart gives the reader back, and it leaves a crash report.
++    if (waits == kPassTimeouts) abort();
+   }
+   g_passInFlight = false;
+ }
+@@ -699,10 +730,24 @@ void EpdiyDriver::setGlassFrame(EpdBus& bus, const uint8_t* bw, bool inverted) {
+   g_glassMatchesFront = true;
+ }
+ 
++EpdiyStatus epdiyStatus() {
++  return {g_started, g_failedFrames.load(), g_totalFailedFrames.load(), g_lastDrawError.load()};
++}
++
++bool epdiyRedrawFailed() {
++  waitPass();
++  if (!g_started || g_basePending || g_failedFrames == 0) return false;
++  // The front buffer still holds the frame. drawFront() sets the flags again if it fails.
++  const Draw how = g_firstFrameAllPixels ? Draw::Gc16Clean : Draw::Gc16All;
++  g_resyncPending = g_firstFrameAllPixels = false;
++  return drawFront(how);
++}
++
+ void EpdiyDriver::deepSleep(EpdBus& bus) {
+   (void)bus;
+   // Redraw the completed sleep image on every pixel, unless it already was.
+   waitPass();
++  epdiyRedrawFailed();  // else the image for the night is not on the glass
+   if (g_started && g_glassMatchesFront && !g_deepInk) drawFront(Draw::Gc16All);
+   if (!g_started) return;
+   if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+index b0439c3..5376b5e 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+@@ -102,6 +102,19 @@ class EpdiyDriver : public PanelDriver {
+   void setGlassFrame(EpdBus& bus, const uint8_t* bw, bool inverted) override;
+ };
+ 
++// How the display is doing. A frame that failed is not on the glass, or only partly.
++constexpr int kEpdiyPowerFailed = -1;  // the panel's supply did not come up
++struct EpdiyStatus {
++  bool ready = false;         // false: begin() found no memory, nothing is ever drawn
++  uint32_t failedFrames = 0;  // in a row, 0 when the last frame was drawn
++  uint32_t totalFailed = 0;   // since the start
++  int lastError = 0;          // EpdDrawError, or kEpdiyPowerFailed
++};
++EpdiyStatus epdiyStatus();
++// Draws the last frame again, every pixel, if it failed. True when it is now on the glass; false,
++// and nothing drawn, when none failed. Same caller as the display calls.
++bool epdiyRedrawFailed();
++
+ PanelDriver& epdiyDriver();
+ 
+ // Writing or erasing the internal flash stops both cores' cache, and with it the tasks that
+diff --git a/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h b/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h
+index 37a03fb..432daa8 100644
+--- a/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h
++++ b/libs/hardware/MetalioPlusBoard/include/MetalioPlusEpdBoard.h
+@@ -27,6 +27,9 @@ const EpdBoardDefinition& epdBoard();
+ // True after the last epd_poweron() brought the TPS65185 rails up.
+ bool panelPowerGood();
+ 
++// False when the last change of the supply's control lines did not reach the I/O expander.
++bool panelPowerLinesWritten();
++
+ // Kick-back measurement, with the rails up: start() floats the VCOM pin and
+ // starts an acquisition; the caller clocks frames that drive no pixel until
+ // read() returns the voltage in mV (0 while it runs); stop() drives VCOM again.
+diff --git a/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp b/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp
+index c0922bb..e1f1382 100644
+--- a/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp
++++ b/libs/hardware/MetalioPlusBoard/src/MetalioPlusEpdBoard.cpp
+@@ -58,6 +58,7 @@ int vcomMv = DEFAULT_VCOM_MV;
+ bool tpsWakeup = false;
+ bool tpsPwrup = false;
+ bool tpsVcomCtrl = false;
++bool tpsLinesWritten = true;
+ 
+ bool tpsWrite(uint8_t reg, uint8_t value) {
+   const I2cBusLock lock;
+@@ -80,6 +81,7 @@ bool tpsRead(uint8_t reg, uint8_t& value) {
+ // EPDiy calls set_ctrl around every frame; setOutputs() skips unchanged lines.
+ // Retried because a lost write while powering down would leave VCOM on the glass.
+ void writeTpsLines() {
++  tpsLinesWritten = true;
+   if (!expanderOk) return;
+   const uint16_t value = (tpsWakeup ? 1u << PIN_TPS_WAKEUP : 0) | (tpsPwrup ? 1u << PIN_TPS_PWRUP : 0) |
+                          (tpsVcomCtrl ? 1u << PIN_TPS_VCOM_CTRL : 0);
+@@ -87,6 +89,7 @@ void writeTpsLines() {
+     if (setOutputs(TPS_LINES, value)) return;
+     delay(2);
+   }
++  tpsLinesWritten = false;
+   ESP_LOGE(TAG, "TPS65185 control lines not written");
+ }
+ 
+@@ -290,6 +293,8 @@ constexpr uint8_t TPS_VCOM2_HIZ = 0x20;
+ constexpr uint8_t TPS_VCOM2_AVG8 = 0x18;  // average eight acquisitions
+ }  // namespace
+ 
++bool panelPowerLinesWritten() { return tpsLinesWritten; }
++
+ bool vcomKickbackStart() {
+   uint8_t int1 = 0;
+   if (!tpsOk || !tpsWrite(TPS_VCOM2, TPS_VCOM2_HIZ | TPS_VCOM2_AVG8)) return false;

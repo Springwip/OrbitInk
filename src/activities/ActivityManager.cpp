@@ -540,6 +540,13 @@ void ActivityManager::renderTaskLoop() {
       // Books have their own cadence of complete refreshes; the hardware tests show its absence.
       display.settleGreys(currentActivity && !currentActivity->isBookReaderActivity() &&
                           currentActivity->name != "HardwareTest");
+      // The frame is not on the panel: a few more tries, then the next screen brings its own.
+      constexpr uint32_t kFailedFrameTries = 3;
+      const uint32_t failed = display.health().failedFrames;
+      if (failed > 0 && failed <= kFailedFrameTries) {
+        greysDelay = pdMS_TO_TICKS(1000);
+        greysDue = true;
+      }
       continue;
     }
 #else
