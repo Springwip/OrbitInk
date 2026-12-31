@@ -942,6 +942,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
 // load in the meta data for the epub file
 bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLocationLoadMode xLocationLoadMode,
                 const bool cacheCumulativeSpineSizes) {
+  trace::Span bookSpan(trace::Phase::Book);
   zipDirectoryCache.clear();
   lastLoadFailure = OpenFailure::InvalidOrUnreadable;
   // Before any cache: a protected book opened by an earlier firmware left one.

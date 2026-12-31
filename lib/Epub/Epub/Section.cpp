@@ -11,6 +11,7 @@
 #include <MemoryBudget.h>
 #include <PrintSerialization.h>
 #include <Serialization.h>
+#include <TraceTiming.h>
 
 #include <cstring>
 
@@ -650,7 +651,10 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
       }
       const size_t htmlStreamChunkSize = sectionHtmlStreamChunkSize(buildOptions.isPreview());
       prepareSectionZipInflate(renderer, fontId);
-      streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
+      {
+        trace::Span unzipSpan(trace::Phase::Unzip);
+        streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
+      }
       fileSize = tmpHtml.size();
       // Explicitly close() file before calling Storage.remove()
       tmpHtml.close();
@@ -806,6 +810,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
       break;
     }
     if (buildOptions.onBuildCheckpoint) buildOptions.onBuildCheckpoint();
+    trace::Span layoutSpan(trace::Phase::Layout);
     const auto status = visitor.parseStep();
     if (status == ChapterHtmlSlimParser::ParseStatus::Error) {
       visitor.abortParse();
@@ -1006,7 +1011,10 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
       }
       const size_t htmlStreamChunkSize = sectionHtmlStreamChunkSize(buildOptions.isPreview());
       prepareSectionZipInflate(renderer, fontId);
-      streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
+      {
+        trace::Span unzipSpan(trace::Phase::Unzip);
+        streamed = epub->readItemContentsToStream(localPath, tmpHtml, htmlStreamChunkSize);
+      }
       fileSize = tmpHtml.size();
       tmpHtml.close();
       if (!streamed && Storage.exists(tmpHtmlPath.c_str())) {
@@ -1164,6 +1172,7 @@ bool Section::buildSomeMore(const int maxPages) {
   // pageCount stays pinned at the partial's watermark until the build passes it, which
   // would otherwise turn one "small" chunk into a blocking rebuild of the whole watermark.
   const int startCount = builtPageCount_;
+  trace::Span layoutSpan(trace::Phase::Layout);
   for (;;) {
     const auto status = build_->parser->parseStep();
     lastImagesWereSuppressed_ = lastImagesWereSuppressed_ || build_->parser->wasLowMemoryFallbackTriggered();

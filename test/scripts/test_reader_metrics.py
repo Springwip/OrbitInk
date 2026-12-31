@@ -58,6 +58,8 @@ utc,version,git_sha,device,sd_write_kbps,sd_read_kbps
 [4613] screen open Settings
 [5453] frame Settings 843 ms after tap: enter=35 draw=21 refresh=784 | sd=23 cover=0 net=0
 [8944] frame Settings 1601 ms after long press: enter=0 draw=0 refresh=1502 | sd=31 cover=0 net=0
+[12000] screen open EpubReader
+[15000] frame EpubReader 2900 ms after tap: enter=700 draw=1500 refresh=600 | sd=400 cover=0 net=0 | book=650 unzip=210 layout=900 font=480
 [90000] trace on for 30 min
 [91000] frame Settings: enter=0 draw=0 refresh=1502 | sd=31 cover=0 net=0
 """
@@ -80,6 +82,12 @@ class DiagnosticsBundleTest(unittest.TestCase):
         self.assertEqual(self.groups["redraw Settings", "after_input", "ms"], [1601])
         # A trace turned on in a running session says nothing about the boot.
         self.assertNotIn(("first frame Settings", "since_start", "ms"), self.groups)
+
+    def test_a_book_opening_is_broken_down(self):
+        for part, ms in (("card", 400), ("book", 650), ("unzip", 210), ("layout", 900), ("font", 480)):
+            self.assertEqual(self.groups["open EpubReader", part, "ms"], [ms])
+        # Older firmware, and frames without book work, have no such group.
+        self.assertNotIn(("open Settings", "layout", "ms"), self.groups)
 
     def test_network(self):
         self.assertEqual(self.groups["wifi", "join", "ms"], [4267])

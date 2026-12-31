@@ -11,7 +11,8 @@
 //   input   a touch (screen coordinates, tap, swipe, long press) or a button (its name)
 //   screen  an activity or a popup opened or closed (class names only)
 //   frame   a render: the time since the last input, split into onEnter, drawing, panel
-//           refresh, and of which SD, cover conversion and network (lib/TraceTiming)
+//           refresh, and of which SD, cover conversion and network, then for a book its index,
+//           unpacking, layout and font work (lib/TraceTiming)
 // It never records book text, typed text, titles, file names, addresses or credentials:
 // only names fixed in the firmware, coordinates and durations.
 //

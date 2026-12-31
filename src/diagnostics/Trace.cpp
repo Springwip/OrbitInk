@@ -53,14 +53,14 @@ uint8_t durationIndex() {
 uint32_t elapsedS() { return static_cast<uint32_t>((millis() - startedAtMs) / 1000UL); }
 
 void emit(const char* format, ...) {
-  char text[160];
+  char text[224];
   va_list args;
   va_start(args, format);
   const int length = vsnprintf(text, sizeof(text), format, args);
   va_end(args);
   if (length < 0) return;
   logPrintf("INF", "TRC", "%s\n", text);
-  char line[176];
+  char line[240];
   const int lineLength = snprintf(line, sizeof(line), "[%lu] %s\n", static_cast<unsigned long>(millis()), text);
   if (lineLength > 0) {
     TraceLog::push(line,
@@ -234,8 +234,15 @@ void frame(const char* name) {
       inputPending = false;
     }
   }
-  emit("frame %s%s: enter=%lu draw=%lu refresh=%lu | sd=%lu cover=%lu net=%lu", name, after, at(trace::Phase::Enter),
-       draw, refresh, at(trace::Phase::Sd), at(trace::Phase::Cover), at(trace::Phase::Network));
+  // Opening a book or a chapter: left out of the other frames.
+  char reading[72] = "";
+  const unsigned long book = at(trace::Phase::Book), unzip = at(trace::Phase::Unzip);
+  const unsigned long layout = at(trace::Phase::Layout), font = at(trace::Phase::Font);
+  if (book || unzip || layout || font) {
+    snprintf(reading, sizeof(reading), " | book=%lu unzip=%lu layout=%lu font=%lu", book, unzip, layout, font);
+  }
+  emit("frame %s%s: enter=%lu draw=%lu refresh=%lu | sd=%lu cover=%lu net=%lu%s", name, after, at(trace::Phase::Enter),
+       draw, refresh, at(trace::Phase::Sd), at(trace::Phase::Cover), at(trace::Phase::Network), reading);
 }
 
 #ifdef SIMULATOR

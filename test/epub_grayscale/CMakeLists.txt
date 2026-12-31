@@ -30,7 +30,8 @@ add_executable(EpubTextGrayscaleTest EpubTextGrayscaleTest.cpp FontRenderingTest
   ${REPO_ROOT}/lib/MiniBidi/minibidi.c
   ${REPO_ROOT}/lib/uzlib/src/tinflate.c
   ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
-  ${REPO_ROOT}/lib/ScalableFont/HalScalableFont.cpp ${EPUB_TEXT_FONT_SDK_SOURCES})
+  ${REPO_ROOT}/lib/ScalableFont/HalScalableFont.cpp ${REPO_ROOT}/lib/TraceTiming/TraceTiming.cpp
+  ${EPUB_TEXT_FONT_SDK_SOURCES})
 target_include_directories(EpubTextGrayscaleTest PRIVATE raster_stubs
   ${REPO_ROOT}/include ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/freeink-sdk/libs/display/FreeInkDisplay/include
@@ -38,7 +39,7 @@ target_include_directories(EpubTextGrayscaleTest PRIVATE raster_stubs
   ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/EpdFont ${REPO_ROOT}/lib/Memory
   ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/lib/Utf8 ${REPO_ROOT}/lib/MiniBidi
   ${REPO_ROOT}/lib/miniz/src ${REPO_ROOT}/lib/InflateReader ${REPO_ROOT}/lib/uzlib/src
-  ${REPO_ROOT}/lib/ScalableFont ${EPUB_TEXT_FONT_SDK}/include ${EPUB_TEXT_FONT_SDK}/third_party/freetype/include
+  ${REPO_ROOT}/lib/ScalableFont ${REPO_ROOT}/lib/TraceTiming ${EPUB_TEXT_FONT_SDK}/include ${EPUB_TEXT_FONT_SDK}/third_party/freetype/include
   ${EPUB_TEXT_FONT_SDK}/third_party/stb)
 target_compile_definitions(EpubTextGrayscaleTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1
   FREEINK_FONT_ENABLE_AUTOHINT=1 FREEINK_FONT_ENABLE_NATIVE_HINTING=1 FREEINK_FONT_ENABLE_MONOCHROME=1

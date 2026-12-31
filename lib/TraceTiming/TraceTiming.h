@@ -22,6 +22,10 @@ enum class Phase : uint8_t {
   Sd,       // SD card access (HalStorage lock held)
   Cover,    // cover and thumbnail conversion
   Network,  // HTTP requests and downloads
+  Book,     // an EPUB's index and styles, read or built (Epub::load)
+  Unzip,    // a chapter unpacked from the EPUB to the SD card
+  Layout,   // a chapter parsed and cut into pages
+  Font,     // an outline font opened, a glyph measured or drawn (not one found in the caches)
   Count
 };
 

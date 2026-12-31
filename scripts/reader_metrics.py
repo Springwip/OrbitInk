@@ -35,6 +35,7 @@ SECTION = re.compile(r"===== (\S+) =====$")
 STAMP = re.compile(r"(?:[A-Z]{4} )?\[(\d+)\] (.*)$")
 START = re.compile(r"\[DIAG\] Start (\S+) \(\w+\) on \S+, reset=\w+, wake=(\w+)")
 FRAME = re.compile(r"frame (\w+)(?: (\d+) ms after ([\w ]+))?: enter=\d+ draw=\d+ refresh=\d+ \| sd=(\d+) ")
+READING = re.compile(r" \| book=(\d+) unzip=(\d+) layout=(\d+) font=(\d+)$")
 OPENED = re.compile(r"screen open (\w+)$")
 TLS = re.compile(r"New TLS connection to (\S+): first byte (\d+) ms, request (\d+) ms")
 TLS_MEMORY = re.compile(r"TLS memory: internal (\d+)/(\d+) before, (\d+)/(\d+) after, low (\d+|unknown), "
@@ -214,6 +215,9 @@ def trace_samples(lines, groups):
             stage = f"{'open' if name in opened else 'redraw'} {name}"
             groups[stage, "after_input", "ms"].append(int(after))
             groups[stage, "card", "ms"].append(int(card))
+            reading = READING.search(text)
+            for part, ms in zip(("book", "unzip", "layout", "font"), reading.groups() if reading else ()):
+                groups[stage, part, "ms"].append(int(ms))
         opened.discard(name)
 
 

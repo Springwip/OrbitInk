@@ -10,6 +10,7 @@ foreach(target SectionPersistenceTest SectionPersistencePageTableTest)
     SectionPersistenceLinkStubs.cpp
     ${REPO_ROOT}/lib/Epub/Epub/Section.cpp
     ${REPO_ROOT}/lib/Epub/Epub/css/CssParser.cpp
+    ${REPO_ROOT}/lib/TraceTiming/TraceTiming.cpp
   )
 
   target_include_directories(${target} PRIVATE
@@ -27,6 +28,7 @@ foreach(target SectionPersistenceTest SectionPersistencePageTableTest)
     ${REPO_ROOT}/lib/ZipFile
     ${REPO_ROOT}/lib/MemoryBudget
     ${REPO_ROOT}/lib/Serialization
+    ${REPO_ROOT}/lib/TraceTiming
     ${REPO_ROOT}/lib/Utf8
     ${REPO_ROOT}/lib/XmlParserUtils
   )

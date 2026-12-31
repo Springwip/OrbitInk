@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <TraceTiming.h>
 #include <freertos/task.h>
 #ifndef SIMULATOR
 #include <Arduino.h>
@@ -246,6 +247,7 @@ struct Runtime {
       return true;
     }
 
+    trace::Span fontSpan(trace::Phase::Font);
     freeink::font::FtFont::GlyphMetrics metrics;
     allocator.clearFailure();
     const bool measured = glyphOrCodepoint & GlyphIdMarker
@@ -278,6 +280,7 @@ struct Runtime {
     auto& entry = kerningEntries[(left * 31u + right * 17u + points * 7u + cacheId) % tier.kerningSlots];
     if (entry.leftKey == leftKey && entry.right == right) return entry.value;
 
+    trace::Span fontSpan(trace::Phase::Font);
     const uint32_t leftGlyph = glyphId(left);
     const uint32_t rightGlyph = glyphId(right);
     int8_t value = 0;
@@ -304,6 +307,7 @@ struct Runtime {
       return nullptr;
     }
 
+    trace::Span fontSpan(trace::Phase::Font);
     allocator.clearFailure();
     const auto* bitmap = glyphOrCodepoint & GlyphIdMarker
                              ? font.rasterizeGlyph26_6(glyphOrCodepoint & ~GlyphIdMarker, size26_6)
@@ -479,6 +483,7 @@ bool HalScalableFont::openMemory(const uint8_t* bytes, size_t size,
 bool HalScalableFont::openSource(const uint8_t* bytes, size_t size, const bool streamed,
                                  const freeink::font::FtFont::RenderOptions& options, const uint32_t contentHash,
                                  const bool temporary) {
+  trace::Span fontSpan(trace::Phase::Font);
   ScalableFontAccess access;
   if (font_.ready()) {
     LOG_ERR("TTF", "Cannot open an already loaded font");

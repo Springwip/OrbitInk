@@ -52,11 +52,11 @@ endif()
 add_test(NAME scalable_fonts COMMAND scalable_font_test ${CMAKE_CURRENT_SOURCE_DIR}/../../lib/EpdFont/scalableFonts)
 
 add_executable(scalable_font_adapter_test ScalableFontAdapterTest.cpp
-  ../../lib/ScalableFont/HalScalableFont.cpp ${SOURCES})
+  ../../lib/ScalableFont/HalScalableFont.cpp ../../lib/TraceTiming/TraceTiming.cpp ${SOURCES})
 set_property(TARGET scalable_font_adapter_test PROPERTY CXX_STANDARD 20)
 target_compile_options(scalable_font_adapter_test PRIVATE -UNDEBUG)
 target_include_directories(scalable_font_adapter_test PRIVATE
-  stubs ../../lib/ScalableFont ../../lib/EpdFont ../../lib/Memory
+  stubs ../../lib/ScalableFont ../../lib/TraceTiming ../../lib/EpdFont ../../lib/Memory
   ${SDK}/include ${SDK}/third_party/freetype/include ${SDK}/third_party/stb)
 target_compile_definitions(scalable_font_adapter_test PRIVATE
   SIMULATOR=1
