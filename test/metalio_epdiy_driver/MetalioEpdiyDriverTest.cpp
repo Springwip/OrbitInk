@@ -1,5 +1,6 @@
 // What the 4 Plus display driver leaves on the glass, and what it does when a frame fails.
 #include <BoardConfig.h>
+#include <ImagePageRefresh.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -138,6 +139,53 @@ TEST_F(MetalioEpdiyDriver, AFlashWriteThatNeverEndsDoesNotHoldTheScreen) {
   EXPECT_FALSE(freeink::epdiyBeginFlashWrite(0)) << "the writer still owns its lock";
   freeink::epdiyEndFlashWrite();
   EXPECT_TRUE(freeink::epdiyBeginFlashWrite(0));
+}
+
+// A page with a picture: the reader's own sequence (ImagePageRefresh) on this driver.
+TEST_F(MetalioEpdiyDriver, PageWithAPictureTakesOneRefresh) {
+  struct Screen {
+    freeink::EpdBus& bus;
+    std::vector<uint8_t> frame = std::vector<uint8_t>(PIXELS / 8, 0xFF);
+    static RefreshMode modeOf(const HalDisplay::RefreshMode mode) {
+      return mode == HalDisplay::FAST_REFRESH ? RefreshMode::Fast : RefreshMode::Half;
+    }
+    void displayBuffer(const HalDisplay::RefreshMode mode) {
+      epdiyDriver().display(bus, frame.data(), nullptr, modeOf(mode), false);
+    }
+    void displayBuffer(const HalDisplay::RefreshMode mode, void (*)(void*), void*) { displayBuffer(mode); }
+    void displayGrayscaleBase(const HalDisplay::RefreshMode mode) {
+      epdiyDriver().displayGrayscaleBase(bus, frame.data(), modeOf(mode), false);
+    }
+  } screen{bus};
+  const auto picture = [&](const bool combined) {
+    ImagePageRefresh::Request request;
+    request.gray = true;
+    request.combinedBase = combined;
+    const auto compose = [&] { std::fill_n(screen.frame.begin(), 16, uint8_t{0x00}); };
+    compose();
+    const int before = glass.frames;
+    ImagePageRefresh::showBase(
+        screen, request, [&] { std::fill_n(screen.frame.begin(), 16, uint8_t{0xFF}); }, compose, [] {});
+    // The first 8 pixels dark, the next 8 light.
+    std::vector<uint8_t> lsb(PIXELS / 8), msb(PIXELS / 8);
+    lsb[0] = msb[0] = msb[1] = 0xFF;
+    epdiyDriver().copyGrayscaleLsb(bus, lsb.data());
+    epdiyDriver().copyGrayscaleMsb(bus, msb.data());
+    epdiyDriver().displayGray(bus, screen.frame.data(), false, nullptr, false);
+    return glass.frames - before;
+  };
+  epdiyDriver().setOverlayFullTone(true);
+  ASSERT_TRUE(show(filled(0), false));
+  EXPECT_EQ(picture(true), 1);
+  const std::vector<int> fromWhite = ink();
+  EXPECT_GT(fromWhite[0], fromWhite[8]);
+  EXPECT_GT(fromWhite[8], 0);
+  EXPECT_EQ(fromWhite[16], Glass::BLACK);
+  ASSERT_TRUE(show(filled(15), false));
+  EXPECT_EQ(picture(true), 1);
+  EXPECT_EQ(ink(), fromWhite) << "the page before it leaves no trace";
+  ASSERT_TRUE(show(filled(15), false));
+  EXPECT_EQ(picture(false), 2) << "blank first, then the picture: the sequence of other panels";
 }
 
 TEST(MetalioEpdiyDriverStart, RefusedFramebuffersLeaveTheScreenOff) {

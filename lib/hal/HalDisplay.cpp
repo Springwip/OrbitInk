@@ -466,12 +466,20 @@ struct IdleWork {
 
 bool HalDisplay::displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void* ctx), void* ctx) {
   const PanelSpeed panelSpeed;
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // Both cores and the PSRAM feed the panel during the refresh: the work waits for its end.
+  displayGrayBuffer(turnOffScreen);
+  if (!idleWork) return false;
+  idleWork(ctx);
+  return true;
+#else
   IdleWork work{idleWork, ctx};
   HalSpiBus::Lock spiLock;
   // FreeInkDisplay clears the hook when this call returns, whichever way it returns.
   einkDisplay.setRefreshIdleHook(IdleWork::hook, &work);
   einkDisplay.displayGrayBuffer(turnOffScreen);
   return work.ran;
+#endif
 }
 
 bool HalDisplay::displayBuffer(RefreshMode mode, void (*idleWork)(void* ctx), void* ctx) {

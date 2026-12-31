@@ -35,7 +35,9 @@ add_executable(MetalioEpdiyDriverTest
   Glass.cpp
   ${EPDIY_SDK}/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 )
-target_include_directories(MetalioEpdiyDriverTest PRIVATE stubs ${EPDIY_SDK}/libs/display/FreeInkDisplay/src/driver)
+target_include_directories(MetalioEpdiyDriverTest PRIVATE
+  stubs ${EPDIY_SDK}/libs/display/FreeInkDisplay/src/driver
+  ${REPO_ROOT}/test/a4_image_page_refresh/stubs ${REPO_ROOT}/src/activities/reader)
 target_compile_definitions(MetalioEpdiyDriverTest PRIVATE FREEINK_DEVICE_METALIO_EINK4_PLUS=1)
 target_compile_options(MetalioEpdiyDriverTest PRIVATE -Wno-unused-parameter -Wno-pedantic
   -Wno-missing-field-initializers)

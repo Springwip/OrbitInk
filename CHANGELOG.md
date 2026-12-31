@@ -117,6 +117,8 @@ The development line that preceded OrbitInk is archived in
 - **Home key**: a single press answers 0.1 s sooner. Set its double press to do nothing and it answers at once.
 - **Metalio E-Ink 4 Plus**: error messages close with the Confirm key or a tap, since the reader has no Back key, and
   the volume keys change the brightness in the light panel.
+- **Metalio E-Ink 4 Plus, reading**: once a page of an EPUB is shown, the next one is drawn ahead in memory, as on the
+  EEGO A4. A page with a picture takes one refresh instead of two. The gain is not measured on the device yet.
 - **Text files**: turning the screen, or changing the font or its size, stays on the text you were reading. It could go
   back up to ten pages.
 - **Text files**: a passing card error while a book opens no longer cuts the book short for good.

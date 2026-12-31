@@ -46,10 +46,11 @@
 #include "reading/StableReadingPace.h"
 #include "util/RecentPages.h"
 
-// Optional page prerender during the page-turn waveform (EEGO A4 only; the simulator runs
-// it after the refresh). Build with -DORBITINK_READER_PRERENDER=0 for A/B measurements.
+// Page prerender during the page-turn waveform on the EEGO A4, after it on the Metalio E-Ink
+// 4 Plus, whose processor feeds the panel meanwhile, and on the simulator. Build with -DORBITINK_READER_PRERENDER=0 for
+// A/B measurements.
 #ifndef ORBITINK_READER_PRERENDER
-#if FREEINK_DEVICE_EEGO_A4 && !ORBITINK_DEVICE_METALIO_EINK4PLUS
+#if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
 #define ORBITINK_READER_PRERENDER 1
 #else
 #define ORBITINK_READER_PRERENDER 0
