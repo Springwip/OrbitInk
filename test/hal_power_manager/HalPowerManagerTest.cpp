@@ -155,6 +155,35 @@ TEST_F(HalPowerManagerTest, FailedFrequencyChangeCanBeRetried) {
   EXPECT_EQ(power_test::frequency, HalPowerManager::LOW_POWER_FREQ);
 }
 
+// The 4 Plus's panel is fed by the CPU: a clock said to be restored that is not cuts every frame.
+TEST_F(HalPowerManagerTest, NormalClockIsReadBackAndAskedAgain) {
+  powerManager.setPowerSaving(true);
+  ASSERT_EQ(power_test::frequency, HalPowerManager::LOW_POWER_FREQ);
+  EXPECT_FALSE(powerManager.fullSpeed());
+  power_test::frequencyIgnored = 2;
+  {
+    HalPowerManager::Lock refresh;
+    EXPECT_EQ(power_test::frequency, 160);
+    EXPECT_TRUE(powerManager.fullSpeed());
+  }
+  powerManager.setPowerSaving(true);
+  power_test::frequencyIgnored = 3;
+  {
+    HalPowerManager::Lock refresh;
+    EXPECT_FALSE(powerManager.fullSpeed());
+    HalPowerManager::Lock next;
+    EXPECT_TRUE(powerManager.fullSpeed()) << "a failed restore must be tried again by the next lock";
+  }
+  power_test::frequencyIgnored = 0;
+}
+
+TEST_F(HalPowerManagerTest, TheCardRestsOnlyWhereSleepCutsItsPower) {
+  BoardConfig::ACTIVE.sd.powerEnable = -1;
+  EXPECT_FALSE(HalPowerManager::sleepCutsCardPower());
+  BoardConfig::ACTIVE.sd.powerEnable = 12;
+  EXPECT_TRUE(HalPowerManager::sleepCutsCardPower());
+}
+
 // SDK-1-b: a gauge that never answers (an EEGO A4 with a silent CW2015 and no ADC fallback)
 // leaves the level unknown, not 0 %, until a read succeeds; a later failure keeps it known.
 TEST_F(HalPowerManagerTest, ASilentGaugeLeavesTheLevelUnknown) {

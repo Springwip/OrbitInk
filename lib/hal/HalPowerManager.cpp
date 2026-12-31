@@ -41,6 +41,18 @@ void disableWiFiBeforeDeepSleep() {
 }
 }  // namespace
 
+// A change is checked, not trusted: a panel fed line by line at the low clock is cut on every frame.
+static bool applyCpuClock(const int mhz) {
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    if (setCpuFrequencyMhz(mhz) && static_cast<int>(getCpuFrequencyMhz()) == mhz) return true;
+  }
+  return false;
+}
+
+bool HalPowerManager::fullSpeed() const {
+  return normalFreq > 0 && static_cast<int>(getCpuFrequencyMhz()) == normalFreq;
+}
+
 void HalPowerManager::begin() {
   if (BoardConfig::ACTIVE.batteryAdc >= 0) {
     pinMode(BoardConfig::ACTIVE.batteryAdc, INPUT);
@@ -49,7 +61,7 @@ void HalPowerManager::begin() {
   // The S31 boots at 240 MHz, too slow to feed the EPDiy panel stream (SDK
   // docs/metalio-eink4-plus-support.md). Runs before the display starts.
   constexpr uint32_t PANEL_CPU_MHZ = 320;
-  if (!setCpuFrequencyMhz(PANEL_CPU_MHZ))
+  if (!applyCpuClock(PANEL_CPU_MHZ))
     LOG_ERR("PWR", "CPU stays at %lu MHz", static_cast<unsigned long>(getCpuFrequencyMhz()));
 #endif
   normalFreq = getCpuFrequencyMhz();
@@ -75,7 +87,7 @@ void HalPowerManager::setPowerSaving(bool enabled) {
     // would fail at the low clock. No render can start meanwhile (it needs modeMutex).
     display.waitRefreshComplete();
 #endif
-    if (!setCpuFrequencyMhz(LOW_POWER_FREQ)) {
+    if (!applyCpuClock(LOW_POWER_FREQ)) {
       LOG_DBG("PWR", "Failed to set CPU frequency = %d MHz", LOW_POWER_FREQ);
       if (modeMutex != nullptr) {
         xSemaphoreGive(modeMutex);
@@ -86,8 +98,10 @@ void HalPowerManager::setPowerSaving(bool enabled) {
 
   } else if (!throttle && isLowPower) {
     LOG_DBG("PWR", "Restoring normal CPU frequency");
-    if (!setCpuFrequencyMhz(normalFreq)) {
-      LOG_DBG("PWR", "Failed to set CPU frequency = %d MHz", normalFreq);
+    if (!applyCpuClock(normalFreq)) {
+      // Still in low-power mode: the next Lock or the next loop tries again.
+      LOG_ERR("PWR", "CPU stays at %lu MHz instead of %d", static_cast<unsigned long>(getCpuFrequencyMhz()),
+              normalFreq);
       if (modeMutex != nullptr) {
         xSemaphoreGive(modeMutex);
       }

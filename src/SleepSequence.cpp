@@ -225,10 +225,10 @@ void enterDeepSleep(bool fromTimeout) {
 // time the SD specification allows a card, not a value measured on the A4.
 constexpr unsigned long SD_REST_BEFORE_POWER_CUT_MS = 250;
 
-// Only for boards that switch the card's power off. Counted from the end of storage, so the
+// Only when the sleep cuts the card's power. Counted from the end of storage, so the
 // display and touch shutdown done meanwhile is not added to it.
 static void restSdCardBeforePowerCut(const unsigned long storageStoppedAt) {
-  if (BoardConfig::ACTIVE.sd.powerEnable < 0) return;
+  if (!HalPowerManager::sleepCutsCardPower()) return;
   const unsigned long elapsed = millis() - storageStoppedAt;
   if (elapsed < SD_REST_BEFORE_POWER_CUT_MS) delay(SD_REST_BEFORE_POWER_CUT_MS - elapsed);
 }

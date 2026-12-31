@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <BatteryMonitor.h>
+#include <BoardConfig.h>
 #include <InputManager.h>
 #include <Logging.h>
 #include <Wire.h>
@@ -49,6 +50,19 @@ class HalPowerManager {
 
   // Control CPU frequency for power saving
   void setPowerSaving(bool enabled);
+
+  // Whether the CPU really runs at its normal clock, read back from the hardware.
+  bool fullSpeed() const;
+
+  // Whether startDeepSleep() takes the power away from the SD card, which may still be storing
+  // what it has acknowledged: its own supply on some boards, the whole reader on the 4 Plus.
+  static bool sleepCutsCardPower() {
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+    return true;
+#else
+    return BoardConfig::ACTIVE.sd.powerEnable >= 0;
+#endif
+  }
 
   // Setup wake up GPIO and enter deep sleep
   // Should be called inside main loop() to handle the lockCount

@@ -1,5 +1,6 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
+#include <HalPowerManager.h>
 #include <Logging.h>
 #include <TraceTiming.h>
 #include <XteinkDetect.h>
@@ -120,10 +121,29 @@ void askDeepClean([[maybe_unused]] const HalDisplay::RefreshMode mode) {
   if (mode == HalDisplay::FULL_REFRESH) freeink::epdiyCleanDeeply();
 #endif
 }
+
+// Held through a refresh. The CPU feeds the 4 Plus's panel line by line, whoever asks for the
+// frame: at the low clock every line comes late and the frame is cut.
+class PanelSpeed {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+ public:
+  PanelSpeed() {
+    if (!powerManager.fullSpeed())
+      LOG_ERR("GFX", "Refresh with the CPU at %lu MHz", static_cast<unsigned long>(getCpuFrequencyMhz()));
+  }
+
+ private:
+  HalPowerManager::Lock lock_;
+#else
+ public:
+  PanelSpeed() {}
+#endif
+};
 }  // namespace
 
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
   trace::Span traceSpan(trace::Phase::Refresh);
+  const PanelSpeed panelSpeed;
   HalSpiBus::Lock spiLock;
   askDeepClean(mode);
 
@@ -131,6 +151,7 @@ void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen)
 }
 
 bool HalDisplay::displayGray16Image(const uint8_t* levels, const RefreshMode mode, const bool turnOffScreen) {
+  const PanelSpeed panelSpeed;
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
   askDeepClean(mode);
@@ -138,6 +159,7 @@ bool HalDisplay::displayGray16Image(const uint8_t* levels, const RefreshMode mod
 }
 
 bool HalDisplay::settleGreys([[maybe_unused]] const bool mayClean) {
+  const PanelSpeed panelSpeed;
 #if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
@@ -167,6 +189,7 @@ void HalDisplay::displayProgressFrame() {
 bool HalDisplay::canRefreshBesideGrays() const { return einkDisplay.canUpdateGrayscaleWindow(); }
 
 bool HalDisplay::refreshBesideGrays(const uint16_t x, const uint16_t y, const uint16_t w, const uint16_t h) {
+  const PanelSpeed panelSpeed;
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
   return einkDisplay.displayGrayscaleWindow(x, y, w, h);
@@ -187,6 +210,7 @@ bool HalDisplay::restoreVisibleFrame() {
 }
 
 void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
+  const PanelSpeed panelSpeed;
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
 }
 
@@ -213,12 +237,14 @@ HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(GrayscaleMod
 bool HalDisplay::supportsAsyncGrayscaleBase() const { return grayscaleCapabilities().asyncBase; }
 
 bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, bool turnOffScreen) {
+  const PanelSpeed panelSpeed;
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
   return einkDisplay.displayGrayscaleBase(mode, convertRefreshMode(fallback), turnOffScreen);
 }
 
 void HalDisplay::refreshDisplay(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  const PanelSpeed panelSpeed;
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
 
@@ -246,6 +272,7 @@ bool HalDisplay::displayRetainedGrayscaleOverlay(uint16_t x, uint16_t y, uint16_
 bool HalDisplay::isInverted() const { return einkDisplay.isInverted(); }
 
 void HalDisplay::deepSleep() {
+  const PanelSpeed panelSpeed;
   HalSpiBus::Lock spiLock;
   einkDisplay.deepSleep();
 }
@@ -406,6 +433,7 @@ void HalDisplay::copyGrayscaleMsbBuffers(const uint8_t* msbBuffer) { einkDisplay
 void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) { einkDisplay.cleanupGrayscaleBuffers(bwBuffer); }
 
 void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
+  const PanelSpeed panelSpeed;
   HalSpiBus::Lock spiLock;
   einkDisplay.displayGrayBuffer(turnOffScreen);
 }
@@ -426,6 +454,7 @@ struct IdleWork {
 }  // namespace
 
 bool HalDisplay::displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void* ctx), void* ctx) {
+  const PanelSpeed panelSpeed;
   IdleWork work{idleWork, ctx};
   HalSpiBus::Lock spiLock;
   // FreeInkDisplay clears the hook when this call returns, whichever way it returns.

@@ -17,6 +17,9 @@ struct Profile {
     int8_t latch0 = -1;
     int8_t latch1 = -1;
   } power;
+  struct {
+    int8_t powerEnable = -1;
+  } sd;
 };
 inline Profile ACTIVE;
 inline bool latchConflictsWithBus(int) { return false; }

@@ -6,6 +6,7 @@ namespace power_test {
 inline unsigned long now = 1;
 inline int frequency = 160;
 inline bool frequencyFails = false;
+inline int frequencyIgnored = 0;  // changes reported done that change nothing
 inline unsigned gaugeReads = 0;
 inline uint16_t percentage = 80;
 inline uint16_t batteryMv = 4065;
@@ -38,6 +39,10 @@ inline void delay(unsigned long ms) {
 inline int getCpuFrequencyMhz() { return power_test::frequency; }
 inline bool setCpuFrequencyMhz(int value) {
   if (power_test::frequencyFails) return false;
+  if (power_test::frequencyIgnored > 0) {
+    --power_test::frequencyIgnored;
+    return true;
+  }
   power_test::frequency = value;
   return true;
 }
