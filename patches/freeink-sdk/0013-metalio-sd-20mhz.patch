@@ -1,0 +1,21 @@
+Metalio E-Ink 4 Plus: run the SD card at 20 MHz instead of 40 MHz.
+The maker's firmware keeps ESP-IDF's default speed: 20.00 MHz, 4 bits, read in the boot log
+of a real device (stock 2.0.91). Another project had failed 4-bit writes on this model, at a
+speed it does not state. The bus stays 4 bits wide. The other boards compile as before.
+Not yet tried with OrbitInk on a device.
+
+diff --git a/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp b/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp
+index 5685036..459fe40 100644
+--- a/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp
++++ b/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp
+@@ -52,6 +52,10 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
+   // mount-sequencing problem, not a clock-margin one — see the retry loop below.
+   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+   host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;  // 40 MHz (SDMMC_FREQ_DEFAULT is 20 MHz)
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  // OrbitInk: the maker's firmware runs this board's card at 20 MHz.
++  if (BoardConfig::isMetalioEInk4Plus()) host.max_freq_khz = SDMMC_FREQ_DEFAULT;
++#endif
+ 
+   // Slot pin map. The ESP32-S3 routes SDMMC through the GPIO matrix, so the data
+   // and clock/command lines are assignable (unlike the classic ESP32's fixed slot).

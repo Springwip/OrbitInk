@@ -36,7 +36,9 @@
 - **Lecture audio** : hors périmètre de cette bêta (voir les fiches « Metalio » du [projet GitHub](https://github.com/users/Springwip/projects/1)).
 - **Carte SD en 4 bits** : mode du SDK, qui indique l'avoir vérifié sur l'appareil. Les écritures en 4 bits avaient
   échoué sur ce modèle chez CrossMux (projet sous licence MIT), d'où le mode 1 bit à 20 MHz de nos anciens builds.
-  C'est donc un contrôle prioritaire à réception.
+  C'est donc un contrôle prioritaire à réception. La carte tourne à 20 MHz (patch SDK 0013) au lieu des 40 MHz du
+  SDK, comme avec le firmware d'origine 2.0.91 (20,00 MHz dans son journal de démarrage). Jamais essayé avec
+  OrbitInk sur l'appareil.
 - **Bus I²C à 400 kHz** : vitesse du SDK. Matcha avait vu la jauge bloquer ce bus à 400 kHz ; nos anciens builds
   étaient à 100 kHz. À surveiller à réception.
 - **Wi-Fi limité à 802.11 b/g/n et à 15 dBm** (`src/platform/metalio/WifiPolicy.cpp`), sans économie modem :

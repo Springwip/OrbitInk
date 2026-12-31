@@ -5,9 +5,10 @@ before OrbitInk moves its SDK pin) live in patches/freeink-sdk/. Each environmen
 the patches it takes in `custom_sdk_patches` (file names, space or newline separated):
 
 - metalio_eink4plus: a second touch detection when the controller did not answer at boot
-  (0004), and a display whose framebuffers are refused reported as not ready (0011, which
-  also changes the SDK's nested submodule libs/display/epdiy). The SDK has driven this board
-  itself since dae6a49: patches 0001 and 0002 are gone (do not reuse those numbers).
+  (0004), a display whose framebuffers are refused reported as not ready (0011, which
+  also changes the SDK's nested submodule libs/display/epdiy), and the SD card at the maker's
+  20 MHz (0013). The SDK has driven this board itself since dae6a49: patches 0001 and 0002
+  are gone (do not reuse those numbers).
 
 - eego_a4: menu and screen changes drive unchanged black again, as before freeink-sdk
   cdc110f; only progress windows hold it (0005, beta.3 physical report D1/D3). The SDK
@@ -19,7 +20,7 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
 - both: SecureClient verifies server certificates by default, against the trust the
   application sets (0006, beta.3 n° 2; src/network/ServerTrust.cpp). It also names the
   TLS version and cipher suite of a connection, for the logs (0015 until then, do not reuse
-  that number). 0013 is kept for a pending patch.
+  that number).
 
 - both and the simulator: progressive JPEGs decoded at the scale the target needs (0008)
   and the image tone mapper's panel levels, Sierra Lite and paper snap (0009), beta.6
