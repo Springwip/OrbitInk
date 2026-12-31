@@ -10,6 +10,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <ScalableBuiltins.h>
 #include <fontIds.h>
 
 #include <algorithm>
@@ -20,6 +21,8 @@
 
 #include "CrossPointSettings.h"
 #include "StoragePaths.h"
+#include "components/OrbitInkTokens.h"
+#include "components/UiAppHelpers.h"
 #include "diagnostics/Trace.h"
 
 #ifndef SIMULATOR
@@ -46,7 +49,8 @@ enum Test {
   Psram,
   Memory,
   Whites,
-  GreySteps
+  GreySteps,
+  Reference
 };
 constexpr const char* TITLES[] = {"1  16 grays",
                                   "2  Visible margins",
@@ -62,7 +66,8 @@ constexpr const char* TITLES[] = {"1  16 grays",
                                   "12  PSRAM during refreshes",
                                   "13  Memory",
                                   "14  White over time",
-                                  "15  Grey steps"};
+                                  "15  Grey steps",
+                                  "16  Reference chart"};
 constexpr const char* MENU_TITLE = "Hardware tests";
 constexpr const char* MENU_HINT = "Home key: back to the list, then to OrbitInk";
 constexpr const char* MARGIN_HINT[] = {"On each side, note the smallest", "number whose line is visible."};
@@ -78,8 +83,8 @@ void setGreyPushes(const uint8_t (*pushes)[3]) {
 }
 
 constexpr MappedInputManager::Button BUTTONS[] = {
-    MappedInputManager::Button::Up,    MappedInputManager::Button::Down,     MappedInputManager::Button::Confirm,
-    MappedInputManager::Button::Power, MappedInputManager::Button::PageBack, MappedInputManager::Button::PageForward};
+    MappedInputManager::Button::Up,    MappedInputManager::Button::Down, MappedInputManager::Button::Confirm,
+    MappedInputManager::Button::Power, MappedInputManager::Button::Left, MappedInputManager::Button::Right};
 constexpr const char* BUTTON_NAMES[] = {"Up", "Down", "Confirm", "Power", "Previous page", "Next page"};
 constexpr int HOME_KEY = std::size(BUTTONS);  // its count comes after those of the buttons
 
@@ -287,6 +292,9 @@ void HardwareTestActivity::render(RenderLock&&) {
     case Whites:
       drawWhites();
       return;
+    case Reference:
+      drawReference();
+      return;
     case Touch:
       drawTouch();
       break;
@@ -407,6 +415,86 @@ void HardwareTestActivity::drawWhites() {
   snprintf(title, sizeof(title), worn ? "After %d changes, photo" : "Clean, photo, then tap", CHANGES);
   page(title, true);
   renderer.displayBuffer(worn ? HalDisplay::FAST_REFRESH : HalDisplay::FULL_REFRESH);
+}
+
+// Everything the interface and a page are made of, for a photo beside a printed one. Step 1:
+// drawn by a complete refresh. Step 2: by a fast one from white, as a new screen is.
+void HardwareTestActivity::drawReference() {
+  ensureScalableBuiltinFamily(renderer, 1);  // Bitter
+  const bool fast = step_ % 2;
+  if (fast) {
+    renderer.displayBuffer(HalDisplay::FULL_REFRESH);
+    display.waitRefreshComplete();
+  }
+  constexpr int LEFT = 30, LEVELS = 16;
+  const int width = renderer.getScreenWidth() - 2 * LEFT;
+  int y = 24;
+  renderer.drawText(UI_12_FONT_ID, LEFT, y, fast ? "2  Fast refresh" : "1  Complete refresh");
+
+  // The 16 levels, white first, then every tone between them.
+  y += 56;
+  const int cell = width / (LEVELS / 2);
+  for (int level = 0; level < LEVELS; ++level) {
+    const int x = LEFT + level % 8 * cell, top = y + level / 8 * 110;
+    renderer.toneSurface(x, top, cell, 80, level * ToneLayer::kFull);
+    renderer.drawRect(x, top, cell, 80);
+    char label[4];
+    snprintf(label, sizeof(label), "%d", level);
+    renderer.drawText(SMALL_FONT_ID, x + 4, top + 82, label);
+  }
+  y += 230;
+  ToneLayer::Fade fade;
+  fade.x0 = LEFT;
+  fade.x1 = LEFT + width;
+  fade.via = 15 * ToneLayer::kFull / 2;
+  fade.to = 15 * ToneLayer::kFull;
+  fade.viaPercent = 50;
+  renderer.toneSurface(LEFT, y, width, 60, fade);
+
+  // The three backgrounds of the interface, with its two inks and its rule.
+  y += 80;
+  constexpr int SURFACES[] = {OrbitInkTokens::kSurfaceLight, OrbitInkTokens::kSurface, OrbitInkTokens::kSurfaceDeep};
+  constexpr const char* SURFACE_NAMES[] = {"Light", "Normal", "Deep"};
+  for (int i = 0; i < 3; ++i) {
+    const int x = LEFT + i * (width / 3), w = width / 3 - 12;
+    renderer.toneSurface(x, y, w, 110, SURFACES[i], OrbitInkTokens::kSurfaceRadius);
+    renderer.drawText(UI_10_FONT_ID, x + 12, y + 8, SURFACE_NAMES[i]);
+    renderer.drawText(UI_10_FONT_ID, x + 12, y + 54, "Quiet");
+    renderer.toneInk(x + 12, y + 54, w - 24, 44, OrbitInkTokens::kToneQuiet);
+    renderer.drawLine(x + 12, y + 102, x + w - 12, y + 102);
+    renderer.toneInk(x + 12, y + 102, w - 24, 1, OrbitInkTokens::kToneRule);
+  }
+
+  // Icons, then lines of 1 to 4 pixels and checkerboards of 1, 2 and 4.
+  y += 126;
+  drawLucideIcon(renderer, ORBITINK_ICON(search), LEFT, y);
+  drawLucideIcon(renderer, ORBITINK_ICON(library), LEFT + 46, y);
+  drawLucideIcon(renderer, ORBITINK_ICON(book), LEFT, y + 44);
+  drawLucideIcon(renderer, ORBITINK_ICON(more), LEFT + 46, y + 44);
+  for (int line = 1; line <= 4; ++line) renderer.fillRect(LEFT + 100, y + line * 14, 200, line, true);
+  for (int i = 0; i < 3; ++i) {
+    const int size = 1 << i, x0 = LEFT + 330 + i * 100;
+    for (int dy = 0; dy < 80; dy += size)
+      for (int dx = dy / size % 2 * size; dx < 80; dx += 2 * size) renderer.fillRect(x0 + dx, y + dy, size, size, true);
+  }
+
+  // Page text, interface text, and white on black.
+  y += 96;
+  for (const int font : {SMALL_FONT_ID, UI_10_FONT_ID, UI_12_FONT_ID, BITTER_10_FONT_ID, BITTER_12_FONT_ID,
+                         BITTER_14_FONT_ID, BITTER_16_FONT_ID}) {
+    renderer.drawText(font, LEFT, y, "Hamburg 0123 Il1 rn m");
+    y += renderer.getLineHeight(font) + 4;
+  }
+  renderer.fillRect(LEFT, y, width, 70, true);
+  renderer.drawText(UI_12_FONT_ID, LEFT + 12, y + 14, "White on black", false);
+
+  // Wide enough for a light meter or a phone held close: black, the middle level, paper.
+  y += 90;
+  const int patch = width / 3, tall = renderer.getScreenHeight() - y - 30;
+  renderer.fillRect(LEFT, y, patch, tall, true);
+  renderer.toneSurface(LEFT + patch, y, patch, tall, 8 * ToneLayer::kFull);
+  renderer.drawRect(LEFT, y, width, tall);
+  renderer.displayBuffer(fast ? HalDisplay::FAST_REFRESH : HalDisplay::FULL_REFRESH);
 }
 
 void HardwareTestActivity::drawTouch() {

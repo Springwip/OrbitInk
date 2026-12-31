@@ -40,6 +40,7 @@ class HardwareTestActivity final : public Activity {
   void drawTouch();
   void drawWhites();
   void drawGreySteps();
+  void drawReference();
   void drawLines(const char* title);
 
   // Measurements, run from loop() with the screen to themselves.

@@ -98,6 +98,10 @@ void HalDisplay::drawImageTransparent(const uint8_t* imageData, uint16_t x, uint
 }
 
 EInkDisplay::RefreshMode convertRefreshMode(HalDisplay::RefreshMode mode) {
+#if ORBITINK_COMPLETE_REFRESHES
+  // The black and white reference build (metalio_eink4plus-bw): the full table, for every frame.
+  if (mode == HalDisplay::FAST_REFRESH) return EInkDisplay::HALF_REFRESH;
+#endif
   switch (mode) {
     case HalDisplay::FULL_REFRESH:
       return EInkDisplay::FULL_REFRESH;
