@@ -10,6 +10,10 @@ const char* gitSha();
 const char* supportVersion();
 const char* sdkSha();
 const char* gitDirtyFlag();
+// The Git tree of the sources, uncommitted changes included, and the PlatformIO environment:
+// with them, a log line leads back to the exact code of the firmware that wrote it.
+const char* sourceTree();
+const char* buildEnvironment();
 }  // namespace AppVersion
 
 #ifndef ORBITINK_BUILD_ENV

@@ -336,8 +336,9 @@ void settingChanged(uint8_t CrossPointSettings::* field) {
 void recordStart(const char* wakeRoute) {
   startWakeRoute = wakeRoute;
   const auto info = HalDeviceInfo::capture();
-  LOG_INF("DIAG", "Start %s (%s) on %s, reset=%s, wake=%s", AppVersion::version(), AppVersion::gitSha(),
-          ORBITINK_FIRMWARE_DEVICE_TYPE, resetReasonName(info.resetReason), wakeRoute ? wakeRoute : "?");
+  LOG_INF("DIAG", "Start %s (%s, tree %s, %s) on %s, reset=%s, wake=%s", AppVersion::version(), AppVersion::gitSha(),
+          AppVersion::sourceTree(), AppVersion::buildEnvironment(), ORBITINK_FIRMWARE_DEVICE_TYPE,
+          resetReasonName(info.resetReason), wakeRoute ? wakeRoute : "?");
   recordPower(BatteryDiagnosticLog::Event::Wake, wakeRoute);
 }
 
@@ -616,8 +617,9 @@ ExportResult exportReport() {
          static_cast<unsigned long>(s.hardware.uptimeSeconds));
   w.line("");
   w.line("[firmware]");
-  w.line("version=%s git=%s dirty=%s sdk=%s target=%s", AppVersion::version(), AppVersion::gitSha(),
-         AppVersion::gitDirtyFlag(), AppVersion::sdkSha(), ORBITINK_FIRMWARE_DEVICE_TYPE);
+  w.line("version=%s git=%s dirty=%s tree=%s env=%s sdk=%s target=%s", AppVersion::version(), AppVersion::gitSha(),
+         AppVersion::gitDirtyFlag(), AppVersion::sourceTree(), AppVersion::buildEnvironment(), AppVersion::sdkSha(),
+         ORBITINK_FIRMWARE_DEVICE_TYPE);
   w.line("running_slot=%s image_bytes=%lu slot_bytes=%lu", s.runningSlot ? s.runningSlot : "-",
          static_cast<unsigned long>(s.appBytes), static_cast<unsigned long>(s.appPartitionBytes));
   w.line("");

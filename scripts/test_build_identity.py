@@ -5,6 +5,7 @@ import unittest
 import os
 import re
 import subprocess
+import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -164,5 +165,26 @@ class BuildIdentityTest(unittest.TestCase):
                 _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
                 values = dict(d for d in defines if isinstance(d, tuple))
                 self.assertIn(expected, values["ORBITINK_SUPPORT_VERSION"])
+    def test_source_tree_names_the_exact_sources(self):
+        tree = MODULE["get_source_tree"]
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args): return subprocess.check_output(["git", *args], cwd=folder, text=True).strip()
+            git("init", "-q")
+            Path(folder, "a.cpp").write_text("one")
+            git("add", "a.cpp")
+            git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "one")
+            clean = tree(folder)
+            self.assertEqual(clean, git("rev-parse", "HEAD^{tree}")[:12])
+            Path(folder, "a.cpp").write_text("two")
+            changed = tree(folder)
+            self.assertNotEqual(changed, clean)
+            Path(folder, "b.cpp").write_text("new")
+            added = tree(folder)
+            self.assertNotIn(added, (clean, changed))
+            self.assertEqual(git("status", "--porcelain"), "M a.cpp\n?? b.cpp", "the index must stay as it was")
+            git("add", "-A")
+            git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "two")
+            self.assertEqual(tree(folder), added)
+
 
 if __name__ == "__main__": unittest.main()

@@ -13,6 +13,14 @@
 #define ORBITINK_GIT_DIRTY "unknown"
 #endif
 
+#ifndef ORBITINK_SOURCE_TREE
+#define ORBITINK_SOURCE_TREE "unknown"
+#endif
+
+#ifndef ORBITINK_PIOENV
+#define ORBITINK_PIOENV "unknown"
+#endif
+
 #ifndef ORBITINK_SUPPORT_VERSION
 #define ORBITINK_SUPPORT_VERSION "unknown"
 #endif
@@ -33,4 +41,6 @@ const char* supportVersion() { return ORBITINK_SUPPORT_VERSION; }
 const char* sdkSha() { return ORBITINK_SDK_SHA; }
 const char* gitSha() { return ORBITINK_GIT_SHA; }
 const char* gitDirtyFlag() { return ORBITINK_GIT_DIRTY; }
+const char* sourceTree() { return ORBITINK_SOURCE_TREE; }
+const char* buildEnvironment() { return ORBITINK_PIOENV; }
 }  // namespace AppVersion

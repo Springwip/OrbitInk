@@ -33,7 +33,7 @@ HEAP = re.compile(
 
 SECTION = re.compile(r"===== (\S+) =====$")
 STAMP = re.compile(r"(?:[A-Z]{4} )?\[(\d+)\] (.*)$")
-START = re.compile(r"\[DIAG\] Start (\S+) \(\w+\) on \S+, reset=\w+, wake=(\w+)")
+START = re.compile(r"\[DIAG\] Start (\S+) \(\w+(?:, [^)]*)?\) on \S+, reset=\w+, wake=(\w+)")
 FRAME = re.compile(r"frame (\w+)(?: (\d+) ms after ([\w ]+))?: enter=\d+ draw=\d+ refresh=\d+ \| sd=(\d+) ")
 READING = re.compile(r" \| book=(\d+) unzip=(\d+) layout=(\d+) font=(\d+)$")
 OPENED = re.compile(r"screen open (\w+)$")

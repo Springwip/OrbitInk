@@ -15,8 +15,10 @@ Simulator environments set ORBITINK_VERSION directly in platformio.ini.
 import configparser
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def warn(msg):
@@ -98,6 +100,25 @@ def get_git_dirty(project_dir):
         return '1' if status.strip() else '0'
     except Exception as e:  # pylint: disable=broad-exception-caught
         warn(f'Could not read git working-tree state: {e}; state will be "unknown"')
+        return 'unknown'
+
+
+def get_source_tree(project_dir):
+    """The Git tree of the files being built, committed or not: two builds of the same sources
+    show the same one, and `git rev-parse <commit>^{tree}` gives that of a commit."""
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            # A copy of the index, so that the caller's staged changes stay as they are.
+            index = run_git_value(project_dir, ['rev-parse', '--path-format=absolute', '--git-path', 'index'], 'index path')
+            copy = os.path.join(tmp, 'index')
+            shutil.copyfile(index, copy)
+            env = {**os.environ, 'GIT_INDEX_FILE': copy}
+            subprocess.run(['git', 'add', '-A'], check=True, stderr=subprocess.PIPE, cwd=project_dir, env=env)
+            tree = subprocess.check_output(['git', 'write-tree'], text=True, stderr=subprocess.PIPE, cwd=project_dir,
+                                           env=env).strip()
+        return tree[:12] if re.fullmatch(r'[0-9a-f]{40,64}', tree) else 'unknown'
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        warn(f'Could not identify the source tree: {e}; it will be "unknown"')
         return 'unknown'
 
 
@@ -215,6 +236,8 @@ def inject_version(env):
         ('ORBITINK_SDK_SHA', f'\\"{sdk_sha}\\"'),
         ('ORBITINK_GIT_SHA', f'\\"{get_git_short_sha(project_dir)}\\"'),
         ('ORBITINK_GIT_DIRTY', f'\\"{get_git_dirty(project_dir)}\\"'),
+        ('ORBITINK_SOURCE_TREE', f'\\"{get_source_tree(project_dir)}\\"'),
+        ('ORBITINK_PIOENV', f'\\"{pioenv}\\"'),
     ]
 
     if pioenv == 'default' or pioenv in DEVICE_SUFFIXES:
@@ -239,7 +262,7 @@ def inject_version(env):
         ])
         print(f'OrbitInk test build version: {ci_version}{suffix}')
 
-    elif pioenv in ('eego_a4-debug', 'metalio_eink4plus-diag'):
+    elif pioenv in ('eego_a4-debug', 'metalio_eink4plus-diag', 'metalio_eink4plus-bw'):
         branch = get_git_branch(project_dir)
         short_hash = get_git_short_hash(project_dir)
         ci_version = get_orbitink_version(project_dir)
