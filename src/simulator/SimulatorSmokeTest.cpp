@@ -62,6 +62,7 @@
 #include "InputFocus.h"
 #include "MappedInputManager.h"
 #include "OpdsCatalogSmokeTest.h"
+#include "ReaderResilienceSmokeTest.h"
 #include "RecentBooksStore.h"
 #include "RedrawTouchSmokeTest.h"
 #include "ReleaseNotes.h"
@@ -10909,6 +10910,7 @@ class SimulatorSmokeTest {
     if (tickOpdsCatalogSmokeTest()) return;
     if (tickRedrawTouchSmokeTest()) return;
     if (tickBookmarkListSmokeTest()) return;
+    if (tickReaderResilienceSmokeTest()) return;
 
     if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();

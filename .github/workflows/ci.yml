@@ -508,6 +508,12 @@ jobs:
         # same pages drawn by an ordinary repaint: content and both gray planes (T-PRE).
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --reader-prerender "$RUNNER_TEMP/reader-prerender"
 
+      - name: Run the reading place smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
+        # The page read comes back after a rotation, another font, a note, a restart or a new
+        # copy of the book, and a card error is not the end of the book (T-KEEP).
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --reader-resilience "$RUNNER_TEMP/reader-resilience"
+
       - name: Run the cover and overlay smoke test
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # GIF covers and thumbnails, cover overlays, and the Even cover converted before the
