@@ -49,17 +49,19 @@ sdk = root / "freeink-sdk"
 wanted = env.GetProjectOption("custom_sdk_patches", "").split()
 if not wanted:
     raise RuntimeError("apply_sdk_patches.py: this environment lists no custom_sdk_patches")
-for name in wanted:
-    patch = root / "patches/freeink-sdk" / name
+
+
+def git_apply(patch, *args):
+    return subprocess.run(["git", "-C", str(sdk), "apply", *args, str(patch)], capture_output=True)
+
+
+patches = [root / "patches/freeink-sdk" / name for name in wanted]
+for patch in patches:
     if not patch.is_file():
-        raise RuntimeError(f"Missing SDK patch {name} (patches/freeink-sdk)")
-
-    def git(*args):
-        return subprocess.run(["git", "-C", str(sdk), "apply", *args, str(patch)], capture_output=True)
-
-    if git("--reverse", "--check").returncode == 0:
+        raise RuntimeError(f"Missing SDK patch {patch.name} (patches/freeink-sdk)")
+    if git_apply(patch, "--reverse", "--check").returncode == 0:
         continue  # already applied
-    result = git()
+    result = git_apply(patch)
     if result.returncode != 0:
         # Usually an older version of this patch (or a local edit) is already in the tree:
         # neither the new version nor its reverse applies on top of it.
@@ -71,6 +73,11 @@ for name in wanted:
         )
     # A positive check: git apply can succeed and change nothing (run inside another
     # repository, it skips the paths outside its folder). The patch must now be reversible.
-    if git("--reverse", "--check").returncode != 0:
+    if git_apply(patch, "--reverse", "--check").returncode != 0:
         raise RuntimeError(f"{patch.name} reported applied, but freeink-sdk does not hold it")
     print(f"Applied {patch.name} to freeink-sdk")
+
+# A later patch can hide an earlier one, and the next build would then fail to recognise it.
+for patch in patches:
+    if git_apply(patch, "--reverse", "--check").returncode != 0:
+        raise RuntimeError(f"{patch.name} is no longer recognised once every patch is applied: another one is too close")
