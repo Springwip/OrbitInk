@@ -335,6 +335,38 @@ TEST_F(RetainedPxcCacheTest, MemoryImageFailureFallsBackToSdExtraction) {
   EXPECT_EQ(decoder.calls, 1);
 }
 
+// A copy of a picture cut by a power loss used to stay on the card, and the placeholder with it.
+TEST_F(RetainedPxcCacheTest, ADamagedCopyIsUnzippedAgainInTheNextSession) {
+  struct WholeOnly : SourceDecoder {
+    bool decodeToFramebuffer(const std::string& path, GfxRenderer& renderer, const RenderConfig& config) override {
+      return Storage.bytes(path).size() == 8 && SourceDecoder::decodeToFramebuffer(path, renderer, config);
+    }
+  } decoder;
+  testDecoder = &decoder;
+  GfxRenderer renderer;
+  for (const std::vector<uint8_t>& damaged : {std::vector<uint8_t>{}, std::vector<uint8_t>(3, 42)}) {
+    SourceContext context;
+    ImageBlock::clearSessionRenderFailures();
+    ImageBlock::setExtractor(&context, extractSource, nullptr);
+    ImageBlock block("source.png", "chapter/image.png", 20, 20);
+    Storage.put("source.png", damaged);
+    block.render(renderer, 0, 0, true);
+    EXPECT_FALSE(Storage.exists("source.png"));
+    block.render(renderer, 0, 0, true);  // Same session: the placeholder, without another try.
+    EXPECT_EQ(context.extracted, 0);
+    ImageBlock::clearSessionRenderFailures();
+    block.render(renderer, 0, 0, true);
+    EXPECT_EQ(context.extracted, 1);
+    EXPECT_EQ(Storage.bytes("source.png").size(), 8U);
+  }
+  // Nothing to unzip it from: the copy is all there is, and it stays.
+  ImageBlock only("source.png", "", 20, 20);
+  Storage.put("source.png", {1});
+  ImageBlock::clearSessionRenderFailures();
+  only.render(renderer, 0, 0, true);
+  EXPECT_TRUE(Storage.exists("source.png"));
+}
+
 // beta.3 n° 12: once the panel reports measured gray levels (EEGO A4), in-book
 // images dither to them and their gray cache carries the levels in its name.
 namespace {

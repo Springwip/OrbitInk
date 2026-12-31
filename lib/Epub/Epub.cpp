@@ -1754,22 +1754,30 @@ bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, con
 }
 
 bool Epub::extractItemToFile(const std::string& itemHref, const std::string& destPath, const size_t chunkSize) const {
+  // A file at destPath is taken as whole by every later session: it appears there only once
+  // the card has all of it.
+  const std::string temp = destPath + ".tmp";
   FsFile out;
-  if (!Storage.openFileForWrite("EBP", destPath, out)) {
+  if (!Storage.openFileForWrite("EBP", temp, out)) {
     return false;
   }
 
   const uint32_t start = millis();
-  const bool success = readItemContentsToStream(itemHref, out, chunkSize);
+  bool success = readItemContentsToStream(itemHref, out, chunkSize);
   const uint32_t written = millis();
   const size_t bytes = out.size();
   out.flush();
-  out.close();
+  success = out.close() && success;
   LOG_DBG("EBP", "Extracted %s: ok=%d bytes=%u stream=%ums flush/close=%ums chunk=%u", itemHref.c_str(), success,
           static_cast<unsigned>(bytes), static_cast<unsigned>(written - start),
           static_cast<unsigned>(millis() - written), static_cast<unsigned>(chunkSize));
+  if (success) {
+    if (Storage.exists(destPath.c_str())) Storage.remove(destPath.c_str());
+    success = Storage.rename(temp.c_str(), destPath.c_str());
+  }
   if (!success) {
-    Storage.remove(destPath.c_str());
+    LOG_ERR("EBP", "Could not extract %s", itemHref.c_str());
+    Storage.remove(temp.c_str());
   }
   return success;
 }

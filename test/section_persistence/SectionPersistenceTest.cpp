@@ -371,7 +371,8 @@ TEST_F(SectionPersistenceTest, UnreadableStylesAreParsedAgainAtTheNextOpening) {
   harness.section.startBuild(harness.spec);
   EXPECT_TRUE(Storage.exists(rules.c_str()));
 
-  Storage.failReadsAfter(rules, 3);  // The header reads, the rules do not.
+  // The header reads, the rules do not.
+  Storage.failReadsAfter(rules, Storage.reads(rules) + 3);
   harness.section.startBuild(harness.spec);
   EXPECT_FALSE(Storage.exists(rules.c_str()));
 }

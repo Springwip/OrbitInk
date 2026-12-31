@@ -87,11 +87,18 @@ void jpegClose(void* handle) {
 // checks iPos < iSize to decide whether more data is available). The callbacks
 // MUST maintain iPos to match the actual file position, otherwise progressive
 // JPEGs with large headers fail during parsing.
+// JPEGDEC takes missing bytes for the end of the file and still reports a decoded picture.
+// Pictures are decoded one at a time; decodeToFramebuffer() clears this before each.
+bool jpegCardReadFailed = false;
+
 int32_t jpegRead(JPEGFILE* pFile, uint8_t* pBuf, int32_t len) {
   FsFile* f = reinterpret_cast<FsFile*>(pFile->fHandle);
   if (!f) return 0;
   int32_t bytesRead = f->read(pBuf, len);
-  if (bytesRead < 0) return 0;
+  if (bytesRead < 0 || (bytesRead == 0 && len > 0 && pFile->iPos < pFile->iSize)) {
+    jpegCardReadFailed = true;
+    return 0;
+  }
   pFile->iPos += bytesRead;
   return bytesRead;
 }
@@ -331,7 +338,11 @@ struct ProgressiveSource {
       return static_cast<int32_t>(count);
     }
     const int got = src->file.read(dst, n);
-    return got < 0 ? -1 : got;
+    if (got < 0 || (got == 0 && n > 0 && src->file.available() > 0)) {
+      jpegCardReadFailed = true;
+      return -1;
+    }
+    return got;
   }
 };
 
@@ -663,9 +674,10 @@ JpegToFramebufferConverter::MappedResult JpegToFramebufferConverter::decodeProgr
   ProgressiveRows rows{&ctx, mapper.get()};
   const auto status = source.rewind() ? decoder->decode(ProgressiveSource::read, &source, ProgressiveRows::row, &rows)
                                       : freeink::ProgressiveJpeg::Status::IoError;
-  if (status != freeink::ProgressiveJpeg::Status::Ok || !ctx.caching) {
-    LOG_ERR("JPG", "Progressive decode of %s at 1/%d failed (status %d, cache %d); using 1/8", imagePath.c_str(), denom,
-            static_cast<int>(status), ctx.caching);
+  // The SDK decoder draws what a truncated file holds, and takes a card error for one.
+  if (status != freeink::ProgressiveJpeg::Status::Ok || !ctx.caching || jpegCardReadFailed) {
+    LOG_ERR("JPG", "Progressive decode of %s at 1/%d failed (status %d, cache %d, card error %d)", imagePath.c_str(),
+            denom, static_cast<int>(status), ctx.caching, jpegCardReadFailed);
     ctx.cache.abort();
     return MappedResult::Fallback;
   }
@@ -688,8 +700,13 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   lastReport = {};
   const bool mayMap = ImageToneMapping::mayMap(config.useDithering, renderer.getRenderMode() == GfxRenderer::BW,
                                                !config.cachePath.empty());
+  jpegCardReadFailed = false;
   if (mayMap && decodeProgressiveMapped(imagePath, renderer, config) == MappedResult::Done) {
     return true;
+  }
+  if (jpegCardReadFailed) {
+    LOG_ERR("JPG", "Card read error in %s", imagePath.c_str());
+    return false;
   }
 
   HeapObject<JPEGDEC> jpeg;
@@ -843,6 +860,11 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
               ctx.caching);
       rc = 0;
     }
+  }
+
+  if (rc == 1 && jpegCardReadFailed) {
+    LOG_ERR("JPG", "Card read error in %s", imagePath.c_str());
+    rc = 0;
   }
 
   if (rc != 1) {

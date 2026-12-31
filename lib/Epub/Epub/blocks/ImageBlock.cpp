@@ -603,6 +603,15 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
     return false;
   }
 
+  // The placeholder stands for the rest of the session. A copy that does not decode may be a
+  // damaged one: drop it, the next session unzips the picture again.
+  const auto showFailure = [&] {
+    if (!sourcePath.empty() && Storage.exists(imagePath.c_str())) Storage.remove(imagePath.c_str());
+    rememberImageFailure(imagePath, grayscale);
+    renderPlaceholder(renderer, x, y, foregroundBlack);
+    return true;
+  };
+
   // Retain only this image's compressed source until its decoder returns.
   HeapByteBuffer source;
   size_t sourceSize = 0;
@@ -623,9 +632,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
     file.close();
     if (fileSize == 0) {
       LOG_ERR("IMG", "Missing or empty image: %s", imagePath.c_str());
-      rememberImageFailure(imagePath, grayscale);
-      renderPlaceholder(renderer, x, y, foregroundBlack);
-      return true;
+      return showFailure();
     }
   }
 
@@ -660,9 +667,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
   bool success = decoder->decodeToFramebuffer(imagePath, renderer, config);
   if (!success) {
     LOG_ERR("IMG", "Failed to decode image: %s", imagePath.c_str());
-    rememberImageFailure(imagePath, grayscale);
-    renderPlaceholder(renderer, x, y, foregroundBlack);
-    return true;
+    return showFailure();
   }
 
   // The cache just written now stands for this image (IMG-C).

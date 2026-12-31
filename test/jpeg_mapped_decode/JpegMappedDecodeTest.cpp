@@ -181,6 +181,22 @@ TEST_F(JpegMappedDecodeTest, TruncatedProgressiveFileStillDraws) {
   shown("/img.pxc", 30, 22);
 }
 
+TEST_F(JpegMappedDecodeTest, CardErrorIsNotATruncatedFile) {
+  // A picture the card stops giving must not be kept as if it were whole: its cache would
+  // replay the missing part for good. The next try, once the card reads, is complete.
+  for (const char* path : {"progressive.jpg", "baseline.jpg"}) {
+    ASSERT_TRUE(decode(path, 30, 22, "/whole.pxc"));
+    Storage.data(path).readFailAt = Storage.bytes(path).size() / 2;
+    EXPECT_FALSE(decode(path, 30, 22)) << path;
+    EXPECT_FALSE(Storage.exists("/img.pxc")) << path;
+    Storage.data(path).readFailAt = std::numeric_limits<size_t>::max();
+    ASSERT_TRUE(decode(path, 30, 22));
+    EXPECT_EQ(Storage.bytes("/img.pxc"), Storage.bytes("/whole.pxc"));
+    Storage.remove("/img.pxc");
+    Storage.remove("/whole.pxc");
+  }
+}
+
 TEST_F(JpegMappedDecodeTest, SameSizeStillMapsAndEnlargementKeepsInterpolation) {
   ASSERT_TRUE(decode("baseline.jpg", 120, 90));
   EXPECT_EQ(report().scaleDenom, 1);

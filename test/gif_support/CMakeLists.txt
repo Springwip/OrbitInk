@@ -38,3 +38,17 @@ target_include_directories(GifBmpTest PRIVATE
   ${REPO_ROOT}/lib/Memory)
 target_link_libraries(GifBmpTest PRIVATE crosspoint_test_common GTest::gtest_main animatedgif_host)
 gtest_discover_tests(GifBmpTest)
+
+# The GIF book-image path: the real AnimatedGIF, the converter and its PXC stream, over the
+# memory-policy fakes (heap pools, storage).
+add_executable(GifBookImageTest GifBookImageTest.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/converters/GifToFramebufferConverter.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/converters/ImageToFramebufferDecoder.cpp)
+target_include_directories(GifBookImageTest BEFORE PRIVATE
+  $<TARGET_PROPERTY:animatedgif_host,INTERFACE_INCLUDE_DIRECTORIES>)
+target_include_directories(GifBookImageTest PRIVATE ../memory_policy/jpeg_decoder_stubs ../memory_policy/stubs
+  ${REPO_ROOT}/lib/Epub/Epub/converters ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/Memory
+  ${REPO_ROOT}/lib/MemoryBudget ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/GifSupport)
+target_compile_definitions(GifBookImageTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1)
+target_link_libraries(GifBookImageTest PRIVATE crosspoint_test_common GTest::gtest_main animatedgif_host)
+gtest_discover_tests(GifBookImageTest)

@@ -148,6 +148,10 @@ void gifCloseWithHandle(void* handle) {
   delete file;
 }
 
+// AnimatedGIF takes missing bytes for the end of the file. Pictures are decoded one at a time;
+// decodeToFramebuffer() clears this before each.
+bool gifCardReadFailed = false;
+
 int32_t gifReadWithHandle(GIFFILE* pFile, uint8_t* pBuf, int32_t len) {
   auto* file = reinterpret_cast<FsFile*>(pFile->fHandle);
   if (!file) {
@@ -155,8 +159,9 @@ int32_t gifReadWithHandle(GIFFILE* pFile, uint8_t* pBuf, int32_t len) {
     return 0;
   }
   int32_t bytesRead = file->read(pBuf, len);
-  if (bytesRead < 0) {
+  if (bytesRead < 0 || (bytesRead == 0 && len > 0 && pFile->iPos < pFile->iSize)) {
     LOG_ERR("GIF", "Read failed at offset %d for %d bytes", pFile->iPos, len);
+    gifCardReadFailed = true;
     return 0;
   }
   pFile->iPos += bytesRead;
@@ -324,6 +329,7 @@ bool GifToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
           info.canvasWidth, info.canvasHeight, info.frameWidth, info.frameHeight, info.frameX, info.frameY,
           info.interlaced ? "yes" : "no", config.maxWidth, config.maxHeight, MAX_WIDTH, ESP.getFreeHeap(),
           imagePath.c_str());
+  gifCardReadFailed = false;
   const int rcOpen = gif->open(imagePath.c_str(), gifOpenWithHandle, gifCloseWithHandle, gifReadWithHandle,
                                gifSeekWithHandle, gifDrawCallback);
   const ScopedCleanup cleanup{[&gif]() { gif->close(); }};
@@ -345,7 +351,8 @@ bool GifToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   int delayMs = 0;
   ctx.lastYieldMs = millis();
   const int frameState = gif->playFrame(false, &delayMs, &ctx);
-  if (!ctx.success || (gif->getLastError() != GIF_SUCCESS && gif->getLastError() != GIF_EMPTY_FRAME)) {
+  if (!ctx.success || gifCardReadFailed ||
+      (gif->getLastError() != GIF_SUCCESS && gif->getLastError() != GIF_EMPTY_FRAME)) {
     LOG_ERR("GIF", "GIF decode failed (state=%d, err=%d)", frameState, gif->getLastError());
     if (ctx.caching) ctx.cache.abort();
     return false;
