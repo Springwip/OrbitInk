@@ -19,7 +19,9 @@ class HardwareTestActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool handleHomeGesture() override;
-  bool preventAutoSleep() override { return test_ != NONE; }
+  // Plugged in, the reader stays awake: asleep, it leaves the USB port and only its power key
+  // brings it back.
+  bool preventAutoSleep() override;
 
  private:
   static constexpr int NONE = -1;

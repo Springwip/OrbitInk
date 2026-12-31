@@ -5,6 +5,7 @@
 #include <HalClock.h>
 #include <HalDeviceInfo.h>
 #include <HalFrontlight.h>
+#include <HalGPIO.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -110,6 +111,8 @@ void HardwareTestActivity::line(const char* format, ...) {
   LOG_INF("HWT", "%s", lines_[lineCount_]);
   ++lineCount_;
 }
+
+bool HardwareTestActivity::preventAutoSleep() { return test_ != NONE || gpio.isUsbConnectedCached(); }
 
 void HardwareTestActivity::open(const int test) {
   {
