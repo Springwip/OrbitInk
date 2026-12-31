@@ -1,0 +1,75 @@
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+index 6b90376..969d1b6 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -70,6 +70,8 @@ constexpr uint64_t kPowerHoldUs = 1000 * 1000;
+ bool g_powered = false;
+ esp_timer_handle_t g_powerOffTimer = nullptr;
+ SemaphoreHandle_t g_powerLock = nullptr;
++// Held while a waveform is clocked out (see epdiyBeginFlashWrite).
++SemaphoreHandle_t g_scanLock = nullptr;
+ 
+ void powerOffLocked() {
+   if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
+@@ -410,14 +412,21 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+     }
+     return EPD_DRAW_SUCCESS;
+   };
+-  enum EpdDrawError err = run();
++  // Nothing is logged under the scan lock: a flash writer may hold the log's card.
++  const auto runAlone = [&]() -> enum EpdDrawError {
++    if (g_scanLock) xSemaphoreTake(g_scanLock, portMAX_DELAY);
++    const enum EpdDrawError result = run();
++    if (g_scanLock) xSemaphoreGive(g_scanLock);
++    return result;
++  };
++  enum EpdDrawError err = runAlone();
+   const int64_t drawnUs = esp_timer_get_time();
+   if (err & EPD_DRAW_EMPTY_LINE_QUEUE) {
+     // A line-stream fault aborts the waveform partway, leaving pixels half
+     // driven. EPDiy only records a frame as drawn when it succeeds, so running
+     // it again drives the same pixels from their recorded level to the target.
+     LOG_ERR(TAG, "line stream fault; redrawing frame");
+-    err = run();
++    err = runAlone();
+     // Still failing: drive every pixel on the next frame.
+     if (err != EPD_DRAW_SUCCESS) {
+       g_resyncPending = true;
+@@ -556,6 +565,7 @@ void EpdiyDriver::begin(EpdBus& bus) {
+   g_started = true;
+   buildExpandTable();
+   g_powerLock = xSemaphoreCreateMutex();
++  g_scanLock = xSemaphoreCreateMutex();
+   const esp_timer_create_args_t timerArgs = {.callback = powerOffTimerFired, .name = "epd_power_off"};
+   if (g_powerLock) esp_timer_create(&timerArgs, &g_powerOffTimer);
+   // EPD_LUT_64K selects the S31 pixel-pair lookup; the 1K lookup underruns the
+@@ -809,6 +819,12 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+   return false;
+ }
+ 
++bool epdiyBeginFlashWrite(uint32_t timeoutMs) {
++  return g_scanLock && xSemaphoreTake(g_scanLock, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
++}
++
++void epdiyEndFlashWrite() { xSemaphoreGive(g_scanLock); }
++
+ PanelDriver& epdiyDriver() {
+   static EpdiyDriver instance;
+   return instance;
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+index db66432..fb0491e 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+@@ -89,5 +89,12 @@ class EpdiyDriver : public PanelDriver {
+ 
+ PanelDriver& epdiyDriver();
+ 
++// Writing or erasing the internal flash stops both cores' cache, and with it the tasks that
++// feed the panel: the line stream runs dry and the waveform is cut. begin waits up to
++// timeoutMs for the waveform in progress to end, then holds the next one back; end lets it
++// go. False, and no end to call, before the display starts or when the wait expires.
++bool epdiyBeginFlashWrite(uint32_t timeoutMs);
++void epdiyEndFlashWrite();
++
+ }  // namespace freeink
+ #endif

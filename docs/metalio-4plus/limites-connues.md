@@ -43,6 +43,9 @@
 - **Bus I²C à 100 kHz** (patch SDK 0016), comme le firmware d'origine, au lieu des 400 kHz du SDK. Matcha avait vu
   la jauge bloquer ce bus à 400 kHz.
 - **PSRAM à 200 MHz**, comme le firmware d'origine, au lieu des 250 MHz des bibliothèques Arduino.
+- **Écritures en mémoire flash entre deux rafraîchissements.** Une écriture arrête les tâches qui alimentent la dalle
+  et couperait l'image en cours. Les réglages, les mises à jour et le cache des polices attendent donc la fin du
+  rafraîchissement (patch SDK 0018, `src/platform/metalio/FlashGate.cpp`). Jamais essayé sur l'appareil.
 - **Wi-Fi limité à 802.11 b/g/n** (`src/platform/metalio/WifiPolicy.cpp`) **et à 12 dBm** (patch SDK 0019), sans
   économie modem : la puissance est celle du firmware d'origine, le mode 802.11 est repris de CrossMux, après des
   connexions instables en 802.11ax notées sur ce modèle. Jamais essayé sur l'appareil.

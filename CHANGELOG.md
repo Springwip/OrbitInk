@@ -92,8 +92,8 @@ The development line that preceded OrbitInk is archived in
   2 s to open. Tried in the simulator, not on a reader yet.
 - **Metalio E-Ink 4 Plus (never tried on the device)**: the firmware starts from the maker's own settings: SD card at
   20 MHz, sensors and touch bus at 100 kHz, PSRAM at 200 MHz, Wi-Fi at 12 dBm and screen voltage at 1.20 V, no longer
-  measured at each start. The Wi-Fi
-  power chosen in the settings is no longer replaced by a higher one.
+  measured at each start. Settings are saved between two screen refreshes, never during one, and the Wi-Fi power
+  chosen in the settings is no longer replaced by a higher one.
 
 ### 1.1.0 (2026-12-27)
 
