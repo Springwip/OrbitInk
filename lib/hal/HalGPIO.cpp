@@ -13,6 +13,9 @@
 #include <algorithm>
 
 #include "InputWake.h"
+#if FREEINK_DEVICE_EEGO_A4
+#include "TouchLineWatch.h"
+#endif
 
 #if FREEINK_MCU_S3 || FREEINK_MCU_S31
 #include <soc/usb_serial_jtag_reg.h>
@@ -29,11 +32,24 @@ constexpr unsigned long BUTTON_DEBOUNCE_REPOLL_MS = 6;
 // The X3-vs-X4 fingerprint (freeink::detectXteinkVerdict) only makes sense on
 // Xteink hardware; other boards keep their compile-time BoardConfig profile.
 
+#if FREEINK_DEVICE_EEGO_A4
+// Read only, for the Diagnostics report (TouchLineWatch.h): no pull, no interrupt, no wake.
+constexpr uint8_t A4_TOUCH_LINE_GPIO = 9;
+TouchLineWatch a4TouchLine;
+#endif
+
 }  // namespace
+
+#if FREEINK_DEVICE_EEGO_A4
+const TouchLineWatch& eegoA4TouchLine() { return a4TouchLine; }
+#endif
 
 void HalGPIO::begin() {
   inputMgr.begin();
   InputWake::begin();
+#if FREEINK_DEVICE_EEGO_A4
+  pinMode(A4_TOUCH_LINE_GPIO, INPUT);
+#endif
 }
 
 bool HalGPIO::waitForInput(const uint32_t timeoutMs) { return InputWake::wait(timeoutMs, inputMgr); }
@@ -70,6 +86,10 @@ void HalGPIO::update() {
       inputMgr.update();
     }
   }
+
+#if FREEINK_DEVICE_EEGO_A4
+  a4TouchLine.sample(digitalRead(A4_TOUCH_LINE_GPIO) == HIGH, inputMgr.isTouchPressed() || inputMgr.isHomeKeyDown());
+#endif
 
   usbStateChanged = false;
   const unsigned long now = millis();

@@ -34,6 +34,7 @@
 #include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
 #if FREEINK_DEVICE_EEGO_A4
+#include <TouchLineWatch.h>
 #include <nvs.h>
 #endif
 #endif
@@ -360,6 +361,11 @@ void recordCardWrites() {
 void recordSleep() {
   LOG_INF("DIAG", "Sleep after %lu s", static_cast<unsigned long>(millis() / 1000));
   recordCardWrites();
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  char touchLine[112];
+  eegoA4TouchLine().describe(touchLine, sizeof(touchLine));
+  LOG_INF("DIAG", "Touch line GPIO9: %s", touchLine);
+#endif
   recordPower(BatteryDiagnosticLog::Event::Sleep, nullptr);
   Trace::beforeSleep();
   DiagnosticsLog::flush();
@@ -623,6 +629,14 @@ ExportResult exportReport() {
          h.displayPanel ? h.displayPanel : "-", h.width, h.height, h.touchController ? h.touchController : "-");
   w.line("reset=%s wake=%s", resetReasonName(s.resetReason), s.wakeRoute ? s.wakeRoute : "-");
   w.line("");
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  // GPIO9 against the contacts read by polling, since the last start (lib/hal/TouchLineWatch.h).
+  char touchLine[112];
+  eegoA4TouchLine().describe(touchLine, sizeof(touchLine));
+  w.line("[touch_line_gpio9]");
+  w.line("%s", touchLine);
+  w.line("");
+#endif
   w.line("[memory]");
   w.line("internal_free=%lu internal_min=%lu internal_largest=%lu", static_cast<unsigned long>(h.internalFree),
          static_cast<unsigned long>(h.internalMinimum), static_cast<unsigned long>(h.internalLargest));
