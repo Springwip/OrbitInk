@@ -313,6 +313,7 @@ ReadHistory::Date historyDate(const ReadingStatsDate& date) {
 bool startNewRead(const Epub& epub, const std::string& stateDir) {
   const std::string& cachePath = epub.getCachePath();
   BookReadingStats stats = BookReadingStats::load(cachePath);
+  if (stats.unreadable) return false;
   if (!stats.isCompleted) return true;  // not finished: the current read just goes on from the start
   if (stateDir.empty()) {
     LOG_ERR("BookActions", "New read: no state folder to archive the finished read in");
@@ -352,6 +353,7 @@ bool applyCompletedFromBookOrbit(const std::string& fullPath, const bool complet
   epub.setupCacheDir();
   const std::string cachePath = epub.getCachePath();
   BookReadingStats stats = BookReadingStats::load(cachePath);
+  if (stats.unreadable) return false;
   if (stats.isCompleted == completed) return true;
   stats.isCompleted = completed;
   const bool trackStats = BookStatsTracking::isEnabled(cachePath);

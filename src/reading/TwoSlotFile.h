@@ -31,6 +31,7 @@ constexpr size_t MAX_PAYLOAD_BYTES = MAX_FILE_BYTES - TRAILER_BYTES;
 
 struct SlotRead {
   bool present = false;        // Distinguishes a missing file from an unreadable or torn one.
+  bool readError = false;      // The card did not give its bytes: they may still be good.
   progress_record::Slot slot;  // kind and seq only
   size_t size = 0;             // payload bytes; for a legacy file its full size (may exceed the buffer)
 };
@@ -44,7 +45,10 @@ inline SlotRead readSlot(const char* tag, const char* path, size_t payloadSize, 
   if (!Storage.exists(path)) return result;
   result.present = true;
   HalFile file;
-  if (!Storage.openFileForRead(tag, path, file)) return result;
+  if (!Storage.openFileForRead(tag, path, file)) {
+    result.readError = true;
+    return result;
+  }
   const size_t fileSize = file.fileSize();
   if (previousPayloadSize && fileSize == previousPayloadSize + TRAILER_BYTES) payloadSize = previousPayloadSize;
   const size_t want = std::min(fileSize, MAX_FILE_BYTES);
@@ -52,6 +56,7 @@ inline SlotRead readSlot(const char* tag, const char* path, size_t payloadSize, 
   file.close();
   if (n < 0 || static_cast<size_t>(n) != want) {
     LOG_ERR(tag, "Short read of %s", path);
+    result.readError = true;
     return result;
   }
   if (fileSize == payloadSize + TRAILER_BYTES) {
@@ -126,28 +131,33 @@ inline bool write(const char* tag, const char* path, const char* backupPath, con
 }
 
 // Selection helper for legacy code that consumes an open file. The caller must
-// use payloadLength() before interpreting the file's bytes.
+// use payloadLength() before interpreting the file's bytes. `readError` is set, never cleared,
+// when the card failed on a slot: the path returned may then be the older one.
 inline std::string preferredPath(const char* tag, const std::string& path, size_t payloadSize,
-                                 bool versionedOnly = false, const size_t previousPayloadSize = 0) {
+                                 bool versionedOnly = false, const size_t previousPayloadSize = 0,
+                                 bool* readError = nullptr) {
   uint8_t buffer[MAX_FILE_BYTES] = {};
   const auto primary = readSlot(tag, path.c_str(), payloadSize, buffer, previousPayloadSize);
   const auto backup = readSlot(tag, (path + ".bak").c_str(), payloadSize, buffer, previousPayloadSize);
+  if (readError && (primary.readError || backup.readError)) *readError = true;
   if (versionedOnly && primary.slot.kind != progress_record::SlotKind::Versioned &&
       backup.slot.kind != progress_record::SlotKind::Versioned)
     return path;
   return progress_record::newest(primary.slot, backup.slot) == progress_record::BACKUP ? path + ".bak" : path;
 }
 
-inline size_t payloadLength(HalFile& file, size_t payloadSize) {
+inline size_t payloadLength(HalFile& file, size_t payloadSize, bool* readError = nullptr) {
   const size_t size = file.fileSize();
   if (size != payloadSize + TRAILER_BYTES) return size;
   if (payloadSize > MAX_PAYLOAD_BYTES) return 0;
   uint8_t bytes[MAX_FILE_BYTES];
   const int n = file.read(bytes, size);
   const bool rewound = file.seekSet(0);
-  if (n != static_cast<int>(size) || !rewound ||
-      progress_record::readU32(bytes + payloadSize + 4) != progress_record::crc32(bytes, payloadSize + 4))
+  if (n != static_cast<int>(size) || !rewound) {
+    if (readError) *readError = true;
     return 0;
+  }
+  if (progress_record::readU32(bytes + payloadSize + 4) != progress_record::crc32(bytes, payloadSize + 4)) return 0;
   return payloadSize;
 }
 

@@ -100,14 +100,24 @@ bool validPaceFraction(const uint8_t* data) {
   return fraction < 1000 && (readLe16(data, 12) != UINT16_MAX || fraction == 0);
 }
 
-bool openRecoverableStatsFile(const std::string& path, FsFile& f, const uint8_t version = STATS_FILE_VERSION) {
+// The number of times a load is tried when the card fails to give the bytes of a stats file.
+constexpr int LOAD_ATTEMPTS = 3;
+
+// `readError` is set, never cleared, when a file is on the card and the card did not give it.
+bool openRecoverableStatsFile(const std::string& path, FsFile& f, bool& readError,
+                              const uint8_t version = STATS_FILE_VERSION) {
   const std::string local = StatsStorage::localPath(path);
   if (local.empty()) return false;
-  const std::string selected = two_slot::preferredPath("STATS", local, statsSizeForVersion(version), true);
+  const std::string selected =
+      two_slot::preferredPath("STATS", local, statsSizeForVersion(version), true, 0, &readError);
   // openFileForRead logs every missing file, and a book never read has none: that was
   // most of the A4 journal (beta.2, J5). open() is silent, and walks the folder only once.
   f = Storage.open(selected.c_str());
   if (f) return true;
+  if (Storage.exists(selected.c_str())) {
+    readError = true;
+    return false;
+  }
 
   for (const char* suffix : {".tmp", ".bak"}) {
     const std::string recoveryPath = local + suffix;
@@ -118,11 +128,15 @@ bool openRecoverableStatsFile(const std::string& path, FsFile& f, const uint8_t 
     // through to the older, known-good backup.
     if (strcmp(suffix, ".tmp") == 0) {
       FsFile candidate;
-      if (!Storage.openFileForRead("STATS", recoveryPath, candidate)) continue;
+      if (!Storage.openFileForRead("STATS", recoveryPath, candidate)) {
+        readError = true;
+        continue;
+      }
       uint8_t data[STATS_FILE_SIZE] = {};
       const size_t fileSize = candidate.fileSize();
       const int n = candidate.read(data, STATS_FILE_SIZE);
       candidate.close();
+      if (n < 0) readError = true;
       if (fileSize != static_cast<size_t>(statsSizeForVersion(version)) || n != statsSizeForVersion(version) ||
           data[0] != version || (version >= STATS_FILE_VERSION_V6 && !validPaceFraction(data)))
         continue;
@@ -138,15 +152,18 @@ bool openRecoverableStatsFile(const std::string& path, FsFile& f, const uint8_t 
       LOG_ERR("STATS", "Could not restore %s; reading recovery file directly", path.c_str());
       return true;
     }
+    readError = true;
   }
   return false;
 }
 
-bool openStatsFileForRead(const std::string& cachePath, FsFile& f) {
+bool openStatsFileForRead(const std::string& cachePath, FsFile& f, bool& readError) {
   const std::string currentName = statsFileNameForVersion(STATS_FILE_VERSION);
-  if (openRecoverableStatsFile(cachePath + "/" + currentName, f)) {
+  if (openRecoverableStatsFile(cachePath + "/" + currentName, f, readError)) {
     return true;
   }
+  // An older format still on the card would bring back the counts of before the update.
+  if (readError) return false;
 
   // Older formats only matter where their files exist: one bounded directory walk
   // replaces a failed lookup per version (it says All when it cannot tell).
@@ -155,10 +172,11 @@ bool openStatsFileForRead(const std::string& cachePath, FsFile& f) {
   for (uint8_t version = STATS_FILE_VERSION - 1; version >= OLDEST_VERSIONED_STATS_FILE_VERSION; --version) {
     if (!files.slots[version]) continue;
     const std::string previousName = statsFileNameForVersion(version);
-    if (openRecoverableStatsFile(cachePath + "/" + previousName, f, version)) {
+    if (openRecoverableStatsFile(cachePath + "/" + previousName, f, readError, version)) {
       LOG_DBG("STATS", "Migrating %s to %s", previousName.c_str(), currentName.c_str());
       return true;
     }
+    if (readError) return false;
   }
 
   if (!(files.slots[0] & StatsStorage::BookFiles::Primary)) return false;
@@ -167,6 +185,7 @@ bool openStatsFileForRead(const std::string& cachePath, FsFile& f) {
     LOG_DBG("STATS", "Migrating legacy %s to %s", LEGACY_STATS_FILE_NAME, currentName.c_str());
     return true;
   }
+  if (!legacy.empty() && Storage.exists(legacy.c_str())) readError = true;
 
   return false;
 }
@@ -270,28 +289,47 @@ bool BookReadingStats::peekCompleted(const std::string& cachePath) {
 
 BookReadingStats BookReadingStats::load(const std::string& cachePath) {
   BookReadingStats stats;
-  if (!loadForUpload(cachePath, stats)) stats.counterId = StatsCounterId::create();
+  for (int attempt = 1;; ++attempt) {
+    bool readError = false;
+    const bool loaded = read(cachePath, stats, readError);
+    // A slot that stays unreadable leaves the other one, a save older.
+    if (loaded && (!readError || attempt == LOAD_ATTEMPTS)) return stats;
+    if (!readError) break;
+    if (attempt == LOAD_ATTEMPTS) {
+      LOG_ERR("STATS", "Cannot read the stats of %s: they are kept as they are", cachePath.c_str());
+      stats.unreadable = true;
+      break;
+    }
+  }
+  stats.counterId = StatsCounterId::create();
   return stats;
 }
 
 bool BookReadingStats::loadForUpload(const std::string& cachePath, BookReadingStats& stats) {
+  bool readError = false;
+  return read(cachePath, stats, readError);
+}
+
+bool BookReadingStats::read(const std::string& cachePath, BookReadingStats& stats, bool& readError) {
   stats = {};
   FsFile f;
-  if (!openStatsFileForRead(cachePath, f)) {
+  if (!openStatsFileForRead(cachePath, f, readError)) {
     return false;
   }
   uint8_t data[STATS_FILE_SIZE] = {};
   // Older versioned filenames may also contain checksum-protected slots.
   uint8_t version = 0;
   if (f.read(&version, 1) != 1 || !f.seekSet(0)) {
+    if (f.fileSize() > 0) readError = true;
     f.close();
     return false;
   }
-  const size_t fileSize = two_slot::payloadLength(f, statsSizeForVersion(version));
+  const size_t fileSize = two_slot::payloadLength(f, statsSizeForVersion(version), &readError);
   const int n = f.read(data, std::min(fileSize, sizeof(data)));
   f.close();
   if (n < 0 || static_cast<size_t>(n) != fileSize) {
     LOG_ERR("STATS", "Incomplete or oversized stats snapshot");
+    if (n < 0 || static_cast<size_t>(n) < std::min(fileSize, sizeof(data))) readError = true;
     return false;
   }
 
@@ -431,6 +469,10 @@ void BookReadingStats::formatDuration(uint32_t seconds, char* buf, size_t len) {
 }
 
 bool BookReadingStats::save(const std::string& cachePath) const {
+  if (unreadable) {
+    LOG_ERR("STATS", "Stats of %s not saved: those on the card could not be read", cachePath.c_str());
+    return false;
+  }
   const std::string statsFileName = statsFileNameForVersion(STATS_FILE_VERSION);
   const std::string statsPath = StatsStorage::localPath(cachePath + "/" + statsFileName);
   if (statsPath.empty()) return false;
@@ -466,6 +508,22 @@ bool BookReadingStats::save(const std::string& cachePath) const {
                          [](const uint8_t* bytes, size_t size) {
                            return size == STATS_FILE_SIZE && bytes[0] == STATS_FILE_VERSION && validPaceFraction(bytes);
                          });
+}
+
+bool BookReadingStats::addToSaved(const std::string& cachePath) const {
+  BookReadingStats saved = load(cachePath);
+  if (saved.unreadable) return false;
+  saved.sessionCount += sessionCount;
+  saved.totalReadingSeconds += totalReadingSeconds;
+  saved.totalPagesTurned += totalPagesTurned;
+  for (size_t i = 0; i < timeOfDaySeconds.size(); ++i) saved.timeOfDaySeconds[i] += timeOfDaySeconds[i];
+  for (size_t i = 0; i < dayOfWeekSeconds.size(); ++i) saved.dayOfWeekSeconds[i] += dayOfWeekSeconds[i];
+  if (!saved.startDate.isValid()) saved.startDate = startDate;
+  if (isCompleted && !saved.isCompleted) {
+    saved.isCompleted = true;
+    if (!saved.finishedDateManual) saved.finishedDate = finishedDate;
+  }
+  return saved.save(cachePath);
 }
 
 bool BookReadingStats::remove(const std::string& cachePath) {

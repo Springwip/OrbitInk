@@ -740,7 +740,8 @@ void EpubReaderActivity::finalizeReadingStatsOnExit() {
   const uint32_t previousEstimate = stats.estimatedTimeLeftSeconds;
   refreshCachedTimeLeftEstimate();
   if (statsTrackingActive || paceDirty || pendingStatsCommit || stats.estimatedTimeLeftSeconds != previousEstimate) {
-    const bool bookSaved = stats.save(epub->getCachePath());
+    const std::string& cachePath = epub->getCachePath();
+    const bool bookSaved = stats.unreadable ? stats.addToSaved(cachePath) : stats.save(cachePath);
     const bool globalSaved = !(statsTrackingActive || pendingStatsCommit) || globalStats.save();
     if (!bookSaved || !globalSaved) LOG_ERR("ERS", "Could not finish saving reading history on exit");
   }

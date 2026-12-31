@@ -451,3 +451,70 @@ TEST_F(BookReadingStatsAtomicTest, NewReadStartsFromZeroAndKeepsThePace) {
   EXPECT_EQ(loaded.counterId.bytes, stats.counterId.bytes);
   EXPECT_FALSE(BookReadingStats::peekCompleted(CACHE_PATH));
 }
+
+// A card that stops answering is not a book without statistics: whatever the number of failed
+// reads, what is on the card is found again once it answers, and nothing overwrites it before.
+TEST_F(BookReadingStatsAtomicTest, FailedReadsNeverResetTheReadingTime) {
+  for (const bool opens : {false, true}) {
+    for (int failures = 1; failures <= 200; ++failures) {
+      Storage.reset();
+      ASSERT_TRUE(statsWithSeconds(36000).save(CACHE_PATH));
+      ASSERT_TRUE(statsWithSeconds(36600).save(CACHE_PATH));
+      (opens ? Storage.failOpens : HalFile::failReads) = failures;
+      auto stats = BookReadingStats::load(CACHE_PATH);
+      Storage.failOpens = HalFile::failReads = 0;
+      for (int saves = 0; saves < 2; ++saves) {
+        stats.totalReadingSeconds += 300;
+        stats.save(CACHE_PATH);
+      }
+      // A single failure costs nothing at all: the file is read again.
+      if (failures == 1) EXPECT_EQ(BookReadingStats::load(CACHE_PATH).totalReadingSeconds, 37200U);
+      EXPECT_GE(BookReadingStats::load(CACHE_PATH).totalReadingSeconds, 36000U) << failures << (opens ? " opens" : "");
+    }
+  }
+}
+
+TEST_F(BookReadingStatsAtomicTest, SessionReadWhileTheCardFailedIsAddedToWhatItHolds) {
+  auto onCard = statsWithSeconds(36600);
+  onCard.sessionCount = 40;
+  onCard.totalPagesTurned = 900;
+  onCard.isCompleted = true;
+  onCard.dayOfWeekSeconds[2] = 500;
+  onCard.avgSecondsPerForwardPage = 41;
+  ASSERT_TRUE(onCard.save(CACHE_PATH));
+  HalFile::failReads = 1000;
+  auto stats = BookReadingStats::load(CACHE_PATH);
+  EXPECT_TRUE(stats.unreadable);
+  stats.totalReadingSeconds = 300;
+  stats.sessionCount = 1;
+  stats.totalPagesTurned = 7;
+  stats.dayOfWeekSeconds[2] = 300;
+  EXPECT_FALSE(stats.save(CACHE_PATH));
+  EXPECT_FALSE(stats.addToSaved(CACHE_PATH));  // the card still does not answer
+  HalFile::failReads = 0;
+  EXPECT_FALSE(stats.save(CACHE_PATH));
+  EXPECT_TRUE(stats.addToSaved(CACHE_PATH));
+  const auto saved = BookReadingStats::load(CACHE_PATH);
+  EXPECT_FALSE(saved.unreadable);
+  EXPECT_EQ(saved.totalReadingSeconds, 36900U);
+  EXPECT_EQ(saved.sessionCount, 41U);
+  EXPECT_EQ(saved.totalPagesTurned, 907U);
+  EXPECT_EQ(saved.dayOfWeekSeconds[2], 800U);
+  EXPECT_EQ(saved.avgSecondsPerForwardPage, 41U);
+  EXPECT_TRUE(saved.isCompleted);
+}
+
+// Read without error but damaged in both slots: there is nothing left to protect, and a new
+// count must be able to start.
+TEST_F(BookReadingStatsAtomicTest, DamagedStatsStartAgain) {
+  ASSERT_TRUE(statsWithSeconds(100).save(CACHE_PATH));
+  ASSERT_TRUE(statsWithSeconds(200).save(CACHE_PATH));
+  Storage.data(statsPath).bytes[4] ^= 1;
+  Storage.data(statsPath + ".bak").bytes[4] ^= 1;
+  auto stats = BookReadingStats::load(CACHE_PATH);
+  EXPECT_FALSE(stats.unreadable);
+  EXPECT_EQ(stats.totalReadingSeconds, 0U);
+  stats.totalReadingSeconds = 60;
+  EXPECT_TRUE(stats.save(CACHE_PATH));
+  EXPECT_EQ(BookReadingStats::load(CACHE_PATH).totalReadingSeconds, 60U);
+}

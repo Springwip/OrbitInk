@@ -23,10 +23,14 @@ struct BookReadingStats {
   std::array<uint32_t, READING_TIME_BUCKET_COUNT> timeOfDaySeconds{};
   std::array<uint32_t, READING_DAY_OF_WEEK_COUNT> dayOfWeekSeconds{};
   StatsCounterId counterId;
+  // Not stored: a stats file is on the card and the card did not give it. The counts then start
+  // from zero in memory, and save() refuses to put them over those of the card.
+  bool unreadable = false;
 
   // Loads stats from cachePath/stats_v7_<reader>.bin, with fallback reads from the
   // supported older versioned filenames and legacy cachePath/stats.bin. Returns
-  // default-constructed stats if no compatible file exists.
+  // default-constructed stats if no compatible file exists, marked `unreadable` if one does and
+  // still cannot be read after a few tries.
   static BookReadingStats load(const std::string& cachePath);
 
   // Read-only completion check for list views: reads the first usable
@@ -40,6 +44,10 @@ struct BookReadingStats {
   // Alternates checksum-checked device-qualified stats_v7 files and .bak snapshots in place.
   // Returns false if the new snapshot could not be saved.
   bool save(const std::string& cachePath) const;
+
+  // For stats loaded `unreadable`: adds what was counted since to the stats of the card, if it
+  // answers again. Once, when the reader leaves the book.
+  bool addToSaved(const std::string& cachePath) const;
 
   // Deletes all supported versioned snapshots and transaction files,
   // and legacy cachePath/stats.bin. Missing files are
@@ -72,4 +80,7 @@ struct BookReadingStats {
   // Formats a duration in seconds into a human-readable string.
   // Output examples: "< 1 min", "45 min", "2h 30 min"
   static void formatDuration(uint32_t seconds, char* buf, size_t len);
+
+ private:
+  static bool read(const std::string& cachePath, BookReadingStats& stats, bool& readError);
 };

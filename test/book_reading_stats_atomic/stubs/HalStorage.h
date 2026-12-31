@@ -27,8 +27,15 @@ class HalFile : public Print {
   HalFile() = default;
   explicit HalFile(std::shared_ptr<HostFileData> data) : data_(std::move(data)) {}
 
+  // The next reads fail, as on a card that stops answering for a moment.
+  static inline int failReads = 0;
+
   int read(void* output, const size_t length) {
     if (!data_) return 0;
+    if (failReads > 0) {
+      --failReads;
+      return -1;
+    }
     const size_t readable = std::min(length, data_->bytes.size() - std::min(cursor_, data_->bytes.size()));
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
     cursor_ += readable;
@@ -71,8 +78,11 @@ using FsFile = HalFile;
 
 class HalStorage {
  public:
+  int failOpens = 0;  // the next files opened for reading are refused
+
   void reset() {
     files_.clear();
+    failOpens = HalFile::failReads = 0;
     failRenameFrom_.clear();
     failRemovePath_.clear();
   }
@@ -100,6 +110,10 @@ class HalStorage {
   bool openFileForRead(const char*, const std::string& path, HalFile& file) {
     const auto found = files_.find(path);
     if (found == files_.end()) return false;
+    if (failOpens > 0) {
+      --failOpens;
+      return false;
+    }
     file = HalFile(found->second);
     return true;
   }
@@ -113,6 +127,10 @@ class HalStorage {
 
   HalFile open(const char* path, int flags = 0) {
     auto found = files_.find(path);
+    if (!flags && found != files_.end() && failOpens > 0) {
+      --failOpens;
+      return {};
+    }
     if (found == files_.end() && (flags & O_CREAT)) files_[path] = std::make_shared<HostFileData>();
     found = files_.find(path);
     return found == files_.end() ? HalFile{} : HalFile(found->second);

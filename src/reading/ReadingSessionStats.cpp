@@ -46,6 +46,7 @@ void commitReadingSession(BookReadingStats& book, GlobalReadingStats& global, co
 }
 
 void importBookStatsEdits(BookReadingStats& live, const BookReadingStats& disk) {
+  if (disk.unreadable) return;  // nothing was read: its dates and finished mark mean nothing
   live.isCompleted = disk.isCompleted;
   live.startDateManual = disk.startDateManual;
   live.finishedDateManual = disk.finishedDateManual;
