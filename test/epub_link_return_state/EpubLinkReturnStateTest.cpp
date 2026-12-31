@@ -82,6 +82,31 @@ TEST_F(EpubLinkReturnStateTest, RoundTripsU16BoundariesAndClosesBeforeConsume) {
   EXPECT_EQ(Storage.openHandles, 0);
 }
 
+TEST_F(EpubLinkReturnStateTest, KeepsTheWordsOfEachOriginAndReadsRecordsWithoutThem) {
+  push(positions, depth, {1, 7, 1234567U});
+  push(positions, depth, {2, 9});
+  push(positions, depth, {3, 11, 0U});
+  ASSERT_TRUE(save("book", positions, depth, false));
+  for (auto& position : positions) position = {};
+  ASSERT_TRUE(load("book", positions, depth, 10));
+  ASSERT_EQ(depth, 3);
+  EXPECT_EQ(positions[0].visibleTextOffset, 1234567U);
+  EXPECT_EQ(positions[0].pageNumber, 7);
+  EXPECT_FALSE(positions[1].visibleTextOffset);
+  EXPECT_EQ(positions[1].pageNumber, 9);
+  EXPECT_EQ(positions[2].visibleTextOffset, 0U);
+  EXPECT_EQ(positions[2].spineIndex, 3);
+
+  // The record of a firmware that knew only pages: 9 bytes for two entries, not one with words.
+  Storage.files["book/links.bin"] = {2, 1, 0, 7, 0, 2, 0, 9, 0};
+  ASSERT_TRUE(load("book", positions, depth, 10));
+  ASSERT_EQ(depth, 2);
+  EXPECT_EQ(positions[0].pageNumber, 7);
+  EXPECT_EQ(positions[1].spineIndex, 2);
+  EXPECT_FALSE(positions[0].visibleTextOffset);
+  EXPECT_FALSE(positions[1].visibleTextOffset);
+}
+
 TEST_F(EpubLinkReturnStateTest, RejectsAndConsumesMalformedOrStaleRecords) {
   const std::vector<std::vector<unsigned char>> invalid = {{},
                                                            {0},

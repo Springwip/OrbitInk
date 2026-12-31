@@ -6,8 +6,16 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 
 namespace EpubLinkReturnState {
+namespace {
+// links.bin: the depth, then (spine, page) as u16 pairs, then one u32 text offset per entry.
+constexpr int PAGE_BYTES = 4;
+constexpr int ENTRY_BYTES = 8;
+constexpr uint32_t NO_OFFSET = UINT32_MAX;
+}  // namespace
+
 std::optional<ReadingProgress> readingProgress(const Position (&positions)[MAX_DEPTH], const int depth,
                                                const bool transientPreview, const ReaderProgressSaveDebouncer& progress,
                                                const int lastSavedSpineIndex, const int lastSavedPageCount) {
@@ -46,7 +54,7 @@ bool save(const std::string& cachePath, const Position (&positions)[MAX_DEPTH], 
   if (savedDepth == 0) return !Storage.exists(path.c_str()) || Storage.remove(path.c_str());
   if (savedDepth < 0 || savedDepth > MAX_DEPTH) return false;
 
-  uint8_t data[1 + MAX_DEPTH * 4];
+  uint8_t data[1 + MAX_DEPTH * ENTRY_BYTES];
   data[0] = static_cast<uint8_t>(savedDepth);
   for (int i = 0; i < savedDepth; ++i) {
     const auto& pos = positions[i];
@@ -54,13 +62,15 @@ bool save(const std::string& cachePath, const Position (&positions)[MAX_DEPTH], 
       LOG_ERR("ERS", "Link return position out of range");
       return false;
     }
-    uint8_t* p = data + 1 + i * 4;
+    uint8_t* p = data + 1 + i * PAGE_BYTES;
     p[0] = pos.spineIndex & 0xff;
     p[1] = (pos.spineIndex >> 8) & 0xff;
     p[2] = pos.pageNumber & 0xff;
     p[3] = (pos.pageNumber >> 8) & 0xff;
+    const uint32_t offset = pos.visibleTextOffset.value_or(NO_OFFSET);
+    std::memcpy(data + 1 + (savedDepth + i) * PAGE_BYTES, &offset, sizeof(offset));
   }
-  return OwnedFileSwap::save("ERS", path, data, 1 + savedDepth * 4);
+  return OwnedFileSwap::save("ERS", path, data, 1 + savedDepth * ENTRY_BYTES);
 }
 
 bool load(const std::string& cachePath, Position (&positions)[MAX_DEPTH], int& depth, const int spineCount) {
@@ -68,17 +78,20 @@ bool load(const std::string& cachePath, Position (&positions)[MAX_DEPTH], int& d
   const std::string path = cachePath + "/links.bin";
   if (!OwnedFileSwap::recover(path)) return false;
   if (!Storage.exists(path.c_str())) return true;
-  uint8_t data[1 + MAX_DEPTH * 4];
+  uint8_t data[1 + MAX_DEPTH * ENTRY_BYTES];
   FsFile file;
   bool valid = false;
+  bool hasOffsets = false;
   int loadedDepth = 0;
   if (Storage.openFileForRead("ERS", path, file)) {
     const size_t size = file.size();
     if (size >= 5 && size <= sizeof(data) && file.read(data, size) == static_cast<int>(size)) {
       loadedDepth = data[0];
-      valid = loadedDepth >= 1 && loadedDepth <= MAX_DEPTH && size == static_cast<size_t>(1 + loadedDepth * 4);
+      hasOffsets = size == static_cast<size_t>(1 + loadedDepth * ENTRY_BYTES);
+      valid = loadedDepth >= 1 && loadedDepth <= MAX_DEPTH &&
+              (hasOffsets || size == static_cast<size_t>(1 + loadedDepth * PAGE_BYTES));
       for (int i = 0; valid && i < loadedDepth; ++i) {
-        const uint8_t* p = data + 1 + i * 4;
+        const uint8_t* p = data + 1 + i * PAGE_BYTES;
         valid = (p[0] | (p[1] << 8)) < spineCount;
       }
     }
@@ -95,8 +108,11 @@ bool load(const std::string& cachePath, Position (&positions)[MAX_DEPTH], int& d
     return false;
   }
   for (int i = 0; i < loadedDepth; ++i) {
-    const uint8_t* p = data + 1 + i * 4;
+    const uint8_t* p = data + 1 + i * PAGE_BYTES;
     positions[i] = {p[0] | (p[1] << 8), p[2] | (p[3] << 8)};
+    uint32_t offset = NO_OFFSET;
+    if (hasOffsets) std::memcpy(&offset, data + 1 + (loadedDepth + i) * PAGE_BYTES, sizeof(offset));
+    if (offset != NO_OFFSET) positions[i].visibleTextOffset = offset;
   }
   depth = loadedDepth;
   LOG_DBG("ERS", "Loaded link stack, depth %d", depth);

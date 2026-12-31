@@ -1,17 +1,20 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
 #include "ReaderProgressSaveDebouncer.h"
 
 // Bounded, allocation-free navigation history. Page numbers have the same
-// u16 limits as progress.bin and can shift if the reader layout is changed.
+// u16 limits as progress.bin; the text offset finds the page again when the
+// reader layout changed. Records written before the offset existed still load.
 namespace EpubLinkReturnState {
 constexpr int MAX_DEPTH = 3;
 struct Position {
   int spineIndex;
   int pageNumber;
+  std::optional<uint32_t> visibleTextOffset{};
 };
 
 struct ReadingProgress {

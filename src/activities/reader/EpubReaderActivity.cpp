@@ -6340,8 +6340,7 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
                 origin.pageNumber);
         pendingAnchor.clear();
         pendingPageJump.reset();
-        currentSpineIndex = origin.spineIndex;
-        nextPageNumber = origin.pageNumber;
+        resumeAtLinkOrigin(origin);
         armReadingPaceWarmup("footnote_preview_failed_restore");
         requestUpdate();
         return false;
@@ -8985,8 +8984,10 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     RenderLock lock(*this);
     if (saveReturnPosition) {
       int depth = footnoteDepth.load(std::memory_order_relaxed);
-      EpubLinkReturnState::push(savedPositions, depth,
-                                {currentSpineIndex, section ? section->currentPage : nextPageNumber});
+      SavedPosition origin{currentSpineIndex, section ? section->currentPage : nextPageNumber};
+      if (section && !activeFootnotePreview && section->currentPage >= 0 && section->currentPage < section->pageCount)
+        origin.visibleTextOffset = placeTextOffset(static_cast<uint16_t>(section->currentPage));
+      EpubLinkReturnState::push(savedPositions, depth, origin);
       footnoteDepth.store(depth, std::memory_order_relaxed);
     }
     const bool useFootnotePreview = saveReturnPosition && !chapterDestination && !anchor.empty() &&
@@ -9005,6 +9006,19 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
   requestUpdate();
 }
 
+// The page number holds only for the layout it was left in; the words find the page again
+// when the font, the margins or the orientation changed in between.
+void EpubReaderActivity::resumeAtLinkOrigin(const SavedPosition& origin) {
+  currentSpineIndex = origin.spineIndex;
+  nextPageNumber = origin.pageNumber;
+  clearCachedPosition();
+  if (!origin.visibleTextOffset) return;
+  cachedSpineIndex = origin.spineIndex;
+  cachedChapterPageNumber = origin.pageNumber;
+  cachedVisibleTextOffset = origin.visibleTextOffset;
+  pendingRelayoutReposition = true;
+}
+
 bool EpubReaderActivity::restoreSavedPosition(const int deferredDepth) {
   {
     RenderLock lock(*this, deferredDepth > 0 ? RenderLock::Mode::Try : RenderLock::Mode::Blocking);
@@ -9018,8 +9032,7 @@ bool EpubReaderActivity::restoreSavedPosition(const int deferredDepth) {
     footnoteDepth.store(depth - 1, std::memory_order_relaxed);
     leaveCurrentPlace();
     pendingAnchor.clear();
-    currentSpineIndex = pos.spineIndex;
-    nextPageNumber = pos.pageNumber;
+    resumeAtLinkOrigin(pos);
     section.reset();
   }
   armReadingPaceWarmup("saved_position_restore");
