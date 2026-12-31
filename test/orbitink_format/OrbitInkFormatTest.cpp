@@ -31,15 +31,15 @@ TEST(OrbitInkFormatTest, AverageSessionSecondsRoundToTheNearestMinute) {
   EXPECT_EQ(durationSeconds(1409), "23 min");
 }
 
-TEST(OrbitInkFormatTest, BatterySegmentsEmptyAtTenPercent) {
-  EXPECT_EQ(OrbitInkFormat::batterySegments(0), 0);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(10), 0);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(11), 1);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(40), 1);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(41), 2);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(70), 2);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(71), 3);
-  EXPECT_EQ(OrbitInkFormat::batterySegments(100), 3);
+TEST(OrbitInkFormatTest, TheBatteryGaugeFollowsTheExactLevel) {
+  EXPECT_EQ(OrbitInkFormat::batteryFill(0, 12), 0);
+  EXPECT_EQ(OrbitInkFormat::batteryFill(1, 12), 1);  // never empty above 0 %
+  EXPECT_EQ(OrbitInkFormat::batteryFill(50, 12), 6);
+  EXPECT_EQ(OrbitInkFormat::batteryFill(57, 12), 7);
+  EXPECT_EQ(OrbitInkFormat::batteryFill(100, 12), 12);
+  for (int percent = 1; percent <= 100; ++percent) {
+    EXPECT_GE(OrbitInkFormat::batteryFill(percent, 13), OrbitInkFormat::batteryFill(percent - 1, 13));
+  }
 }
 
 TEST(OrbitInkFormatTest, AnOutOfRangeReadingIsUnknownNotEmpty) {

@@ -30,6 +30,9 @@ The development line that preceded OrbitInk is archived in
   one, the BookOrbit Catalog (or its set-up) and File Transfer.
 - **Confirmations**: larger text, and two full-width buttons of the same size at the bottom of the page.
 - **My reading**: the Month chart has a dot under each day.
+- **Battery icon**: the gauge now fills to the exact level instead of three bars, in the menus, the quick settings
+  and the reading page. While charging, a bolt stands beside it and the level stays visible. On the Metalio
+  E-Ink 4 Plus, the icon of the reading page is as tall as the text.
 - **Flash memory on the EEGO A4**: it is read over four data lines instead of two, which should shorten the
   layout of a chapter. The reader checks these reads at each start and goes back to two lines if they are wrong,
   or after a crash. No USB install is needed. Not tried on a reader yet, and the gain is not measured.

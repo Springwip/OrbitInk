@@ -94,16 +94,18 @@ void drawTabs(const GfxRenderer& renderer, const Tabs& tabs);
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
 
 // The status band (y 0-46): the clock, then charging, Wi-Fi, the exact percentage and the
-// three-segment battery at the right, the rule at y 44.
+// battery gauge at the right, the rule at y 44.
 void drawStatusBand(const GfxRenderer& renderer);
 // True when screens wear the OrbitInk chrome (status band, headings, rows): the OrbitInk
 // (BookOrbit) theme on a touch reader.
 bool chromeApplies();
-// The battery glyph alone, drawn to the R3 geometry at `size` px (26 A4, 32 Metalio):
-// `percent` 0-100 picks 0-3 segments; above 100 means unknown (an empty shell and a dash).
+// The battery gauge alone (docs/interface-concept/icons/battery.md), filled to the exact
+// level: `percent` 0-100, above 100 means unknown (an empty shell and a dash). In `glyph`, or
+// centred in an icon box of `size` px.
+void drawBattery(const GfxRenderer& renderer, const Rect& glyph, int percent, bool black = true);
 void drawBattery(const GfxRenderer& renderer, int x, int y, int size, int percent, bool black = true);
-// 0 empty, 1-33 low, 34-66 medium, 67-100 full (assets/icons/battery.md).
-int batterySegments(int percent);
+// The charging bolt beside the gauge of the reader's status bar.
+const freeink::Icon& readerChargingIcon();
 
 // R3 metric card (01-home week and streak, 246 x 120): the outline, the 26 px icon and the
 // label on one line, the value in the display font under them (the body font when the value

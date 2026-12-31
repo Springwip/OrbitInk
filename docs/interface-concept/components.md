@@ -4,7 +4,7 @@ Read [design tokens](design-system.md) and [native geometry](technical-layouts/b
 
 | Component | Visual and interaction rules |
 | --- | --- |
-| Status | Clock, optional actual charging/Wi-Fi, exact battery percent and dynamic three-segment symbol. Noninteractive. Rule 1px. Use actual time and state. |
+| Status | Clock, optional actual charging/Wi-Fi, exact battery percent and a gauge filled to the exact level. Noninteractive. Rule 1px. Use actual time and state. |
 | Header | Serif main title, optional back at left and search/more at right. Action boxes are separate from icon drawing. One heading; no redundant subtitle. |
 | Bottom navigation | Home / Books / BookOrbit / Settings; icon keys home/library/cloud_sync/settings. Solid 1px top line; only active 3/4px marker and bold label. Four equal hit cells; never behind scroll content. |
 | Main book card | White paper; cover left, author/title/progress right; filled resume and separate outlined detail. Keep ratio, no crop; placeholder book icon and actual title for missing art. |

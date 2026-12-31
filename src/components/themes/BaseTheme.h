@@ -77,8 +77,8 @@ enum class ThemeTabBarAppearance : uint8_t {
 // Keep its bounds in one place so changing a theme cannot subtly shift the
 // clock or battery percentage relative to the other main themes.
 namespace StatusBarMetrics {
-constexpr int batteryWidth = 15;
-constexpr int batteryHeight = 12;
+constexpr int batteryWidth = ORBITINK_UI_DENSITY_HIGH ? 24 : 19;
+constexpr int batteryHeight = ORBITINK_UI_DENSITY_HIGH ? 15 : 12;
 constexpr int sideInset = 12;
 }  // namespace StatusBarMetrics
 
@@ -350,8 +350,8 @@ class BaseTheme {
   void drawBatteryRight(const GfxRenderer& renderer, Rect rect, uint16_t percentage, bool showPercentage = true,
                         bool foregroundBlack = true,
                         int fontId = SMALL_FONT_ID) const;  // Right aligned (UI headers)
-  virtual void fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,
-                               bool foregroundBlack = true) const;
+  // The gauge of the reader's status bar, with the charging bolt after it on USB power.
+  static int readerBatteryIconWidth();
   // Battery levels above 100 mean "unknown" (a silent fuel gauge): drawn as "-" and an empty
   // outline. readerBatteryPercentage() is the live level, or unknown.
   // (battery_level::UNKNOWN, src/util/BatteryLevel.h)
@@ -425,8 +425,7 @@ class BaseTheme {
   virtual int compactFileBrowserRowHeight(const GfxRenderer&) const = 0;
 
   // Shared constants and helpers for battery drawing (used by all themes)
-  static constexpr int batteryPercentSpacing = 4;
-  static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight,
-                                 bool foregroundBlack = true);
-  static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY, bool foregroundBlack = false);
+  static constexpr int batteryPercentSpacing = 6;
+  static void drawReaderBatteryIcon(const GfxRenderer& renderer, const Rect& rect, uint16_t percentage,
+                                    bool foregroundBlack, int fontId);
 };

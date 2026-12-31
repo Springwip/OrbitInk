@@ -92,8 +92,8 @@ void hideOverlayBatteryStrip(const GfxRenderer& renderer) {
   // Reserve the full left-side status indicator lane used by bookmark + battery.
   // This keeps chapter/progress text readable while removing the battery glance target.
   static constexpr int bookmarkReserveWidth = 13;  // bookmark width + gap from BaseTheme::drawReaderStatusBar()
-  static constexpr int batteryPercentSpacing = 4;  // matches BaseTheme::batteryPercentSpacing
-  const int clearWidth = bookmarkReserveWidth + (showBatteryIcon ? metrics.batteryWidth : 0) +
+  static constexpr int batteryPercentSpacing = 6;  // matches BaseTheme::batteryPercentSpacing
+  const int clearWidth = bookmarkReserveWidth + (showBatteryIcon ? BaseTheme::readerBatteryIconWidth() : 0) +
                          (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
                                                       renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
                                                 : 0);

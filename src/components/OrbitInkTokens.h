@@ -73,7 +73,7 @@ constexpr int kButtonRadius = 5;
 constexpr int kOutlineRadius = ORBITINK_UI_DENSITY_HIGH ? 2 : kButtonRadius;  // a quiet action
 
 // Status band (responsive-layouts.md): y 0-46, the clock at the left, an optional charging
-// glyph, Wi-Fi, the exact percentage and the three-segment battery at the right, a rule at 44.
+// glyph, Wi-Fi, the exact percentage and the battery gauge at the right, a rule at 44.
 constexpr int kStatusRuleY = r3(45);
 constexpr int kStatusBand = r3(46);
 constexpr int kStatusTextTop = r3(6);

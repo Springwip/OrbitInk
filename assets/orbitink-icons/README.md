@@ -8,6 +8,6 @@ Run `scripts/generate_all_icons.sh` to regenerate the icon headers. Each icon is
 - `orbitInkSmallIcons.manifest`: 20 / 25 px.
 - `orbitInkLargeIcons.manifest`: 48 / 60 px.
 
-The vectors share a 24-unit viewBox and a 1.7-unit stroke (1.5 for the battery). The battery is drawn dynamically by `OrbitInkUi::drawBattery()` with three segments; see [battery states](../../docs/interface-concept/icons/battery.md).
+The vectors share a 24-unit viewBox and a 1.7-unit stroke. The battery is drawn dynamically by `OrbitInkUi::drawBattery()`, filled to the exact level; see [battery states](../../docs/interface-concept/icons/battery.md).
 
 The icons are covered by OrbitInk's [MIT license](../../LICENSE).

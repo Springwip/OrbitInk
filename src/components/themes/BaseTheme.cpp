@@ -31,38 +31,11 @@
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
+#include "components/UiAppHelpers.h"
 #include "fontIds.h"
 #include "reading/BookReadingStats.h"
 #include "util/BatteryLevel.h"
 #include "util/BookPercentDisplay.h"
-
-void BaseTheme::drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight,
-                                   const bool foregroundBlack) {
-  // Top line
-  renderer.drawLine(x + 1, y, x + battWidth - 3, y, foregroundBlack);
-  // Bottom line
-  renderer.drawLine(x + 1, y + rectHeight - 1, x + battWidth - 3, y + rectHeight - 1, foregroundBlack);
-  // Left line
-  renderer.drawLine(x, y + 1, x, y + rectHeight - 2, foregroundBlack);
-  // Battery end
-  renderer.drawLine(x + battWidth - 2, y + 1, x + battWidth - 2, y + rectHeight - 2, foregroundBlack);
-  renderer.drawPixel(x + battWidth - 1, y + 3, foregroundBlack);
-  renderer.drawPixel(x + battWidth - 1, y + rectHeight - 4, foregroundBlack);
-  renderer.drawLine(x + battWidth - 1, y + 4, x + battWidth - 1, y + rectHeight - 5, foregroundBlack);
-}
-
-void BaseTheme::drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY,
-                                         const bool foregroundBlack) {
-  // Draw lightning bolt (white/inverted on black fill for visibility)
-  renderer.drawLine(boltX + 4, boltY + 0, boltX + 5, boltY + 0, foregroundBlack);
-  renderer.drawLine(boltX + 3, boltY + 1, boltX + 4, boltY + 1, foregroundBlack);
-  renderer.drawLine(boltX + 2, boltY + 2, boltX + 5, boltY + 2, foregroundBlack);
-  renderer.drawLine(boltX + 3, boltY + 3, boltX + 4, boltY + 3, foregroundBlack);
-  renderer.drawLine(boltX + 2, boltY + 4, boltX + 3, boltY + 4, foregroundBlack);
-  renderer.drawLine(boltX + 1, boltY + 5, boltX + 4, boltY + 5, foregroundBlack);
-  renderer.drawLine(boltX + 2, boltY + 6, boltX + 3, boltY + 6, foregroundBlack);
-  renderer.drawLine(boltX + 1, boltY + 7, boltX + 2, boltY + 7, foregroundBlack);
-}
 
 // "57%", or "-" for an unknown level (above 100, see readerBatteryPercentage()).
 void BaseTheme::formatBatteryPercent(char* out, const size_t size, const uint16_t percentage) {
@@ -75,57 +48,46 @@ uint16_t BaseTheme::readerBatteryPercentage() {
   return battery_level::shown(known, known ? powerManager.getBatteryPercentage() : 0);
 }
 
-void BaseTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,
-                                const bool foregroundBlack) const {
-  const bool charging = gpio.isUsbConnected();
-  if (percentage > 100) percentage = 0;  // unknown level: outline only
+int BaseTheme::readerBatteryIconWidth() {
+  return UITheme::getInstance().getMetrics().batteryWidth +
+         (gpio.isUsbConnected() ? OrbitInkUi::readerChargingIcon().w : 0);
+}
 
-  if (charging) {
-    // Solid fill when charging so lightning bolt is visible.
-    renderer.fillRect(rect.x + 2, rect.y + 2, rect.width - 5, rect.height - 4, foregroundBlack);
-    drawBatteryLightningBolt(renderer, rect.x + 4, rect.y + 2, !foregroundBlack);
-  } else {
-    const int count = OrbitInkFormat::batterySegments(percentage);
-    for (int i = 0; i < count; ++i) {
-      renderer.fillRect(rect.x + 2 + 4 * i, rect.y + 2, 3, rect.height - 4, foregroundBlack);
-    }
+void BaseTheme::drawReaderBatteryIcon(const GfxRenderer& renderer, const Rect& rect, const uint16_t percentage,
+                                      const bool foregroundBlack, const int fontId) {
+  // Centred on the figures beside it.
+  const int middle = rect.y + renderer.getFontAscenderSize(fontId) - renderer.getFontAscenderSize(fontId) * 3 / 8;
+  const int gauge = UITheme::getInstance().getMetrics().batteryWidth;
+  OrbitInkUi::drawBattery(renderer, Rect{rect.x, middle - rect.height / 2, gauge, rect.height}, percentage,
+                          foregroundBlack);
+  if (rect.width > gauge) {
+    const freeink::Icon& bolt = OrbitInkUi::readerChargingIcon();
+    drawLucideIcon(renderer, bolt, rect.x + gauge, middle - bolt.h / 2, foregroundBlack);
   }
 }
 
 void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const uint16_t percentage,
                                 const bool showPercentage, const bool foregroundBlack, const int fontId) const {
   // Left aligned: icon on left, percentage on right (reader mode)
-  // The icon's nub makes its visual center sit slightly below its bounding
-  // box. Lift it one pixel to center it with the percentage text.
-  const int y = rect.y + 5 + (renderer.getLineHeight(fontId) - renderer.getLineHeight(SMALL_FONT_ID)) / 2;
-
   if (showPercentage) {
     char percentageText[8];
     formatBatteryPercent(percentageText, sizeof(percentageText), percentage);
     renderer.drawText(fontId, rect.x + batteryPercentSpacing + rect.width, rect.y, percentageText, foregroundBlack);
   }
-
-  const Rect iconRect{rect.x, y, rect.width, rect.height};
-  drawBatteryOutline(renderer, rect.x, y, rect.width, rect.height, foregroundBlack);
-  fillBatteryIcon(renderer, iconRect, percentage, foregroundBlack);
+  drawReaderBatteryIcon(renderer, rect, percentage, foregroundBlack, fontId);
 }
 
 void BaseTheme::drawBatteryRight(const GfxRenderer& renderer, Rect rect, const uint16_t percentage,
                                  const bool showPercentage, const bool foregroundBlack, const int fontId) const {
   // Right aligned: percentage on left, icon on right (UI headers)
   // rect.x is already positioned for the icon (drawHeader calculated it)
-  const int y = rect.y + 5 + (renderer.getLineHeight(fontId) - renderer.getLineHeight(SMALL_FONT_ID)) / 2;
-
   if (showPercentage) {
     char percentageText[8];
     formatBatteryPercent(percentageText, sizeof(percentageText), percentage);
     const int textWidth = renderer.getTextWidth(fontId, percentageText);
     renderer.drawText(fontId, rect.x - textWidth - batteryPercentSpacing, rect.y, percentageText, foregroundBlack);
   }
-
-  const Rect iconRect{rect.x, y, rect.width, rect.height};
-  drawBatteryOutline(renderer, rect.x, y, rect.width, rect.height, foregroundBlack);
-  fillBatteryIcon(renderer, iconRect, percentage, foregroundBlack);
+  drawReaderBatteryIcon(renderer, rect, percentage, foregroundBlack, fontId);
 }
 
 void BaseTheme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const size_t current,
@@ -338,6 +300,8 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
   const uint16_t batteryPercentage =
       content.batteryPercentage >= 0 ? static_cast<uint16_t>(content.batteryPercentage)
                                      : (config.contains(ReaderStatusBarItem::Battery) ? readerBatteryPercentage() : 0);
+  // The gauge, and the bolt while charging, read once for the measure and the drawing.
+  const int batteryIconWidth = batteryIcon ? readerBatteryIconWidth() : 0;
   const auto itemText = [&](const ReaderStatusBarItem item, char* scratch, const size_t len) -> const char* {
     switch (item) {
       case ReaderStatusBarItem::Date:
@@ -384,7 +348,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
   };
   const auto measureItem = [&](const ReaderStatusBarItem item, const int maxWidth) {
     if (item == ReaderStatusBarItem::Battery && batteryIcon) {
-      int width = metrics.batteryWidth;
+      int width = batteryIconWidth;
       if (batteryPercent) {
         char percent[8];
         formatBatteryPercent(percent, sizeof(percent), batteryPercentage);
@@ -402,15 +366,15 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
       if (allowedWidth < metrics.batteryWidth) return;
       char percent[8];
       formatBatteryPercent(percent, sizeof(percent), batteryPercentage);
-      const bool showPercent = batteryPercent && allowedWidth >= metrics.batteryWidth + batteryPercentSpacing +
-                                                                     renderer.getTextWidth(fontId, percent);
+      const int iconWidth = allowedWidth >= batteryIconWidth ? batteryIconWidth : metrics.batteryWidth;
+      const bool showPercent =
+          batteryPercent && allowedWidth >= iconWidth + batteryPercentSpacing + renderer.getTextWidth(fontId, percent);
       if (top && alignRight) {
-        drawBatteryRight(
-            renderer, Rect{x + allowedWidth - metrics.batteryWidth, textY, metrics.batteryWidth, metrics.batteryHeight},
-            batteryPercentage, showPercent, foregroundBlack, fontId);
+        drawBatteryRight(renderer, Rect{x + allowedWidth - iconWidth, textY, iconWidth, metrics.batteryHeight},
+                         batteryPercentage, showPercent, foregroundBlack, fontId);
       } else {
-        drawBatteryLeft(renderer, Rect{x, textY, metrics.batteryWidth, metrics.batteryHeight}, batteryPercentage,
-                        showPercent, foregroundBlack, fontId);
+        drawBatteryLeft(renderer, Rect{x, textY, iconWidth, metrics.batteryHeight}, batteryPercentage, showPercent,
+                        foregroundBlack, fontId);
       }
       return;
     }
@@ -457,8 +421,10 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     for (unsigned i = 0; i < items.size(); ++i) {
       if (group.widths[i] <= 0 || group.widths[i] >= itemWidths[i]) continue;
       if (items[i] == ReaderStatusBarItem::Battery && batteryIcon) {
-        // A squeezed battery drops its percentage, or disappears, so no separator sits beside a gap.
-        itemWidths[i] = group.widths[i] >= metrics.batteryWidth ? metrics.batteryWidth : 0;
+        // A squeezed battery drops its percentage, then its bolt, or disappears, so no separator sits beside a gap.
+        itemWidths[i] = group.widths[i] >= batteryIconWidth       ? batteryIconWidth
+                        : group.widths[i] >= metrics.batteryWidth ? metrics.batteryWidth
+                                                                  : 0;
         trimmed = true;
         continue;
       }

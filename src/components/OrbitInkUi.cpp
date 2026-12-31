@@ -436,48 +436,42 @@ void drawMetricCard(const GfxRenderer& renderer, const Rect& card, const freeink
            EpdFontFamily::BOLD);
 }
 
-int batterySegments(const int percent) { return OrbitInkFormat::batterySegments(percent); }
-
-// assets/icons/battery.md, drawn to whole pixels rather than rasterized: the 24-unit shell
-// (2.5-19.5 x 6.5-17.5, terminal 20-22 x 10-14) keeps a white pixel between the shell and
-// each of the three fixed segment slots at both sizes, which the 1-bit SVG raster did not.
-void drawBattery(const GfxRenderer& renderer, const int x, const int y, const int size, const int percent,
-                 const bool black) {
-#if ORBITINK_UI_DENSITY_HIGH
-  if (OrbitInkFormat::batteryKnown(percent)) {
-    static constexpr const freeink::Icon* kStatus[] = {
-        &ORBITINK_STATUS_ICON(battery), &ORBITINK_STATUS_ICON(battery_low), &ORBITINK_STATUS_ICON(battery_medium),
-        &ORBITINK_STATUS_ICON(battery_full)};
-    static constexpr const freeink::Icon* kSmall[] = {&ORBITINK_SMALL_ICON(battery), &ORBITINK_SMALL_ICON(battery_low),
-                                                      &ORBITINK_SMALL_ICON(battery_medium),
-                                                      &ORBITINK_SMALL_ICON(battery_full)};
-    drawLucideIcon(renderer, *(size < kSmallIcon ? kStatus : kSmall)[batterySegments(percent)], x, y, black);
-    return;
-  }
-#endif
-  const auto u = [size](const int tenths) { return (tenths * size + 120) / 240; };  // 24 units, in tenths
-  const int stroke = std::max(2, (15 * size + 120) / 240);
-  const int left = x + u(25);
-  const int top = y + u(65);
-  const int width = u(195) - u(25);
-  const int height = u(175) - u(65);
-  renderer.drawRoundedRect(left, top, width, height, stroke, std::max(1, u(16)), black);
-  renderer.fillRect(x + u(200), y + u(100), std::max(2, u(220) - u(200)), u(140) - u(100), black);
+// docs/interface-concept/icons/battery.md, drawn to whole pixels at every size: a 2 px shell, the
+// terminal one pixel away from it, and a white margin around the fill.
+void drawBattery(const GfxRenderer& renderer, const Rect& glyph, const int percent, const bool black) {
+  constexpr int kStroke = 2;
+  constexpr int kRadius = 3;
+  constexpr int kMargin = ORBITINK_UI_DENSITY_HIGH ? 2 : 1;
+  const int shellWidth = glyph.width - kStroke - 1;
+  renderer.drawRoundedRect(glyph.x, glyph.y, shellWidth, glyph.height, kStroke, kRadius, black);
+  const int terminalInset = (glyph.height * 28 + 50) / 100;
+  renderer.fillRect(glyph.x + shellWidth + 1, glyph.y + terminalInset, kStroke, glyph.height - 2 * terminalInset,
+                    black);
   if (!OrbitInkFormat::batteryKnown(percent)) {
     // Unknown: an empty shell with a dash across it, never 0 %.
-    const int dashWidth = width / 2;
-    renderer.fillRect(left + (width - dashWidth) / 2, top + height / 2 - 1, dashWidth, 2, black);
+    const int dashInset = (shellWidth * 3 + 4) / 8;
+    renderer.fillRect(glyph.x + dashInset, glyph.y + glyph.height / 2 - 1, shellWidth - 2 * dashInset, 2, black);
     return;
   }
-  const int innerLeft = left + stroke + 1;
-  const int innerWidth = width - 2 * stroke - 2;
-  const int innerTop = top + stroke + 1;
-  const int innerHeight = height - 2 * stroke - 2;
-  const int segment = (innerWidth - 2) / 3;  // two one-pixel gaps between three slots
-  const int count = batterySegments(percent);
-  for (int i = 0; i < count; i++) {
-    renderer.fillRect(innerLeft + i * (segment + 1), innerTop, segment, innerHeight, black);
-  }
+  constexpr int kInset = kStroke + kMargin;
+  const int fill = OrbitInkFormat::batteryFill(percent, shellWidth - 2 * kInset);
+  if (fill > 0) renderer.fillRect(glyph.x + kInset, glyph.y + kInset, fill, glyph.height - 2 * kInset, black);
+}
+
+void drawBattery(const GfxRenderer& renderer, const int x, const int y, const int size, const int percent,
+                 const bool black) {
+  // The drawing on its 24-unit grid: x 1.55 to 22.9, 13.3 high, centred.
+  const auto u = [size](const int hundredths) { return (hundredths * size + 1200) / 2400; };
+  const int height = u(1330);
+  drawBattery(renderer, Rect{x + u(155), y + (size - height) / 2, u(2290) - u(155), height}, percent, black);
+}
+
+const freeink::Icon& readerChargingIcon() {
+#if ORBITINK_UI_DENSITY_HIGH
+  return icon_oi_battery_charging_23;
+#else
+  return icon_oi_battery_charging_14;
+#endif
 }
 
 bool chromeApplies() { return UITheme::hasBookOrbitHome() && gpio.hasTouch(); }
