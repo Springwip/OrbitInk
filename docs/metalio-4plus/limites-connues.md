@@ -46,6 +46,10 @@
 - **Écritures en mémoire flash entre deux rafraîchissements.** Une écriture arrête les tâches qui alimentent la dalle
   et couperait l'image en cours. Les réglages, les mises à jour et le cache des polices attendent donc la fin du
   rafraîchissement (patch SDK 0018, `src/platform/metalio/FlashGate.cpp`). Jamais essayé sur l'appareil.
+- **Demandes du port USB entre deux rafraîchissements.** Quand un ordinateur écoute le port série, Arduino 4.0.0 reçoit
+  environ 126 000 interruptions par seconde (mesuré sur l'appareil), sur le cœur qui prépare une ligne de la dalle sur
+  deux : chaque rafraîchissement s'arrêtait au tiers de l'écran. Ces interruptions attendent maintenant la fin de
+  l'image (patch SDK 0020).
 - **Wi-Fi limité à 802.11 b/g/n** (`src/platform/metalio/WifiPolicy.cpp`) **et à 12 dBm** (patch SDK 0019), sans
   économie modem : la puissance est celle du firmware d'origine, le mode 802.11 est repris de CrossMux, après des
   connexions instables en 802.11ax notées sur ce modèle. Jamais essayé sur l'appareil.

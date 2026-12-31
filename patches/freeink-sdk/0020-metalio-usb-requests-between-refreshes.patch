@@ -1,0 +1,69 @@
+A Metalio E-Ink 4 Plus whose serial port is open on a computer refreshes its screen again.
+Arduino 4.0.0 takes an interrupt each time the computer asks the USB port for data (126,000
+a second, measured on the device), on the core that prepares every other row of the panel:
+the row stream ran dry a third of the way down the first driven phase, on every refresh.
+
+The file belongs to the SDK's nested submodule libs/display/epdiy (LGPL-3.0).
+
+diff --git a/libs/display/epdiy/src/output_lcd/render_lcd.c b/libs/display/epdiy/src/output_lcd/render_lcd.c
+index 6ef7172..d326562 100644
+--- a/libs/display/epdiy/src/output_lcd/render_lcd.c
++++ b/libs/display/epdiy/src/output_lcd/render_lcd.c
+@@ -11,6 +11,9 @@
+ #include <freertos/FreeRTOS.h>
+ #include <freertos/task.h>
+ #include <rom/cache.h>
++#if CONFIG_IDF_TARGET_ESP32S31
++#include <hal/usb_serial_jtag_ll.h>
++#endif
+ 
+ #include "../epd_internals.h"
+ #include "../output_common/line_queue.h"
+@@ -129,6 +132,27 @@ static bool start_scan(RenderContext_t* ctx) {
+     return true;
+ }
+ 
++#if CONFIG_IDF_TARGET_ESP32S31
++// While a computer has the serial port open it keeps asking for data, and Arduino takes an
++// interrupt for each request: 126,000 a second on a Metalio E-Ink 4 Plus, half the time of
++// the core that takes the panel's too. Its rows then come too late and the waveform is cut.
++// The requests only tell Arduino that the port is open: they wait for the end of the update.
++static portMUX_TYPE s_usb_mux = portMUX_INITIALIZER_UNLOCKED;
++static bool hold_usb_requests(void) {
++    portENTER_CRITICAL(&s_usb_mux);
++    const bool held
++        = usb_serial_jtag_ll_get_intr_ena_status() & USB_SERIAL_JTAG_INTR_TOKEN_REC_IN_EP1;
++    if (held) usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_INTR_TOKEN_REC_IN_EP1);
++    portEXIT_CRITICAL(&s_usb_mux);
++    return held;
++}
++static void release_usb_requests(void) {
++    portENTER_CRITICAL(&s_usb_mux);
++    usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_TOKEN_REC_IN_EP1);
++    portEXIT_CRITICAL(&s_usb_mux);
++}
++#endif
++
+ static int last_phase_average, last_phase_minimum, last_phase_maximum;
+ void epd_lcd_get_timing(int* average,int* minimum,int* maximum) {
+     *average=__atomic_load_n(&last_phase_average,__ATOMIC_RELAXED);
+@@ -158,6 +182,9 @@ void lcd_do_update(RenderContext_t* ctx) {
+     int64_t scan_total=0;
+     int scan_min=INT32_MAX,scan_max=0,eof_gap_max=0,eof_work_max=0;
+     ctx->fault_reason=0;
++#if CONFIG_IDF_TARGET_ESP32S31
++    const bool usb_held = hold_usb_requests();
++#endif
+     epd_set_mode(1);
+     ESP_LOGD("epd_lcd", "update %d frames, lines=%d (stream pace=%dus)", ctx->cycle_frames,
+              ctx->lines_total, EPD_MIN_PHASE_US);
+@@ -243,6 +270,9 @@ void lcd_do_update(RenderContext_t* ctx) {
+     epd_lcd_frame_done_cb(NULL, NULL);
+ 
+     epd_set_mode(0);
++#if CONFIG_IDF_TARGET_ESP32S31
++    if (usb_held) release_usb_requests();
++#endif
+     if (periods) {
+         __atomic_store_n(&last_phase_average,(int)(period_total/periods),__ATOMIC_RELAXED);
+         __atomic_store_n(&last_phase_minimum,period_min,__ATOMIC_RELAXED);

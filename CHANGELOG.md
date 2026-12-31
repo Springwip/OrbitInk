@@ -94,6 +94,8 @@ The development line that preceded OrbitInk is archived in
   20 MHz, sensors and touch bus at 100 kHz, PSRAM at 200 MHz, Wi-Fi at 12 dBm and screen voltage at 1.20 V, no longer
   measured at each start. Settings are saved between two screen refreshes, never during one, and the Wi-Fi power
   chosen in the settings is no longer replaced by a higher one.
+- **Metalio E-Ink 4 Plus**: the screen refreshes again while a computer has the USB serial port open. Each refresh
+  stopped a third of the way down. Found and measured on the device.
 
 ### 1.1.0 (2026-12-27)
 
