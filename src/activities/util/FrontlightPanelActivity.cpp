@@ -365,9 +365,9 @@ void FrontlightPanelActivity::loop() {
 
   if (context.showReaderDetails) return;
 
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left},
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left, mappedInput.sliderDecreaseButton()},
                                        [this] { adjustBrightness(-BRIGHTNESS_STEP); });
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right},
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right, mappedInput.sliderIncreaseButton()},
                                        [this] { adjustBrightness(BRIGHTNESS_STEP); });
 }
 

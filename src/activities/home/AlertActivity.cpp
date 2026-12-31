@@ -21,7 +21,13 @@ void AlertActivity::onEnter() {
 }
 
 void AlertActivity::loop() {
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  // The Metalio E-Ink 4 Plus has no Back key: Confirm and a tap close the message too.
+  // Its press, since a screen can open this one on a press and leave the release behind.
+  const bool confirmed = mappedInput.wasPressed(MappedInputManager::Button::Confirm);
+  if (confirmed) mappedInput.suppressNextConfirmRelease();
+  int x = 0;
+  int y = 0;
+  if (confirmed || mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
     if (goHomeOnBack) {
       onGoHome();
     } else {

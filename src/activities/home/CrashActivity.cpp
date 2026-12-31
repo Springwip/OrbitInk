@@ -23,9 +23,11 @@ void CrashActivity::onEnter() {
 }
 
 void CrashActivity::loop() {
+  const bool confirmed = mappedInput.wasPressed(MappedInputManager::Button::Confirm);
+  if (confirmed) mappedInput.suppressNextConfirmRelease();
   int x = 0;
   int y = 0;
-  if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+  if (confirmed || mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
     finish();
   }
 }
