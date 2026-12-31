@@ -125,4 +125,54 @@ TEST_F(MetalioKeys, AHeldPageKeyReportsItsOwnTime) {
   EXPECT_EQ(seen[HalGPIO::BTN_POWER].presses, 1);
   EXPECT_NEAR(static_cast<double>(heldMs), 100, 40);
 }
+
+// The campaign asked for on the reader: 50 short presses and 10 long ones of each key.
+TEST_F(MetalioKeys, FiftyShortAndTenLongPressesOfEveryKey) {
+  struct Key {
+    const char* name;
+    uint8_t button, expander;
+    int touchX;
+  };
+  constexpr Key KEYS[] = {{"volume up", HalGPIO::BTN_UP, VOLUME_UP, 0},
+                          {"volume down", HalGPIO::BTN_DOWN, VOLUME_DOWN, 0},
+                          {"previous", HalGPIO::BTN_LEFT, 0, PREVIOUS_X},
+                          {"next", HalGPIO::BTN_RIGHT, 0, NEXT_X}};
+  for (const Key& key : KEYS) {
+    SCOPED_TRACE(key.name);
+    seen[key.button] = {};
+    const int before = anyPresses;
+    const auto press = [&](const uint32_t held, const uint32_t period) {
+      run(period, [&](const uint32_t t) {
+        if (key.expander) {
+          expanderKeys(t >= 20 && t < 20 + held ? key.expander : 0);
+        } else {
+          if (t == 20) touchAt(key.touchX, KEYS_Y);
+          if (t == 20 + held) lift();
+        }
+      });
+    };
+    for (int i = 0; i < 50; ++i) press(80, 253);
+    EXPECT_EQ(seen[key.button].presses, 50);
+    EXPECT_EQ(seen[key.button].releases, 50);
+    for (int i = 0; i < 10; ++i) {
+      press(1000, 1307);
+      EXPECT_NEAR(static_cast<double>(heldMs), 1000, 40);
+    }
+    EXPECT_EQ(seen[key.button].presses, 60);
+    EXPECT_EQ(seen[key.button].releases, 60);
+    EXPECT_EQ(anyPresses - before, 60) << "no other key";
+  }
+}
+
+// The main loop waits for a refresh while the reader is pressed again.
+TEST_F(MetalioKeys, PressesMadeDuringARefreshAreKept) {
+  for (uint32_t elapsed = 0; elapsed < 900; ++elapsed) {
+    ++fakeNow;
+    expanderKeys(elapsed % 300 >= 20 && elapsed % 300 < 100 ? VOLUME_DOWN : 0);
+    if (static_cast<int32_t>(static_cast<uint32_t>(fakeNow) - nextSampleAt) >= 0) capture();
+  }
+  run(300, [](uint32_t) {});
+  EXPECT_EQ(seen[HalGPIO::BTN_DOWN].presses, 3);
+  EXPECT_EQ(seen[HalGPIO::BTN_DOWN].releases, 3);
+}
 }  // namespace
