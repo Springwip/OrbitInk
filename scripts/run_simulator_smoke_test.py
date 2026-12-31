@@ -331,6 +331,61 @@ def make_anchor_fixture(source: Path, out_dir: Path) -> Path:
     return target
 
 
+def gray_png(width: int, height: int, shade: int) -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes([shade if (x // 20 + y // 20) % 2 else 255 for x in range(width)])
+                    for y in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def make_resilience_fixture(out_dir: Path, name: str = "resilience.epub", extra_chapters: int = 0) -> Path:
+    """T-KEEP fixture: a long text chapter, a chapter of pictures alone (written without any
+    space between the tags, as conversion tools do), and a chapter of notes."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / name
+    pictures = 6
+
+    def page(body: str) -> str:
+        return ('<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title>'
+                f"</head><body>{body}</body></html>")
+
+    text = "".join(f"<p>Paragraph {n} of the long chapter. " + " ".join(
+        f"word{n}x{w}" for w in range(12 + n * 37 % 90)) + ".</p>" for n in range(1, 90))
+    chapters = {
+        1: page("<h1>First</h1><p>A short chapter.</p>"),
+        2: page("<h1>Second</h1>" + text + '<p><a href="chapter4.xhtml#note">1</a></p>'),
+        3: page("".join(f'<div><img src="p{n}.png" alt=""/></div>' for n in range(pictures))),
+        4: page("<h1>Notes</h1>" + "<p>Other notes come first and fill the page.</p>" * 30
+                + '<p id="note">The note itself.</p>'),
+        5: page("<h1>Last</h1><p>The end.</p>"),
+    }
+    for n in range(6, 6 + extra_chapters):
+        chapters[n] = page(f"<h1>Added {n}</h1><p>A chapter of the next edition.</p>")
+    items = "".join(f'<item id="c{n}" href="chapter{n}.xhtml" media-type="application/xhtml+xml"/>' for n in chapters)
+    items += "".join(f'<item id="p{n}" href="p{n}.png" media-type="image/png"/>' for n in range(pictures))
+    opf = ('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">'
+           '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">keep</dc:identifier>'
+           "<dc:title>Resilience</dc:title><dc:language>en</dc:language></metadata><manifest>"
+           '<item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>'
+           f"{items}</manifest><spine>" + "".join(f'<itemref idref="c{n}"/>' for n in chapters) + "</spine></package>")
+    nav = page('<nav xmlns:epub="http://www.idpf.org/2007/ops" epub:type="toc"><ol>' + "".join(
+        f'<li><a href="chapter{n}.xhtml">Chapter {n}</a></li>' for n in chapters if n != 4) + "</ol></nav>")
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
+        archive.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" '
+                         'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile '
+                         'full-path="OEBPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        archive.writestr("OEBPS/book.opf", opf)
+        archive.writestr("OEBPS/nav.xhtml", nav)
+        for n, body in chapters.items():
+            archive.writestr(f"OEBPS/chapter{n}.xhtml", body)
+        for n in range(pictures):
+            archive.writestr(f"OEBPS/p{n}.png", gray_png(600, 800, n * 30))
+    return target
+
+
 def lengthen_first_chapter(book: Path) -> None:
     """The clipping checks need a second page in the first chapter, whatever the screen."""
     with zipfile.ZipFile(book) as archive:
@@ -350,6 +405,8 @@ def run_smoke(args: argparse.Namespace) -> int:
     if args.reader_prerender:
         # The same long text-only chapter 2 as T-ANCHOR.
         book = make_anchor_fixture(book, Path(args.reader_prerender).resolve())
+    if args.reader_resilience:
+        book = make_resilience_fixture(Path(args.reader_resilience).resolve())
     if not book.exists():
         print(f"Smoke test book not found: {book}", file=sys.stderr)
         return 2
@@ -430,6 +487,11 @@ def run_smoke(args: argparse.Namespace) -> int:
             # T-PRE: pages shown from the prerender equal pages drawn by a repaint.
             out = Path(args.reader_prerender).resolve()
             env["ORBITINK_SIMULATOR_SMOKE_READER_PRERENDER"] = str(out / "prerender.txt")
+        if args.reader_resilience:
+            # T-KEEP: the reading place across layouts, links and reopening, and card errors.
+            # Its value: the edition that replaces the book from a computer during the run.
+            env["ORBITINK_SIMULATOR_SMOKE_READER_RESILIENCE"] = str(
+                make_resilience_fixture(Path(args.reader_resilience).resolve(), "resilience-next.epub", 2))
         if args.reader_positions:
             # T-POS: BookOrbit positions minted for bookmarks and highlights, plus page captures.
             out = Path(args.reader_positions).resolve()
@@ -763,6 +825,10 @@ def run_smoke(args: argparse.Namespace) -> int:
         print("Simulator did not complete the publisher cpfont heading checks", file=sys.stderr)
         return 2
 
+    if args.reader_resilience and "Simulator smoke test passed: reader resilience" not in proc.stdout:
+        print("Simulator did not complete the reader resilience checks", file=sys.stderr)
+        return 2
+
     if args.reader_font_layout and "Simulator smoke test passed: reader font layout" not in proc.stdout:
         print("Simulator did not complete the Reader Font layout checks", file=sys.stderr)
         return 2
@@ -804,6 +870,8 @@ def parse_args() -> argparse.Namespace:
                         help="Jump to paragraph and <span> ids of another chapter, cold, half built and prefetched; write the pages and captures into DIR (T-ANCHOR)")
     parser.add_argument("--reader-prerender", metavar="DIR",
                         help="Turn pages shown from the page prerendered during the previous refresh and compare them with ordinary repaints; write the results into DIR (T-PRE)")
+    parser.add_argument("--reader-resilience", metavar="DIR",
+                        help="Check that the reading place survives font, rotation, link and reopening, and that a card error is not the end of the book; write the fixture into DIR (T-KEEP)")
     parser.add_argument("--reader-positions", metavar="DIR",
                         help="Mint BookOrbit positions for bookmarks and highlights; write them and page captures into DIR (T-POS)")
     parser.add_argument("--unicode-spaces", action="store_true", help="Check native Unicode spacing metrics and blank normal, rotated and scaled rendering")

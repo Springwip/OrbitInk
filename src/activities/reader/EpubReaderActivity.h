@@ -76,6 +76,7 @@ class EpubReaderActivity final : public Activity {
   friend struct EpubReaderCompletionSmokeTest;
   friend struct ScreenCalibrationSmokeTest;
   friend struct ClippingSelectionSmokeTest;
+  friend struct ReaderResilienceSmokeTest;
 #endif
  public:
   void requestUpdate(bool immediate = false) override {
