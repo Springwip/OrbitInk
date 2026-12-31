@@ -121,6 +121,9 @@ The development line that preceded OrbitInk is archived in
   EEGO A4. A page with a picture takes one refresh instead of two. The gain is not measured on the device yet.
 - **Reading place**: changing the font or turning the screen back and forth no longer moves you back in an EPUB, and
   coming back from a note lands on the same words. A page with only a picture is found again too.
+- **BookOrbit sync no longer deletes a different file**: when a book on the card was recognised as one already
+  downloaded, its file was removed as a duplicate without a look inside, even an edition of your own. Now only a copy
+  identical to the last byte is removed. Not tried on a reader yet.
 - **Replaced books**: an EPUB copied over an older one from a computer is indexed again, and keeps your place.
 - **Card errors while reading**: a passing read error no longer looks like the end of the book, and a chapter or a
   picture read by half is not kept. These three changes are not tried on a reader yet.

@@ -49,7 +49,7 @@ struct Progress {
 struct Summary {
   size_t recognised = 0;  // books the server identified, now in the download index
   size_t moved = 0;       // of those, books moved to where a catalog download would be
-  size_t duplicates = 0;  // copies deleted because the book was already filed
+  size_t duplicates = 0;  // identical copies deleted because the book was already filed
 };
 
 // Offline half, before Wi-Fi: rebuilds the Library index when the card changed since it was

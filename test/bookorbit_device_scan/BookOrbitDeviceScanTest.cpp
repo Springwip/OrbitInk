@@ -11,6 +11,7 @@
 #include "HalStorage.h"
 #include "KOReaderDocumentId.h"
 #include "LibraryIndexFile.h"
+#include "network/BookOrbitCatalogClient.h"
 
 namespace {
 constexpr char STATE[] = "/.orbitink/bookorbit_recognition.bin";
@@ -42,6 +43,7 @@ class DeviceScan : public ::testing::Test {
     library::failDisplayText.clear();
     BookOrbitDownloadIndex::recorded.clear();
     BookOrbitDownloadIndex::unreadable = false;
+    BookOrbitCatalogClient::details.clear();
     BookOrbitSyncClient::recognised.clear();
     BookOrbitSyncClient::asked.clear();
     BookOrbitSyncClient::offline = false;
@@ -249,4 +251,110 @@ TEST_F(DeviceScan, CorruptStateIsReadAsFresh) {
   EXPECT_EQ(timesAsked("/a.epub"), 1u);
   EXPECT_EQ(u32At(state(), STATE_COUNT_AT), 1u);
 }
+// --- A recognised book that has another copy on the card ------------------------------------
+
+// The server recognises the book by its hash, its title or a link made by hand: the copy the
+// download index holds can be another file (another edition, a converted or annotated one).
+class DeviceScanDuplicates : public DeviceScan {
+ protected:
+  static constexpr int64_t BOOK = 500;
+  static constexpr char KEPT[] = "/BookOrbit/Author/Title.epub";
+  static constexpr char FOUND[] = "/Mine/annotated.epub";
+
+  void SetUp() override {
+    DeviceScan::SetUp();
+    BookOrbitBookDetail detail;
+    detail.id = BOOK;
+    detail.title = "Title";
+    detail.author = "Author";
+    detail.files.push_back({1, "epub", 0, "Author/Title.epub"});
+    BookOrbitCatalogClient::details[BOOK] = detail;
+  }
+  void addCopy(const std::string& path, std::vector<uint8_t> bytes) {
+    addBook(path, true, static_cast<uint32_t>(bytes.size()));
+    BookOrbitSyncClient::recognised[hashOf(path)] = BOOK;
+    Storage.put(path, std::move(bytes));
+  }
+  static BookOrbitDeviceScan::Summary scan() {
+    BookOrbitDeviceScan::prepare(nullptr, nullptr);
+    return BookOrbitDeviceScan::run(nullptr, nullptr);
+  }
+  static std::vector<uint8_t> book(const size_t size = 20000) {
+    std::vector<uint8_t> bytes(size);
+    for (size_t i = 0; i < size; ++i) bytes[i] = static_cast<uint8_t>(i * 31 + i / 251);
+    return bytes;
+  }
+};
+
+TEST_F(DeviceScanDuplicates, SameContentKeepsOnlyTheIndexedCopy) {
+  Storage.put(KEPT, book());
+  BookOrbitDownloadIndex::recorded[BOOK] = KEPT;
+  addCopy(FOUND, book());
+  EXPECT_EQ(scan().duplicates, 1u);
+  EXPECT_FALSE(Storage.exists(FOUND));
+  EXPECT_TRUE(Storage.exists(KEPT));
+}
+
+TEST_F(DeviceScanDuplicates, AnotherFileOfTheSameBookIsNeverDeleted) {
+  Storage.put(KEPT, book(1000));
+  BookOrbitDownloadIndex::recorded[BOOK] = KEPT;
+  addCopy(FOUND, book(5000));
+  EXPECT_EQ(scan().duplicates, 0u);
+  EXPECT_TRUE(Storage.exists(FOUND));
+  EXPECT_TRUE(Storage.exists(KEPT));
+  EXPECT_EQ(BookOrbitDownloadIndex::recorded[BOOK], KEPT);
+}
+
+// The KOReader hash samples a few KB of the book: a change between two samples leaves it as is.
+TEST_F(DeviceScanDuplicates, OneDifferentByteIsAnotherFile) {
+  Storage.put(KEPT, book());
+  BookOrbitDownloadIndex::recorded[BOOK] = KEPT;
+  auto edited = book();
+  edited[12345] ^= 1;
+  addCopy(FOUND, edited);
+  EXPECT_EQ(scan().duplicates, 0u);
+  EXPECT_TRUE(Storage.exists(FOUND));
+}
+
+TEST_F(DeviceScanDuplicates, CopyThatCannotBeReadIsKept) {
+  Storage.put(KEPT, book());
+  BookOrbitDownloadIndex::recorded[BOOK] = KEPT;
+  addCopy(FOUND, book());
+  for (const char* path : {KEPT, FOUND}) {
+    fault_storage::card().readErrorAt.clear();
+    fault_storage::card().readErrorAt[path] = 9000;
+    EXPECT_EQ(scan().duplicates, 0u) << path;
+    EXPECT_TRUE(Storage.exists(FOUND)) << path;
+    Storage.remove(STATE);  // asks about the book again
+  }
+}
+
+// FAT ignores the case of a name, so both paths can be the same file: deleting one loses it.
+TEST_F(DeviceScanDuplicates, PathsDifferingOnlyByCaseAreNotTwoCopies) {
+  for (const char* sameFile : {"/Mine/Title.epub", "/Mine/\xC3\x89t\xC3\xA9.epub"}) {
+    const std::string found = sameFile;
+    std::string indexed = found;
+    if (indexed.find('\xC3') == std::string::npos) {
+      indexed = "/mine/TITLE.epub";
+    } else {
+      indexed = "/mine/\xC3\xA9T\xC3\x89.epub";
+    }
+    SetUp();
+    Storage.put(indexed, book());
+    BookOrbitDownloadIndex::recorded[BOOK] = indexed;
+    addCopy(found, book());
+    EXPECT_EQ(scan().duplicates, 0u) << found;
+    EXPECT_TRUE(Storage.exists(found.c_str())) << found;
+  }
+}
+
+TEST_F(DeviceScanDuplicates, TwoDifferentFilesFoundTogetherBothStay) {
+  addCopy("/Mine/a.epub", book(4000));
+  addCopy("/Mine/b.epub", book(6000));
+  EXPECT_EQ(scan().duplicates, 0u);
+  size_t books = 0;
+  for (const char* path : {"/Mine/a.epub", "/Mine/b.epub", KEPT}) books += Storage.exists(path);
+  EXPECT_EQ(books, 2u);
+}
+
 }  // namespace

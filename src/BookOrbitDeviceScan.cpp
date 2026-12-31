@@ -16,6 +16,8 @@
 #include <strings.h>
 #include <uzlib.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <string>
 
@@ -518,26 +520,66 @@ bool removeCopy(const std::string& path, const std::string& kept) {
   return true;
 }
 
-// Puts a recognised book where the catalog would have downloaded it, and returns where it
-// now is. A copy the download index already holds, or one already at that place, is the one
-// kept.
-std::string place(Run& run, const Item& item, const BookOrbitBookDetail& detail, const BookOrbitCatalogFile& file) {
-  if (item.indexed) {
-    const std::string& kept = item.indexedPath;
-    if (kept == item.path || !removeCopy(item.path, kept)) return item.path;
-    run.duplicates++;
-    return kept;
+// Whether two paths can name the same file: FAT ignores the case of a name. How it folds letters
+// outside ASCII is not known here, so those are left out of the comparison: at worst a copy stays.
+bool mayBeSameFile(const std::string& a, const std::string& b) {
+  size_t i = 0;
+  size_t j = 0;
+  while (true) {
+    while (i < a.size() && static_cast<uint8_t>(a[i]) >= 0x80) i++;
+    while (j < b.size() && static_cast<uint8_t>(b[j]) >= 0x80) j++;
+    if (i == a.size() || j == b.size()) return i == a.size() && j == b.size();
+    if (tolower(static_cast<uint8_t>(a[i++])) != tolower(static_cast<uint8_t>(b[j++]))) return false;
   }
+}
+
+// Whether both files hold the same bytes, read to the end: the server also recognises a book by
+// its title or a link made by hand, and the KOReader hash only samples a few KB, neither of which
+// is enough to delete a file. False when a file cannot be read or the pass is cancelled.
+bool sameContent(Run& run, const std::string& a, const std::string& b) {
+  constexpr size_t CHUNK = 4096;
+  FsFile first;
+  FsFile second;
+  if (!Storage.openFileForRead("BookOrbit", a, first) || !Storage.openFileForRead("BookOrbit", b, second)) return false;
+  const size_t size = first.fileSize();
+  if (size == 0 || second.fileSize() != size) return false;
+  const auto buffer = makeHeapByteBufferNoThrow(2 * CHUNK);
+  if (!buffer) {
+    LOG_ERR("BookOrbit", "OOM: comparing two copies");
+    return false;
+  }
+  for (size_t done = 0; done < size;) {
+    if (run.stopped()) return false;
+    const size_t length = std::min(CHUNK, size - done);
+    if (first.read(buffer.get(), length) != static_cast<int>(length) ||
+        second.read(buffer.get() + CHUNK, length) != static_cast<int>(length)) {
+      LOG_ERR("BookOrbit", "Cannot compare %s with %s: both stay", a.c_str(), b.c_str());
+      return false;
+    }
+    if (memcmp(buffer.get(), buffer.get() + CHUNK, length) != 0) return false;
+    done += length;
+  }
+  return true;
+}
+
+// Deletes the book when `kept` is another, identical copy of it. Anything else at that path (an
+// edition of its own, an annotated or converted file) is the reader's: both stay.
+bool dropDuplicate(Run& run, const std::string& path, const std::string& kept) {
+  if (mayBeSameFile(path, kept) || !sameContent(run, path, kept) || !removeCopy(path, kept)) return false;
+  run.duplicates++;
+  return true;
+}
+
+// Puts a recognised book where the catalog would have downloaded it, and returns where it
+// now is. An identical copy the download index already holds, or one already at that place, is the
+// one kept.
+std::string place(Run& run, const Item& item, const BookOrbitBookDetail& detail, const BookOrbitCatalogFile& file) {
+  if (item.indexed) return dropDuplicate(run, item.path, item.indexedPath) ? item.indexedPath : item.path;
   const std::string target = BookOrbitDevicePath::catalogDestination(BOOKORBIT_STORE.getDownloadFolder(),
                                                                      file.devicePath, detail.title, detail.author);
   // Paths differing only by case name the same file on FAT: already in place.
   if (target.size() > PATH_MAX_LEN || strcasecmp(target.c_str(), item.path.c_str()) == 0) return item.path;
-  if (Storage.exists(target.c_str())) {
-    // Another book under that name: both stay.
-    if (KOReaderDocumentId::calculate(target) != item.hash || !removeCopy(item.path, target)) return item.path;
-    run.duplicates++;
-    return target;
-  }
+  if (Storage.exists(target.c_str())) return dropDuplicate(run, item.path, target) ? target : item.path;
   if (!moveBook(item.path, target)) return item.path;
   run.moved++;
   return target;
