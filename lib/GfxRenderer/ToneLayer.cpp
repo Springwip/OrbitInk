@@ -1,6 +1,7 @@
 #include "ToneLayer.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -17,6 +18,25 @@ bool isWhite(const uint8_t* row, const int x) { return (row[x >> 3] & (0x80 >> (
 void putLevel(uint8_t* row, const int x, const uint8_t level) {
   uint8_t& pair = row[x >> 1];
   pair = (x & 1) ? static_cast<uint8_t>((pair & 0xF0) | level) : static_cast<uint8_t>((pair & 0x0F) | (level << 4));
+}
+
+// Eight black and white pixels as levels, four bytes in screen order.
+const uint8_t* plainLevels(const uint8_t bits) {
+  static const auto table = [] {
+    std::array<uint8_t, 256 * 4> levels{};
+    for (int value = 0; value < 256; ++value)
+      for (int x = 0; x < 8; ++x)
+        if (!(value & (0x80 >> x))) levels[value * 4 + x / 2] |= (x & 1) ? kBlack : kBlack << 4;
+    return levels;
+  }();
+  return table.data() + bits * 4;
+}
+
+// Whether eight pixels have white paper and black ink.
+bool isPlain(const uint8_t* paper, const uint8_t* ink) {
+  static constexpr uint8_t kPlainInk[8] = {kBlack, kBlack, kBlack, kBlack, kBlack, kBlack, kBlack, kBlack};
+  static constexpr uint8_t kPlainPaper[8] = {};
+  return std::memcmp(paper, kPlainPaper, 8) == 0 && std::memcmp(ink, kPlainInk, 8) == 0;
 }
 
 HeapByteBuffer toneBytes(const size_t bytes) {
@@ -253,11 +273,18 @@ bool ToneLayer::compose(const uint8_t* bw, const int widthBytes, const int heigh
   if (!levels) return false;
   uint8_t* paper = levels.get();
   uint8_t* ink = paper + width;
+  bool plainRow = false;  // paper white and ink black, as most rows have them
   for (int y = 0; y < height; ++y) {
-    std::memset(paper, 0, width);
-    std::memset(ink, kBlack, width);
-    for (const Op& op : ops_)
-      if (y >= op.area.y && y < op.area.y + op.area.height) paintRow(op, y, width, paper, ink);
+    if (!plainRow) {
+      std::memset(paper, 0, width);
+      std::memset(ink, kBlack, width);
+      plainRow = true;
+    }
+    for (const Op& op : ops_) {
+      if (y < op.area.y || y >= op.area.y + op.area.height) continue;
+      plainRow = false;
+      paintRow(op, y, width, paper, ink);
+    }
 
     const uint8_t* src = bw + y * widthBytes;
     const uint8_t* contours = contoured_ && y < contourHeight_ ? contours_.get() + y * contourRow_ : nullptr;
@@ -272,7 +299,16 @@ bool ToneLayer::compose(const uint8_t* bw, const int widthBytes, const int heigh
       if (black == 0 || (black >= kContourBlack) == white) return plain;
       return static_cast<uint8_t>((paper[x] * (kBlack - black) + ink[x] * black + kBlack / 2) / kBlack);
     };
-    for (int x = 0; x < width; x += 2) dst[x >> 1] = static_cast<uint8_t>(levelAt(x) << 4 | levelAt(x + 1));
+    // Eight pixels at a time: without greys they come from the table.
+    for (int x = 0; x < width; x += 8) {
+      uint32_t edges = 0;
+      if (contours) std::memcpy(&edges, contours + x / 2, sizeof(edges));
+      if (edges == 0 && (plainRow || isPlain(paper + x, ink + x))) {
+        std::memcpy(dst + x / 2, plainLevels(src[x / 8]), 4);
+        continue;
+      }
+      for (int at = x; at < x + 8; at += 2) dst[at >> 1] = static_cast<uint8_t>(levelAt(at) << 4 | levelAt(at + 1));
+    }
   }
   return true;
 }

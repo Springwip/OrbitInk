@@ -675,6 +675,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
   uint8_t screenMarginVertical = 10;
   uint8_t screenMarginHorizontal = 15;
+#elif defined(FREEINK_DEVICE_METALIO_EINK4_PLUS) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // The same width on the glass as on the A4, with 1.4 times its pixels.
+  uint8_t screenMarginVertical = 15;
+  uint8_t screenMarginHorizontal = 20;
 #else
   uint8_t screenMarginVertical = 5;
   uint8_t screenMarginHorizontal = 5;

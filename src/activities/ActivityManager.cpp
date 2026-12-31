@@ -4,6 +4,7 @@
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
+#include <HalGPIO.h>
 #include <HalPowerManager.h>
 #include <HalScalableFont.h>
 #include <HalStorage.h>
@@ -65,6 +66,12 @@
 #include "util/FullScreenMessageActivity.h"
 #include "util/SwipeAdjustment.h"
 #include "util/TwoFingerSwipe.h"
+
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS && !defined(SIMULATOR)
+#define DEFERRED_GREYS 1
+#else
+#define DEFERRED_GREYS 0
+#endif
 
 namespace {
 constexpr uint32_t FILE_TRANSFER_MODE_MASK = 0xFF;
@@ -517,8 +524,27 @@ void ActivityManager::renderTaskTrampoline(void* param) {
 }
 
 void ActivityManager::renderTaskLoop() {
+#if DEFERRED_GREYS
+  // A tap shows at once in black and white; the greys follow when no other one comes.
+  TickType_t greysDelay = portMAX_DELAY;
+  bool greysDue = false;
+#endif
   while (true) {
+#if DEFERRED_GREYS
+    if (ulTaskNotifyTake(pdTRUE, greysDue ? greysDelay : portMAX_DELAY) == 0) {
+      greysDue = false;
+      RenderLock lock;
+      HalPowerManager::Lock powerLock;
+      // A frame asked for while waiting for the lock brings its own greys.
+      if (ulTaskNotifyValueClear(nullptr, 0) != 0) continue;
+      // Books have their own cadence of complete refreshes; the hardware tests show its absence.
+      display.settleGreys(currentActivity && !currentActivity->isBookReaderActivity() &&
+                          currentActivity->name != "HardwareTest");
+      continue;
+    }
+#else
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+#endif
     // Acquire the lock before reading currentActivity to avoid a TOCTOU race
     // where the main task deletes the activity between the null-check and render().
     RenderLock lock;
@@ -547,12 +573,21 @@ void ActivityManager::renderTaskLoop() {
       char traceName[40] = "";
       if (Trace::active()) snprintf(traceName, sizeof(traceName), "%s", currentActivity->name.c_str());
       Trace::frameStarting();
+#if DEFERRED_GREYS
+      display.prepareRefresh();
+      renderer.setGreysCanWait(true);
+      greysDelay = pdMS_TO_TICKS(currentActivity->greysDelayMs());
+#endif
       {
         trace::Span traceRender(trace::Phase::Render);
         if (!backdropOnly || !currentActivity->renderBackdropForOverlay(lock)) {
           currentActivity->render(std::move(lock));
         }
       }
+#if DEFERRED_GREYS
+      renderer.setGreysCanWait(false);
+      greysDue = true;
+#endif
       Trace::frame(traceName);
 #if ORBITINK_PERF_TRACE
       // render() includes the panel waits of synchronous refreshes.
@@ -1334,7 +1369,13 @@ void ActivityManager::popActivity() {
   pendingAction = PendingAction::Pop;
 }
 
-bool ActivityManager::preventAutoSleep() const { return currentActivity && currentActivity->preventAutoSleep(); }
+bool ActivityManager::preventAutoSleep() const {
+#if ORBITINK_HW_TEST && !defined(SIMULATOR)
+  // Asleep, the reader leaves the USB port, and only its power key brings it back.
+  if (gpio.isUsbConnectedCached()) return true;
+#endif
+  return currentActivity && currentActivity->preventAutoSleep();
+}
 
 bool ActivityManager::requiresExclusiveStorageLoop() const {
   return currentActivity && currentActivity->requiresExclusiveStorageLoop();

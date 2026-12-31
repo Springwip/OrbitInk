@@ -33,6 +33,14 @@ TEST(ToneLayer, PlainScreenStaysBlackAndWhite) {
   EXPECT_EQ(panel.level(4, 2), 0);
 }
 
+TEST(ToneLayer, GreysLeaveTheRestOfTheirRowPlain) {
+  Panel panel;
+  for (const int x : {0, 7, 8, 11, 15}) panel.black(x, 4);
+  panel.tones.surface({9, 4, 2, 1}, 3 * ToneLayer::kFull);
+  constexpr int expected[16] = {15, 0, 0, 0, 0, 0, 0, 15, 15, 3, 3, 15, 0, 0, 0, 15};
+  for (int x = 0; x < 16; ++x) EXPECT_EQ(panel.level(x, 4), expected[x]) << x;
+}
+
 TEST(ToneLayer, PaperAndInkTakeTheirOwnGrey) {
   Panel panel;
   panel.black(3, 2);

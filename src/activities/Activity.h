@@ -65,6 +65,9 @@ class Activity {
   // Read on the main task even while render() holds the render lock.
   // Overrides must return a fixed value that does not depend on render state.
   virtual uint8_t inputPollDelayMs() const { return 10; }
+  // Where a tap shows in black and white first (Metalio E-Ink 4 Plus): how long after the last
+  // frame its greys are drawn. A tap waits while they are.
+  virtual uint16_t greysDelayMs() const { return 600; }
   virtual bool preventAutoSleep() { return false; }
   // While true, main-loop global controls and activity replacement are
   // suspended so an exclusive storage owner cannot race the filesystem.

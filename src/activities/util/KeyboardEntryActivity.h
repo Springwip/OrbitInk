@@ -40,6 +40,8 @@ class KeyboardEntryActivity : public Activity {
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
   bool masksTraceInputs() const override { return true; }
+  // Not between two keys: one typed meanwhile would wait 0.4 s.
+  uint16_t greysDelayMs() const override { return 3000; }
   uint8_t inputPollDelayMs() const override { return mappedInput.hasTouchHardware() ? 2 : 10; }
 
  private:
@@ -82,8 +84,19 @@ class KeyboardEntryActivity : public Activity {
   // feedback. Fixed storage is reused for the lifetime of this activity.
   freeink::ui::InteractionBuffer<56> paintInteractions;
   std::atomic<uint32_t> pendingFeedback{0};
+  std::atomic<uint32_t> flashShownAt{0};  // the last key typed is on the screen in black, 0 when it is not
+#if ORBITINK_HW_TEST
+  bool logContact = false;
+#endif
   uint16_t feedbackSequence = 0;  // Main task only; distinguishes repeated keys.
   void showTouchFeedback(int16_t value);
+  // What the last frame left on the screen (render task only): the layer of keys, 0 for none
+  // that can stay, its frame, and the inside of the key shown in black.
+  uint32_t drawnKeys = 0;
+  uint32_t drawnFrame = 0;
+  Rect blackKey{};
+  void showKeyTyped(uint32_t feedback);
+  void finishFrame(uint32_t feedback);
 
   // GPIO selection over the current layout grid (row/col in layout terms;
   // the bottom action row is just the last row).

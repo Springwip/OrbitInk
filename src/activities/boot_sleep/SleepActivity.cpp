@@ -58,6 +58,13 @@
 namespace {
 
 constexpr bool TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH = true;
+// The Metalio E-Ink 4 Plus takes its complete refresh in two passes: after a single one, the last
+// screen showed through the dark sleep screen.
+#if ORBITINK_DEVICE_METALIO_EINK4PLUS
+constexpr auto SLEEP_REFRESH = HalDisplay::FULL_REFRESH;
+#else
+constexpr auto SLEEP_REFRESH = HalDisplay::HALF_REFRESH;
+#endif
 constexpr int sleepBuildInfoSideMargin = 20;
 
 ImageToneProfile bookCoverToneProfile(const GfxRenderer& renderer) {
@@ -910,7 +917,7 @@ void SleepActivity::renderDefaultSleepScreen() const {
   renderer.drawCenteredText(SMALL_FONT_ID, buildInfoY, visibleBuildInfo.c_str(), lightSleepScreen);
 #endif
 
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -962,7 +969,7 @@ void SleepActivity::renderFramedSleepScreen(const std::string& path) const {
   if (!BookSheetActivity::drawCoverFile(renderer, picture, cover.x, cover.y, cover.width, cover.height))
     OrbitInkUi::drawMissingCover(renderer, cover);
   drawSleepLabel();
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
 }
 #else
 // A book without a cover: its mark and "Asleep". renderBitmapSleepScreen() frames the others.
@@ -973,7 +980,7 @@ void SleepActivity::renderFramedSleepScreen(const std::string&) const {
   drawLucideIcon(renderer, mark, (renderer.getScreenWidth() - mark.w) / 2, middle - mark.h / 2);
   OrbitInkUi::drawText(renderer, OrbitInkType::meta(), Rect{0, middle + 30, renderer.getScreenWidth(), 40}, middle + 49,
                        tr(STR_ASLEEP), OrbitInkUi::Align::Center);
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 #endif
@@ -1066,7 +1073,7 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
   }
 
   if (!hasGreyscale) {
-    renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+    renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
     monochromeFrame = true;
     return true;
   }
@@ -1077,7 +1084,7 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
   if (absolute) {
     if (!(direct ? renderer.displayDirectGrayscaleBase() : renderer.displayAbsoluteGrayscaleBase())) return false;
   } else {
-    renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+    renderer.displayGrayscaleBase(SLEEP_REFRESH);
   }
 
   for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
@@ -1173,7 +1180,7 @@ void SleepActivity::renderReadingStatsSleepScreen() const {
   if (!sleepCoverFilterInvertsGeneratedScreen()) {
     renderer.invertScreen();
   }
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -1195,7 +1202,7 @@ void SleepActivity::renderMinimalSleepScreen() const {
   theme.drawSleepScreen(renderer, book,
                         BookStatsTracking::isEnabled(bookStatsCachePathFor(path)) ? &bookStats : nullptr,
                         progressPercent, sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -1217,7 +1224,7 @@ void SleepActivity::renderMinimalStatsSleepScreen() const {
   MinimalTheme theme;
   theme.drawStatsSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent,
                              sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -1244,7 +1251,7 @@ void SleepActivity::renderDashboardSleepScreen() const {
   DashboardTheme theme;
   theme.drawSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent, chapterTitle.c_str(),
                         sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -1319,7 +1326,7 @@ void SleepActivity::renderAgendaSleepScreen() const {
     if (!pictured)
       OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{margin, band.y, lineWidth, r3(30)}, band.y + r3(24),
                            tr(STR_ORBITINK_TAGLINE), Align::Center);
-    renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+    renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
     monochromeFrame = true;
     return;
   }
@@ -1348,7 +1355,7 @@ void SleepActivity::renderAgendaSleepScreen() const {
     OrbitInkUi::drawProgress(renderer, Rect{textX, footTop + r3(100), textWidth, r3(6)},
                              static_cast<int>(progress * 10.0f + 0.5f));
   }
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -1439,7 +1446,7 @@ void SleepActivity::renderLastScreenSleepScreen() const {
 
 void SleepActivity::renderBlankSleepScreen() const {
   renderer.clearScreen();
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
 
@@ -1788,7 +1795,7 @@ void SleepActivity::renderOverlaySleepScreen(Bitmap* cover) const {
   // over the sleep image.
   const bool shouldRunGrayscalePass = shouldUseReaderPageBackground && backgroundSupportsGrayscale && !overlayDrawn &&
                                       (backgroundWasRebuilt || (overlayBackgroundAvailable && !path.empty()));
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, !shouldRunGrayscalePass && TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  renderer.displayBuffer(SLEEP_REFRESH, !shouldRunGrayscalePass && TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
 
   if (!shouldRunGrayscalePass) {
     return;

@@ -28,6 +28,14 @@ namespace fui = freeink::ui;
 namespace {
 
 constexpr fui::ActionId ACTION_KEY = 1;
+// The Metalio E-Ink 4 Plus takes 0.2 s to show a change: a key typed gives one frame, with its
+// character and the key in black, instead of three (pressed, typed, back to white). The keys
+// already on the screen stay there: drawing them again takes longer than showing the frame.
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr bool SLOW_REFRESH = true;
+#else
+constexpr bool SLOW_REFRESH = false;
+#endif
 constexpr int KEYBOARD_MIN_GAP = 6;
 constexpr int KEYBOARD_PANEL_PADDING = 4;
 constexpr int BUTTON_KEY_HEIGHT = 42;
@@ -145,13 +153,18 @@ const fui::KeyboardLayout URL_SNIPPET_LAYOUT{URL_SNIP_ROWS, 4};
 #if ORBITINK_UI_DENSITY_HIGH
 constexpr int kLabelBaseline = 188, kFieldTop = 207, kFieldHeight = 76, kFieldPadding = 12;
 constexpr int kSubmitGap = 12, kSubmitHeight = 76;
-constexpr int kKeysInset = 20, kKeysHeight = 289, kKeysBottom = 31;
-constexpr int kKeyGap = 5, kKeyRowGap = 7, kKeyRadius = 4;
+// Keys the size of a fingertip: the page is taller than the EEGO A4's, not wider, so they grow
+// upwards and take most of its margins.
+constexpr int kKeysInset = 20, kKeysMargin = 14, kKeysHeight = 440, kKeysBottom = 31;
+constexpr int kKeyGap = 5, kKeyRowGap = 8, kKeyRadius = 4;
+constexpr int FIELD_CLEARANCE = kKeysInset;  // the keys' panel starts above them
+int keyFont() { return uiFont(UiFace::Sans600, 42); }
 #else
 constexpr int kLabelBaseline = 129, kFieldTop = 147, kFieldHeight = 54, kFieldPadding = 12;
 constexpr int kSubmitGap = 13, kSubmitHeight = 59;
-constexpr int kKeysHeight = 310, kKeysBottom = 30;
+constexpr int kKeysMargin = OrbitInkTokens::kMargin, kKeysHeight = 310, kKeysBottom = 30;
 constexpr int kKeyGap = 4, kKeyRowGap = 6, kKeyRadius = 5;
+constexpr int FIELD_CLEARANCE = 0;
 #endif
 
 }  // namespace
@@ -166,6 +179,8 @@ void KeyboardEntryActivity::onEnter() {
 #endif
   inputLineHeight = renderer.getLineHeight(fieldFont);
   pendingFeedback = 0;
+  flashShownAt = 0;
+  drawnKeys = 0;
   feedbackSequence = 0;
   cursorPos = text.length();
   layoutId = inputType == InputType::Url ? fui::KeyboardLayoutId::QwertyEn : keyboard_layouts::startingLayout();
@@ -592,9 +607,8 @@ fui::Rect KeyboardEntryActivity::keyboardRect() const {
     // Four rows of keys at the foot of the page.
     const int height = kKeysHeight;
     const int top = renderer.getScreenHeight() - kKeysBottom - height;
-    return fui::Rect{static_cast<int16_t>(OrbitInkTokens::kMargin), static_cast<int16_t>(top),
-                     static_cast<int16_t>(renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin),
-                     static_cast<int16_t>(height)};
+    return fui::Rect{static_cast<int16_t>(kKeysMargin), static_cast<int16_t>(top),
+                     static_cast<int16_t>(renderer.getScreenWidth() - 2 * kKeysMargin), static_cast<int16_t>(height)};
   }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int rows = currentLayout().rowCount;
@@ -690,8 +704,15 @@ void KeyboardEntryActivity::loop() {
                            static_cast<int16_t>(tapX), static_cast<int16_t>(tapY), inContact, millis());
     if (result.activeChanged && interactions.activeIndex() >= 0) {
       buttonSelectionVisible = false;
-      showTouchFeedback(interactions.publishedData()[interactions.activeIndex()].value);
+      if (!SLOW_REFRESH) showTouchFeedback(interactions.publishedData()[interactions.activeIndex()].value);
     }
+#if ORBITINK_HW_TEST
+    // Times and results only: never which key.
+    if (inContact != logContact) {
+      logContact = inContact;
+      LOG_INF("HWT", "Keyboard contact %s, tap %d, key %d", inContact ? "down" : "up", tapped, bool(result.event));
+    }
+#endif
     if (result.event) {
       buttonSelectionVisible = false;
       showTouchFeedback(result.event.value);
@@ -859,6 +880,12 @@ void KeyboardEntryActivity::loop() {
     onCancel();
   }
 
+  // The last key typed turns white again once the typing stops.
+  if (const uint32_t shown = flashShownAt.load(); shown && millis() - shown > 1000) {
+    flashShownAt = 0;
+    requestUpdate();
+  }
+
   if (hintVisible && !cursorMode && millis() - hintShowTime > 4000) {
     hintVisible = false;
     requestUpdate();
@@ -867,12 +894,25 @@ void KeyboardEntryActivity::loop() {
 
 void KeyboardEntryActivity::render(RenderLock&&) {
   const uint32_t feedback = pendingFeedback.load();
-  renderer.clearScreen();
+  flashShownAt = 0;
+  const int keysTop = keyboardRect().y;
+  const uint32_t keys = 1u + static_cast<uint32_t>(layoutId) * 8 + shifted * 4 + symbols * 2 + urlPanel;
+  const bool onlyField = SLOW_REFRESH && r3Layout && !cursorMode && !buttonSelectionVisible.load() &&
+                         keys == drawnKeys && renderer.framesShown() == drawnFrame;
+  if (onlyField) {
+    const int height = keysTop - FIELD_CLEARANCE - kFieldTop;
+    renderer.toneReset(0, kFieldTop, renderer.getScreenWidth(), height, 0);
+    renderer.fillRect(0, kFieldTop, renderer.getScreenWidth(), height, false);
+  } else {
+    renderer.clearScreen();
+  }
 
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  if (r3Layout) {
+  if (onlyField) {
+    // The header and the keys are on the screen.
+  } else if (r3Layout) {
     renderR3Chrome();
   } else {
     const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
@@ -1060,6 +1100,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     }
   }
 
+  if (onlyField) {
+    showKeyTyped(feedback);
+    finishFrame(feedback);
+    return;
+  }
+
   const fui::Rect kbRect = keyboardRect();
   // R3 keys fill their whole band (four rows of about 70 reference px).
   const int keysHeight =
@@ -1131,7 +1177,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   fui::GfxRendererTarget target(renderer);
   target.setFont(fui::GfxRendererTarget::FONT_SMALL, SMALL_FONT_ID);
 #if ORBITINK_UI_DENSITY_HIGH
-  target.setFont(fui::GfxRendererTarget::FONT_BODY, r3Layout ? OrbitInkType::strong() : fieldFont);
+  target.setFont(fui::GfxRendererTarget::FONT_BODY, r3Layout ? keyFont() : fieldFont);
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, OrbitInkType::strong());
+  if (r3Layout) target.setFont(fui::GfxRendererTarget::FONT_SMALL, OrbitInkType::meta());
 #else
   target.setFont(fui::GfxRendererTarget::FONT_BODY, fieldFont);
 #endif
@@ -1139,7 +1187,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const fui::InputSnapshot noInput{};
   auto& frameInteractions = paintInteractions;
   frameInteractions.clearFlash();
-  if (feedback && !cursorMode && !buttonSelectionVisible.load()) {
+  if (!SLOW_REFRESH && feedback && !cursorMode && !buttonSelectionVisible.load()) {
     frameInteractions.setFlash(ACTION_KEY, static_cast<int16_t>(feedback & 0xFFFF));
   }
   fui::Frame<56> frame(target, device, noInput, frameInteractions);
@@ -1226,6 +1274,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     props.gap = kKeyGap;
     props.rowGap = kKeyRowGap;
     props.background = fui::Paint::none();
+#if ORBITINK_UI_DENSITY_HIGH
+    // The words (?123, Space) stay in the text size.
+    props.controlText = props.labelText;
+    props.controlText.font = fui::GfxRendererTarget::FONT_TITLE;
+    props.altLabelGap = 0;
+#endif
   }
   if (!mappedInput.hasTouchHardware()) {
     props.background = fui::Paint::none();
@@ -1259,12 +1313,46 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
+  drawnKeys = cursorMode || buttonSelectionVisible.load() ? 0 : keys;
+  blackKey = {};
+  if (drawnKeys) showKeyTyped(feedback);
+  finishFrame(feedback);
+}
+
+void KeyboardEntryActivity::showKeyTyped(const uint32_t feedback) {
+  if (!SLOW_REFRESH || !r3Layout) return;
+  const auto invert = [this] {
+    if (blackKey.width > 0) renderer.invertRect(blackKey.x, blackKey.y, blackKey.width, blackKey.height);
+  };
+  invert();  // back to white
+  blackKey = {};
+  const auto value = static_cast<int16_t>(feedback & 0xFFFF);
+  if (!feedback || value == fui::QWERTY_KEY_ENTER) return;  // that key is black already
+  const auto* hits = interactions.publishedData();
+  for (size_t i = 0; i < interactions.publishedCount(); ++i) {
+    if (hits[i].action != ACTION_KEY || hits[i].value != value) continue;
+    const auto& r = hits[i].rect;
+    // Inside the outline; the last row's rectangle can go below the key.
+    constexpr int inset = kKeyRadius + 1;
+    const int height = std::min<int>(r.height, keyboardRect().bottom() - r.y);
+    blackKey = Rect{r.x + inset, r.y + inset, r.width - 2 * inset, height - 2 * inset};
+    invert();
+    return;
+  }
+}
+
+void KeyboardEntryActivity::finishFrame(const uint32_t feedback) {
   renderer.displayBuffer();
+  drawnFrame = renderer.framesShown();
   // Only acknowledge the frame actually displayed. A newer press (including
   // the same key again) must survive an older refresh completing.
   uint32_t expected = feedback;
   if (feedback && pendingFeedback.compare_exchange_strong(expected, 0)) {
-    requestUpdate();  // Remove the flash even if typing has stopped.
+    if (SLOW_REFRESH) {
+      flashShownAt = std::max<uint32_t>(millis(), 1);
+    } else {
+      requestUpdate();  // Remove the flash even if typing has stopped.
+    }
   }
 }
 

@@ -155,11 +155,13 @@ class GfxRenderer {
   mutable bool grayPairTainted_ = false;
 #endif
   mutable bool toneText_ = true;  // smooth interface text, where the panel has 16 levels
+  mutable uint32_t framesShown_ = 0;
   HalDisplay::RefreshMode (*refreshPolicy_)(void* ctx, HalDisplay::RefreshMode asked, bool progress) = nullptr;
   void* refreshPolicyCtx_ = nullptr;
 #if ORBITINK_UI_TONES
   mutable ToneLayer tones_;
   mutable uint32_t shownTones_ = 0;  // signature of the greys on the panel, 0 for none
+  bool greysCanWait_ = false;        // see setGreysCanWait()
   ToneLayer::Area toneArea(int x, int y, int width, int height) const;
 #endif
   void drawLevels(const uint8_t* levels, int width, int height, const glyphBitmap::Frame& frame, bool state) const;
@@ -304,6 +306,16 @@ class GfxRenderer {
     refreshPolicy_ = policy;
     refreshPolicyCtx_ = ctx;
   }
+  // With `wait`, a small change of an interface screen goes to the panel in black and white, and
+  // the caller redraws its greys once the reader stops (HalDisplay::settleGreys()).
+  void setGreysCanWait([[maybe_unused]] const bool wait) {
+#if ORBITINK_UI_TONES
+    if (greysCanWait_ != wait) shownTones_ = 0;
+    greysCanWait_ = wait;
+#endif
+  }
+  // Changes with each displayBuffer(): the same number means that nobody drew a screen meanwhile.
+  uint32_t framesShown() const { return framesShown_; }
   // idleWork: as for displayGrayBuffer() below.
   bool displayBuffer(HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx), void* ctx) const;
   // See HalDisplay::displayProgressFrame().

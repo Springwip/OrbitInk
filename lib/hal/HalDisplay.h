@@ -59,6 +59,16 @@ class HalDisplay {
   // Shows a 16-level image (4 bits per pixel, 0 white to 15 black, high nibble = left pixel)
   // instead of the framebuffer. False when the panel takes none or the refresh failed.
   bool displayGray16Image(const uint8_t* levels, RefreshMode mode, bool turnOffScreen = false);
+  // Draws the greys that a small change of a 16-level image showed as black or white. Nothing to
+  // do, and false, when the panel shows them already. With `mayClean`, a complete refresh instead
+  // once 15 fast ones went by, whatever they showed.
+  bool settleGreys(bool mayClean);
+#if ORBITINK_HW_TEST
+  // The pushes that draw each grey from white (FreeInkDisplay::setGray16Levels), nullptr for the usual ones.
+  bool setGray16Levels(const uint8_t (*paths)[3]) { return einkDisplay.setGray16Levels(paths); }
+#endif
+  // A frame is about to be composed: the panel's supply comes up meanwhile, where that takes time.
+  void prepareRefresh();
   // Same refresh, with idleWork as in displayGrayBuffer() below.
   bool displayBuffer(RefreshMode mode, void (*idleWork)(void* ctx), void* ctx);
   // A frame of a progress screen whose other content does not change. On the EEGO A4

@@ -18,7 +18,9 @@
 #include <cstdlib>
 #include <iterator>
 
+#include "CrossPointSettings.h"
 #include "StoragePaths.h"
+#include "diagnostics/Trace.h"
 
 #ifndef SIMULATOR
 #include <I2cBusLock.h>
@@ -29,7 +31,23 @@
 
 namespace {
 
-enum Test { Grays, Margins, Ghosting, Refreshes, Touch, Keys, Light, Sensors, Bus, Card, FlashWrites, Psram, Memory };
+enum Test {
+  Grays,
+  Margins,
+  Ghosting,
+  Refreshes,
+  Touch,
+  Keys,
+  Light,
+  Sensors,
+  Bus,
+  Card,
+  FlashWrites,
+  Psram,
+  Memory,
+  Whites,
+  GreySteps
+};
 constexpr const char* TITLES[] = {"1  16 grays",
                                   "2  Visible margins",
                                   "3  Ghosting",
@@ -42,11 +60,22 @@ constexpr const char* TITLES[] = {"1  16 grays",
                                   "10  SD card",
                                   "11  Flash writes during refreshes",
                                   "12  PSRAM during refreshes",
-                                  "13  Memory"};
+                                  "13  Memory",
+                                  "14  White over time",
+                                  "15  Grey steps"};
 constexpr const char* MENU_TITLE = "Hardware tests";
 constexpr const char* MENU_HINT = "Home key: back to the list, then to OrbitInk";
 constexpr const char* MARGIN_HINT[] = {"On each side, note the smallest", "number whose line is visible."};
 constexpr int TEST_COUNT = std::size(TITLES);
+
+// The pushes that draw each grey from white, nullptr for the usual ones.
+void setGreyPushes(const uint8_t (*pushes)[3]) {
+#ifndef SIMULATOR
+  display.setGray16Levels(pushes);
+#else
+  (void)pushes;
+#endif
+}
 
 constexpr MappedInputManager::Button BUTTONS[] = {
     MappedInputManager::Button::Up,    MappedInputManager::Button::Down,     MappedInputManager::Button::Confirm,
@@ -84,6 +113,9 @@ void checkerboard(const GfxRenderer& renderer, int cell, int phase) {
 
 void HardwareTestActivity::onEnter() {
   Activity::onEnter();
+  SETTINGS.diagTrace = 1;
+  SETTINGS.diagTraceMinutes = Trace::DURATION_COUNT - 1;
+  Trace::applySettings();
   readBus();
   requestUpdate();
 }
@@ -112,7 +144,7 @@ void HardwareTestActivity::line(const char* format, ...) {
   ++lineCount_;
 }
 
-bool HardwareTestActivity::preventAutoSleep() { return test_ != NONE || gpio.isUsbConnectedCached(); }
+bool HardwareTestActivity::preventAutoSleep() { return test_ != NONE; }
 
 void HardwareTestActivity::open(const int test) {
   {
@@ -234,6 +266,7 @@ void HardwareTestActivity::render(RenderLock&&) {
   auto refresh = HalDisplay::FAST_REFRESH;
   switch (test_) {
     case NONE:
+      setGreyPushes(nullptr);
       drawMenu();
       break;
     case Grays:
@@ -248,6 +281,12 @@ void HardwareTestActivity::render(RenderLock&&) {
       drawGhosting();
       if (step_ % 12 == 0 || step_ % 12 == 11) refresh = HalDisplay::FULL_REFRESH;
       break;
+    case GreySteps:
+      drawGreySteps();
+      return;
+    case Whites:
+      drawWhites();
+      return;
     case Touch:
       drawTouch();
       break;
@@ -323,6 +362,53 @@ void HardwareTestActivity::drawGhosting() {
   renderer.drawText(UI_10_FONT_ID, 30, 12, label);
 }
 
+// Four rows of four greys, white first. Step 1: drawn from white with 0 to 15 pushes towards
+// black. Step 2: the 16 levels as the interface draws them, from white too.
+void HardwareTestActivity::drawGreySteps() {
+  const bool usual = step_ % 2;
+  if (usual) {
+    setGreyPushes(nullptr);
+    renderer.displayBuffer(HalDisplay::FULL_REFRESH);
+  } else {
+    uint8_t pushes[16][3];
+    for (uint8_t ink = 0; ink < 16; ++ink) {
+      pushes[ink][0] = ink;
+      pushes[ink][1] = 0;
+      pushes[ink][2] = 16;
+    }
+    // White: two pushes for a pixel that stays black, two for one that stays white.
+    pushes[0][0] = pushes[0][1] = 2;
+    pushes[0][2] = 0;
+    setGreyPushes(pushes);
+  }
+  const int cellWidth = renderer.getScreenWidth() / 4, cellHeight = renderer.getScreenHeight() / 4;
+  for (int ink = 0; ink < 16; ++ink)
+    renderer.toneSurface(ink % 4 * cellWidth, ink / 4 * cellHeight, cellWidth, cellHeight, ink * ToneLayer::kFull);
+  renderer.drawText(UI_12_FONT_ID, 40, 40, usual ? "2" : "1");
+  renderer.displayBuffer(usual ? HalDisplay::FAST_REFRESH : HalDisplay::FULL_REFRESH);
+}
+
+// A clean page, the same after many fast changes, then a clean one again.
+void HardwareTestActivity::drawWhites() {
+  constexpr int CHANGES = 60;
+  const bool worn = step_ % 2;
+  const auto page = [&](const char* title, const bool black) {
+    renderer.clearScreen();
+    renderer.drawText(UI_12_FONT_ID, 40, 40, title);
+    for (int y = 120; y < 260; y += 50) renderer.drawText(UI_10_FONT_ID, black ? 40 : 64, y, "Small text on white");
+    if (black) renderer.fillRect(40, 300, renderer.getScreenWidth() - 80, 460, true);
+  };
+  for (int i = 1; worn && i < CHANGES; ++i) {
+    page("Wait", i % 2 == 0);
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    display.waitRefreshComplete();
+  }
+  char title[40];
+  snprintf(title, sizeof(title), worn ? "After %d changes, photo" : "Clean, photo, then tap", CHANGES);
+  page(title, true);
+  renderer.displayBuffer(worn ? HalDisplay::FAST_REFRESH : HalDisplay::FULL_REFRESH);
+}
+
 void HardwareTestActivity::drawTouch() {
   const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
   constexpr int MARGIN = 60, ARM = 30;
@@ -357,10 +443,11 @@ void HardwareTestActivity::measureRefreshes() {
                {"Half", HalDisplay::HALF_REFRESH, true},
                {"Fast, whole screen", HalDisplay::FAST_REFRESH, true},
                {"Fast, small area", HalDisplay::FAST_REFRESH, false}};
+  int pattern = 0;  // never twice the same: an unchanged screen is not drawn
   for (const auto& test : cases) {
     Times times;
     for (int run = 0; run < RUNS; ++run) {
-      checkerboard(renderer, 48, test.whole ? run : 0);
+      checkerboard(renderer, 48, test.whole ? ++pattern : pattern);
       if (!test.whole) renderer.fillRect(96, 96, 192, 96, run % 2);
       const unsigned long start = millis();
       renderer.displayBuffer(test.mode);

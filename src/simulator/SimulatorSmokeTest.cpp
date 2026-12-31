@@ -3401,7 +3401,9 @@ struct ScreenCalibrationSmokeTest {
           renderer.setViewableInsets(ScreenInsets{});
           list->render(std::move(lock));
           const auto restored = list->app.device().safeRect();
-          valid &= restored.x == ScreenInsets{}.edges[3] && restored.y == ScreenInsets{}.edges[0];
+          // The edges the screen is laid out with stop at the panel's own margins.
+          const auto& visible = renderer.getViewableInsets().edges;
+          valid &= restored.x == visible[3] && restored.y == visible[0];
           capture("calibration-suspended-menu-reset-theme-" + std::to_string(static_cast<int>(variant)));
           renderer.setViewableInsets(ScreenInsets{{{32, 32, 32, 32}}});
         }

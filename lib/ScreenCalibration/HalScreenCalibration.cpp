@@ -55,8 +55,10 @@ ScreenInsets HalScreenCalibration::defaults() {
 #if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
   // Also the EEGO A4 simulator profile, so its layouts match the reader's.
   return ScreenInsets{{{10, 10, 10, 10}}};
-#elif defined(SIMULATOR)
-  return ScreenInsets{};
+#elif defined(FREEINK_DEVICE_METALIO_EINK4_PLUS) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // The case hides about 0, 3, 8 and 5 pixels (top, right, bottom, left; read on a photo of
+  // the diagnostic build's margins). The sides stay even.
+  return ScreenInsets{{{4, 8, 12, 8}}};
 #else
   return ScreenInsets{};
 #endif

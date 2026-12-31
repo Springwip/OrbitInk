@@ -96,6 +96,15 @@ The development line that preceded OrbitInk is archived in
   chosen in the settings is no longer replaced by a higher one.
 - **Metalio E-Ink 4 Plus**: the screen refreshes again while a computer has the USB serial port open. Each refresh
   stopped a third of the way down. Found and measured on the device.
+- **Metalio E-Ink 4 Plus**: a tap in a menu draws the screen once, in black and white, and the greys follow when
+  you stop. It drew the screen twice each time.
+- **Metalio E-Ink 4 Plus**: bigger keys on the keyboard, and one refresh for each key typed instead of three.
+- **Metalio E-Ink 4 Plus**: menus clean the whole screen by themselves when you stop after 15 quick refreshes, and
+  quick refreshes no longer push black that stays black. They erase the last screen better, for about 0.1 s more.
+- **Metalio E-Ink 4 Plus**: the greys of a small change do reach the screen. The part of a cover that a message had
+  hidden stayed in black and white.
+- **Metalio E-Ink 4 Plus**: the sleep screen turns the whole panel white before it is drawn, so that the last screen
+  does not show through.
 
 ### 1.1.0 (2026-12-27)
 

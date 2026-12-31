@@ -9,6 +9,10 @@
 #if !defined(SIMULATOR)
 #include <nvs.h>
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+#include <driver/EpdiyDriver.h>
+#endif
+
 #include "VcomNvs.h"
 #endif
 
@@ -105,9 +109,19 @@ EInkDisplay::RefreshMode convertRefreshMode(HalDisplay::RefreshMode mode) {
   }
 }
 
+namespace {
+// The Metalio E-Ink 4 Plus's driver treats full and half refreshes alike: a full one asks for more.
+void askDeepClean([[maybe_unused]] const HalDisplay::RefreshMode mode) {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+  if (mode == HalDisplay::FULL_REFRESH) freeink::epdiyCleanDeeply();
+#endif
+}
+}  // namespace
+
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
+  askDeepClean(mode);
 
   einkDisplay.displayBuffer(convertRefreshMode(mode), turnOffScreen);
 }
@@ -115,7 +129,24 @@ void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen)
 bool HalDisplay::displayGray16Image(const uint8_t* levels, const RefreshMode mode, const bool turnOffScreen) {
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
+  askDeepClean(mode);
   return einkDisplay.displayGray16Image(levels, turnOffScreen, mode == RefreshMode::FAST_REFRESH);
+}
+
+bool HalDisplay::settleGreys([[maybe_unused]] const bool mayClean) {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+  trace::Span traceSpan(trace::Phase::Refresh);
+  HalSpiBus::Lock spiLock;
+  return freeink::epdiySettleGrays(mayClean);
+#else
+  return false;
+#endif
+}
+
+void HalDisplay::prepareRefresh() {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
+  freeink::epdiyPowerOnAhead();
+#endif
 }
 
 void HalDisplay::displayProgressFrame() {
@@ -354,6 +385,7 @@ void HalDisplay::copyGrayscaleBuffers(const uint8_t* lsbBuffer, const uint8_t* m
 }
 
 void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen) {
+  askDeepClean(fallback);
   einkDisplay.displayGrayscaleBase(convertRefreshMode(fallback), turnOffScreen);
 }
 

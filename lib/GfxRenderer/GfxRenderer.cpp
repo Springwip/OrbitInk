@@ -2928,6 +2928,7 @@ bool GfxRenderer::displayTones(const HalDisplay::RefreshMode refreshMode, const 
     shownTones_ = 0;
     return false;
   }
+  if (greysCanWait_) return true;
   // A small change is drawn in black and white first. Greys that were not on the panel yet
   // need the same image once more; the driver does nothing when it is already exact.
   const uint32_t signature = tones_.signature();
@@ -2956,12 +2957,14 @@ bool GfxRenderer::displayTones(HalDisplay::RefreshMode, bool) const { return fal
 
 void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode asked, const bool turnOffScreen) const {
   const HalDisplay::RefreshMode refreshMode = refreshPolicy_ ? refreshPolicy_(refreshPolicyCtx_, asked, false) : asked;
+  ++framesShown_;
   if (displayTones(refreshMode, turnOffScreen)) return;
   display.displayBuffer(refreshMode, turnOffScreen);
 }
 
 bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx),
                                 void* ctx) const {
+  ++framesShown_;
   if (displayTones(refreshMode, false)) return false;  // idleWork did not run
 #ifdef SIMULATOR
   display.displayBuffer(refreshMode);
@@ -2973,6 +2976,7 @@ bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void 
 }
 
 void GfxRenderer::displayProgressFrame() const {
+  ++framesShown_;
   if (refreshPolicy_) {
     const auto mode = refreshPolicy_(refreshPolicyCtx_, HalDisplay::FAST_REFRESH, true);
     if (mode != HalDisplay::FAST_REFRESH) {

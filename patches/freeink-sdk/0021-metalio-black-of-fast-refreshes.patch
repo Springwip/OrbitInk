@@ -1,0 +1,102 @@
+Fast refreshes of the Metalio E-Ink 4 Plus: black as dark as a full one's, a white that stays
+white no longer gets mottled after two dozen of them, and black that stays black is no longer
+pushed at each one, which left pale traces of it on the next screens. The short refresh of a
+small change lasts 14 phases, not 8, so that it erases the black it replaces.
+
+diff --git a/libs/display/epdiy/src/waveforms/my_waveform.c b/libs/display/epdiy/src/waveforms/my_waveform.c
+index 422aa4d..fe986e9 100644
+--- a/libs/display/epdiy/src/waveforms/my_waveform.c
++++ b/libs/display/epdiy/src/waveforms/my_waveform.c
+@@ -163,9 +163,8 @@ static void gc16_reinforce_same_color(uint8_t (*data)[16][4], int frames) {
+             data[f][gray][gray / 4] &= (uint8_t)~(3u << shift);
+         }
+     }
+-    // Keep the final hold phase; intermediate grays receive no reinforcement.
+-    lut_or(data, frames - 3, 0, 0, 1);
+-    lut_or(data, frames - 2, 0, 0, 1);
++    // Keep the final hold phase; intermediate grays receive no reinforcement, and black none
++    // either (see short_du_build()).
+     lut_or(data, frames - 3, 15, 15, 2);
+     lut_or(data, frames - 2, 15, 15, 2);
+ }
+@@ -186,6 +185,31 @@ static void gc16_adjust_endpoint_transitions(uint8_t (*data)[16][4], int frames)
+     }
+ }
+ 
++// White to black pushes 16 times in the full table and 11 in the trimmed one. The missing
++// pushes go into the idle phases before the others, so the frame lasts as long.
++static void gc16_deepen_black(uint8_t (*data)[16][4], int frames) {
++    int pushes = 0, first = frames;
++    for (int f = frames - 1; f >= 0; --f) {
++        if (lut_get(data, f, 0, 15) == 1) {
++            ++pushes;
++            first = f;
++        }
++    }
++    while (pushes++ < 16 && first > 0) lut_or(data, --first, 0, 15, 1);
++}
++
++// A white that stays white is pushed back against the darkening of each scan. Not in the last
++// phases, which gray the screen, but from the first one that drives black and white: those
++// before it are skipped in a frame without grays. Seen on the glass after 24 frames: 3 and 6
++// pushes stay as white as a full refresh, 2 at the end and 9 here end up mottled, and the full
++// refresh after those 9 is gray.
++#define MY_FAST_GC_BW_START 16
++#define MY_FAST_GC_WHITE_TOP_UP 3
++static void gc16_keep_white(uint8_t (*data)[16][4], int frames) {
++    for (int f = 0; f < frames; ++f) data[f][15][3] &= (uint8_t)~3u;
++    for (int i = 0; i < MY_FAST_GC_WHITE_TOP_UP; ++i) lut_or(data, MY_FAST_GC_BW_START + i, 15, 15, 2);
++}
++
+ // --- tunable 16-level GC (see my_waveform.h) ---
+ static EpdWaveformPhases s_tuned_phases = { .phases = 0 };
+ static const EpdWaveformPhases* s_tuned_ranges[] = { &s_tuned_phases };
+@@ -347,6 +371,8 @@ void my_waveform_init(void) {
+     assert(gc == s_fast_gc_phases.phases);
+     gc16_reinforce_same_color(data, gc);
+     gc16_adjust_endpoint_transitions(data, gc);
++    gc16_deepen_black(data, gc);
++    gc16_keep_white(data, gc);
+     assert(gl == s_fast_gl_phases.phases);
+     gl16_white_tick(data + MY_FULL_GC16_FRAMES, gl);
+     s_fast_gc_phases.luts = (const uint8_t*)data;
+@@ -366,9 +392,12 @@ static const EpdWaveform s_gray8_waveform = {
+ const EpdWaveform* my_waveform_gray8(void) { return &s_gray8_waveform; }
+ 
+ // 黑白转换推黑七相、推白八相；黑→黑在末尾四相补黑，其余同色保持。
+-static uint8_t s_short_du_data[8][16][4];
++// 8 pushes do not erase the black of a longer frame, which gets 16: the lines of a menu stayed
++// faintly on the next one. The maker's own fast mode takes 14 too, about 0.1 s more.
++#define MY_SHORT_DU_FRAMES 14
++static uint8_t s_short_du_data[MY_SHORT_DU_FRAMES][16][4];
+ static const EpdWaveformPhases s_short_du_phases = {
+-    .phases=8, .phase_times=NULL, .luts=(const uint8_t*)s_short_du_data,
++    .phases=MY_SHORT_DU_FRAMES, .phase_times=NULL, .luts=(const uint8_t*)s_short_du_data,
+ };
+ static const EpdWaveformPhases* s_short_du_ranges[] = { &s_short_du_phases };
+ static const EpdWaveformMode s_short_du_mode = { .type=1, .temp_ranges=1, .range_data=s_short_du_ranges };
+@@ -485,18 +514,21 @@ static void wipe_build(void) {
+ // along the panel's edges (Metalio E-Ink4-Plus: about 8% after 12 frames),
+ // and this takes it back. The phases must not be the table's last: placed
+ // there they turned the whole screen gray.
+-#define MY_SHORT_DU_WHITE_TOP_UP 2
++// One phase, not two: about the share of a longer frame that kept white clean for 24 of them.
++#define MY_SHORT_DU_WHITE_TOP_UP 1
+ static void short_du_build(void) {
+     for (int to=0;to<16;++to) for (int from=0;from<16;++from) {
+         if (to==from) continue;
+         const int endpoint=to<8 ? 0 : 15;
+         const int action=endpoint==0 ? 1 : 2;
+-        const int frames=endpoint==0 ? 7 : 8;
++        const int frames=endpoint==0 ? MY_SHORT_DU_FRAMES - 1 : MY_SHORT_DU_FRAMES;
+         for (int f=0;f<frames;++f) lut_or(s_short_du_data,f,to,from,action);
+         const int fast_frames=endpoint==0 ? 13 : 14;
+         for (int f=0;f<fast_frames;++f) lut_or(s_fast_du_data,f,to,from,action);
+     }
+-    for (int f=4;f<8;++f) lut_or(s_short_du_data,f,0,0,1);
++    // Black that stays black is left alone. Pushed again at each frame, the keys and buttons of a
++    // screen shown for 60 frames came back as pale shapes on the next ones, through complete
++    // refreshes. The scans darken it a little by themselves.
+     for (int f=0;f<MY_SHORT_DU_WHITE_TOP_UP;++f) lut_or(s_short_du_data,f,15,15,2);
+     for (int f=10;f<14;++f) lut_or(s_fast_du_data,f,0,0,1);
+ }

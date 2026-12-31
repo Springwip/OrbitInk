@@ -35,6 +35,7 @@
 #include <new>
 
 #include "AppCapabilities.h"
+#include "platform/metalio/UsbPolling.h"
 #include "platform/metalio/WifiPolicy.h"
 #include "sync/ProgressBookPath.h"
 #include "util/BatteryLevel.h"
@@ -397,6 +398,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
     display.imageGrayLevels(levels);
     setPanelGrayLevels(levels);
   }
+  metalio_usb::spacePolls(true);
 #endif
   renderer.begin();
   // Screens are laid out for the default calibration; a wider saved border
@@ -445,6 +447,7 @@ static void beginSerialLog() {
   logSerial.setTxBufferSize(1024);
 #endif
   Serial.begin(115200);
+  metalio_usb::holdPolls();
 #if !defined(SIMULATOR) && LOG_SERIAL_HAS_TX_TIMEOUT
   logSerial.setTxTimeoutMs(1);  // This is a load-bearing 1. Do not modify.
 #endif
@@ -1309,6 +1312,9 @@ void loop() {
   // Refresh the battery icon when USB is plugged or unplugged.
   // Placed after sleep guards so we never queue a render that won't be processed.
   if (gpio.wasUsbStateChanged()) {
+#ifndef SIMULATOR
+    metalio_usb::spacePolls(gpio.isUsbConnectedCached());
+#endif
     activityManager.requestUpdate();
   }
 

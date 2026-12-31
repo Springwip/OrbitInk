@@ -1,0 +1,245 @@
+Faster screen changes on the Metalio E-Ink 4 Plus. A small change goes to the glass once, not
+twice: a 16-level image with a small change is drawn in black and white first, and
+epdiySettleGrays() lets the application draw its greys later, once nobody touches the reader.
+Greys still missing from the glass stay due through the next small changes. The image is read
+four bytes at a time, and epdiyPowerOnAhead() raises the panel's supply while it is composed.
+A small change remembers what it left on the glass, black or white, so that the next frame does
+draw its greys. epdiyCleanDeeply() gives the next complete refresh a white pass first, so that the
+last screen does not show through.
+
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+index 969d1b6..13a38bc 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -1,5 +1,6 @@
+ #include "EpdiyDriver.h"
+ 
++#include <atomic>
+ #include <BoardConfig.h>
+ 
+ #if FREEINK_DRIVER_EPDIY
+@@ -58,6 +59,10 @@ bool g_glassMatchesFront = false;
+ // any successful whole-panel pass clears it, and with it the strict
+ // g_glassMatchesFront mismatch below.
+ bool g_grayApprox = false;
++// Fast frames since the last complete refresh.
++int g_fastFrames = 0;
++// The next complete refresh takes two passes (epdiyCleanDeeply()).
++bool g_deepClean = false;
+ // A grayscale base staged by displayGrayscaleBase() and not drawn yet, and the
+ // refresh mode it asked for.
+ bool g_basePending = false;
+@@ -225,15 +230,31 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+     }
+     return changed;
+   }
+-  for (uint32_t i = 0; i < total; ++i) {
+-    const uint8_t ink = levels[i] ^ (inverted ? 0xFF : 0);
+-    const uint8_t left = ink >> 4, right = ink & 0x0F;
+-    const uint8_t next = static_cast<uint8_t>(kInkLevel[left] | (kInkLevel[right] << 4));
+-    if (front[i] != next) {
++  // Two pixels at a time through a table, and four bytes at a time where nothing changed.
++  static uint8_t pairs[256];
++  static bool ready = false;
++  if (!ready) {
++    for (int ink = 0; ink < 256; ++ink)
++      pairs[ink] = static_cast<uint8_t>(kInkLevel[ink >> 4] | (kInkLevel[ink & 0x0F] << 4));
++    ready = true;
++  }
++  const uint8_t flip = inverted ? 0xFF : 0;
++  for (uint32_t i = 0; i < total; i += 4) {
++    uint32_t word, before;
++    memcpy(&word, levels + i, 4);
++    memcpy(&before, front + i, 4);
++    const uint32_t next = pairs[(word & 0xFF) ^ flip] | pairs[((word >> 8) & 0xFF) ^ flip] << 8 |
++                          pairs[((word >> 16) & 0xFF) ^ flip] << 16 |
++                          static_cast<uint32_t>(pairs[(word >> 24) ^ flip]) << 24;
++    if (next == before) continue;
++    memcpy(front + i, &next, 4);
++    for (int b = 0; b < 4; ++b) {
++      if (front[i + b] == static_cast<uint8_t>(before >> (b * 8))) continue;
+       changed++;
++      const uint8_t ink = levels[i + b] ^ flip;
++      const uint8_t left = ink >> 4, right = ink & 0x0F;
+       approx = approx || (left > 0 && left < 15) || (right > 0 && right < 15);
+     }
+-    front[i] = next;
+   }
+   return changed;
+ }
+@@ -312,7 +333,38 @@ bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, D
+ // pass in flight; queuePass (below) stages the next one for the worker task.
+ void waitPass();
+ 
++// The short pass shows a changed grey as black or white, and that is what EPDiy must remember.
++// With the grey itself as its last level, the pass that follows took it for already drawn: the
++// strip of a cover left by a popup stayed in black and white.
++enum EpdDrawError drawShortPass(const int temperature, const bool grayApprox) {
++  static uint32_t* wanted = nullptr;
++  auto* front = reinterpret_cast<uint32_t*>(g_hl.front_fb);
++  const auto* back = reinterpret_cast<const uint32_t*>(g_hl.back_fb);
++  const uint32_t words = static_cast<uint32_t>(epd_width()) * epd_height() / 8;
++  if (grayApprox && !wanted) {
++    wanted = static_cast<uint32_t*>(heap_caps_malloc(words * 4, MALLOC_CAP_SPIRAM));
++    if (!wanted) LOG_ERR(TAG, "no memory for the greys of a short pass");
++  }
++  if (!grayApprox || !wanted) return epd_hl_update_screen_full(&g_hl, MODE_DU, temperature);
++  memcpy(wanted, front, words * 4);
++  for (uint32_t i = 0; i < words; ++i) {
++    const uint32_t level = front[i], diff = level ^ back[i];
++    if (!diff) continue;
++    // One bit per pixel: does it change, and is it nearer to white.
++    const uint32_t changed = (diff | diff >> 1 | diff >> 2 | diff >> 3) & 0x11111111u;
++    const uint32_t white = (level >> 3) & 0x11111111u;
++    front[i] = (level & ~(changed * 15)) | ((white & changed) * 15);
++  }
++  const enum EpdDrawError err = epd_hl_update_screen_full(&g_hl, MODE_DU, temperature);
++  memcpy(front, wanted, words * 4);
++  return err;
++}
++
+ bool drawFront(Draw how, const bool grayApprox = false) {
++  // Every pixel to white from the level it has, then the frame from white.
++  const bool fromLevels = g_deepClean && how == Draw::Gc16All;
++  g_deepClean = false;
++  if (fromLevels) how = Draw::Gc16Clean;
+   const bool clean = how == Draw::Gc16Clean || how == Draw::TunedClean || how == Draw::TunedCleanFromFront;
+   if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
+   const int64_t startUs = esp_timer_get_time();
+@@ -353,7 +405,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+     memcpy(frame, g_hl.front_fb, n);
+     memset(g_hl.front_fb, 0xFF, n);
+     epd_hl_waveform(&g_hl, &MY_WAVEFORM);
+-    const enum EpdDrawError err = epd_hl_update_screen_from_white(&g_hl, MODE_GC16, temperature);
++    const enum EpdDrawError err = fromLevels ? epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature)
++                                             : epd_hl_update_screen_from_white(&g_hl, MODE_GC16, temperature);
+     epd_hl_waveform(&g_hl, waveform);
+     memcpy(g_hl.front_fb, frame, n);
+     heap_caps_free(frame);
+@@ -395,7 +448,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+         // that did not change: each scanned frame darkens undriven white a
+         // little, most along the panel's edges, and the changed-pixels update
+         // left that to build up (measured on the Metalio E-Ink4-Plus, 12/2026).
+-        return epd_hl_update_screen_full(&g_hl, MODE_DU, temperature);
++        return drawShortPass(temperature, grayApprox);
+       case Draw::Gc16Reinforced:
+         // Only the trimmed table has gentle diagonals; retain differential fallback on allocation failure.
+         return fast ? epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature)
+@@ -454,6 +507,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   // request then converges instead of skipping) and keep the match false.
+   if (err == EPD_DRAW_SUCCESS) g_grayApprox = how == Draw::Du && grayApprox;
+   if (g_grayApprox) g_glassMatchesFront = false;
++  g_fastFrames = err == EPD_DRAW_SUCCESS && (how == Draw::Gc16All || how == Draw::Gc16Clean) ? 0 : g_fastFrames + 1;
+   if (err == EPD_DRAW_SUCCESS) {
+     g_glassFromBeforeBoot = false;
+     g_deepInk = how == Draw::Gc16All || how == Draw::Gc16Clean;
+@@ -477,9 +531,28 @@ SemaphoreHandle_t g_passDone = nullptr;
+ bool g_passInFlight = false;
+ Draw g_queuedDraw = Draw::Gc16All;
+ bool g_queuedGrayApprox = false;
++std::atomic<bool> g_passQueued{false};
++std::atomic<bool> g_powerAsked{false};
++
++// Raises the rails for a frame that is still being composed. They drop again after the
++// usual hold when none comes.
++void powerOnAhead() {
++  if (!g_powerLock || !g_powerOffTimer) return;
++  xSemaphoreTake(g_powerLock, portMAX_DELAY);
++  esp_timer_stop(g_powerOffTimer);
++  if (!g_powered) {
++    epd_poweron();
++    g_powered = true;
++  }
++  if (!metalioplus::panelPowerGood() || esp_timer_start_once(g_powerOffTimer, kPowerHoldUs) != ESP_OK) powerOffLocked();
++  xSemaphoreGive(g_powerLock);
++}
++
+ void epdiyPassTask(void*) {
+   for (;;) {
+     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
++    if (g_powerAsked.exchange(false)) powerOnAhead();
++    if (!g_passQueued.exchange(false)) continue;
+     drawFront(g_queuedDraw, g_queuedGrayApprox);
+     xSemaphoreGive(g_passDone);
+   }
+@@ -514,6 +587,7 @@ bool queuePass(Draw how, bool grayApprox) {
+   g_queuedDraw = how;
+   g_queuedGrayApprox = grayApprox;
+   g_passInFlight = true;
++  g_passQueued = true;
+   xTaskNotifyGive(g_passTask);
+   return true;
+ }
+@@ -773,6 +847,26 @@ bool EpdiyDriver::getGray16Levels(uint8_t (*paths)[3]) const {
+ #endif
+ }
+ 
++void epdiyPowerOnAhead() {
++  if (!g_started || !g_passTask) return;
++  g_powerAsked = true;
++  xTaskNotifyGive(g_passTask);
++}
++
++void epdiyCleanDeeply() { g_deepClean = true; }
++
++bool epdiySettleGrays(const bool mayClean) {
++  waitPass();
++  if (!g_started || g_basePending) return false;
++  // Nobody touches the reader: the time for the complete refresh that many fast ones call for.
++  constexpr int kFastFramesPerClean = 15;
++  if (mayClean && g_fastFrames >= kFastFramesPerClean) {
++    epdiyCleanDeeply();
++    return drawFront(Draw::Gc16All);
++  }
++  return g_grayApprox && drawFront(Draw::Gc16Reinforced);
++}
++
+ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool inverted) {
+   (void)bus;
+   (void)turnOff;  // the rails are always dropped after a frame
+@@ -783,7 +877,8 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+   g_basePending = false;  // the image replaces any staged grayscale base
+   Draw how;
+   if (!planGray16(fast, changed, geometry().bufferSize * 4, how)) return true;
+-  const bool duApprox = how == Draw::Du && approx;
++  // A small change that leaves the greys alone does not make those of the last one exact.
++  const bool duApprox = how == Draw::Du && (approx || g_grayApprox);
+   // The renderer falls back to its B/W frame on false, which would draw over a
+   // gray image the glass already shows exactly or as an accepted approximation.
+   const bool shown = drawFront(how, duApprox);
+@@ -809,7 +904,8 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+     if (consumed) *consumed = true;  // the glass already shows it
+     return false;
+   }
+-  const bool duApprox = how == Draw::Du && approx;
++  // A small change that leaves the greys alone does not make those of the last one exact.
++  const bool duApprox = how == Draw::Du && (approx || g_grayApprox);
+   if (queuePass(how, duApprox)) {
+     if (consumed) *consumed = true;
+     return true;
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+index fb0491e..b0439c3 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+@@ -28,6 +28,21 @@
+ 
+ namespace freeink {
+ 
++// A small change of a 16-level image goes to the glass at once in black and white, its greys
++// at the nearest of the two. This redraws the same image with its greys, with `mayClean` as a
++// complete refresh once 15 fast ones went by; false, and nothing drawn, when the glass needs
++// neither. Same caller as the display calls.
++bool epdiySettleGrays(bool mayClean);
++
++// The next complete refresh turns the whole panel white first, in twice the time. In one pass, a
++// pixel turning black from white is not driven like one that was black already: the last screen
++// showed through a dark sleep screen.
++void epdiyCleanDeeply();
++
++// Raises the panel's supply while the next frame is composed: 90 ms less to wait for it.
++// Returns at once.
++void epdiyPowerOnAhead();
++
+ class EpdiyDriver : public PanelDriver {
+  public:
+   uint32_t spiHz() const override { return 0; }  // EPDiy owns the bus

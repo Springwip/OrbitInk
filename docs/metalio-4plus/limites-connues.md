@@ -46,10 +46,22 @@
 - **Écritures en mémoire flash entre deux rafraîchissements.** Une écriture arrête les tâches qui alimentent la dalle
   et couperait l'image en cours. Les réglages, les mises à jour et le cache des polices attendent donc la fin du
   rafraîchissement (patch SDK 0018, `src/platform/metalio/FlashGate.cpp`). Jamais essayé sur l'appareil.
-- **Demandes du port USB entre deux rafraîchissements.** Quand un ordinateur écoute le port série, Arduino 4.0.0 reçoit
-  environ 126 000 interruptions par seconde (mesuré sur l'appareil), sur le cœur qui prépare une ligne de la dalle sur
-  deux : chaque rafraîchissement s'arrêtait au tiers de l'écran. Ces interruptions attendent maintenant la fin de
-  l'image (patch SDK 0020).
+- **Port série écouté par un ordinateur.** Arduino 4.0.0 reçoit alors environ 126 000 interruptions par seconde (mesuré
+  sur l'appareil), soit la moitié du temps d'un cœur : chaque rafraîchissement s'arrêtait au tiers de l'écran. Elles
+  ne passent plus que par instants, cent fois par seconde (`src/platform/metalio/UsbPolling.cpp`).
+- **Petits changements en noir et blanc d'abord.** Un appui dans un menu s'affiche en une image rapide, sans ses gris ;
+  ils viennent 0,6 s après le dernier appui (patch SDK 0020). EPDiy retient ce que l'image rapide a laissé, noir ou
+  blanc : en retenant le gris demandé, il ne le dessinait jamais (couverture à moitié en noir et blanc, vu sur
+  l'appareil).
+- **Traces après beaucoup d'images rapides.** Après 79 images rapides sans nettoyage, le clavier et des boutons sont
+  restés visibles en gris pâle, même après trois rafraîchissements complets (vu sur l'appareil). Les images rapides ne
+  renforcent plus le noir déjà noir et renforcent moins le blanc (patch SDK 0021), et les menus font un rafraîchissement
+  complet au repos après 15 d'entre elles. Les petites images rapides durent aussi 14 phases au lieu de 8 : 8 poussées
+  n'effaçaient pas un noir posé en 16, et les lignes d'un menu restaient sur le suivant. L'effet reste à confirmer sur
+  l'appareil.
+- **Écran de veille en deux passages.** En un seul rafraîchissement complet, le dernier écran se devinait sur le fond
+  noir (vu sur l'appareil). La dalle passe maintenant toute au blanc avant l'image, comme pour les nettoyages au repos
+  (patch SDK 0020). L'effet reste à confirmer sur l'appareil.
 - **Wi-Fi limité à 802.11 b/g/n** (`src/platform/metalio/WifiPolicy.cpp`) **et à 12 dBm** (patch SDK 0019), sans
   économie modem : la puissance est celle du firmware d'origine, le mode 802.11 est repris de CrossMux, après des
   connexions instables en 802.11ax notées sur ce modèle. Jamais essayé sur l'appareil.
