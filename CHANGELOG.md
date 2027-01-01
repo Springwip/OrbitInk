@@ -193,6 +193,8 @@ pictures and fonts are fixed.
   tried on a reader yet.
 - **Full-page pictures on the 4 Plus**: kept in memory between the passes of their greys instead of being read from the
   card each time. Not tried on a reader yet.
+- **BookOrbit sync**: a request that does not fit in memory is put off instead of being sent cut short. Not tried on a
+  reader yet.
 
 #### Added
 

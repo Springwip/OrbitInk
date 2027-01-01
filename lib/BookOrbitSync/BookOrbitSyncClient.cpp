@@ -242,6 +242,13 @@ class JsonBody {
  public:
   // `room`: bytes set aside past the document, for insertBeforeEnd().
   bool build(const JsonDocument& doc, const size_t room = 0) {
+    // A node that did not fit in memory is missing without a word: the server would take what
+    // is left for the whole.
+    if (doc.overflowed()) {
+      LOG_ERR("BookOrbit", "Out of memory for the content of a request (heap: %u free, %u max alloc)",
+              (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+      return false;
+    }
     const size_t length = measureJson(doc);
     data_ = makeUniqueNoThrow<char[]>(length + room + 1);
     if (!data_) {
