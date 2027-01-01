@@ -21,9 +21,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <new>
 #include <string_view>
+#include <vector>
 
 #include "../home/RecentBookProgress.h"
 #include "../reader/BookStatsView.h"
@@ -791,6 +793,33 @@ bool SleepActivity::rendersBeforeExit() const {
   }
 }
 
+namespace {
+// Every image, sizing mode and tone keeps its prepared copy, about 200 KB each. Past this many they
+// are all dropped, and the ones still in use are prepared again when their turn comes.
+constexpr int MAX_PREPARED_SLEEP_IMAGES = 64;
+
+bool isPreparedSleepImage(const char* name) {
+  const size_t length = strlen(name);
+  return strncmp(name, "sleep_", 6) == 0 && length > 10 && strcmp(name + length - 4, ".bmp") == 0 &&
+         strspn(name + 6, "0123456789") == length - 10;
+}
+
+void trimPreparedSleepImages() {
+  std::vector<std::string> prepared;
+  HalFile folder = Storage.open(ORBITINK_DATA_DIR);
+  if (!folder || !folder.isDirectory()) return;
+  for (HalFile entry = folder.openNextFile(); entry; entry = folder.openNextFile()) {
+    char name[64] = {};
+    entry.getName(name, sizeof(name));
+    if (!entry.isDirectory() && isPreparedSleepImage(name)) prepared.emplace_back(name);
+  }
+  folder.close();
+  if (prepared.size() < MAX_PREPARED_SLEEP_IMAGES) return;
+  for (const std::string& name : prepared) Storage.remove((ORBITINK_DATA_DIR "/" + name).c_str());
+  LOG_INF("SLP", "Dropped %u prepared sleep images", static_cast<unsigned>(prepared.size()));
+}
+}  // namespace
+
 bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
   FsFile file;
   if (!Storage.openFileForRead("SLP", path, file)) {
@@ -813,6 +842,7 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
                           coverToneSuffix(toneProfile) + panelGrayLevelsTag(toneProfile) + "|v2";
   const std::string cachePath = ORBITINK_DATA_DIR "/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
   if (!Storage.exists(cachePath.c_str())) {
+    trimPreparedSleepImages();
     const std::string tmpPath = cachePath + ".tmp";
     FsFile out;
     bool ok = Storage.openFileForWrite("SLP", tmpPath, out) &&
@@ -1375,6 +1405,7 @@ bool SleepActivity::drawAgendaPicture(const std::string& path, const Rect& band)
                           panelGrayLevelsTag(toneProfile);
   const std::string cachePath = ORBITINK_DATA_DIR "/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
   if (!Storage.exists(cachePath.c_str())) {
+    trimPreparedSleepImages();
     const std::string tmpPath = cachePath + ".tmp";
     FsFile out;
     bool ok = Storage.openFileForWrite("SLP", tmpPath, out) &&

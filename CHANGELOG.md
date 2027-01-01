@@ -208,6 +208,7 @@ pictures and fonts are fixed.
 - **Deleting a folder over USB**: it is refused as a whole when something inside is protected, instead of stopping
   halfway. Not tried on a reader yet.
 - **Go to a percentage**: landing in an empty chapter no longer moves the next one to its middle. Not tried on a reader yet.
+- **Sleep images**: their prepared copies no longer pile up on the card. Not tried on a reader yet.
 
 #### Added
 
