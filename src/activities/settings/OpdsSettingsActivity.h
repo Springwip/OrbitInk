@@ -67,6 +67,7 @@ class OpdsSettingsActivity final : public Activity {
   void handleSelection();
   bool saveServer();
   void editDownloadFolder();
+  void confirmDelete();
   void setDownloadFolder(std::string folder);
   void updateDownloadFolderLabel();
 };

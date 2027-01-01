@@ -10,6 +10,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/MenuPage.h"
@@ -241,6 +242,23 @@ void OpdsSettingsActivity::handleSelection() {
     editDownloadFolder();
   } else if (selectedIndex == BASE_ITEMS && !isNewServer) {
     // Delete flow is only available for existing servers.
+    confirmDelete();
+  }
+}
+
+// The address and its password would have to be typed again.
+void OpdsSettingsActivity::confirmDelete() {
+  auto dialog = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, std::string(tr(STR_DELETE_SERVER)) + "?",
+                                                        editServer.name.empty() ? editServer.url : editServer.name);
+  if (!dialog) {
+    LOG_ERR("OPS", "Cannot allocate the delete confirmation");
+    return;
+  }
+  startActivityForResult(std::move(dialog), [this](const ActivityResult& result) {
+    if (result.isCancelled) {
+      requestUpdate();
+      return;
+    }
     if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
       LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
       showSaveError = true;
@@ -248,7 +266,7 @@ void OpdsSettingsActivity::handleSelection() {
       return;
     }
     finish();
-  }
+  });
 }
 
 void OpdsSettingsActivity::updateDownloadFolderLabel() {

@@ -197,6 +197,7 @@ pictures and fonts are fixed.
   reader yet.
 - **OPDS catalogs**: Back and Home leave a catalog that is slow to answer, and replacing a book keeps its notes and
   place. Not tried on a reader yet.
+- **OPDS servers**: deleting one asks for a confirmation first. Not tried on a reader yet.
 
 #### Added
 
