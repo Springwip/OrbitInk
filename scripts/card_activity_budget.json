@@ -12,7 +12,7 @@
     "bytes_written": 8000,
     "flushes": 6,
     "files_changed": 14,
-    "files_read": 37,
+    "files_read": 38,
     "bytes_read": 20000
   },
   "reading": {
@@ -20,7 +20,7 @@
     "bytes_written": 98000,
     "flushes": 21,
     "files_changed": 16,
-    "files_read": 51,
+    "files_read": 52,
     "bytes_read": 157000
   }
 }
