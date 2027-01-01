@@ -25,7 +25,7 @@ extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
 extern std::string testChapterHtml;
 
 namespace {
-constexpr uint8_t kFullVersion = 121;
+constexpr uint8_t kFullVersion = 122;
 constexpr uint8_t kPreRoundingFullVersion = 100;
 constexpr uint8_t kPreRoundingPartialVersion = 0xD5;
 constexpr uint8_t kStablePageFullVersion = 99;
@@ -37,7 +37,7 @@ constexpr uint8_t kPreImageAlignmentPartialVersion = 0xCF;
 constexpr uint8_t kPreFieldsetFullVersion = 93;
 constexpr uint8_t kPreFieldsetPartialVersion = 0xCE;
 constexpr uint8_t kS3BitmapFullVersion = 90;
-constexpr uint8_t kPartialVersion = 0xEA;
+constexpr uint8_t kPartialVersion = 0xEB;
 constexpr uint8_t kS3BitmapPartialVersion = 0xCB;
 constexpr uint8_t kC3BitmapFullVersion = 89;
 constexpr uint8_t kC3BitmapPartialVersion = 0xCA;

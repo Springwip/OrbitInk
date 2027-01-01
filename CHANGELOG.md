@@ -142,6 +142,10 @@ The development line that preceded OrbitInk is archived in
   identical to the last byte is removed. Not tried on a reader yet.
 - **Place received from BookOrbit**: in a chapter with insets or quotes, a place or a bookmark coming from another
   device no longer opens several pages too early. Not tried on a reader yet.
+- **Reading place sent to BookOrbit and KOReader**: it was counted a few letters too far in most books, and further
+  after hidden text or an image shown by its description. The start of a page is now the same place for KOReader's
+  engine, which the tests take as reference. Each book is laid out again once. A place saved after hidden text or such
+  an image can move a little the first time. Not tried on a reader yet.
 - **Highlights with a BookOrbit account**: the text kept for a highlight was sometimes cut, or ended with stray
   characters. A highlight already damaged stays as it is. Not tried on a reader yet.
 - **Reading time of a book**: it no longer restarts from zero when the card fails to answer while the book is opened.

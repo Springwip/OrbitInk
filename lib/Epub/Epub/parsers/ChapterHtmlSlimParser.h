@@ -78,6 +78,7 @@ class ChapterHtmlSlimParser {
   bool trackReferenceCharacters = false;
   int referenceExcludedUntilDepth = INT_MAX;
   int sourceExcludedUntilDepth = INT_MAX;
+  int visibleExcludedUntilDepth = INT_MAX;
   uint16_t currentTextRunBytes = 0;
   bool nextWordContinues = false;  // true when next flushed word attaches to previous (inline element boundary)
   std::unique_ptr<ParsedText> currentTextBlock = nullptr;
@@ -146,6 +147,7 @@ class ChapterHtmlSlimParser {
   bool malformedMarkupTruncated = false;
   bool htmlEnded_ = false;
   bool syntheticCharacterData = false;
+  bool imagePlaceholderText = false;  // alt text shown for an image: no room in reading places
   XML_Parser activeParser = nullptr;
   AmpersandGuard ampersands_;
   char* parseBuffer_ = nullptr;  // in parseArena_

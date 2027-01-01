@@ -857,7 +857,8 @@ Rendered words retain these ranges through wrapping, bidi reordering, reading
 aids, and both complete and partial page caches. Highlight rendering checks
 source-range overlap, so matching phrases elsewhere cannot acquire a marker.
 Clipping jumps verify source ranges in a bounded neighborhood of the estimated
-page. The older visible-text progress coordinate remains separate and unchanged.
+page. The visible-text offset of a page is a separate coordinate: see section
+version 122.
 
 Versions 1–6 remain readable and rewrite as version 7 without discarding text,
 IDs, or deletion scopes. An old clipping can gain source endpoints when its
@@ -1756,6 +1757,10 @@ levels, and the untagged even-level ones on a panel with measured levels, are
 removed; the current revision made for other levels stays.
 
 ## `section.bin`
+
+### Version 122
+
+Complete sections use version 122 and partial sections use `0xEB`. The binary layout matches version 121. The visible-text offset of a page now counts the decoded text of `<body>`, as KOReader and BookOrbit do: it starts at 0 at `<body>`, hidden text counts, and ruby annotations, list markers and the alt text shown for an image do not.
 
 ### Version 121
 

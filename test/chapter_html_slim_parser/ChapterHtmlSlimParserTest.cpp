@@ -15,6 +15,7 @@
 #define class struct
 #define private public
 #include "Epub/parsers/ChapterHtmlSlimParser.h"
+#include "KOReaderPlaces.h"
 #undef private
 #undef class
 
@@ -2737,8 +2738,8 @@ TEST_F(ChapterHtmlSlimParserTest, SourceOffsetsIncludeHiddenBodyTextAndRestartAt
   ASSERT_FALSE(parser.currentTextBlock->isEmpty());
   EXPECT_EQ(parser.currentTextBlock->wordSourceOffsets[0], 5U);
   EXPECT_EQ(parser.sourceTextOffset, 10U);
-  EXPECT_EQ(parser.currentTextBlock->visibleOffsetAt(0), 123U);
-  EXPECT_EQ(parser.visibleTextOffset, 128U);
+  EXPECT_EQ(parser.currentTextBlock->visibleOffsetAt(0), 5U);
+  EXPECT_EQ(parser.visibleTextOffset, 10U);
 }
 
 TEST_F(ChapterHtmlSlimParserTest, PreviewScanRetainsDocumentSourceCoordinatesAndEntities) {
@@ -2776,7 +2777,7 @@ TEST_F(ChapterHtmlSlimParserTest, HiddenInlineTextDoesNotChangeWordOrdinalsOrSou
   EXPECT_EQ(parser.currentTextBlock->words[0], "before");
   EXPECT_EQ(parser.currentTextBlock->wordSourceOffsets[0], 0U);
   EXPECT_EQ(parser.currentTextBlock->sourceLengthAt(0, 6), 11U);
-  EXPECT_EQ(parser.visibleTextOffset, 7U);
+  EXPECT_EQ(parser.visibleTextOffset, 12U);
 }
 
 TEST_F(ChapterHtmlSlimParserTest, RemovedByteOrderMarkRetainsItsSourceCharacter) {
@@ -2937,4 +2938,44 @@ TEST(FootnoteEntryTest, EveryByteWrittenToTheSectionCacheStartsAtZero) {
   std::fill(std::begin(storage), std::end(storage), static_cast<unsigned char>(0xA5));
   const auto* braced = new (storage) FootnoteEntry{};
   EXPECT_TRUE(std::all_of(std::begin(braced->href), std::end(braced->href), [](char c) { return c == 0; }));
+}
+
+TEST_F(ChapterHtmlSlimParserTest, PagesStartWhereKOReaderPutsTheirFirstWord) {
+  renderer.textAdvancePerChar = 8;
+  for (const auto& chapter : KOREADER_PLACES) {
+    SCOPED_TRACE(chapter.name);
+    Storage.files[filepath] = chapter.xhtml;
+    std::vector<uint32_t> pageStarts;
+    // One word a page: room for eleven letters and a single line.
+    ChapterHtmlSlimParser pages{
+        epub,
+        filepath,
+        renderer,
+        0,
+        1.0f,
+        false,
+        false,
+        0,
+        90,
+        25,
+        false,
+        false,
+        false,
+        0,
+        [&](std::unique_ptr<Page>, uint16_t, uint16_t, uint32_t visible, uint32_t) { pageStarts.push_back(visible); },
+        true,
+        "",
+        "",
+        0,
+        {},
+        nullptr,
+        &cssParser};
+    ASSERT_TRUE(pages.parseAndBuildPages());
+    for (const auto& place : chapter.places) {
+      EXPECT_NE(std::find(pageStarts.begin(), pageStarts.end(), place.offset), pageStarts.end())
+          << place.word << " at " << place.offset << ", pages start at " << testing::PrintToString(pageStarts);
+    }
+    ASSERT_FALSE(pageStarts.empty());
+    EXPECT_EQ(pageStarts.back(), chapter.places.back().offset);
+  }
 }

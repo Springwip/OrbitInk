@@ -125,6 +125,7 @@ void ChapterHtmlSlimParser::consumeReferenceCharacters(const XML_Char* text, con
 
 void ChapterHtmlSlimParser::clearReferenceExclusionIfClosed() {
   if (sourceExcludedUntilDepth == depth) sourceExcludedUntilDepth = INT_MAX;
+  if (visibleExcludedUntilDepth == depth) visibleExcludedUntilDepth = INT_MAX;
   if (trackReferenceCharacters && referenceExcludedUntilDepth == depth) {
     referenceExcludedUntilDepth = INT_MAX;
   }
@@ -2329,11 +2330,20 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   auto* self = static_cast<ChapterHtmlSlimParser*>(userData);
   // Source coordinates count decoded body text even when CSS hides it. This
   // keeps later words at the same position across reading modes and layouts.
-  if (strcmp(name, "body") == 0) self->sourceTextOffset = 0;
+  if (strcmp(name, "body") == 0) {
+    self->sourceTextOffset = 0;
+    self->visibleTextOffset = 0;
+    self->visibleExcludedUntilDepth = INT_MAX;
+  }
   if (self->sourceExcludedUntilDepth == INT_MAX &&
       (strcmp(name, "head") == 0 || strcmp(name, "style") == 0 || strcmp(name, "script") == 0 ||
        strcmp(name, "title") == 0 || strcmp(name, "rp") == 0)) {
     self->sourceExcludedUntilDepth = self->depth;
+  }
+  // Reading places leave out ruby annotations as well, as ChapterXPathResolver does.
+  if (self->visibleExcludedUntilDepth == INT_MAX &&
+      (self->sourceExcludedUntilDepth == self->depth || strcmp(name, "rt") == 0)) {
+    self->visibleExcludedUntilDepth = self->depth;
   }
 
   if (self->isScanningForPreviewAnchor()) {
@@ -2797,7 +2807,9 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     }
     const char* altAttr = getAttribute(atts, "alt");
     if (altAttr && altAttr[0] != '\0') {
+      self->imagePlaceholderText = true;
       self->characterData(userData, altAttr, strlen(altAttr));
+      self->imagePlaceholderText = false;
       if (self->partWordBufferIndex > 0) {
         self->flushPartWordBuffer();
       }
@@ -3227,7 +3239,9 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->italicUntilDepth = std::min(self->italicUntilDepth, self->depth);
         self->pushCssAncestor(self->depth, name, classAttr, idAttr);
         self->depth += 1;
+        self->imagePlaceholderText = true;
         self->characterData(userData, alt.c_str(), alt.length());
+        self->imagePlaceholderText = false;
         self->skipDescendantsOfCurrentElement();
         return;
       }
@@ -3802,8 +3816,14 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
   auto* self = static_cast<ChapterHtmlSlimParser*>(userData);
   const uint32_t callbackSourceOffset = self->sourceTextOffset;
   const bool countSourceOffsets = !self->syntheticCharacterData && self->sourceExcludedUntilDepth >= self->depth;
+  // Reading places count what the book file holds, shown or not: KOReader and
+  // BookOrbit resolve them in the file, where hidden text still takes its room
+  // and an image placeholder takes none.
+  const bool countVisibleOffsets =
+      !self->syntheticCharacterData && !self->imagePlaceholderText && self->visibleExcludedUntilDepth >= self->depth;
+  const uint32_t callbackVisibleOffset = self->visibleTextOffset;
   // Both coordinates count the same UTF-8 span for ordinary text. Keep
-  // separate eligibility rules for hidden, synthetic and ruby content.
+  // separate eligibility rules for synthetic and ruby content.
   const auto countCharacters = [s, len]() {
     const auto* ptr = reinterpret_cast<const unsigned char*>(s);
     const auto* const end = ptr + len;
@@ -3814,8 +3834,10 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
     }
     return count;
   };
-  const uint32_t sourceLength = countSourceOffsets ? countCharacters() : 0;
+  const uint32_t characterCount = countSourceOffsets || countVisibleOffsets ? countCharacters() : 0;
+  const uint32_t sourceLength = countSourceOffsets ? characterCount : 0;
   self->sourceTextOffset += sourceLength;
+  if (countVisibleOffsets) self->visibleTextOffset += characterCount;
   if (self->isScanningForPreviewAnchor() || self->previewStopRequested) {
     return;
   }
@@ -3832,11 +3854,6 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
   if ((contentIsSkipped || self->collectingRubyText) && countSourceOffsets)
     self->recordPartWordSourceGap(self->sourceTextOffset - callbackSourceOffset);
   if (contentIsSkipped) return;
-  // Keep the established visible-text progress coordinate separate: hidden
-  // text and ruby annotations must not move previously saved reading positions.
-  const uint32_t callbackVisibleOffset = self->visibleTextOffset;
-  const bool countVisibleOffsets = !self->syntheticCharacterData && !self->collectingRubyText;
-  if (countVisibleOffsets) self->visibleTextOffset += countSourceOffsets ? sourceLength : countCharacters();
 
   // Collect ruby text instead of normal word processing
   if (self->collectingRubyText) {
@@ -4038,6 +4055,7 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
           self->recordPartWordSourceGap(1);
           ++codepointSourceOffset;
         }
+        if (countVisibleOffsets) ++codepointOffset;
         i += 2;    // Skip the next two bytes
         continue;  // Move to the next iteration
       }
@@ -4128,6 +4146,8 @@ void XMLCALL ChapterHtmlSlimParser::defaultHandlerExpand(void* userData, const X
 
 void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* name) {
   auto* self = static_cast<ChapterHtmlSlimParser*>(userData);
+  // The line breaks after </body> belong to no reading place.
+  if (strcmp(name, "body") == 0) self->visibleExcludedUntilDepth = 0;
   if (self->isScanningForPreviewAnchor()) {
     if (self->depth > 0) {
       self->depth -= 1;

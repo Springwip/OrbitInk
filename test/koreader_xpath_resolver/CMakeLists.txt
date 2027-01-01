@@ -1,6 +1,7 @@
 add_executable(KOReaderXPathResolverTest
   KOReaderXPathResolverTest.cpp
   HighlightPositionResolverTest.cpp
+  KOReaderPlacesTest.cpp
   ${REPO_ROOT}/lib/EpubPosition/ChapterXPathResolver.cpp
   ${REPO_ROOT}/lib/EpubPosition/HighlightPositionResolver.cpp
   ${REPO_ROOT}/lib/EpubPosition/ProgressMapper.cpp
