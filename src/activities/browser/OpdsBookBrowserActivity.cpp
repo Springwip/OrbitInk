@@ -40,6 +40,7 @@
 #include "network/HttpDownloader.h"
 #include "network/HttpRedirectPolicy.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookUpdateMigration.h"
 #include "util/OpdsDownloadFolder.h"
 #include "util/OpdsFeedError.h"
 #include "util/StringUtils.h"
@@ -261,6 +262,12 @@ void OpdsBookBrowserActivity::loop() {
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       navigateBack();
     }
+    return;
+  }
+
+  if (feedCancelled) {
+    feedCancelled = false;
+    goHomeAfterCancel ? onGoHome() : navigateBack();
     return;
   }
 
@@ -658,6 +665,17 @@ void OpdsBookBrowserActivity::showLoadingBeforeFetch() {
   }
 }
 
+// A slow server holds this task for the whole request: Back and Home are read from inside it.
+bool OpdsBookBrowserActivity::pollFeedCancel() {
+  if (feedCancelled) return true;
+  mappedInput.update();
+  goHomeAfterCancel = mappedInput.wasHomeGesture();
+  const bool backHeld = mappedInput.isPressed(MappedInputManager::Button::Back);
+  feedCancelled = goHomeAfterCancel || backHeld || mappedInput.wasReleased(MappedInputManager::Button::Back);
+  if (backHeld) mappedInput.suppressNextBackRelease();
+  return feedCancelled;
+}
+
 void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   RenderLock lock;  // Loading is visible; publish the new feed and final state together.
   if (!ensureEntryBuffer()) {
@@ -720,11 +738,18 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
     downloadOptions.authorizationOrigin = authorizationOrigin;
     downloadOptions.session = &requestSession;
     downloadOptions.finalUrl = &finalFeedUrl;
+    downloadOptions.shouldCancel = [this] { return pollFeedCancel(); };
     result = catalogClient.get(
         url, [&parser](const uint8_t* data, const size_t len) { return parser.write(data, len) == len; },
         server.username, server.password, std::move(downloadOptions), &diagnostics);
   }
   parser.flush();  // Finalize before publishing or discarding the bounded entry array.
+
+  if (feedCancelled) {
+    LOG_INF("OPDS", "Feed cancelled");
+    clearEntries();
+    return;  // still on the loading screen, which loop() leaves
+  }
 
   // A parser rejection is the cause of a callback-aborted download, rather
   // than a server/connectivity error. Do not hide it behind the HTTP result.
@@ -783,6 +808,7 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
       options.authorizationOrigin = authorizationOrigin;
       options.session = &requestSession;
       options.maxBytes = 16 * 1024;
+      options.shouldCancel = [this] { return pollFeedCancel(); };
       std::string finalDescriptionUrl;
       options.finalUrl = &finalDescriptionUrl;
       const auto fetched = catalogClient.get(
@@ -790,6 +816,7 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
           [&description](const uint8_t* bytes, size_t size) { return description.write(bytes, size) == size; },
           server.username, server.password, options);
       description.flush();
+      feedCancelled = false;  // the catalog itself is here: only its search is given up
       if (fetched == HttpDownloader::OK && !description.error() && !description.getTemplate().empty()) {
         const std::string& descriptionBase = finalDescriptionUrl.empty() ? descriptionUrl : finalDescriptionUrl;
         const auto resolved =
@@ -1115,6 +1142,10 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
   downloadOptions.shouldCancel = pollCancel;
   downloadOptions.authorizationOrigin = authorizationOrigin;
   downloadOptions.stageAsPart = true;
+  // The notes of a replaced book are named by its content: it stays beside the new copy until
+  // they have moved (finishDownload). One a reset left behind moves first.
+  downloadOptions.keepReplaced = true;
+  if (BookUpdateMigration::pending(request.filename)) BookUpdateMigration::begin(request.filename, false);
   std::string resolvedPath;
   downloadOptions.useServerFilename = server.useServerFilename;
   downloadOptions.overwriteApprovedPath = approvedPath;
@@ -1152,7 +1183,9 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
 void OpdsBookBrowserActivity::finishDownload(DownloadRequest request, const HttpDownloader::DownloadError result,
                                              const std::string& resolvedPath) {
   if (result == HttpDownloader::OK) {
-    if (!clearBookCachePreservingUserState(resolvedPath)) {
+    if (BookUpdateMigration::pending(resolvedPath)) {
+      BookUpdateMigration::begin(resolvedPath, /*renderCacheIsOld=*/true);
+    } else if (!clearBookCachePreservingUserState(resolvedPath)) {
       LOG_ERR("OPDS", "File saved but cache refresh failed: %s", resolvedPath.c_str());
       RenderLock lock;
       state = BrowserState::ERROR;

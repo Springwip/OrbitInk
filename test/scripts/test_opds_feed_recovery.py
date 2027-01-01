@@ -39,6 +39,7 @@ prefix = r'''
 
 #define LOG_DBG(...) ((void)0)
 #define LOG_ERR(...) ((void)0)
+#define LOG_INF(...) ((void)0)
 struct RenderLock {};
 struct I18n { static I18n& getInstance() { static I18n value; return value; } const char* getCode() const { return "en"; } };
 void replaceFolderEmoji(std::string&) {}
@@ -50,10 +51,10 @@ constexpr const char *STR_MEMORY_ERROR = "memory", *STR_NO_SERVER_URL = "no serv
   *STR_NO_ENTRIES = "empty";
 const char* tr(const char* text) { return text; }
 struct HttpDownloader {
-  enum DownloadError { OK, HTTP_ERROR, UNAUTHORIZED, FILE_ERROR };
+  enum DownloadError { OK, HTTP_ERROR, UNAUTHORIZED, FILE_ERROR, ABORTED };
   struct Session { void reset() {} };
   struct DownloadOptions { std::string_view authorizationOrigin; Session* session = nullptr;
-    std::string* finalUrl = nullptr; size_t maxBytes = 0; };
+    std::string* finalUrl = nullptr; size_t maxBytes = 0; std::function<bool()> shouldCancel; };
   static inline std::map<std::string, std::pair<std::string,std::string>> documents;
   static inline std::vector<std::string> urls;
   static inline std::string response, requestedUrl;
@@ -76,6 +77,7 @@ struct HttpDownloader {
     delivered = 0;
     for (size_t offset = 0; offset < payload.size(); offset += 37) {
       const size_t n = std::min(size_t{37}, payload.size() - offset);
+      if (options.shouldCancel && options.shouldCancel()) return ABORTED;
       delivered += n;
       if (!cb(reinterpret_cast<const uint8_t*>(payload.data() + offset), n)) {
         diagnostics->callbackRejected = true;
@@ -113,6 +115,9 @@ struct OpdsBookBrowserActivity {
     std::string resolveLabel(const std::string& text) { return text; }
   } mappedInput;
   void requestUpdate() {}
+  int cancelAfter = -1;  // polls before Back is seen
+  bool feedCancelled = false;
+  bool pollFeedCancel() { return feedCancelled = feedCancelled || (cancelAfter >= 0 && cancelAfter-- == 0); }
   bool ensureEntryBuffer();
   void clearEntries();
   bool appendEntry(OpdsEntry&&);
@@ -208,6 +213,14 @@ int main() {
   browser.fetchFeed("");
   assert(browser.entryCount == browser.OPDS_BROWSER_ENTRY_CAPACITY);
   assert(XmlTestHeap::live == 0);
+  // Back while the server is still answering: nothing half read is shown, and no error either.
+  browser.errorMessage.clear();
+  browser.cancelAfter = 3;
+  browser.fetchFeed("");
+  assert(browser.feedCancelled && HttpDownloader::delivered == 3 * 37);
+  assert(browser.errorMessage.empty());
+  assertEmpty(browser);
+  browser.feedCancelled = false;
   HttpDownloader::response = R"({"navigation":[{"title":"JSON folder","href":"next"}],"links":[{"rel":"next","href":"page2"}]})";
   browser.fetchFeed("");
   assert(browser.entryCount == 2 && browser.hasNextPageRow);

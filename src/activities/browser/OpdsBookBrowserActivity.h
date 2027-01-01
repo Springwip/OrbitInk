@@ -106,6 +106,7 @@ class OpdsBookBrowserActivity final : public Activity {
   // A blocking downloader consumes the one-shot Home event itself. Defer the
   // activity exit until HttpDownloader has unwound and closed the partial file.
   bool goHomeAfterCancel = false;
+  bool feedCancelled = false;  // Back during a feed: left from loop(), once its request has ended
   bool catalogReleasedForDownload = false;
   int downloadSelectorIndex = 0;
   int downloadTopIndex = 0;
@@ -131,6 +132,7 @@ class OpdsBookBrowserActivity final : public Activity {
   void onWifiSelectionComplete(bool connected);
   void showLoadingBeforeFetch();
   void fetchFeed(const std::string& path);
+  bool pollFeedCancel();
   bool ensureEntryBuffer();
   void clearEntries();
   bool appendEntry(OpdsEntry&& entry);

@@ -195,6 +195,8 @@ pictures and fonts are fixed.
   card each time. Not tried on a reader yet.
 - **BookOrbit sync**: a request that does not fit in memory is put off instead of being sent cut short. Not tried on a
   reader yet.
+- **OPDS catalogs**: Back and Home leave a catalog that is slow to answer, and replacing a book keeps its notes and
+  place. Not tried on a reader yet.
 
 #### Added
 
