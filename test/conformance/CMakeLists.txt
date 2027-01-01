@@ -58,3 +58,23 @@ target_compile_definitions(BidiConformanceTest PRIVATE
 
 target_link_libraries(BidiConformanceTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(BidiConformanceTest)
+
+add_executable(DictionaryConformanceTest
+  DictionaryConformanceTest.cpp
+  ${REPO_ROOT}/lib/DictHtmlRenderer/DictHtmlRenderer.cpp
+  ${REPO_ROOT}/lib/Epub/Epub/htmlEntities.cpp
+)
+
+target_include_directories(DictionaryConformanceTest PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${REPO_ROOT}/test/chapter_html_slim_parser/stubs
+  ${REPO_ROOT}/lib/DictHtmlRenderer
+  ${REPO_ROOT}/lib/Epub
+)
+
+target_compile_definitions(DictionaryConformanceTest PRIVATE
+  CONFORMANCE_CASES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/cases"
+)
+
+target_link_libraries(DictionaryConformanceTest PRIVATE crosspoint_test_common EXPAT::EXPAT GTest::gtest_main)
+gtest_discover_tests(DictionaryConformanceTest)

@@ -1,8 +1,10 @@
 #include "DictHtmlRenderer.h"
 
+#include <Epub/htmlEntities.h>
 #include <HalStorage.h>
 #include <Logging.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -30,6 +32,33 @@ bool isDiscardedVoidTag(const char* name, int len) {
     if (rangeTagEquals(name, len, tag)) return true;
   }
   return false;
+}
+
+// Elements that start and end a line, as the HTML rendering rules lay them out, apart from those
+// DictHtmlRenderer::classify() treats in their own way.
+bool isLineTag(const char* name, int len) {
+  static constexpr const char* kTags[] = {
+      "address", "article", "aside", "body",   "caption",  "center",  "details",   "dialog", "dir",
+      "div",     "dl",      "dt",    "footer", "form",     "header",  "hgroup",    "legend", "main",
+      "menu",    "nav",     "p",     "pre",    "search",   "section", "summary",   "table",  "tbody",
+      "tfoot",   "thead",   "br",    "hr",     "fieldset", "figure",  "figcaption"};
+  for (const char* tag : kTags) {
+    if (rangeTagEquals(name, len, tag)) return true;
+  }
+  return false;
+}
+
+// Elements whose text a browser never shows.
+bool isHiddenTag(const char* name, int len) {
+  static constexpr const char* kTags[] = {"script", "style", "template", "title", "audio", "video"};
+  for (const char* tag : kTags) {
+    if (rangeTagEquals(name, len, tag)) return true;
+  }
+  return false;
+}
+
+bool isHeadingTag(const char* name, int len) {
+  return len == 2 && asciiLower(name[0]) == 'h' && name[1] >= '1' && name[1] <= '6';
 }
 
 bool isDictionaryBullet(uint32_t cp) {
@@ -93,6 +122,7 @@ DictHtmlRenderer::TagAction DictHtmlRenderer::classify(const XML_Char* name) {
   if (strcmp(name, "poem") == 0) return TagAction::BLOCK_STRIP;
   if (strcmp(name, "ref") == 0) return TagAction::BLOCK_STRIP;
   if (strcmp(name, "img") == 0) return TagAction::BLOCK_STRIP;
+  if (isHiddenTag(name, static_cast<int>(nameLen))) return TagAction::BLOCK_STRIP;
 
   // Children of block-strip tags (registered to avoid unknown-tag errors)
   if (strcmp(name, "defs") == 0) return TagAction::REGISTERED;
@@ -100,9 +130,6 @@ DictHtmlRenderer::TagAction DictHtmlRenderer::classify(const XML_Char* name) {
   if (strcmp(name, "path") == 0) return TagAction::REGISTERED;
   if (strcmp(name, "rect") == 0) return TagAction::REGISTERED;
   if (strcmp(name, "use") == 0) return TagAction::REGISTERED;
-  if (strcmp(name, "table") == 0) return TagAction::REGISTERED;
-  if (strcmp(name, "tr") == 0) return TagAction::REGISTERED;
-  if (strcmp(name, "td") == 0) return TagAction::REGISTERED;
 
   // Inline formatting
   if (strcmp(name, "b") == 0) return TagAction::FORMAT_BOLD;
@@ -119,10 +146,11 @@ DictHtmlRenderer::TagAction DictHtmlRenderer::classify(const XML_Char* name) {
   if (strcmp(name, "big") == 0) return TagAction::FORMAT_SMALL;
 
   // Block structure
-  if (strcmp(name, "p") == 0) return TagAction::BLOCK_BREAK;
-  if (strcmp(name, "div") == 0) return TagAction::BLOCK_BREAK;
-  if (strcmp(name, "br") == 0 || strcmp(name, "hr") == 0) return TagAction::BLOCK_BREAK;
-  if (strcmp(name, "blockquote") == 0) return TagAction::BLOCK_QUOTE;
+  if (strcmp(name, "table") == 0) return TagAction::TABLE;
+  if (isLineTag(name, static_cast<int>(nameLen))) return TagAction::BLOCK_BREAK;
+  if (strcmp(name, "blockquote") == 0 || strcmp(name, "dd") == 0) return TagAction::BLOCK_QUOTE;
+  if (strcmp(name, "tr") == 0) return TagAction::TABLE_ROW;
+  if (strcmp(name, "td") == 0 || strcmp(name, "th") == 0) return TagAction::TABLE_CELL;
 
   // Lists
   if (strcmp(name, "li") == 0) return TagAction::LIST_ITEM;
@@ -130,10 +158,7 @@ DictHtmlRenderer::TagAction DictHtmlRenderer::classify(const XML_Char* name) {
   if (strcmp(name, "ul") == 0) return TagAction::LIST_CONTAINER;
 
   // Headings
-  if (strcmp(name, "h1") == 0) return TagAction::HEADING;
-  if (strcmp(name, "h2") == 0) return TagAction::HEADING;
-  if (strcmp(name, "h3") == 0) return TagAction::HEADING;
-  if (strcmp(name, "h4") == 0) return TagAction::HEADING;
+  if (isHeadingTag(name, static_cast<int>(nameLen))) return TagAction::HEADING;
 
   // Special
   if (strcmp(name, "abbr") == 0) return TagAction::ABBR;
@@ -190,11 +215,13 @@ void DictHtmlRenderer::reset() {
   htmlInput_.clear();
   normalizedHtml_.clear();
   discardTagUntilClose_ = false;
+  inComment_ = false;
   tagStack.clear();
   parseError = false;
   fmt = FormatState{};
   newlinePending = false;
   listItemPending = false;
+  inTable_ = false;
   spanSink_ = SpanSink{};  // batch mode by default; streaming sets it after reset()
 
   // Reuse the existing parser (cheap reset) rather than free+create on every
@@ -255,7 +282,7 @@ void DictHtmlRenderer::pushSpan() {
 void DictHtmlRenderer::emitText(const char* s, int len) {
   if (len <= 0) return;
   for (int i = 0; i < len; i++) {
-    if (i + 2 < len && static_cast<unsigned char>(s[i]) >= 0xE0 && static_cast<unsigned char>(s[i]) <= 0xEF &&
+    if (len - i > 2 && static_cast<unsigned char>(s[i]) >= 0xE0 && static_cast<unsigned char>(s[i]) <= 0xEF &&
         (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80 &&
         (static_cast<unsigned char>(s[i + 2]) & 0xC0) == 0x80) {
       const uint32_t cp = ((static_cast<uint32_t>(s[i]) & 0x0F) << 12) |
@@ -340,9 +367,17 @@ void XMLCALL DictHtmlRenderer::onStart(void* ud, const XML_Char* name, const XML
         self->fmt.bold = true;
         break;
 
+      case TagAction::TABLE:
+        self->inTable_ = true;
+        [[fallthrough]];
       case TagAction::BLOCK_BREAK:
         self->flushPending();
         self->newlinePending = true;
+        break;
+
+      case TagAction::TABLE_ROW:
+        self->flushPending();
+        if (self->inTable_) self->newlinePending = true;
         break;
 
       case TagAction::BLOCK_QUOTE:
@@ -425,9 +460,17 @@ void XMLCALL DictHtmlRenderer::onEnd(void* ud, const XML_Char* name) {
         self->flushPending();
         break;
 
+      case TagAction::TABLE:
+        self->inTable_ = false;
+        [[fallthrough]];
       case TagAction::BLOCK_BREAK:
         self->flushPending();
         self->newlinePending = true;
+        break;
+
+      case TagAction::TABLE_ROW:
+        self->flushPending();
+        if (self->inTable_) self->newlinePending = true;
         break;
 
       case TagAction::BLOCK_QUOTE:
@@ -441,6 +484,12 @@ void XMLCALL DictHtmlRenderer::onEnd(void* ud, const XML_Char* name) {
         break;
 
       case TagAction::LIST_ITEM:
+        self->flushPending();
+        break;
+
+      case TagAction::TABLE_CELL:
+        // There is no table on this screen: the cells of a row follow each other, apart.
+        self->emitText("  ", 2);
         self->flushPending();
         break;
 
@@ -519,35 +568,21 @@ void XMLCALL DictHtmlRenderer::onText(void* ud, const XML_Char* s, int len) {
 // Returns the UTF-8 replacement for a known HTML named entity (matched by
 // in-place strncmp — no copy, no stack buffer). Returns nullptr for unknowns.
 // Empty string ("") means the entity should be silently dropped (zero-width chars).
-static const char* lookupHtmlEntity(const char* name, int nameLen) {
+static const char* dictionaryEntity(const char* name, int nameLen) {
   struct E {
     const char* n;
     int nLen;
     const char* utf8;
   };
   static constexpr E kTable[] = {
-      {"lsqb", 4, "["},
-      {"rsqb", 4, "]"},
-      {"nbsp", 4, " "},
-      {"ndash", 5, "\xE2\x80\x93"},   // –
-      {"mdash", 5, "\xE2\x80\x94"},   // —
-      {"hellip", 6, "\xE2\x80\xA6"},  // …
-      {"bull", 4, "\xE2\x80\xA2"},    // •
-      {"dagger", 6, "\xE2\x80\xA0"},  // †
-      {"sect", 4, "\xC2\xA7"},        // §
-      {"para", 4, "\xC2\xB6"},        // ¶
-      {"prime", 5, "\xE2\x80\xB2"},   // ′
-      {"Prime", 5, "\xE2\x80\xB3"},   // ″
-      {"times", 5, "\xC3\x97"},       // ×
-      {"minus", 5, "\xE2\x88\x92"},   // −
-      {"middot", 6, "\xC2\xB7"},      // ·
-      {"lrm", 3, ""},                 // LEFT-TO-RIGHT MARK — zero-width, drop
-      {"rlm", 3, ""},                 // RIGHT-TO-LEFT MARK — zero-width, drop
+      {"lsqb", 4, "["}, {"rsqb", 4, "]"}, {"nbsp", 4, " "}, {"lrm", 3, ""},  // zero-width marks: dropped
+      {"rlm", 3, ""},
   };
   for (const auto& e : kTable) {
     if (e.nLen == nameLen && strncmp(name, e.n, nameLen) == 0) return e.utf8;
   }
-  return nullptr;
+  // `name` always sits between its '&' and its ';'.
+  return lookupHtmlEntity(name - 1, static_cast<size_t>(nameLen) + 2);
 }
 
 void DictHtmlRenderer::normalizeHtmlChunk(const char* buf, int len, bool isLast) {
@@ -567,6 +602,16 @@ void DictHtmlRenderer::normalizeHtmlChunk(const char* buf, int len, bool isLast)
   }
 
   while (i < htmlInput_.size()) {
+    if (inComment_ || htmlInput_.compare(i, 4, "<!--") == 0) {
+      const size_t end = htmlInput_.find("-->", inComment_ ? i : i + 4);
+      inComment_ = end == std::string::npos;
+      if (inComment_) {
+        htmlCarry_.assign(htmlInput_, std::max(i, htmlInput_.size() - 2), std::string::npos);
+        return;
+      }
+      i = end + 3;
+      continue;
+    }
     if (htmlInput_[i] != '<') {
       const unsigned char c = static_cast<unsigned char>(htmlInput_[i++]);
       // XML rejects these bytes even though they occur in some legacy HTML
@@ -702,7 +747,7 @@ const std::vector<StyledSpan>& DictHtmlRenderer::render(const char* html, int le
             break;
           }
         } else {
-          const char* repl = lookupHtmlEntity(nameStart, nameLen);
+          const char* repl = dictionaryEntity(nameStart, nameLen);
           if (repl && repl[0] != '\0') {
             if (XML_Parse(parser, repl, static_cast<int>(strlen(repl)), 0) != XML_STATUS_OK) {
               parseError = true;
@@ -803,7 +848,7 @@ void DictHtmlRenderer::feedEntityResolved(const char* buf, int len, bool isLast,
           return;
         }
       } else {
-        const char* repl = lookupHtmlEntity(nameStart, nameLen);
+        const char* repl = dictionaryEntity(nameStart, nameLen);
         if (repl && repl[0] != '\0') {
           if (XML_Parse(parser, repl, static_cast<int>(strlen(repl)), 0) != XML_STATUS_OK) {
             parseError = true;
@@ -856,12 +901,17 @@ void DictHtmlRenderer::feedPlainText(const char* buf, int len, bool isLast, char
       }
 
       const int nameLen = nameStart - nameBegin;
-      const bool isBreak =
-          rangeTagEquals(buf + nameBegin, nameLen, "br") || rangeTagEquals(buf + nameBegin, nameLen, "hr") ||
-          rangeTagEquals(buf + nameBegin, nameLen, "p") || rangeTagEquals(buf + nameBegin, nameLen, "div") ||
-          rangeTagEquals(buf + nameBegin, nameLen, "ol") || rangeTagEquals(buf + nameBegin, nameLen, "ul") ||
-          rangeTagEquals(buf + nameBegin, nameLen, "li") ||
-          (nameLen == 2 && asciiLower(buf[nameBegin]) == 'h' && buf[nameBegin + 1] >= '1' && buf[nameBegin + 1] <= '6');
+      const char* tag = buf + nameBegin;
+      const bool isBreak = isLineTag(tag, nameLen) || isHeadingTag(tag, nameLen) ||
+                           rangeTagEquals(tag, nameLen, "ol") || rangeTagEquals(tag, nameLen, "ul") ||
+                           rangeTagEquals(tag, nameLen, "li") || rangeTagEquals(tag, nameLen, "dd") ||
+                           rangeTagEquals(tag, nameLen, "blockquote");
+      if (rangeTagEquals(tag, nameLen, "table")) inTable_ = true;
+      if (inTable_ && rangeTagEquals(tag, nameLen, "tr")) {
+        flushPending();
+        newlinePending = true;
+      }
+      if (rangeTagEquals(tag, nameLen, "td") || rangeTagEquals(tag, nameLen, "th")) emitText(" ", 1);
       if (isBreak) {
         flushPending();
         newlinePending = true;
@@ -903,7 +953,7 @@ void DictHtmlRenderer::feedPlainText(const char* buf, int len, bool isLast, char
     if (nameLen == 2 && strncmp(name, "gt", 2) == 0) replacement = ">";
     if (nameLen == 4 && strncmp(name, "quot", 4) == 0) replacement = "\"";
     if (nameLen == 4 && strncmp(name, "apos", 4) == 0) replacement = "'";
-    if (!replacement) replacement = lookupHtmlEntity(name, nameLen);
+    if (!replacement) replacement = dictionaryEntity(name, nameLen);
 
     if (replacement) {
       emitText(replacement, static_cast<int>(strlen(replacement)));

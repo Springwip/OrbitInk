@@ -112,6 +112,9 @@ class DictHtmlRenderer {
     SPAN,
     WIKI_ANNOT,
     REGISTERED,
+    TABLE,
+    TABLE_ROW,
+    TABLE_CELL,
     STRIP_KEEP,
   };
 
@@ -175,6 +178,7 @@ class DictHtmlRenderer {
   // Transient rendering flags — NOT saved/restored per tag
   bool newlinePending = false;
   bool listItemPending = false;
+  bool inTable_ = false;  // XDXF also has a <tr>, for a pronunciation: a line of its own only in a table
 
   std::vector<char> textBuf;
 
@@ -184,6 +188,7 @@ class DictHtmlRenderer {
   std::string htmlInput_;
   std::string normalizedHtml_;
   bool discardTagUntilClose_ = false;
+  bool inComment_ = false;
 
   std::vector<StyledSpan> spans;
 

@@ -1,0 +1,300 @@
+<b>abbaye</b> <i>n. f.</i><br>Monast&egrave;re dirig&eacute; par un abb&eacute;.	abbaye n. f. | Monastère dirigé par un abbé.
+<p>Une &laquo;&nbsp;b&ecirc;te&nbsp;&raquo; &ndash; &frac12; &euro; &OElig;uvre &copy; &alpha;&beta;</p>	Une « bête » – ½ € Œuvre © αβ
+<ol><li>premier<li>second<li>troisi&egrave;me</ol>suite	premier | second | troisième | suite
+<OL><LI>Premier</LI><LI>Second</LI></OL><P>Fin	Premier | Second | Fin
+<dl><dt>mot</dt><dd>sens un</dd><dd>sens deux</dd><dt>autre</dt><dd>sens</dd></dl>	mot | sens un | sens deux | autre | sens
+<table><tr><th>sing.</th><th>plur.</th></tr><tr><td>cheval</td><td>chevaux</td></tr></table>apr&egrave;s	sing. plur. | cheval chevaux | après
+<h1>un</h1>texte<h5>cinq</h5>texte<h6>six</h6>texte	un | texte | cinq | texte | six | texte
+<div>a<div>b</div>c</div>d<section>e</section>f<blockquote>g</blockquote>h	a | b | c | d | e | f | g | h
+<style>.x { color: red }</style><script>var a = "b";</script><span class="x">visible</span>	visible
+H<sub>2</sub>O et E=mc<sup>2</sup>, <font color=red size="2">rouge</font>	H2O et E=mc2, rouge
+AT&T &amp; R&D; &#233;&#xE8; &unknown; 5 &lt; 6 &gt; 4	AT&T & R&D; éè &unknown; 5 < 6 > 4
+une image <img src="a.png" alt="x"> puis <a href="bword://chat">chat</a><hr>fin	une image puis chat | fin
+<center>titre</center>suite<pre>code</pre>suite	titre | suite | code | suite
+<b><i>gras italique</b></i> normal	gras italique normal
+<!-- note -->avant<!-- l'autre --> apr&egrave;s<br/>ligne	avant après | ligne
+<k>mot</k><tr>[mo]</tr><co>note</co> d&eacute;finition	mot[mo]note définition
+long<!-- une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite une note d'auteur > la suite -->ue note	longue note
+mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot fin&eacute;e <b>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</b>	mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot finée xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+prix &euro;5 &mdash; &ldquo;cit&eacute;&rdquo; &lsquo;x&rsquo; &hellip;	prix €5 — “cité” ‘x’ …
+<p>un</p><p>deux</p>été 中文 русский	un | deux | été 中文 русский
+<ol><li><h6><sub>&times; &eacute;t&eacute; 1. l&rsquo;eau</sub></h6></li><li><font><span>n.&nbsp;m.</span></font></li></ol><br><h1>genre</h1><br><small><sub>(vx) &times; &times; —</sub></small>	× été 1. l’eau | n. m. | genre | (vx) × × —
+<u><sup>genre l&rsquo;eau</sup></u> <cite>mot</cite>	genre l’eau mot
+<h6><font>(vx)</font></h6><ol><li><section>genre genre</section></li><li>1. genre &times; lat.</li></ol><dl><dt><em>(vx) mot</em></dt><dd><dl><dt>genre</dt><dd><small>&times; à</small></dd><dt>genre à</dt><dd><font>&times;</font></dd></dl></dd><dt><mark>lat. &times; &times; à</mark></dt><dd>A&amp;B genre genre à</dd><dt>A&amp;B &eacute;t&eacute; l&rsquo;eau l&rsquo;eau</dt><dd><u><code>n.&nbsp;m.</code></u></dd></dl>&eacute;t&eacute; à mot A&amp;B	(vx) | genre genre | 1. genre × lat. | (vx) mot | genre | × à | genre à | × | lat. × × à | A&B genre genre à | A&B été l’eau l’eau | n. m. | été à mot A&B
+<code><sub>lat. à à</sub></code> <sup><cite>n.&nbsp;m. 1. &times; n.&nbsp;m.</cite></sup> lat.	lat. à à n. m. 1. × n. m. lat.
+<u>(vx) — lat.</u>	(vx) — lat.
+n.&nbsp;m. 1. lat.	n. m. 1. lat.
+<ol><li><font>— 1. à</font></li><li><q><font>— genre lat. l&rsquo;eau</font></q></li><li>&times;</li></ol><br><center><sup><span>— genre</span></sup></center><br><h3><span><em>lat. l&rsquo;eau</em></span></h3><br>l&rsquo;eau (vx) &times;	— 1. à | — genre lat. l’eau | × | — genre | lat. l’eau | l’eau (vx) ×
+<article><article><sub>l&rsquo;eau &eacute;t&eacute; A&amp;B</sub></article></article><cite><mark>lat.</mark></cite><article><font>mot genre</font></article>	l’eau été A&B | lat. | mot genre
+<i>lat. l&rsquo;eau (vx)</i><h3>l&rsquo;eau mot</h3>	lat. l’eau (vx) | l’eau mot
+<article>à &eacute;t&eacute; A&amp;B</article> mot lat. l&rsquo;eau &times; <dl><dt><span>genre lat. à n.&nbsp;m.</span></dt><dd><small><mark>à 1. &eacute;t&eacute; &times;</mark></small></dd></dl> lat. genre	à été A&B | mot lat. l’eau × | genre lat. à n. m. | à 1. été × | lat. genre
+(vx) à &times; &eacute;t&eacute; <blockquote><b>1. —</b></blockquote> <h6><q><mark>lat. à &eacute;t&eacute;</mark></q></h6> <em>genre mot</em>	(vx) à × été | 1. — | lat. à été | genre mot
+<article><center><h6><em><em>1. — l&rsquo;eau A&amp;B</em></em></h6></center></article> <font><code>lat. l&rsquo;eau</code></font> <table><tr><td>mot</td><td>mot &times; à</td><td>(vx) &times;</td></tr><tr><td><small>— 1. mot n.&nbsp;m.</small></td><td><u>genre (vx) &times; l&rsquo;eau</u></td><td>A&amp;B</td></tr></table> <b><cite>1.</cite></b>	1. — l’eau A&B | lat. l’eau | mot mot × à (vx) × | — 1. mot n. m. genre (vx) × l’eau A&B | 1.
+<b><code>genre</code></b><dl><dt>1.</dt><dd>&eacute;t&eacute;</dd><dt><sup>(vx)</sup></dt><dd><sub>mot &eacute;t&eacute; l&rsquo;eau à</sub></dd></dl>	genre | 1. | été | (vx) | mot été l’eau à
+<strong><i>A&amp;B lat.</i></strong>genre &eacute;t&eacute;<h1>A&amp;B &eacute;t&eacute; A&amp;B</h1>&times; 1.	A&B lat.genre été | A&B été A&B | × 1.
+lat. &eacute;t&eacute;<br><h1><i><strong>à</strong></i></h1><br><font><strong>n.&nbsp;m. &eacute;t&eacute; (vx) l&rsquo;eau</strong></font><br><ol><li><code>genre</code></li><li>l&rsquo;eau l&rsquo;eau &eacute;t&eacute; lat.</li><li>l&rsquo;eau</li></ol>	lat. été | à | n. m. été (vx) l’eau | genre | l’eau l’eau été lat. | l’eau
+<span><code>mot mot lat. mot</code></span><br><font><small>n.&nbsp;m.</small></font><br><sub>l&rsquo;eau A&amp;B genre</sub><br><dl><dt><b>A&amp;B &times; &times;</b></dt><dd><sub><u>mot l&rsquo;eau lat.</u></sub></dd><dt>l&rsquo;eau A&amp;B à (vx)</dt><dd>mot genre &times;</dd><dt>à l&rsquo;eau &times;</dt><dd><h6><small>—</small></h6></dd></dl>	mot mot lat. mot | n. m. | l’eau A&B genre | A&B × × | mot l’eau lat. | l’eau A&B à (vx) | mot genre × | à l’eau × | —
+n.&nbsp;m. (vx) (vx) A&amp;B <i><code>genre 1. n.&nbsp;m.</code></i> <cite><small>genre n.&nbsp;m. 1. l&rsquo;eau</small></cite>	n. m. (vx) (vx) A&B genre 1. n. m. genre n. m. 1. l’eau
+<center><mark>n.&nbsp;m.</mark></center><u>n.&nbsp;m.</u><table><tr><td><cite>genre</cite></td><td><cite>l&rsquo;eau A&amp;B</cite></td></tr><tr><td>à n.&nbsp;m. l&rsquo;eau</td></tr><tr><td><code>l&rsquo;eau &eacute;t&eacute; &eacute;t&eacute;</code></td></tr></table>	n. m. | n. m. | genre l’eau A&B | à n. m. l’eau | l’eau été été
+<center>A&amp;B A&amp;B</center><br><ul><li><section><em>— &times; mot A&amp;B</em></section></li></ul>	A&B A&B | — × mot A&B
+<span><font>genre lat. 1. —</font></span><sup>genre 1. genre &times;</sup><center>l&rsquo;eau</center>n.&nbsp;m.	genre lat. 1. —genre 1. genre × | l’eau | n. m.
+<section><table><tr><td>l&rsquo;eau</td><td>genre</td><td>1. A&amp;B A&amp;B</td></tr><tr><td>genre mot</td><td>&times; l&rsquo;eau lat. &times;</td><td>— lat. mot</td></tr></table></section>	l’eau genre 1. A&B A&B | genre mot × l’eau lat. × — lat. mot
+<dl><dt>&eacute;t&eacute; lat. mot n.&nbsp;m.</dt><dd>(vx)</dd><dt>à (vx) genre</dt><dd><h1>— 1. l&rsquo;eau à</h1></dd><dt>lat. 1. — 1.</dt><dd><section>&times; A&amp;B</section></dd></dl><br>l&rsquo;eau —<br><i>&eacute;t&eacute;</i>	été lat. mot n. m. | (vx) | à (vx) genre | — 1. l’eau à | lat. 1. — 1. | × A&B | l’eau — | été
+<h6>genre A&amp;B</h6>lat.<center><table><tr><td><u>1. &eacute;t&eacute;</u></td><td><font>A&amp;B (vx) (vx) A&amp;B</font></td><td>&times; l&rsquo;eau &times;</td></tr></table></center>	genre A&B | lat. | 1. été A&B (vx) (vx) A&B × l’eau ×
+<section><section><cite>(vx) genre</cite></section></section><br><section><ol><li>à &times; mot genre</li><li><h6>&times;</h6></li><li><article>1. l&rsquo;eau A&amp;B</article></li></ol></section><br><ul><li><h3><mark>— mot 1. genre</mark></h3></li><li><i>A&amp;B &eacute;t&eacute; genre</i></li><li><em><small>1. genre mot 1.</small></em></li></ul><br><p><i><u>A&amp;B — mot</u></i></p>	(vx) genre | à × mot genre | × | 1. l’eau A&B | — mot 1. genre | A&B été genre | 1. genre mot 1. | A&B — mot
+<cite>mot</cite> <strong>l&rsquo;eau — A&amp;B l&rsquo;eau</strong> A&amp;B <section><ul><li>&times; à n.&nbsp;m.</li><li>n.&nbsp;m. à</li><li><sub>A&amp;B</sub></li></ul></section>	mot l’eau — A&B l’eau A&B | × à n. m. | n. m. à | A&B
+<p><em><strong>(vx) (vx) 1. à</strong></em></p><span>genre A&amp;B</span>	(vx) (vx) 1. à | genre A&B
+<table><tr><td>genre</td></tr></table><b>genre lat. — (vx)</b>	genre | genre lat. — (vx)
+<ol><li><h1>l&rsquo;eau</h1></li></ol><br><p><sup>genre</sup></p>	l’eau | genre
+<ul><li><i><mark>lat.</mark></i></li></ul> <ol><li><cite><b>1. 1. &times; mot</b></cite></li><li><h1>lat. 1.</h1></li></ol> <ul><li><blockquote><em><q>mot</q></em></blockquote></li><li>1. &eacute;t&eacute; — n.&nbsp;m.</li></ul> <small>n.&nbsp;m. à</small>	lat. | 1. 1. × mot | lat. 1. | mot | 1. été — n. m. | n. m. à
+l&rsquo;eau lat. l&rsquo;eau genreA&amp;B<u><mark>n.&nbsp;m. &times; — &times;</mark></u>	l’eau lat. l’eau genreA&Bn. m. × — ×
+<section>l&rsquo;eau à</section> <ol><li><h1>&eacute;t&eacute;</h1></li><li><small><mark>à — &times; —</mark></small></li><li>l&rsquo;eau n.&nbsp;m. &times;</li></ol> <q><small>A&amp;B n.&nbsp;m. n.&nbsp;m. à</small></q> (vx) &eacute;t&eacute; genre	l’eau à | été | à — × — | l’eau n. m. × | A&B n. m. n. m. à (vx) été genre
+<section>A&amp;B</section> <em><sup>n.&nbsp;m. à &times;</sup></em>	A&B | n. m. à ×
+<blockquote><div><cite>mot 1.</cite></div></blockquote><br><dl><dt>n.&nbsp;m. n.&nbsp;m. à</dt><dd>&eacute;t&eacute; &eacute;t&eacute; à</dd></dl>	mot 1. | n. m. n. m. à | été été à
+<u>mot l&rsquo;eau lat. mot</u>	mot l’eau lat. mot
+<ol><li><article>n.&nbsp;m. &times;</article></li><li><b><q>mot lat.</q></b></li></ol> l&rsquo;eau &times; A&amp;B A&amp;B mot &eacute;t&eacute; (vx) <h6>A&amp;B l&rsquo;eau (vx) lat.</h6>	n. m. × | mot lat. | l’eau × A&B A&B mot été (vx) | A&B l’eau (vx) lat.
+<em>&times; mot &times; &eacute;t&eacute;</em>1.	× mot × été1.
+<sup><sup>A&amp;B 1. l&rsquo;eau à</sup></sup><br>A&amp;B à mot<br><dl><dt><mark>&eacute;t&eacute;</mark></dt><dd><section><sub>l&rsquo;eau — mot</sub></section></dd></dl>	A&B 1. l’eau à | A&B à mot | été | l’eau — mot
+<table><tr><td>genre lat. (vx) lat.</td><td>(vx) à</td><td>n.&nbsp;m. &times;</td></tr><tr><td>n.&nbsp;m.</td><td>&eacute;t&eacute; l&rsquo;eau n.&nbsp;m.</td></tr><tr><td>l&rsquo;eau 1. à</td><td>lat. 1. (vx) mot</td><td>&eacute;t&eacute; l&rsquo;eau 1. A&amp;B</td></tr></table>genre	genre lat. (vx) lat. (vx) à n. m. × | n. m. été l’eau n. m. | l’eau 1. à lat. 1. (vx) mot été l’eau 1. A&B | genre
+<b>— mot lat. lat.</b><dl><dt>mot l&rsquo;eau &times; A&amp;B</dt><dd>lat. 1. 1. genre</dd><dt>lat. n.&nbsp;m. 1. A&amp;B</dt><dd>n.&nbsp;m. A&amp;B</dd><dt><i>A&amp;B &times;</i></dt><dd><em>— &eacute;t&eacute;</em></dd></dl>	— mot lat. lat. | mot l’eau × A&B | lat. 1. 1. genre | lat. n. m. 1. A&B | n. m. A&B | A&B × | — été
+<small>à mot genre —</small><br><h6>1. genre (vx)</h6><br><p><span>lat. &times;</span></p>	à mot genre — | 1. genre (vx) | lat. ×
+(vx)<br><dl><dt><sub>à l&rsquo;eau</sub></dt><dd><b><small>&eacute;t&eacute; genre A&amp;B</small></b></dd><dt><font>&eacute;t&eacute;</font></dt><dd><i><mark>— A&amp;B l&rsquo;eau</mark></i></dd><dt>genre</dt><dd><small>(vx) lat. à A&amp;B</small></dd></dl>	(vx) | à l’eau | été genre A&B | été | — A&B l’eau | genre | (vx) lat. à A&B
+<code>— l&rsquo;eau —</code> <u><font>&eacute;t&eacute; à n.&nbsp;m.</font></u> lat. (vx)	— l’eau — été à n. m. lat. (vx)
+n.&nbsp;m.<p>l&rsquo;eau lat. &eacute;t&eacute; &times;</p><h6>&eacute;t&eacute; &eacute;t&eacute; à</h6>	n. m. | l’eau lat. été × | été été à
+<section><i><u>mot — l&rsquo;eau l&rsquo;eau</u></i></section><br><span><em>&eacute;t&eacute; genre (vx)</em></span>	mot — l’eau l’eau | été genre (vx)
+genre &times;<br><article><span><small>(vx)</small></span></article>	genre × | (vx)
+n.&nbsp;m. 1. &times; (vx)<u>— — &eacute;t&eacute; (vx)</u>	n. m. 1. × (vx)— — été (vx)
+<h6><b>1. &times;</b></h6> <section><cite><strong>lat. lat.</strong></cite></section> <div><div><span>n.&nbsp;m. à &eacute;t&eacute;</span></div></div> &eacute;t&eacute;	1. × | lat. lat. | n. m. à été | été
+<h3>1. à mot</h3>	1. à mot
+<sub><q>A&amp;B</q></sub><br>&eacute;t&eacute; à	A&B | été à
+<blockquote><section><u><code>genre à l&rsquo;eau lat.</code></u></section></blockquote>n.&nbsp;m. &eacute;t&eacute;<h1><code>(vx) n.&nbsp;m.</code></h1><ul><li><h6><sup><span>&eacute;t&eacute;</span></sup></h6></li><li>genre n.&nbsp;m.</li><li>genre l&rsquo;eau 1. 1.</li></ul>	genre à l’eau lat. | n. m. été | (vx) n. m. | été | genre n. m. | genre l’eau 1. 1.
+<h3>l&rsquo;eau &eacute;t&eacute; &times;</h3><br>n.&nbsp;m.	l’eau été × | n. m.
+A&amp;B<br><i>l&rsquo;eau n.&nbsp;m.</i><br><h1>—</h1><br>&times;	A&B | l’eau n. m. | — | ×
+lat. l&rsquo;eau (vx)	lat. l’eau (vx)
+<blockquote>(vx) n.&nbsp;m. (vx)</blockquote>	(vx) n. m. (vx)
+<sup>mot (vx) &eacute;t&eacute; à</sup>	mot (vx) été à
+<q><em>&eacute;t&eacute; A&amp;B &times; &eacute;t&eacute;</em></q><br><p>— n.&nbsp;m. l&rsquo;eau</p><br>(vx) à (vx) (vx)<br>A&amp;B à	été A&B × été | — n. m. l’eau | (vx) à (vx) (vx) | A&B à
+A&amp;B<br><div><sub><sub>genre n.&nbsp;m. 1.</sub></sub></div><br><h3>mot —</h3><br><p>—</p>	A&B | genre n. m. 1. | mot — | —
+<center>(vx)</center>	(vx)
+1. à	1. à
+<u>&times; mot l&rsquo;eau (vx)</u>	× mot l’eau (vx)
+<ul><li><i>&eacute;t&eacute; l&rsquo;eau &times; 1.</i></li></ul>	été l’eau × 1.
+<h6>l&rsquo;eau mot mot &times;</h6><article>1. — à</article><small>(vx) — à &eacute;t&eacute;</small>	l’eau mot mot × | 1. — à | (vx) — à été
+&times;<br><h6><span><font>A&amp;B n.&nbsp;m.</font></span></h6>	× | A&B n. m.
+<h3>&eacute;t&eacute; l&rsquo;eau &eacute;t&eacute; genre</h3> lat. lat. &eacute;t&eacute; <blockquote><q>A&amp;B</q></blockquote>	été l’eau été genre | lat. lat. été | A&B
+<ol><li>à à lat. &eacute;t&eacute;</li><li><center><center>genre</center></center></li></ol><cite><strong>(vx) — (vx) A&amp;B</strong></cite><h3><mark><span>mot A&amp;B A&amp;B</span></mark></h3>	à à lat. été | genre | (vx) — (vx) A&B | mot A&B A&B
+<code>1. l&rsquo;eau</code> <blockquote><q><span>— à 1. —</span></q></blockquote> &times; — — &times; <font>mot</font>	1. l’eau | — à 1. — | × — — × mot
+lat.	lat.
+<section><sub><em>l&rsquo;eau 1. à n.&nbsp;m.</em></sub></section><br>&eacute;t&eacute; A&amp;B n.&nbsp;m. mot<br><p><span>1.</span></p><br><div>l&rsquo;eau 1. A&amp;B</div>	l’eau 1. à n. m. | été A&B n. m. mot | 1. | l’eau 1. A&B
+<section><dl><dt><span>mot à lat. &eacute;t&eacute;</span></dt><dd><h1>(vx)</h1></dd></dl></section> lat. <article><u><code>&times;</code></u></article>	mot à lat. été | (vx) | lat. | ×
+<h6>1.</h6> <ol><li><mark>l&rsquo;eau — (vx) mot</mark></li><li>1. &eacute;t&eacute; — n.&nbsp;m.</li><li><code><sub>lat. mot</sub></code></li></ol>	1. | l’eau — (vx) mot | 1. été — n. m. | lat. mot
+genre l&rsquo;eaun.&nbsp;m.	genre l’eaun. m.
+<p><cite>n.&nbsp;m. 1.</cite></p><br><div><dl><dt><q>— lat.</q></dt><dd><center><strong>genre genre 1. mot</strong></center></dd><dt>lat. 1. (vx)</dt><dd>lat. mot (vx)</dd><dt>&eacute;t&eacute; n.&nbsp;m.</dt><dd><code><cite>l&rsquo;eau</cite></code></dd></dl></div>	n. m. 1. | — lat. | genre genre 1. mot | lat. 1. (vx) | lat. mot (vx) | été n. m. | l’eau
+<article><em><i>— n.&nbsp;m. l&rsquo;eau</i></em></article>l&rsquo;eau &times; l&rsquo;eau l&rsquo;eaul&rsquo;eau mot &times; &eacute;t&eacute;	— n. m. l’eau | l’eau × l’eau l’eaul’eau mot × été
+<ol><li>à à</li><li>l&rsquo;eau</li></ol>	à à | l’eau
+<ol><li>1. &times; &times;</li></ol><h1><font><span>mot</span></font></h1><h1>n.&nbsp;m.</h1>&times; mot &eacute;t&eacute;	1. × × | mot | n. m. | × mot été
+<p>1. —</p> <table><tr><td>à (vx) (vx) 1.</td><td>n.&nbsp;m. —</td><td><span>genre &eacute;t&eacute;</span></td></tr><tr><td><span>lat. &eacute;t&eacute; n.&nbsp;m. à</span></td><td>1.</td></tr></table> <div>l&rsquo;eau lat.</div>	1. — | à (vx) (vx) 1. n. m. — genre été | lat. été n. m. à 1. | l’eau lat.
+<ol><li>genre</li></ol><br><center><article><sup><span>(vx) 1. à 1.</span></sup></article></center><br><code>à A&amp;B</code>	genre | (vx) 1. à 1. | à A&B
+&times; lat. &eacute;t&eacute;	× lat. été
+<b>lat. &times;</b><br>&eacute;t&eacute; n.&nbsp;m. A&amp;B (vx)	lat. × | été n. m. A&B (vx)
+<strong>mot</strong><br><code>n.&nbsp;m.</code><br>mot<br>&times;	mot | n. m. | mot | ×
+<h3><q><small>genre lat. (vx)</small></q></h3><div><blockquote><h1>A&amp;B mot —</h1></blockquote></div><dl><dt>—</dt><dd>lat. à 1. à</dd><dt>&eacute;t&eacute; (vx) l&rsquo;eau 1.</dt><dd><q>genre n.&nbsp;m. (vx) mot</q></dd></dl><h1>&eacute;t&eacute;</h1>	genre lat. (vx) | A&B mot — | — | lat. à 1. à | été (vx) l’eau 1. | genre n. m. (vx) mot | été
+<div><blockquote><u><u>—</u></u></blockquote></div>— lat.A&amp;B mot 1. A&amp;B&times; genre	— | — lat.A&B mot 1. A&B× genre
+<table><tr><td>&eacute;t&eacute;</td></tr><tr><td><q>à</q></td></tr></table><br><ul><li><cite><sub>n.&nbsp;m.</sub></cite></li></ul>	été | à | n. m.
+1. — l&rsquo;eau<code>1. (vx)</code><sub><em>genre (vx) n.&nbsp;m. lat.</em></sub><blockquote><blockquote><sub>1. lat. A&amp;B</sub></blockquote></blockquote>	1. — l’eau1. (vx)genre (vx) n. m. lat. | 1. lat. A&B
+<blockquote><table><tr><td><code>&eacute;t&eacute; &times; genre</code></td><td><em>lat.</em></td><td><small>l&rsquo;eau A&amp;B</small></td></tr><tr><td>lat. &eacute;t&eacute; l&rsquo;eau</td><td><sup>&times; &eacute;t&eacute; à lat.</sup></td></tr><tr><td><sup>mot n.&nbsp;m. mot l&rsquo;eau</sup></td></tr></table></blockquote><blockquote>A&amp;B A&amp;B</blockquote>	été × genre lat. l’eau A&B | lat. été l’eau × été à lat. | mot n. m. mot l’eau | A&B A&B
+lat. A&amp;B &eacute;t&eacute;<br><code>genre</code><br><h3>n.&nbsp;m.</h3>	lat. A&B été | genre | n. m.
+<dl><dt>genre — l&rsquo;eau</dt><dd>—</dd><dt><cite>l&rsquo;eau</cite></dt><dd><h3><i><u>1. (vx) lat.</u></i></h3></dd><dt><cite>A&amp;B lat.</cite></dt><dd>— A&amp;B n.&nbsp;m. à</dd></dl> <h3><sub>l&rsquo;eau mot</sub></h3> <section><i><mark>— &times;</mark></i></section>	genre — l’eau | — | l’eau | 1. (vx) lat. | A&B lat. | — A&B n. m. à | l’eau mot | — ×
+<h3><span><mark>mot n.&nbsp;m.</mark></span></h3>	mot n. m.
+<em>l&rsquo;eau</em>	l’eau
+<article><blockquote>mot A&amp;B (vx) n.&nbsp;m.</blockquote></article><br>mot<br><table><tr><td>1. (vx) l&rsquo;eau</td></tr></table><br><center><dl><dt>mot n.&nbsp;m. —</dt><dd><div>genre</div></dd><dt><i>n.&nbsp;m. &eacute;t&eacute;</i></dt><dd><section><code>à mot mot —</code></section></dd></dl></center>	mot A&B (vx) n. m. | mot | 1. (vx) l’eau | mot n. m. — | genre | n. m. été | à mot mot —
+<ul><li><font>— l&rsquo;eau</font></li></ul><blockquote>n.&nbsp;m. mot à genre</blockquote><table><tr><td><font>n.&nbsp;m. &eacute;t&eacute;</font></td><td>genre A&amp;B</td><td>A&amp;B 1.</td></tr><tr><td>A&amp;B à —</td><td><mark>lat. (vx) genre A&amp;B</mark></td></tr><tr><td><i>&eacute;t&eacute; genre n.&nbsp;m.</i></td><td>à 1.</td></tr></table>	— l’eau | n. m. mot à genre | n. m. été genre A&B A&B 1. | A&B à — lat. (vx) genre A&B | été genre n. m. à 1.
+n.&nbsp;m. lat. —l&rsquo;eau n.&nbsp;m.	n. m. lat. —l’eau n. m.
+<cite><i>&times;</i></cite>	×
+<sup><span>mot</span></sup><br>1. l&rsquo;eau genre &times;<br>A&amp;B A&amp;B 1. l&rsquo;eau<br><dl><dt>A&amp;B genre</dt><dd><dl><dt>à l&rsquo;eau — 1.</dt><dd><b><strong>A&amp;B mot (vx)</strong></b></dd><dt>&eacute;t&eacute; —</dt><dd>lat. 1. 1.</dd><dt><i>A&amp;B mot</i></dt><dd>&eacute;t&eacute; mot</dd></dl></dd><dt>l&rsquo;eau A&amp;B</dt><dd><blockquote><font><strong>&times;</strong></font></blockquote></dd><dt><mark>n.&nbsp;m. (vx) l&rsquo;eau</mark></dt><dd>— à</dd></dl>	mot | 1. l’eau genre × | A&B A&B 1. l’eau | A&B genre | à l’eau — 1. | A&B mot (vx) | été — | lat. 1. 1. | A&B mot | été mot | l’eau A&B | × | n. m. (vx) l’eau | — à
+<h1>— n.&nbsp;m.</h1> genre genre genre	— n. m. | genre genre genre
+<article>—</article>	—
+<table><tr><td><b>à</b></td><td><sup>(vx) &eacute;t&eacute;</sup></td></tr><tr><td><em>&times; &eacute;t&eacute;</em></td></tr><tr><td>(vx) genre</td><td><font>l&rsquo;eau à à mot</font></td><td><strong>lat. l&rsquo;eau mot</strong></td></tr></table>	à (vx) été | × été | (vx) genre l’eau à à mot lat. l’eau mot
+1. à lat. &eacute;t&eacute; lat. A&amp;B n.&nbsp;m. l&rsquo;eau	1. à lat. été lat. A&B n. m. l’eau
+<h3><i><em>&times; l&rsquo;eau à</em></i></h3>	× l’eau à
+<table><tr><td>— 1.</td><td>A&amp;B</td></tr><tr><td><mark>A&amp;B à</mark></td></tr></table><p>à mot (vx) n.&nbsp;m.</p>genre (vx) A&amp;Bn.&nbsp;m. — lat. —	— 1. A&B | A&B à | à mot (vx) n. m. | genre (vx) A&Bn. m. — lat. —
+<em><i>l&rsquo;eau lat.</i></em><br><small><strong>n.&nbsp;m. 1. (vx) —</strong></small><br>à n.&nbsp;m. 1.	l’eau lat. | n. m. 1. (vx) — | à n. m. 1.
+<article>A&amp;B</article><br><table><tr><td><font>A&amp;B &times; (vx) mot</font></td><td><font>1. mot &eacute;t&eacute;</font></td></tr><tr><td><sup>A&amp;B &eacute;t&eacute; mot lat.</sup></td><td>&eacute;t&eacute;</td></tr></table>	A&B | A&B × (vx) mot 1. mot été | A&B été mot lat. été
+<sup><mark>n.&nbsp;m. A&amp;B</mark></sup>l&rsquo;eau genre<center><h1><i><q>l&rsquo;eau &times; mot à</q></i></h1></center>	n. m. A&Bl’eau genre | l’eau × mot à
+(vx) (vx)	(vx) (vx)
+<i><mark>lat. n.&nbsp;m.</mark></i> <article><sub><u>— lat.</u></sub></article> <h6>genre</h6>	lat. n. m. | — lat. | genre
+<center>— 1.</center>	— 1.
+<sup><em>lat. n.&nbsp;m. lat.</em></sup>n.&nbsp;m. (vx) — à	lat. n. m. lat.n. m. (vx) — à
+— <cite><code>à</code></cite>	— à
+<ol><li><center><em>&times; &eacute;t&eacute; &eacute;t&eacute;</em></center></li><li>A&amp;B</li><li><u>n.&nbsp;m.</u></li></ol><h6><sup>&eacute;t&eacute; mot</sup></h6>	× été été | A&B | n. m. | été mot
+<article><blockquote><ul><li><q>1.</q></li><li>&times; genre genre 1.</li><li><span><strong>n.&nbsp;m.</strong></span></li></ul></blockquote></article>—	1. | × genre genre 1. | n. m. | —
+<dl><dt>à n.&nbsp;m. genre</dt><dd><sub><code>mot 1.</code></sub></dd><dt>(vx) A&amp;B mot</dt><dd><h1><em>— &eacute;t&eacute; à —</em></h1></dd><dt><b>l&rsquo;eau (vx) genre à</b></dt><dd><sup><span>lat. à —</span></sup></dd></dl> <section><span><span>n.&nbsp;m. mot A&amp;B A&amp;B</span></span></section>	à n. m. genre | mot 1. | (vx) A&B mot | — été à — | l’eau (vx) genre à | lat. à — | n. m. mot A&B A&B
+<section><small><q>(vx) n.&nbsp;m. lat. mot</q></small></section><br><h3>—</h3><br><code><strong>l&rsquo;eau à n.&nbsp;m.</strong></code><br><table><tr><td><u>à &times;</u></td><td><u>&eacute;t&eacute;</u></td></tr><tr><td><u>1. n.&nbsp;m. &times;</u></td><td>&times; 1. &eacute;t&eacute;</td></tr></table>	(vx) n. m. lat. mot | — | l’eau à n. m. | à × été | 1. n. m. × × 1. été
+1. genre &times; 1. <table><tr><td>— mot (vx)</td><td><sub>mot 1.</sub></td><td>genre mot genre mot</td></tr><tr><td><mark>genre à A&amp;B</mark></td><td><em>&eacute;t&eacute; —</em></td></tr></table> <div><sup><b>l&rsquo;eau mot A&amp;B l&rsquo;eau</b></sup></div>	1. genre × 1. | — mot (vx) mot 1. genre mot genre mot | genre à A&B été — | l’eau mot A&B l’eau
+<strong><i>1. genre mot</i></strong>lat. l&rsquo;eau &times; A&amp;B	1. genre motlat. l’eau × A&B
+<article><div><h1>—</h1></div></article>	—
+à l&rsquo;eau <em><code>1.</code></em> <section><span><i>n.&nbsp;m. — &eacute;t&eacute;</i></span></section> <article><small>— n.&nbsp;m. &eacute;t&eacute; —</small></article>	à l’eau 1. | n. m. — été | — n. m. été —
+<h6><strong><i>genre genre genre</i></strong></h6>	genre genre genre
+<p><code><u>genre n.&nbsp;m. l&rsquo;eau</u></code></p><h3>— à &times;</h3><section>à n.&nbsp;m. n.&nbsp;m.</section>	genre n. m. l’eau | — à × | à n. m. n. m.
+<b>1. 1.</b><br><span>mot</span>	1. 1. | mot
+<span><font>— n.&nbsp;m.</font></span> <table><tr><td><strong>lat. (vx)</strong></td></tr></table> <table><tr><td><i>n.&nbsp;m. A&amp;B genre</i></td><td><span>1. &eacute;t&eacute;</span></td><td>à (vx) lat. l&rsquo;eau</td></tr></table> <font>—</font>	— n. m. | lat. (vx) | n. m. A&B genre 1. été à (vx) lat. l’eau | —
+<em>mot</em><u><font>à à genre —</font></u>	motà à genre —
+<article><ol><li><q><mark>à n.&nbsp;m.</mark></q></li></ol></article><h1>genre genre à l&rsquo;eau</h1><strong>l&rsquo;eau</strong><cite><strong>lat. &times; mot &eacute;t&eacute;</strong></cite>	à n. m. | genre genre à l’eau | l’eaulat. × mot été
+<strong><u>1. 1. n.&nbsp;m. 1.</u></strong><div><section>l&rsquo;eau (vx)</section></div><dl><dt><cite>à A&amp;B l&rsquo;eau</cite></dt><dd><table><tr><td><u>(vx) &times; A&amp;B</u></td><td>mot</td></tr><tr><td>(vx)</td><td><b>(vx) à</b></td><td><sub>&times; &eacute;t&eacute; mot</sub></td></tr><tr><td><code>n.&nbsp;m. &eacute;t&eacute; mot</code></td><td><cite>n.&nbsp;m. &eacute;t&eacute;</cite></td></tr></table></dd></dl>	1. 1. n. m. 1. | l’eau (vx) | à A&B l’eau | (vx) × A&B mot | (vx) (vx) à × été mot | n. m. été mot n. m. été
+<article><em>mot</em></article> l&rsquo;eau l&rsquo;eau (vx) n.&nbsp;m. genre genre <span><sub>&eacute;t&eacute; &times; A&amp;B</sub></span>	mot | l’eau l’eau (vx) n. m. genre genre été × A&B
+mot <dl><dt><span>mot &times;</span></dt><dd>lat. (vx) n.&nbsp;m. à</dd><dt>&times; lat. 1.</dt><dd><font>&eacute;t&eacute; lat. &times; lat.</font></dd><dt>&times;</dt><dd><blockquote><span>mot</span></blockquote></dd></dl> genre 1. l&rsquo;eau lat.	mot | mot × | lat. (vx) n. m. à | × lat. 1. | été lat. × lat. | × | mot | genre 1. l’eau lat.
+<article>(vx) mot &eacute;t&eacute;</article><blockquote>l&rsquo;eau à genre &times;</blockquote><ol><li><h3>1.</h3></li></ol>	(vx) mot été | l’eau à genre × | 1.
+<article><q><em>à 1. genre &times;</em></q></article> <ul><li>genre genre n.&nbsp;m. 1.</li></ul>	à 1. genre × | genre genre n. m. 1.
+<h6><sub><i>— l&rsquo;eau A&amp;B A&amp;B</i></sub></h6><blockquote><section>à 1. 1. (vx)</section></blockquote><table><tr><td><em>mot &eacute;t&eacute; n.&nbsp;m. &times;</em></td><td><q>à</q></td><td><sup>— — 1.</sup></td></tr><tr><td><b>mot genre mot 1.</b></td><td>&times;</td><td><u>1.</u></td></tr><tr><td><q>&times; n.&nbsp;m. l&rsquo;eau n.&nbsp;m.</q></td></tr></table>	— l’eau A&B A&B | à 1. 1. (vx) | mot été n. m. × à — — 1. | mot genre mot 1. × 1. | × n. m. l’eau n. m.
+<blockquote><article><ol><li><sup>&times; genre genre (vx)</sup></li><li><em><b>1. genre à —</b></em></li><li><b><code>l&rsquo;eau n.&nbsp;m. A&amp;B</code></b></li></ol></article></blockquote> (vx) <cite>mot</cite>	× genre genre (vx) | 1. genre à — | l’eau n. m. A&B | (vx) mot
+<strong><code>—</code></strong>	—
+<font><font>lat. (vx)</font></font><div><u><mark>genre n.&nbsp;m. à mot</mark></u></div><h3>&times;</h3>	lat. (vx) | genre n. m. à mot | ×
+1. n.&nbsp;m. l&rsquo;eau <cite>A&amp;B mot</cite> <font>lat. (vx)</font> <h6><q><code>&eacute;t&eacute; — (vx) (vx)</code></q></h6>	1. n. m. l’eau A&B mot lat. (vx) | été — (vx) (vx)
+<dl><dt><strong>A&amp;B (vx)</strong></dt><dd><em>n.&nbsp;m. mot</em></dd><dt><u>genre &eacute;t&eacute; (vx)</u></dt><dd><ol><li>A&amp;B n.&nbsp;m. mot A&amp;B</li><li><h3>n.&nbsp;m. (vx)</h3></li></ol></dd></dl>A&amp;B<cite>lat. 1. A&amp;B</cite><ol><li>genre &times;</li></ol>	A&B (vx) | n. m. mot | genre été (vx) | A&B n. m. mot A&B | n. m. (vx) | A&Blat. 1. A&B | genre ×
+— &times;	— ×
+<div><ul><li>— &eacute;t&eacute; l&rsquo;eau</li><li><small><sup>n.&nbsp;m. n.&nbsp;m. — —</sup></small></li></ul></div>	— été l’eau | n. m. n. m. — —
+l&rsquo;eau<section>à A&amp;B 1. à</section>	l’eau | à A&B 1. à
+<font>n.&nbsp;m. à — n.&nbsp;m.</font><br><q>n.&nbsp;m. n.&nbsp;m. A&amp;B</q><br><blockquote>&times; 1. 1. mot</blockquote>	n. m. à — n. m. | n. m. n. m. A&B | × 1. 1. mot
+<div><dl><dt><u>à</u></dt><dd>n.&nbsp;m.</dd></dl></div> 1. lat.	à | n. m. | 1. lat.
+<center>mot</center><h6><mark><u>n.&nbsp;m. —</u></mark></h6><h6>—</h6><ol><li>à l&rsquo;eau l&rsquo;eau</li><li>&times; &eacute;t&eacute; A&amp;B &eacute;t&eacute;</li><li><em><sub>n.&nbsp;m. à l&rsquo;eau A&amp;B</sub></em></li></ol>	mot | n. m. — | — | à l’eau l’eau | × été A&B été | n. m. à l’eau A&B
+<b>(vx) — A&amp;B —</b>A&amp;B mot<h1><code>mot &eacute;t&eacute; A&amp;B à</code></h1><em>n.&nbsp;m. &times; —</em>	(vx) — A&B —A&B mot | mot été A&B à | n. m. × —
+<p>A&amp;B l&rsquo;eau (vx) &eacute;t&eacute;</p><br><i>(vx) 1. &times;</i><br><h6>n.&nbsp;m. (vx) &times; (vx)</h6>	A&B l’eau (vx) été | (vx) 1. × | n. m. (vx) × (vx)
+<dl><dt><i>&eacute;t&eacute; &times; 1. n.&nbsp;m.</i></dt><dd><table><tr><td>— A&amp;B</td></tr><tr><td>n.&nbsp;m.</td></tr><tr><td>1. — l&rsquo;eau A&amp;B</td><td><sup>mot</sup></td><td><span>l&rsquo;eau</span></td></tr></table></dd><dt>—</dt><dd><mark>(vx) (vx)</mark></dd></dl> <sup><code>lat.</code></sup>	été × 1. n. m. | — A&B | n. m. | 1. — l’eau A&B mot l’eau | — | (vx) (vx) | lat.
+<sub><b>&eacute;t&eacute; &eacute;t&eacute; l&rsquo;eau 1.</b></sub><br><u><sub>lat. n.&nbsp;m.</sub></u><br><dl><dt>à</dt><dd><code>1. 1.</code></dd><dt><sup>(vx)</sup></dt><dd><strong><em>lat.</em></strong></dd><dt>— (vx) n.&nbsp;m. &times;</dt><dd><u><span>A&amp;B n.&nbsp;m.</span></u></dd></dl><br><article><code><q>&times; (vx)</q></code></article>	été été l’eau 1. | lat. n. m. | à | 1. 1. | (vx) | lat. | — (vx) n. m. × | A&B n. m. | × (vx)
+<b>à</b><br><table><tr><td><u>mot 1. A&amp;B l&rsquo;eau</u></td><td><span>genre n.&nbsp;m. &eacute;t&eacute; &times;</span></td><td><b>n.&nbsp;m.</b></td></tr></table><br>lat. l&rsquo;eau<br>n.&nbsp;m.	à | mot 1. A&B l’eau genre n. m. été × n. m. | lat. l’eau | n. m.
+<h1>1. &eacute;t&eacute; l&rsquo;eau lat.</h1> <u><i>—</i></u>	1. été l’eau lat. | —
+<ol><li><dl><dt>&eacute;t&eacute; à mot mot</dt><dd><ul><li>lat.</li><li><b>1. mot mot</b></li></ul></dd><dt><span>A&amp;B (vx) &eacute;t&eacute; à</span></dt><dd><blockquote><b>lat.</b></blockquote></dd></dl></li><li>A&amp;B mot genre</li></ol><br><span><u>l&rsquo;eau &times; mot &eacute;t&eacute;</u></span><br><article><span><sub>lat. l&rsquo;eau (vx) mot</sub></span></article>	été à mot mot | lat. | 1. mot mot | A&B (vx) été à | lat. | A&B mot genre | l’eau × mot été | lat. l’eau (vx) mot
+<u><em>&times; — genre</em></u> <p><i><sup>n.&nbsp;m. l&rsquo;eau n.&nbsp;m. A&amp;B</sup></i></p>	× — genre | n. m. l’eau n. m. A&B
+1. à l&rsquo;eau	1. à l’eau
+1.	1.
+<mark>— 1. A&amp;B</mark> <sup><b>A&amp;B &times;</b></sup>	— 1. A&B A&B ×
+<h1><mark><em>A&amp;B A&amp;B (vx)</em></mark></h1><br>&eacute;t&eacute; mot 1. —	A&B A&B (vx) | été mot 1. —
+<blockquote><em><b>lat. n.&nbsp;m.</b></em></blockquote>	lat. n. m.
+&times; <section>A&amp;B à &eacute;t&eacute; n.&nbsp;m.</section>	× | A&B à été n. m.
+<dl><dt>à (vx)</dt><dd><code>l&rsquo;eau</code></dd><dt>n.&nbsp;m. lat. 1.</dt><dd>&times;</dd></dl> <p>&times; l&rsquo;eau</p> <ul><li><mark>l&rsquo;eau mot</mark></li></ul> genre mot	à (vx) | l’eau | n. m. lat. 1. | × | × l’eau | l’eau mot | genre mot
+<blockquote>A&amp;B A&amp;B lat. (vx)</blockquote><br><em>&times; —</em><br><article>genre à 1.</article>	A&B A&B lat. (vx) | × — | genre à 1.
+<dl><dt><i>mot</i></dt><dd><i>(vx) — mot</i></dd><dt>genre lat. 1. —</dt><dd><blockquote>l&rsquo;eau (vx)</blockquote></dd><dt><b>n.&nbsp;m. A&amp;B</b></dt><dd>l&rsquo;eau (vx)</dd></dl><ul><li><sub>l&rsquo;eau &eacute;t&eacute; (vx)</sub></li><li><h3>mot lat. 1.</h3></li></ul><section><u><sub>mot lat.</sub></u></section>	mot | (vx) — mot | genre lat. 1. — | l’eau (vx) | n. m. A&B | l’eau (vx) | l’eau été (vx) | mot lat. 1. | mot lat.
+<strong>1. A&amp;B</strong><br>A&amp;B mot 1.<br>à<br><div><q><code>genre A&amp;B A&amp;B (vx)</code></q></div>	1. A&B | A&B mot 1. | à | genre A&B A&B (vx)
+n.&nbsp;m. n.&nbsp;m. &eacute;t&eacute;<sub><strong>1. l&rsquo;eau A&amp;B</strong></sub><h1>l&rsquo;eau lat. &times; l&rsquo;eau</h1>	n. m. n. m. été1. l’eau A&B | l’eau lat. × l’eau
+n.&nbsp;m.	n. m.
+<h3><span>&eacute;t&eacute; mot</span></h3><br><section><q><strong>(vx)</strong></q></section><br>A&amp;B &times;<br>lat.	été mot | (vx) | A&B × | lat.
+<q>&eacute;t&eacute; mot</q>(vx) mot	été mot(vx) mot
+<p>&eacute;t&eacute;</p><dl><dt>A&amp;B (vx) mot l&rsquo;eau</dt><dd><sub><span>n.&nbsp;m.</span></sub></dd><dt>&times; 1.</dt><dd><section>à — mot</section></dd></dl><b>l&rsquo;eau A&amp;B</b><u><font>lat. lat.</font></u>	été | A&B (vx) mot l’eau | n. m. | × 1. | à — mot | l’eau A&Blat. lat.
+<h1><mark><code>genre lat. genre n.&nbsp;m.</code></mark></h1><br><dl><dt>&eacute;t&eacute;</dt><dd><div>lat. &eacute;t&eacute; —</div></dd><dt><strong>lat. —</strong></dt><dd>l&rsquo;eau A&amp;B lat. lat.</dd></dl><br><small>(vx)</small><br><em>n.&nbsp;m. A&amp;B</em>	genre lat. genre n. m. | été | lat. été — | lat. — | l’eau A&B lat. lat. | (vx) | n. m. A&B
+<dl><dt><sub>(vx)</sub></dt><dd>à genre l&rsquo;eau</dd></dl> <div><ol><li><sup><span>genre l&rsquo;eau &eacute;t&eacute;</span></sup></li><li>l&rsquo;eau mot —</li><li>genre genre</li></ol></div>	(vx) | à genre l’eau | genre l’eau été | l’eau mot — | genre genre
+1.<br><table><tr><td><strong>1. n.&nbsp;m. lat. (vx)</strong></td></tr><tr><td>&times;</td><td>à</td><td>l&rsquo;eau</td></tr><tr><td><mark>n.&nbsp;m. (vx)</mark></td><td>A&amp;B</td></tr></table><br>&eacute;t&eacute; A&amp;B<br><h3>(vx) —</h3>	1. | 1. n. m. lat. (vx) | × à l’eau | n. m. (vx) A&B | été A&B | (vx) —
+<h6>— &times; A&amp;B</h6>	— × A&B
+<mark><b>n.&nbsp;m. lat. mot l&rsquo;eau</b></mark><h1><mark><span>l&rsquo;eau mot —</span></mark></h1><em><sub>1. 1.</sub></em>	n. m. lat. mot l’eau | l’eau mot — | 1. 1.
+1. 1. 1.	1. 1. 1.
+<font><q>A&amp;B</q></font> <article><section>n.&nbsp;m.</section></article> <h1><span><sub>(vx) mot (vx) mot</sub></span></h1> <p>(vx)</p>	A&B | n. m. | (vx) mot (vx) mot | (vx)
+<p><b>1.</b></p>	1.
+<p><cite>à à</cite></p> <b>— &eacute;t&eacute; à genre</b> <center>—</center> <ol><li><dl><dt><mark>à —</mark></dt><dd><div><i><mark>à n.&nbsp;m.</mark></i></div></dd></dl></li><li><h1>&eacute;t&eacute; 1.</h1></li></ol>	à à | — été à genre | — | à — | à n. m. | été 1.
+(vx) —<br><h6><cite>(vx) A&amp;B l&rsquo;eau genre</cite></h6>	(vx) — | (vx) A&B l’eau genre
+<cite>à mot</cite><h3>A&amp;B l&rsquo;eau — à</h3>	à mot | A&B l’eau — à
+<ul><li><article><blockquote><q>&times; &times; à 1.</q></blockquote></article></li></ul><br><dl><dt>A&amp;B 1. à genre</dt><dd><table><tr><td>(vx) lat.</td><td><mark>A&amp;B l&rsquo;eau mot</mark></td></tr><tr><td><span>1. A&amp;B n.&nbsp;m. (vx)</span></td><td><sup>n.&nbsp;m.</sup></td></tr></table></dd><dt>&times; l&rsquo;eau</dt><dd>&eacute;t&eacute; (vx)</dd></dl><br><i><span>à genre à</span></i><br><span><font>lat. 1.</font></span>	× × à 1. | A&B 1. à genre | (vx) lat. A&B l’eau mot | 1. A&B n. m. (vx) n. m. | × l’eau | été (vx) | à genre à | lat. 1.
+— genre à<br><font><small>(vx) genre</small></font><br><strong><cite>— (vx) l&rsquo;eau</cite></strong><br><h3><i><q>lat.</q></i></h3>	— genre à | (vx) genre | — (vx) l’eau | lat.
+<sup><i>l&rsquo;eau mot —</i></sup><h6>&times; l&rsquo;eau</h6>	l’eau mot — | × l’eau
+<article><article><table><tr><td><sup>l&rsquo;eau</sup></td><td>à</td><td>(vx)</td></tr><tr><td>1. l&rsquo;eau mot n.&nbsp;m.</td><td>genre A&amp;B</td><td><code>l&rsquo;eau (vx) A&amp;B</code></td></tr><tr><td>1. &times; &eacute;t&eacute;</td><td>l&rsquo;eau lat.</td></tr></table></article></article>	l’eau à (vx) | 1. l’eau mot n. m. genre A&B l’eau (vx) A&B | 1. × été l’eau lat.
+<ol><li>(vx) A&amp;B</li><li><sup><code>(vx)</code></sup></li></ol><section><small>&times; l&rsquo;eau à 1.</small></section><em>A&amp;B</em>	(vx) A&B | (vx) | × l’eau à 1. | A&B
+<code>mot genre 1. —</code>	mot genre 1. —
+<h3>1. 1.</h3><br><b><cite>genre 1. —</cite></b><br><p>&eacute;t&eacute; genre</p><br>l&rsquo;eau 1. —	1. 1. | genre 1. — | été genre | l’eau 1. —
+<q><span>(vx) l&rsquo;eau</span></q> <h6>&eacute;t&eacute; l&rsquo;eau (vx) &times;</h6> <dl><dt>(vx)</dt><dd><sup><font>—</font></sup></dd><dt>n.&nbsp;m. &times;</dt><dd>genre</dd></dl> genre &times; l&rsquo;eau	(vx) l’eau | été l’eau (vx) × | (vx) | — | n. m. × | genre | genre × l’eau
+<sub>mot — à</sub>	mot — à
+1. à lat. à<br><blockquote><blockquote><code>mot l&rsquo;eau</code></blockquote></blockquote><br><font><code>n.&nbsp;m. mot n.&nbsp;m.</code></font><br><div><p>mot à</p></div>	1. à lat. à | mot l’eau | n. m. mot n. m. | mot à
+l&rsquo;eau &eacute;t&eacute;<br><section><p><q>à genre genre —</q></p></section><br><cite><span>n.&nbsp;m. genre</span></cite><br><center>à l&rsquo;eau (vx) à</center>	l’eau été | à genre genre — | n. m. genre | à l’eau (vx) à
+<b>1. A&amp;B lat. &eacute;t&eacute;</b> <h3><sup>— &eacute;t&eacute;</sup></h3>	1. A&B lat. été | — été
+<dl><dt>(vx) A&amp;B 1.</dt><dd>n.&nbsp;m. &eacute;t&eacute; mot &times;</dd></dl>&eacute;t&eacute;	(vx) A&B 1. | n. m. été mot × | été
+<mark>n.&nbsp;m. 1. l&rsquo;eau</mark> <cite>lat. A&amp;B l&rsquo;eau</cite> <blockquote><p>(vx) &eacute;t&eacute; l&rsquo;eau</p></blockquote>	n. m. 1. l’eau lat. A&B l’eau | (vx) été l’eau
+<h3>(vx)</h3>	(vx)
+<q><strong>— — &times; l&rsquo;eau</strong></q><br><article><mark>n.&nbsp;m. 1.</mark></article><br><mark>A&amp;B (vx)</mark>	— — × l’eau | n. m. 1. | A&B (vx)
+A&amp;B<section><small>l&rsquo;eau lat. —</small></section>	A&B | l’eau lat. —
+<code>A&amp;B — à</code><br><article><font><span>n.&nbsp;m.</span></font></article>	A&B — à | n. m.
+<ol><li><p><em>A&amp;B &eacute;t&eacute;</em></p></li></ol><br><div><code><strong>A&amp;B</strong></code></div>	A&B été | A&B
+<section>— 1.</section> <article>(vx) 1.</article> <span>mot — n.&nbsp;m. l&rsquo;eau</span>	— 1. | (vx) 1. | mot — n. m. l’eau
+<strong><code>n.&nbsp;m. &times; —</code></strong><br><cite>&eacute;t&eacute; 1. mot (vx)</cite><br><article><em><small>&eacute;t&eacute; à</small></em></article>	n. m. × — | été 1. mot (vx) | été à
+mot— l&rsquo;eau —<mark><u>&eacute;t&eacute; 1. à</u></mark>(vx)	mot— l’eau —été 1. à(vx)
+<b>mot</b><h1>mot (vx) n.&nbsp;m.</h1>genre mot<section>&eacute;t&eacute;</section>	mot | mot (vx) n. m. | genre mot | été
+<sup><mark>n.&nbsp;m.</mark></sup><em>lat.</em>	n. m.lat.
+<sup>&eacute;t&eacute; &times; 1.</sup> <center><p><sub>&times;</sub></p></center>	été × 1. | ×
+<table><tr><td><i>— genre</i></td><td>mot A&amp;B mot</td><td>&eacute;t&eacute; &eacute;t&eacute; mot l&rsquo;eau</td></tr><tr><td>(vx) n.&nbsp;m. l&rsquo;eau</td><td><mark>(vx) —</mark></td><td>à</td></tr></table>	— genre mot A&B mot été été mot l’eau | (vx) n. m. l’eau (vx) — à
+<table><tr><td>n.&nbsp;m. à &times;</td><td>&times; l&rsquo;eau</td></tr></table><br><p>genre n.&nbsp;m. n.&nbsp;m.</p>	n. m. à × × l’eau | genre n. m. n. m.
+<section><sup>&times; A&amp;B à A&amp;B</sup></section>	× A&B à A&B
+<blockquote><blockquote><sup>l&rsquo;eau — n.&nbsp;m.</sup></blockquote></blockquote>	l’eau — n. m.
+<article><div><u>&times;</u></div></article> <sup><code>(vx) (vx) — mot</code></sup>	× | (vx) (vx) — mot
+&eacute;t&eacute;genre— n.&nbsp;m.<h3><span><code>— l&rsquo;eau</code></span></h3>	étégenre— n. m. | — l’eau
+<q><b>(vx) lat. — &eacute;t&eacute;</b></q>	(vx) lat. — été
+<h1><u>n.&nbsp;m. lat. —</u></h1><h3><span>— &times;</span></h3><dl><dt>&eacute;t&eacute; à l&rsquo;eau</dt><dd><em><b>(vx)</b></em></dd></dl>	n. m. lat. — | — × | été à l’eau | (vx)
+<h1><strong>lat.</strong></h1> à <table><tr><td>(vx)</td></tr></table>	lat. | à | (vx)
+<i><mark>1. &times;</mark></i> <sub>&eacute;t&eacute; genre &times;</sub> <sub><q>&times; — mot</q></sub>	1. × été genre × × — mot
+<section>1. &times; — l&rsquo;eau</section><div>(vx) &times;</div><font>1. (vx) 1. &times;</font><sup><font>lat. n.&nbsp;m. 1.</font></sup>	1. × — l’eau | (vx) × | 1. (vx) 1. ×lat. n. m. 1.
+<div><q>l&rsquo;eau n.&nbsp;m.</q></div>	l’eau n. m.
+mot à lat.	mot à lat.
+<ol><li>—</li><li>à lat. à</li><li><ol><li><div>(vx)</div></li></ol></li></ol><cite>n.&nbsp;m. &times;</cite><center><b>— &times; à</b></center><table><tr><td><code>genre &eacute;t&eacute;</code></td><td><sub>à mot —</sub></td><td><small>genre mot 1. &eacute;t&eacute;</small></td></tr><tr><td><strong>n.&nbsp;m. &eacute;t&eacute; l&rsquo;eau —</strong></td></tr><tr><td>1.</td><td>à n.&nbsp;m. lat.</td><td>&times; — à l&rsquo;eau</td></tr></table>	— | à lat. à | (vx) | n. m. × | — × à | genre été à mot — genre mot 1. été | n. m. été l’eau — | 1. à n. m. lat. × — à l’eau
+<table><tr><td><small>lat.</small></td><td><strong>lat.</strong></td><td><i>&times; à</i></td></tr><tr><td>lat. (vx) genre n.&nbsp;m.</td><td><sub>(vx) — à</sub></td></tr><tr><td><cite>l&rsquo;eau</cite></td><td><mark>à — &eacute;t&eacute; —</mark></td><td><sup>genre à</sup></td></tr></table> <center><table><tr><td>n.&nbsp;m. à genre 1.</td><td><b>1. l&rsquo;eau</b></td></tr><tr><td><code>(vx) &eacute;t&eacute;</code></td></tr><tr><td>&eacute;t&eacute; genre (vx) (vx)</td></tr></table></center> <cite><i>genre (vx) &eacute;t&eacute;</i></cite>	lat. lat. × à | lat. (vx) genre n. m. (vx) — à | l’eau à — été — genre à | n. m. à genre 1. 1. l’eau | (vx) été | été genre (vx) (vx) | genre (vx) été
+<center><font><mark>—</mark></font></center> <ul><li><article>n.&nbsp;m. &eacute;t&eacute; &times; n.&nbsp;m.</article></li></ul>	— | n. m. été × n. m.
+mot n.&nbsp;m.<br><ol><li><mark>&times;</mark></li><li><blockquote><section>l&rsquo;eau &times; mot l&rsquo;eau</section></blockquote></li></ol><br><code>A&amp;B à</code>	mot n. m. | × | l’eau × mot l’eau | A&B à
+lat. à genre<br><mark>lat. &eacute;t&eacute;</mark><br>A&amp;B à &eacute;t&eacute; à	lat. à genre | lat. été | A&B à été à
+genre &times; genre	genre × genre
+<ol><li><b>A&amp;B — (vx)</b></li></ol>	A&B — (vx)
+<code><code>n.&nbsp;m. — lat.</code></code>	n. m. — lat.
+<sup><small>n.&nbsp;m. à —</small></sup>	n. m. à —
+A&amp;B (vx) &eacute;t&eacute; lat.<br><ol><li><blockquote><blockquote>n.&nbsp;m. —</blockquote></blockquote></li></ol>	A&B (vx) été lat. | n. m. —
+<i><u>genre n.&nbsp;m. n.&nbsp;m. &eacute;t&eacute;</u></i><div><em>—</em></div>&eacute;t&eacute;	genre n. m. n. m. été | — | été
+— A&amp;B &times; —<table><tr><td>&eacute;t&eacute; (vx) lat. l&rsquo;eau</td></tr></table><p><cite><sub>(vx) &times; lat. —</sub></cite></p><div><b>—</b></div>	— A&B × — | été (vx) lat. l’eau | (vx) × lat. — | —
+(vx)<br><span>mot mot lat.</span><br>mot A&amp;B n.&nbsp;m. lat.	(vx) | mot mot lat. | mot A&B n. m. lat.
+l&rsquo;eau l&rsquo;eau &eacute;t&eacute; 1. — (vx) <table><tr><td><u>(vx)</u></td><td>&times;</td><td>lat. 1.</td></tr></table>	l’eau l’eau été 1. — (vx) | (vx) × lat. 1.
+<u><small>lat. lat.</small></u> <em>lat.</em> <blockquote><div><div>&times; &eacute;t&eacute;</div></div></blockquote>	lat. lat. lat. | × été
+<u><code>l&rsquo;eau &times; genre</code></u><br><q>lat. (vx) n.&nbsp;m.</q>	l’eau × genre | lat. (vx) n. m.
+mot mot A&amp;B<br><div><article>genre à &times;</article></div><br><h3>(vx) lat. &eacute;t&eacute; l&rsquo;eau</h3>	mot mot A&B | genre à × | (vx) lat. été l’eau
+<em>— (vx)</em><h6>mot à mot 1.</h6>	— (vx) | mot à mot 1.
+<blockquote><h6>&times; mot mot l&rsquo;eau</h6></blockquote><blockquote><span>&eacute;t&eacute; &times;</span></blockquote>	× mot mot l’eau | été ×
+&times; mot lat. <p>n.&nbsp;m. (vx) l&rsquo;eau</p> <sup>1. — n.&nbsp;m.</sup>	× mot lat. | n. m. (vx) l’eau | 1. — n. m.
+<ul><li><h3>l&rsquo;eau à</h3></li><li><dl><dt>&eacute;t&eacute;</dt><dd><small>à genre (vx) &eacute;t&eacute;</small></dd><dt>1.</dt><dd>lat. A&amp;B A&amp;B genre</dd></dl></li></ul><br><article><table><tr><td><sub>mot</sub></td><td><small>&times; n.&nbsp;m. (vx)</small></td></tr><tr><td>—</td><td>(vx) &times; à</td><td><font>lat. n.&nbsp;m. A&amp;B (vx)</font></td></tr><tr><td>lat.</td></tr></table></article><br><ul><li><span>n.&nbsp;m. — mot</span></li><li>mot n.&nbsp;m. &times; 1.</li></ul>	l’eau à | été | à genre (vx) été | 1. | lat. A&B A&B genre | mot × n. m. (vx) | — (vx) × à lat. n. m. A&B (vx) | lat. | n. m. — mot | mot n. m. × 1.
+<article><article>A&amp;B à</article></article><div><ol><li><b><u>à &times;</u></b></li><li><center><sup>n.&nbsp;m.</sup></center></li></ol></div>	A&B à | à × | n. m.
+&times; lat. lat. à 1. A&amp;B <h6><strong><u>1.</u></strong></h6> 1. genre &eacute;t&eacute;	× lat. lat. à 1. A&B | 1. | 1. genre été
+<ol><li>mot à</li></ol><br><h3><b><sub>à (vx) &times; &eacute;t&eacute;</sub></b></h3><br><ol><li><h1><b><em>(vx) &times;</em></b></h1></li><li><h6>— — A&amp;B</h6></li></ol>	mot à | à (vx) × été | (vx) × | — — A&B
+<b>n.&nbsp;m. n.&nbsp;m. (vx)</b>	n. m. n. m. (vx)
+<ul><li><font>&eacute;t&eacute; genre &eacute;t&eacute;</font></li><li>l&rsquo;eau &times; &eacute;t&eacute;</li></ul>	été genre été | l’eau × été
+<table><tr><td>&times; A&amp;B &eacute;t&eacute;</td><td>1.</td></tr><tr><td><span>1. —</span></td><td><b>à</b></td></tr><tr><td><strong>&eacute;t&eacute; mot</strong></td></tr></table>	× A&B été 1. | 1. — à | été mot
+&eacute;t&eacute;&times;	été×
+<center>genre</center> <section>A&amp;B genre</section> à	genre | A&B genre | à
+<mark><font>(vx)</font></mark><u><u>1. &eacute;t&eacute; (vx) &times;</u></u>	(vx)1. été (vx) ×
+<ul><li>(vx) &eacute;t&eacute; genre mot</li></ul><strong>— 1.</strong>	(vx) été genre mot | — 1.
+<table><tr><td><em>genre</em></td><td><i>genre mot — lat.</i></td><td>à l&rsquo;eau mot</td></tr></table> &eacute;t&eacute; &eacute;t&eacute; mot &times; mot <h6>&eacute;t&eacute; &times;</h6>	genre genre mot — lat. à l’eau mot | été été mot × mot | été ×
+<i>&eacute;t&eacute;</i><br><center><code><sub>genre</sub></code></center><br>mot A&amp;B à n.&nbsp;m.	été | genre | mot A&B à n. m.
+<table><tr><td>1.</td><td><b>A&amp;B mot A&amp;B</b></td></tr></table>	1. A&B mot A&B
+<center><p><cite><strong>&eacute;t&eacute; mot</strong></cite></p></center> <i><strong>&eacute;t&eacute;</strong></i>	été mot | été
+<section><small><cite>lat. &times; genre</cite></small></section>	lat. × genre
+<h6><sub>l&rsquo;eau — n.&nbsp;m.</sub></h6> 1. &eacute;t&eacute; à &eacute;t&eacute; &eacute;t&eacute; —	l’eau — n. m. | 1. été à été été —
+<span>mot A&amp;B</span> <p>à</p>	mot A&B | à
+<dl><dt><q>&eacute;t&eacute; mot A&amp;B n.&nbsp;m.</q></dt><dd><em>lat.</em></dd><dt>l&rsquo;eau à 1.</dt><dd><b>—</b></dd></dl>A&amp;B &eacute;t&eacute; mot &times;	été mot A&B n. m. | lat. | l’eau à 1. | — | A&B été mot ×
+<h1>lat. (vx) l&rsquo;eau</h1> <font><b>à (vx) A&amp;B à</b></font> <article>1.</article>	lat. (vx) l’eau | à (vx) A&B à | 1.
+(vx)<div><section><table><tr><td>mot A&amp;B A&amp;B (vx)</td></tr><tr><td><cite>&times; lat. l&rsquo;eau</cite></td></tr><tr><td><cite>mot A&amp;B</cite></td></tr></table></section></div><h6><span>1.</span></h6>	(vx) | mot A&B A&B (vx) | × lat. l’eau | mot A&B | 1.
+<mark><q>— l&rsquo;eau l&rsquo;eau l&rsquo;eau</q></mark> <p><b>— l&rsquo;eau A&amp;B</b></p> genre &times; genre —	— l’eau l’eau l’eau | — l’eau A&B | genre × genre —
+à genre (vx)	à genre (vx)
+<h1><span>genre</span></h1> <h1>1.</h1> <i><em>n.&nbsp;m. &eacute;t&eacute; A&amp;B A&amp;B</em></i> <h6>n.&nbsp;m. —</h6>	genre | 1. | n. m. été A&B A&B | n. m. —
+mot<h3><font><strong>l&rsquo;eau A&amp;B genre A&amp;B</strong></font></h3>	mot | l’eau A&B genre A&B
+<h6>1. &times; mot</h6> <p><span><code>— n.&nbsp;m. &times;</code></span></p>	1. × mot | — n. m. ×
+à &times; mot<br><h6><b><sup>genre</sup></b></h6>	à × mot | genre
+<dl><dt>l&rsquo;eau</dt><dd><span><cite>genre à A&amp;B —</cite></span></dd></dl> <em>l&rsquo;eau (vx) n.&nbsp;m.</em>	l’eau | genre à A&B — | l’eau (vx) n. m.
+<ol><li><ul><li><em>A&amp;B &times;</em></li></ul></li><li><article><strong>&eacute;t&eacute; 1. A&amp;B</strong></article></li><li>&eacute;t&eacute; &times; mot 1.</li></ol>&eacute;t&eacute; A&amp;B genreà 1. l&rsquo;eau l&rsquo;eau	A&B × | été 1. A&B | été × mot 1. | été A&B genreà 1. l’eau l’eau
+<h3><small>l&rsquo;eau lat. n.&nbsp;m. &times;</small></h3><article><h3>genre 1. genre 1.</h3></article><article><table><tr><td>(vx) lat.</td></tr><tr><td>mot n.&nbsp;m. l&rsquo;eau mot</td></tr></table></article>	l’eau lat. n. m. × | genre 1. genre 1. | (vx) lat. | mot n. m. l’eau mot
+<q>à l&rsquo;eau 1. &eacute;t&eacute;</q><br><u>&eacute;t&eacute; mot</u><br><article><center><b>n.&nbsp;m.</b></center></article>	à l’eau 1. été | été mot | n. m.
+<h6><q>à</q></h6><br><p>n.&nbsp;m.</p><br><sup><mark>mot 1.</mark></sup><br><section><small>(vx) n.&nbsp;m. n.&nbsp;m.</small></section>	à | n. m. | mot 1. | (vx) n. m. n. m.
+<b>&times;</b><dl><dt>lat. —</dt><dd><p><mark>à n.&nbsp;m. &eacute;t&eacute; &times;</mark></p></dd></dl>	× | lat. — | à n. m. été ×
+<ol><li><ul><li><q><small>1. A&amp;B</small></q></li><li><code><sub>&eacute;t&eacute; A&amp;B 1.</sub></code></li><li><table><tr><td><strong>à à mot</strong></td><td>(vx) lat.</td><td><mark>n.&nbsp;m.</mark></td></tr><tr><td>lat.</td></tr><tr><td>genre &times;</td><td>mot n.&nbsp;m. &eacute;t&eacute; genre</td></tr></table></li></ul></li><li><p><b>lat.</b></p></li></ol>	1. A&B | été A&B 1. | à à mot (vx) lat. n. m. | lat. | genre × mot n. m. été genre | lat.
+lat. n.&nbsp;m. à genre	lat. n. m. à genre
+<h3>(vx)</h3>	(vx)
+genre lat. genre n.&nbsp;m. <sup><strong>1. lat. — (vx)</strong></sup> <h1><code>mot l&rsquo;eau l&rsquo;eau</code></h1> <article><dl><dt><sup>(vx) —</sup></dt><dd>(vx)</dd><dt><i>n.&nbsp;m.</i></dt><dd>à 1. genre</dd></dl></article>	genre lat. genre n. m. 1. lat. — (vx) | mot l’eau l’eau | (vx) — | (vx) | n. m. | à 1. genre
+<p>— n.&nbsp;m.</p><br><dl><dt><q>&times; A&amp;B l&rsquo;eau l&rsquo;eau</q></dt><dd><em><cite>lat.</cite></em></dd></dl><br>1. à	— n. m. | × A&B l’eau l’eau | lat. | 1. à
+<h1><sub>—</sub></h1><br><ul><li>lat. &times; 1.</li><li><section><h3>— l&rsquo;eau (vx) &eacute;t&eacute;</h3></section></li><li>mot &times;</li></ul>	— | lat. × 1. | — l’eau (vx) été | mot ×
+<section><small>genre (vx) &times; &eacute;t&eacute;</small></section>	genre (vx) × été
+<mark><i>mot (vx)</i></mark> <section><ol><li><strong><mark>&eacute;t&eacute;</mark></strong></li><li><q>mot &eacute;t&eacute; à</q></li></ol></section>	mot (vx) | été | mot été à
+<h3><q>genre — mot lat.</q></h3><br><section>&times; (vx)</section><br><strong><code>l&rsquo;eau &eacute;t&eacute; lat.</code></strong><br><sub><em>&times; à</em></sub>	genre — mot lat. | × (vx) | l’eau été lat. | × à
+n.&nbsp;m. l&rsquo;eaumot l&rsquo;eau A&amp;B	n. m. l’eaumot l’eau A&B
+<center>l&rsquo;eau à lat.</center>	l’eau à lat.
+<q>A&amp;B n.&nbsp;m.</q><br><section><code><i>mot</i></code></section><br><p>A&amp;B A&amp;B l&rsquo;eau mot</p>	A&B n. m. | mot | A&B A&B l’eau mot
+A&amp;B lat. genre<sub>(vx) lat. 1.</sub>	A&B lat. genre(vx) lat. 1.
+<table><tr><td><strong>1. genre</strong></td><td>(vx) &times;</td></tr><tr><td>(vx)</td><td>A&amp;B l&rsquo;eau 1. mot</td><td>genre &eacute;t&eacute; &eacute;t&eacute;</td></tr></table>&eacute;t&eacute; l&rsquo;eaumot lat.<dl><dt><b>à l&rsquo;eau</b></dt><dd><table><tr><td>lat. &eacute;t&eacute; &times;</td><td>n.&nbsp;m. mot</td></tr><tr><td>1. 1.</td><td><sup>mot</sup></td></tr></table></dd></dl>	1. genre (vx) × | (vx) A&B l’eau 1. mot genre été été | été l’eaumot lat. | à l’eau | lat. été × n. m. mot | 1. 1. mot
+à 1. genre (vx)<br><section><h3><cite><mark>(vx) A&amp;B</mark></cite></h3></section>	à 1. genre (vx) | (vx) A&B
+<h6><strong>&eacute;t&eacute; n.&nbsp;m. — (vx)</strong></h6><br><mark>lat. A&amp;B l&rsquo;eau</mark>	été n. m. — (vx) | lat. A&B l’eau
