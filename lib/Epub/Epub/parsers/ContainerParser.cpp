@@ -1,5 +1,6 @@
 #include "ContainerParser.h"
 
+#include <LegacyEncoding.h>
 #include <Logging.h>
 #include <XmlParserUtils.h>
 
@@ -11,7 +12,7 @@ bool ContainerParser::setup() {
   }
 
   XML_SetUserData(parser, this);
-  acceptWindows1252(parser);
+  XML_SetUnknownEncodingHandler(parser, legacyencoding::decode, nullptr);
   XML_SetElementHandler(parser, startElement, endElement);
   return true;
 }

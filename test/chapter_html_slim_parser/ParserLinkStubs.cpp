@@ -4,7 +4,6 @@
 #include <Epub/converters/ImageDecoderFactory.h>
 #include <Epub/converters/ImageDimsProbe.h>
 #include <Epub/hyphenation/Hyphenator.h>
-#include <Epub/tables/CompactTableLayout.h>
 #include <GfxRenderer.h>
 
 #include <algorithm>
@@ -21,6 +20,8 @@ bool computeVisualWordOrder(const std::vector<std::string>& words, bool, std::ve
 }
 }  // namespace BidiUtils
 
+std::vector<std::string> laidOutWords;
+
 TextBlock::TextBlock(const std::vector<std::string>& words, const std::vector<int16_t>& wordXpos,
                      const std::vector<EpdFontFamily::Style>&, const std::vector<uint8_t>&,
                      const std::vector<uint16_t>&, const std::vector<uint16_t>&, const std::vector<uint8_t>& wordFlags,
@@ -31,6 +32,7 @@ TextBlock::TextBlock(const std::vector<std::string>& words, const std::vector<in
       characterSpacing(characterSpacing),
       numWords(static_cast<uint16_t>(words.size())),
       rubyTexts(std::move(rubyTexts)) {
+  laidOutWords.insert(laidOutWords.end(), words.begin(), words.end());
   if (!fontFamilies.empty()) {
     wordFamilies = std::make_unique<uint32_t[]>(fontFamilies.size());
     std::copy(fontFamilies.begin(), fontFamilies.end(), wordFamilies.get());
@@ -87,20 +89,6 @@ ImageBlock::ImageBlock(std::string imagePath, std::string sourcePath, const int1
 void PageImage::render(GfxRenderer&, int, int, int, bool) {}
 void PageImage::renderPlaceholder(GfxRenderer&, int, int, bool) const {}
 bool PageImage::serialize(Print&) { return false; }
-
-CompactTableLayout::CompactTableLayout(GfxRenderer& renderer, int, uint16_t, uint16_t, uint16_t, uint8_t,
-                                       BlockStyle tableStyle, int8_t characterSpacing)
-    : renderer_(renderer), tableStyle_(tableStyle), characterSpacing_(characterSpacing) {}
-bool CompactTableLayout::beginRow() { return true; }
-bool CompactTableLayout::beginCell(bool, uint8_t, uint32_t, const BlockStyle&) { return true; }
-bool CompactTableLayout::appendWord(std::string_view, EpdFontFamily::Style, bool, bool, uint8_t, uint32_t, bool, bool) {
-  return true;
-}
-bool CompactTableLayout::endCell(const std::vector<std::pair<int, FootnoteEntry>>&) { return true; }
-CompactTableLayout::RowResult CompactTableLayout::finishRow(TableFragmentRow&, std::vector<std::shared_ptr<TextBlock>>&,
-                                                            std::vector<FootnoteEntry>&, uint32_t&) {
-  return RowResult::Ok;
-}
 
 void PageLine::render(GfxRenderer&, int, int, int, bool) {}
 bool PageLine::serialize(Print&) { return false; }

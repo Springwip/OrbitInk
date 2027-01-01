@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "LegacyEncoding.h"
+
 class AmpersandGuard {
  public:
   // The text of an entity given as "&name;", or nullptr when the name is unknown.
@@ -30,6 +32,7 @@ class AmpersandGuard {
   // Takes the place of XML_Parse. A reference may be split between two calls. Stops at the first
   // status that is not XML_STATUS_OK, and returns it.
   XML_Status parse(XML_Parser parser, std::string_view data, const bool isFinal) {
+    if (started_ == 0) legacyencoding::accept(parser, data);
     XML_Status status = parseHeld(parser, data);
     size_t fed = 0;
     for (size_t at = 0; status == XML_STATUS_OK && at < data.size();) {

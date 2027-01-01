@@ -1481,6 +1481,85 @@ void ChapterHtmlSlimParser::finalizeCurrentTableCell() {
   nextWordContinues = false;
 }
 
+bool ChapterHtmlSlimParser::beginTableRow() {
+  if (currentCompactTable) {
+    if (!currentCompactTable->beginRow()) {
+      LOG_ERR("EHP", "Failed to begin compact table row");
+      lowMemoryAbort = true;
+      return false;
+    }
+  } else if (currentTableBuffer) {
+    currentTableBuffer->rows.push_back({});
+  }
+  return true;
+}
+
+bool ChapterHtmlSlimParser::endTableRow() {
+  if (currentCompactTable) {
+    if (compactTableUnsupported || compactTableFlattened) {
+      currentCompactTable->setFlattened();
+    }
+    TableFragmentRow row;
+    std::vector<std::shared_ptr<TextBlock>> flatLines;
+    std::vector<FootnoteEntry> rowFootnotes;
+    rowFootnotes.reserve(Page::MAX_FOOTNOTES_PER_PAGE);
+    uint32_t rowVisibleOffset = visibleTextOffset;
+    const auto result = currentCompactTable->finishRow(row, flatLines, rowFootnotes, rowVisibleOffset);
+    if (result == CompactTableLayout::RowResult::Abort) {
+      lowMemoryAbort = true;
+      return false;
+    }
+    const bool flatten = result == CompactTableLayout::RowResult::Flatten;
+    if (flatten) compactTableFlattened = true;
+    if (!emitCompactTableRow(row, flatLines, rowFootnotes, rowVisibleOffset, currentCompactTable->fragmentColumnCount(),
+                             flatten)) {
+      lowMemoryAbort = true;
+      return false;
+    }
+    nextWordContinues = false;
+    return true;
+  }
+  if (currentTableBuffer && currentTableBuffer->streaming && !streamCurrentTableRow()) {
+    return false;
+  }
+  nextWordContinues = false;
+  return true;
+}
+
+// A table inside a cell is read as more rows of the table around it, one paragraph per cell: the
+// reader has no layout for it, and its text must not disappear.
+void ChapterHtmlSlimParser::enterNestedTable() {
+  if (partWordBufferIndex > 0) flushPartWordBuffer();
+  if (currentTableBuffer) currentTableBuffer->unsupported = true;
+  if (currentCompactTable) {
+    compactTableUnsupported = true;
+    currentCompactTable->markUnsupported();
+  }
+  nestedTableCount++;
+  finalizeCurrentTableCell();
+  if (!currentCompactTable || currentCompactTable->hasActiveRow()) endTableRow();
+}
+
+void ChapterHtmlSlimParser::leaveNestedTable() {
+  nestedTableCount--;
+  nextWordContinues = false;
+  // What follows the inner table still belongs to the cell around it.
+  BlockStyle style;
+  style.textAlignDefined = true;
+  style.alignment = CssTextAlign::Left;
+  style.textIndentDefined = true;
+  if (flattensTables() && paragraphAlignment != static_cast<uint8_t>(CssTextAlign::None))
+    style.alignment = static_cast<CssTextAlign>(paragraphAlignment);
+  if (currentCompactTable) {
+    if (currentCompactTable->hasActiveRow() || !beginTableRow()) return;
+    currentCompactTable->beginCell(false, 1, visibleTextOffset, style);
+    return;
+  }
+  if (!beginTableRow()) return;
+  currentTableCellVisibleOffset = visibleTextOffset;
+  startNewTextBlock(style);
+}
+
 void ChapterHtmlSlimParser::emitHorizontalRule(const BlockStyle& blockStyle, const bool visible) {
   if (partWordBufferIndex > 0) {
     flushPartWordBuffer();
@@ -2237,6 +2316,7 @@ void ChapterHtmlSlimParser::flushMalformedPartialContent() {
       fallbackCurrentTableBufferToParagraphs("malformed markup");
     }
     tableDepth = 0;
+    nestedTableCount = 0;
     tableRowIndex = 0;
     tableColIndex = 0;
     currentTableCellIsHeader = false;
@@ -2525,7 +2605,8 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   if (self->flattensTables()) {
     if (strcmp(name, "table") == 0) {
       if (self->tableDepth > 0) {
-        self->tableDepth += 1;
+        self->enterNestedTable();
+        self->depth += 1;
         return;
       }
 
@@ -2601,16 +2682,10 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   }
 
   if (strcmp(name, "table") == 0) {
-    // skip nested tables
     if (self->tableDepth > 0) {
-      if (self->currentTableBuffer) {
-        self->currentTableBuffer->unsupported = true;
-      }
-      if (self->currentCompactTable) {
-        self->compactTableUnsupported = true;
-        self->currentCompactTable->markUnsupported();
-      }
-      self->tableDepth += 1;
+      self->enterNestedTable();
+      self->pushCssAncestor(self->depth, name, classAttr, idAttr);
+      self->depth += 1;
       return;
     }
 
@@ -2676,15 +2751,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   if (self->tableDepth == 1 && strcmp(name, "tr") == 0) {
     self->tableRowIndex += 1;
     self->tableColIndex = 0;
-    if (self->currentCompactTable) {
-      if (!self->currentCompactTable->beginRow()) {
-        LOG_ERR("EHP", "Failed to begin compact table row");
-        self->lowMemoryAbort = true;
-        return;
-      }
-    } else if (self->currentTableBuffer) {
-      self->currentTableBuffer->rows.push_back({});
-    }
+    if (!self->beginTableRow()) return;
     self->pushCssAncestor(self->depth, name, classAttr, idAttr);
     self->depth += 1;
     return;
@@ -3847,7 +3914,7 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
 
   const bool countReferenceCharacters = self->trackReferenceCharacters && !self->syntheticCharacterData &&
                                         self->referenceExcludedUntilDepth >= self->depth;
-  const bool contentIsSkipped = self->tableDepth > 1 || self->skipUntilDepth < self->depth;
+  const bool contentIsSkipped = self->skipUntilDepth < self->depth;
   if ((contentIsSkipped || self->collectingRubyText) && countReferenceCharacters) {
     self->consumeReferenceCharacters(s, len);
   }
@@ -4235,14 +4302,6 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
   const bool headerOrBlockTag = blockSpan || isHeaderOrBlock(name);
   const bool tableStructuralTag = isTableStructuralTag(name);
 
-  if (self->tableDepth > 1 && strcmp(name, "table") == 0) {
-    // get rid of all text inside the nested table
-    self->partWordBufferIndex = 0;
-    self->tableDepth -= 1;
-    LOG_DBG("EHP", "nested table detected, get rid of its content");
-    return;
-  }
-
   // Flush buffer with current style BEFORE any style changes
   if (self->partWordBufferIndex > 0) {
     // Flush if style will change OR if we're closing a block/structural element
@@ -4305,38 +4364,11 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
     self->nextWordContinues = false;
   }
 
-  if (self->tableDepth == 1 && (strcmp(name, "tr") == 0)) {
-    if (self->currentCompactTable) {
-      if (self->compactTableUnsupported || self->compactTableFlattened) {
-        self->currentCompactTable->setFlattened();
-      }
-      TableFragmentRow row;
-      std::vector<std::shared_ptr<TextBlock>> flatLines;
-      std::vector<FootnoteEntry> rowFootnotes;
-      rowFootnotes.reserve(Page::MAX_FOOTNOTES_PER_PAGE);
-      uint32_t rowVisibleOffset = self->visibleTextOffset;
-      const auto result = self->currentCompactTable->finishRow(row, flatLines, rowFootnotes, rowVisibleOffset);
-      if (result == CompactTableLayout::RowResult::Abort) {
-        self->lowMemoryAbort = true;
-        return;
-      }
-      const bool flatten = result == CompactTableLayout::RowResult::Flatten;
-      if (flatten) self->compactTableFlattened = true;
-      if (!self->emitCompactTableRow(row, flatLines, rowFootnotes, rowVisibleOffset,
-                                     self->currentCompactTable->fragmentColumnCount(), flatten)) {
-        self->lowMemoryAbort = true;
-        return;
-      }
-      self->nextWordContinues = false;
-      return;
-    }
-    if (self->currentTableBuffer && self->currentTableBuffer->streaming && !self->streamCurrentTableRow()) {
-      return;
-    }
-    self->nextWordContinues = false;
-  }
+  if (self->tableDepth == 1 && strcmp(name, "tr") == 0 && !self->endTableRow()) return;
 
-  if (self->tableDepth == 1 && strcmp(name, "table") == 0) {
+  if (self->nestedTableCount > 0 && strcmp(name, "table") == 0) {
+    self->leaveNestedTable();
+  } else if (self->tableDepth == 1 && strcmp(name, "table") == 0) {
     if (self->currentCompactTable) {
       self->finishCompactTable();
       self->currentCompactTable.reset();
@@ -4752,7 +4784,6 @@ uint32_t ChapterHtmlSlimParser::publisherBodyFontFamily(const std::string& path,
     file.close();
     return 0;
   }
-  acceptWindows1252(parser);
   uint32_t family = 0;
   bool readFailed = false;
   const bool ok = scanBodyFont(parser, file, css, family, true, readFailed);
@@ -4831,7 +4862,6 @@ bool ChapterHtmlSlimParser::beginParse() {
     blockStyleBuf_ = nullptr;
     return false;
   }
-  acceptWindows1252(activeParser);
 
   // Handle HTML entities (like &nbsp;) that aren't in XML spec or DTD
   // Using DefaultHandlerExpand preserves normal entity expansion from DOCTYPE

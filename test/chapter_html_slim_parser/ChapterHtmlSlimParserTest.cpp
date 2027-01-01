@@ -24,6 +24,8 @@
 #include <MemoryBudget.h>
 #include <Utf8.h>
 
+extern std::vector<std::string> laidOutWords;  // ParserLinkStubs.cpp: the words of every line built
+
 namespace {
 
 TEST(ParagraphIndentTest, DoesNotInventIndentWithoutSourceCss) {
@@ -1550,6 +1552,85 @@ TEST(CssFontSizeTest, StrictValuesAndCascade) {
   EXPECT_TRUE(style.hasFontSize());
   EXPECT_FLOAT_EQ(style.fontSize.value(), 150);
 }
+// Every word of a chapter reaches the page, in the order of the source: what a browser's textContent gives.
+class ChapterWordsTest : public ::testing::TestWithParam<std::tuple<EpubRenderMode, bool>> {
+ protected:
+  void SetUp() override {
+    Storage.files.clear();
+    MemoryBudget::richTablesAllowed = std::get<1>(GetParam());
+  }
+  void TearDown() override { MemoryBudget::richTablesAllowed = true; }
+
+  // The words, without the "Tab Row 1, Cell 2:" labels of the light modes.
+  static std::string words(const std::string& chapter) {
+    std::string path = "chapter.xhtml";
+    Storage.files[path] = chapter;
+    Epub epub;
+    GfxRenderer renderer;
+    CssParser css{"/tmp"};
+    laidOutWords.clear();
+    ChapterHtmlSlimParser parser{epub,
+                                 path,
+                                 renderer,
+                                 0,
+                                 1.0f,
+                                 false,
+                                 false,
+                                 0,
+                                 480,
+                                 800,
+                                 false,
+                                 false,
+                                 false,
+                                 0,
+                                 [](auto&&...) {},
+                                 true,
+                                 "",
+                                 "",
+                                 0,
+                                 {},
+                                 nullptr,
+                                 &css,
+                                 std::get<0>(GetParam())};
+    EXPECT_TRUE(parser.parseAndBuildPages());
+    std::string text;
+    for (size_t i = 0; i < laidOutWords.size(); ++i) {
+      if (laidOutWords[i] == "Tab") {
+        i += 4;
+        continue;
+      }
+      text += (text.empty() ? "" : " ") + laidOutWords[i];
+    }
+    return text;
+  }
+};
+
+TEST_P(ChapterWordsTest, ATableInsideATableKeepsItsText) {
+  EXPECT_EQ(words("<html><body><p>start</p><table><tr><td>one <table><tr><td>two</td><th>three</th></tr>"
+                  "<tr><td><p>four</p><table><tr><td>five</td></tr></table>six</td></tr></table> seven</td>"
+                  "<td>eight</td></tr><tr><td>nine</td><td><b>ten</b></td></tr></table><p>end</p></body></html>"),
+            "start one two three four five six seven eight nine ten end");
+  EXPECT_EQ(words("<html><body><table><tr><td><table><tr><td>only</td></tr></table></td></tr></table>"
+                  "<p>end</p></body></html>"),
+            "only end");
+}
+
+TEST_P(ChapterWordsTest, OldEncodingsAreReadAsBrowsersReadThem) {
+  const auto chapter = [](const char* encoding, const char* text) {
+    return std::string("<?xml version='1.0' encoding=\"") + encoding + "\"?><html><body><p>" + text +
+           "</p></body></html>";
+  };
+  EXPECT_EQ(words(chapter("windows-1252", "l\x92\x9Cuvre \x80 \xE9")), "l’œuvre € é");
+  EXPECT_EQ(words(chapter("ISO-8859-1", "l\x92\x9Cuvre \x97 \xE9")), "l’œuvre — é");
+  EXPECT_EQ(words(chapter("iso-8859-15", "\xBDuvre \xA4 \xE9")), "œuvre € é");
+}
+
+INSTANTIATE_TEST_SUITE_P(EveryTableLayout, ChapterWordsTest,
+                         ::testing::Values(std::tuple{EpubRenderMode::OrbitInkDefault, true},
+                                           std::tuple{EpubRenderMode::OrbitInkDefault, false},
+                                           std::tuple{EpubRenderMode::Balanced, true},
+                                           std::tuple{EpubRenderMode::Light, true}));
+
 }  // namespace
 
 TEST(CssBorderTest, SuppressionAndDeclarationOrder) {

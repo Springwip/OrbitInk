@@ -50,7 +50,8 @@ def resolve(base, href):
 
 
 def read(files):
-    parse = lambda path: etree.fromstring(files[path])
+    # lxml follows XML for iso-8859-1, readers follow WHATWG: hand it the encoding to use.
+    parse = lambda path: etree.fromstring(files[path].replace(b'encoding="iso-8859-1"', b'encoding="windows-1252"'))
     package_path = next(r.get("full-path") for r in parse("META-INF/container.xml").iter(OCF + "rootfile")
                         if r.get("media-type") == OCF_TYPE)
     package = parse(package_path)
@@ -184,9 +185,12 @@ BOOKS = {
                                          nav_xhtml=nav_page(TOC)),
     "comment and CDATA in the title": book(package(NAV, title="A<!-- x --><![CDATA[ & B]]>"), nav_xhtml=nav_page(TOC)),
 }
-for encoding in ("utf-16", "iso-8859-1", "windows-1252"):
-    declare = lambda text, e=encoding: f'<?xml version="1.0" encoding="{e}"?>{text}'.encode(e)
-    BOOKS["encoding " + encoding] = book(declare(package(NAV, author="L’été — “José”" if "1252" in encoding else "José")),
+for encoding in ("utf-16", "iso-8859-1", "windows-1252", "iso-8859-15"):
+    # The WHATWG Encoding Standard reads what declares iso-8859-1 as windows-1252.
+    written = "windows-1252" if encoding == "iso-8859-1" else encoding
+    declare = lambda text, e=encoding, w=written: f'<?xml version="1.0" encoding="{e}"?>{text}'.encode(w)
+    author = "Œuvre à 5 €" if encoding == "iso-8859-15" else "L’été — “José”"
+    BOOKS["encoding " + encoding] = book(declare(package(NAV, author=author)),
                                          nav_xhtml=declare(nav_page(TOC)))
 
 

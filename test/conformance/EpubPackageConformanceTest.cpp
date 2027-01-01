@@ -55,10 +55,13 @@ std::map<std::string, Case> readCases() {
 
 template <typename Parser>
 bool feed(Parser& parser, const std::string& text) {
-  constexpr size_t CHUNK = 7;  // Small, so that every token is cut somewhere.
-  for (size_t at = 0; at < text.size(); at += CHUNK) {
-    const size_t size = std::min(CHUNK, text.size() - at);
+  // The XML declaration comes in one piece, as from the archive; then every token is cut somewhere.
+  size_t chunk = text.find("?>") == std::string::npos ? 7 : text.find("?>") + 2;
+  for (size_t at = 0; at < text.size();) {
+    const size_t size = std::min(chunk, text.size() - at);
     if (parser.write(reinterpret_cast<const uint8_t*>(text.data()) + at, size) != size) return false;
+    at += size;
+    chunk = 7;
   }
   return true;
 }

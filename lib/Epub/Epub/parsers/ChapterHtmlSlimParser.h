@@ -269,7 +269,8 @@ class ChapterHtmlSlimParser {
     std::vector<FootnoteEntry> streamingFragmentFootnotes;
   };
 
-  int tableDepth = 0;
+  int tableDepth = 0;  // 1 inside a table; tables inside it are counted below
+  int nestedTableCount = 0;
   int tableRowIndex = 0;
   int tableColIndex = 0;
   int pendingListMarkerDepth = -1;
@@ -364,6 +365,10 @@ class ChapterHtmlSlimParser {
   static void applyVerticalAlignToEntry(StyleStackEntry& entry, const CssStyle& css);
   void emitHorizontalRule(const BlockStyle& blockStyle, bool visible);
   void finalizeCurrentTableCell();
+  bool beginTableRow();
+  bool endTableRow();
+  void enterNestedTable();
+  void leaveNestedTable();
   void emitBufferedTableAsParagraphs(BufferedTable& table);
   void emitBufferedTableAsFragments(BufferedTable& table);
   bool streamCurrentTableRow();

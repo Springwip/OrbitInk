@@ -15,7 +15,6 @@ PreviewBlockLocator::PreviewBlockLocator(const char* anchorId, const IsBlockTagF
     return;
   }
   XML_SetUserData(parser_, this);
-  acceptWindows1252(parser_);
   XML_SetElementHandler(parser_, handleStartElement, handleEndElement);
 }
 

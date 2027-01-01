@@ -262,7 +262,6 @@ bool ContentOpfParser::setup() {
   }
 
   XML_SetUserData(parser, this);
-  acceptWindows1252(parser);
   XML_SetElementHandler(parser, startElement, endElement);
   XML_SetCharacterDataHandler(parser, characterData);
   return true;
