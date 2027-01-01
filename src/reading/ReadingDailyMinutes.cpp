@@ -12,9 +12,10 @@ namespace {
 constexpr char PATH[] = ORBITINK_DATA_DIR "/daily_minutes.bin";
 constexpr uint8_t MAGIC[4] = {'B', 'O', 'D', 'M'};
 constexpr uint8_t VERSION = 1;
+constexpr size_t DOUBTED_DAY_OFFSET = 5;
 constexpr size_t LAST_DAY_OFFSET = 8;
 constexpr size_t BUCKETS_OFFSET = 12;
-// Magic, version, 3 reserved bytes, lastDay, seconds per time of day.
+// Magic, version, doubted day on 3 bytes, lastDay, seconds per time of day.
 constexpr size_t HEADER_SIZE = BUCKETS_OFFSET + READING_TIME_BUCKET_COUNT * sizeof(uint32_t);
 constexpr size_t SLOT_SIZE = 2;
 // The day totals, then the pending times.
@@ -24,19 +25,28 @@ constexpr size_t FILE_SIZE = PENDING_OFFSET + DAYS * SLOT_SIZE;
 // session is not rounded away the way it would be in whole minutes.
 constexpr uint32_t SECONDS_PER_UNIT = 10;
 
+// A day further than this from the last one would empty most of the year: the clock has to
+// show such a date on two different days, at most MAX_CONFIRMATION_DAYS apart, first.
+constexpr uint32_t MAX_DAYS_FORWARD = DAYS / 2;
+constexpr uint32_t MAX_CONFIRMATION_DAYS = 31;
+// 2024-01-01, counted from 2000-01-01: an earlier date comes from a clock that lost its time.
+constexpr uint32_t FIRST_PLAUSIBLE_DAY = 8766;
+
 enum class Column : uint8_t { Total, Pending };
+enum class HeaderRead : uint8_t { Ok, Damaged, Error };
 
 size_t slotOffset(const uint32_t dayIndex, const Column column = Column::Total) {
   return (column == Column::Total ? HEADER_SIZE : PENDING_OFFSET) + (dayIndex % DAYS) * SLOT_SIZE;
 }
 
-bool readHeader(HalFile& file, uint32_t& lastDay, std::array<uint32_t, READING_TIME_BUCKET_COUNT>& buckets) {
+HeaderRead readHeader(HalFile& file, uint32_t& lastDay, std::array<uint32_t, READING_TIME_BUCKET_COUNT>& buckets) {
+  if (file.size() != FILE_SIZE) return HeaderRead::Damaged;
   uint8_t header[HEADER_SIZE];
-  if (!file.seekSet(0) || file.read(header, HEADER_SIZE) != static_cast<int>(HEADER_SIZE)) return false;
-  if (memcmp(header, MAGIC, sizeof(MAGIC)) != 0 || header[4] != VERSION) return false;
+  if (!file.seekSet(0) || file.read(header, HEADER_SIZE) != static_cast<int>(HEADER_SIZE)) return HeaderRead::Error;
+  if (memcmp(header, MAGIC, sizeof(MAGIC)) != 0 || header[4] != VERSION) return HeaderRead::Damaged;
   memcpy(&lastDay, header + LAST_DAY_OFFSET, sizeof(lastDay));
   memcpy(buckets.data(), header + BUCKETS_OFFSET, READING_TIME_BUCKET_COUNT * sizeof(uint32_t));
-  return true;
+  return HeaderRead::Ok;
 }
 
 bool writeBuckets(HalFile& file, const std::array<uint32_t, READING_TIME_BUCKET_COUNT>& buckets) {
@@ -70,8 +80,33 @@ bool inWindow(const uint32_t lastDay, const uint32_t dayIndex) {
   return dayIndex <= lastDay && lastDay - dayIndex < DAYS;
 }
 
-bool createFile(HalFile& file, const uint32_t lastDay) {
-  file = Storage.open(PATH, O_RDWR | O_CREAT | O_TRUNC);
+// Whether the window may move to dayIndex. A clock that lost its time, or went far off, must
+// not cost the year recorded so far.
+bool acceptsDay(HalFile& file, const uint32_t lastDay, const uint32_t dayIndex) {
+  if (lastDay < FIRST_PLAUSIBLE_DAY) return true;
+  if (dayIndex < FIRST_PLAUSIBLE_DAY) return false;
+  const bool near = dayIndex <= lastDay ? lastDay - dayIndex < DAYS : dayIndex - lastDay <= MAX_DAYS_FORWARD;
+  if (near) return true;
+  uint8_t stored[3] = {};
+  if (!file.seekSet(DOUBTED_DAY_OFFSET) || file.read(stored, sizeof(stored)) != static_cast<int>(sizeof(stored))) {
+    return false;
+  }
+  const uint32_t doubted = stored[0] | (stored[1] << 8) | (stored[2] << 16);
+  if (doubted != 0 && dayIndex > doubted && dayIndex - doubted <= MAX_CONFIRMATION_DAYS) return true;
+  if (dayIndex == doubted) return false;
+  LOG_ERR("DMIN", "Day %u is far from day %u: waiting for another day to confirm it", static_cast<unsigned>(dayIndex),
+          static_cast<unsigned>(lastDay));
+  const uint8_t doubt[3] = {static_cast<uint8_t>(dayIndex), static_cast<uint8_t>(dayIndex >> 8),
+                            static_cast<uint8_t>(dayIndex >> 16)};
+  if (!file.seekSet(DOUBTED_DAY_OFFSET) || file.write(doubt, sizeof(doubt)) != sizeof(doubt)) {
+    LOG_ERR("DMIN", "Cannot update %s", PATH);
+  }
+  return false;
+}
+
+// replace: a damaged file is there. Without it, a file the card failed to show is left alone.
+bool createFile(HalFile& file, const uint32_t lastDay, const bool replace) {
+  file = Storage.open(PATH, O_RDWR | O_CREAT | (replace ? O_TRUNC : O_EXCL));
   if (!file) {
     LOG_ERR("DMIN", "Cannot create %s", PATH);
     return false;
@@ -89,7 +124,7 @@ bool createFile(HalFile& file, const uint32_t lastDay) {
 }
 
 // Moves the window so it ends on dayIndex, clearing the days it uncovers. A clock that
-// jumped back past the whole window (a bad date corrected) would otherwise leave every
+// went back past the whole window (a bad date corrected) would otherwise leave every
 // later day out of it until the bad date came around again.
 bool advanceWindow(HalFile& file, uint32_t& lastDay, const uint32_t dayIndex) {
   const bool jumpedBack = lastDay >= dayIndex + DAYS;
@@ -121,6 +156,31 @@ void subtractSeconds(ReadingStatsDateTime& dateTime, const uint32_t seconds) {
   dateTime.second = static_cast<uint8_t>(remainder % 60u);
 }
 
+// Opens the file to record on `day`, creating it when there is none or a damaged one. False
+// when the card could not read it: the year it holds must not be replaced by an empty one.
+bool openToRecord(HalFile& file, const uint32_t day, uint32_t& lastDay,
+                  std::array<uint32_t, READING_TIME_BUCKET_COUNT>& buckets) {
+  file = Storage.open(PATH, O_RDWR);
+  const bool present = static_cast<bool>(file);
+  if (present) {
+    const HeaderRead header = readHeader(file, lastDay, buckets);
+    if (header == HeaderRead::Ok) return true;
+    file.close();
+    if (header == HeaderRead::Error) {
+      LOG_ERR("DMIN", "Cannot read %s: left as it is", PATH);
+      return false;
+    }
+  }
+  lastDay = day;
+  buckets.fill(0);
+  if (createFile(file, day, present)) return true;
+  if (file) {
+    file.close();
+    Storage.remove(PATH);
+  }
+  return false;
+}
+
 bool addToDay(HalFile& file, uint32_t& lastDay, const uint32_t dayIndex, const uint32_t seconds) {
   return advanceWindow(file, lastDay, dayIndex) && addToSlot(file, dayIndex, seconds, Column::Total) &&
          addToSlot(file, dayIndex, seconds, Column::Pending);
@@ -139,18 +199,14 @@ void record(const ReadingStatsDateTime* localStart, const uint32_t seconds) {
   }
   if (!cursor.isValid()) return;
 
-  uint32_t lastDay = readingStatsDayIndex(cursor.date);
+  const uint32_t firstDay = readingStatsDayIndex(cursor.date);
+  uint32_t lastDay = firstDay;
   std::array<uint32_t, READING_TIME_BUCKET_COUNT> buckets{};
-  HalFile file = Storage.open(PATH, O_RDWR);
-  const bool usable = file && file.size() == FILE_SIZE && readHeader(file, lastDay, buckets);
-  if (!usable) {
-    if (file) file.close();
-    buckets.fill(0);
-    if (!createFile(file, lastDay)) {
-      if (file) file.close();
-      Storage.remove(PATH);
-      return;
-    }
+  HalFile file;
+  if (!openToRecord(file, firstDay, lastDay, buckets)) return;
+  if (!acceptsDay(file, lastDay, firstDay)) {
+    file.close();
+    return;
   }
 
   uint32_t remaining = seconds;
@@ -180,7 +236,7 @@ void record(const ReadingStatsDateTime* localStart, const uint32_t seconds) {
 bool reset() { return !Storage.exists(PATH) || Storage.remove(PATH); }
 
 Reader::Reader() : file(Storage.open(PATH, O_RDONLY)) {
-  valid = file && file.size() == FILE_SIZE && readHeader(file, lastDay, buckets);
+  valid = file && readHeader(file, lastDay, buckets) == HeaderRead::Ok;
   if (!valid) return;
   // The two columns sit back to back right after the header (readHeader left the file there).
   constexpr size_t bytes = 2 * DAYS * SLOT_SIZE;
@@ -213,7 +269,7 @@ uint16_t Reader::pendingMinutes(const uint32_t dayIndex) { return slot(dayIndex,
 
 PendingRebuild::PendingRebuild() : file(Storage.open(PATH, O_RDWR)) {
   std::array<uint32_t, READING_TIME_BUCKET_COUNT> buckets{};
-  valid = file && file.size() == FILE_SIZE && readHeader(file, lastDay, buckets);
+  valid = file && readHeader(file, lastDay, buckets) == HeaderRead::Ok;
   static constexpr uint8_t zeros[64] = {};
   for (size_t done = 0; valid && done < DAYS * SLOT_SIZE; done += sizeof(zeros)) {
     const size_t chunk = std::min(sizeof(zeros), DAYS * SLOT_SIZE - done);

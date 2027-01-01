@@ -1579,13 +1579,14 @@ active, so the theme has a history from the moment it is chosen. Kept out of
 `global_stats.bin` because its
 history and time buckets are only recorded on boards with a clock chip: this file also
 runs on the system clock that a board without one sets over Wi-Fi. Entries are updated in
-place. A file of another size or with another magic is replaced.
+place. A file of another size or with another magic is replaced; one the card cannot read is
+left alone.
 
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0 | 4 | Magic, `BODM` |
 | 4 | 1 | Version |
-| 5 | 3 | Reserved |
+| 5 | 3 | Doubted day, as days since 2000-01-01, 0 when there is none |
 | 8 | 4 | `lastDay`: the newest day written, as days since 2000-01-01 |
 | 12 | 16 | `uint32_t` seconds read in each time of day: morning, afternoon, evening, night |
 | 28 | 742 | 371 `uint16_t` slots, indexed by `dayIndex % 371`, counting tens of seconds |
@@ -1595,7 +1596,9 @@ Recording reading adds it to both slots of its days. Each new BookOrbit Home sna
 clears the pending slots, then puts back what still waits in the books'
 `bookorbit_stats.bin` upload queues, summed per local day; Home shows the server's
 minutes plus the pending ones. Moving `lastDay` forward clears both slots of the days it
-uncovers. All values are little-endian.
+uncovers. A day more than 185 days ahead, or before the window, is only noted as the doubted
+day: the window moves once a later day, at most 31 days after it, confirms the new date. A
+date before 2024 never moves a window that is past it. All values are little-endian.
 
 ## `/.orbitink/bookorbit_home.bin`
 

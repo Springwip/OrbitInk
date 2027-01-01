@@ -12,6 +12,7 @@ constexpr int O_RDONLY = 0;
 constexpr int O_RDWR = 2;
 constexpr int O_CREAT = 0x40;
 constexpr int O_TRUNC = 0x200;
+constexpr int O_EXCL = 0x80;
 
 class HalFile {
  public:
@@ -25,6 +26,7 @@ class HalFile {
   }
   int read(uint8_t* output, const size_t length) {
     if (!data_) return 0;
+    if (failReads) return -1;
     const size_t readable = std::min(length, data_->size() - cursor_);
     std::copy_n(data_->data() + cursor_, readable, output);
     cursor_ += readable;
@@ -44,6 +46,8 @@ class HalFile {
   }
   explicit operator bool() const { return static_cast<bool>(data_); }
 
+  static inline bool failReads = false;  // the card stops answering
+
  private:
   std::shared_ptr<std::vector<uint8_t>> data_;
   size_t cursor_ = 0;
@@ -51,11 +55,17 @@ class HalFile {
 
 class HalStorage {
  public:
-  void reset() { files_.clear(); }
+  void reset() {
+    files_.clear();
+    HalFile::failReads = false;
+    failOpens = false;
+  }
+  bool failOpens = false;
   bool exists(const char* path) const { return files_.count(path) != 0; }
   bool remove(const char* path) { return files_.erase(path) != 0; }
   HalFile open(const char* path, const int flags = O_RDONLY) {
     auto found = files_.find(path);
+    if (failOpens || (found != files_.end() && (flags & O_EXCL) != 0)) return HalFile();
     if (found == files_.end()) {
       if ((flags & O_CREAT) == 0) return HalFile();
       found = files_.emplace(path, std::make_shared<std::vector<uint8_t>>()).first;

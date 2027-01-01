@@ -147,6 +147,8 @@ Six more interface languages download from the reader, BookOrbit syncs start soo
 comes back sooner from another tab, the battery icon empties at the same levels everywhere, the
 French Fonts page of the web portal no longer freezes, and security flaws in how the reader opens
 pictures and fonts are fixed.
+- **My reading**: a card that failed once to read the minutes of each day, or a clock showing a wrong date, could
+  empty the whole year. Such a date now has to be seen on two different days. Not tried on a reader yet.
 
 #### Added
 

@@ -112,12 +112,13 @@ TEST_F(ReadingDailyMinutesTest, AWindowThatMovedOnForgetsTheDaysItLeft) {
   ReadingDailyMinutes::record(&first, 600);
   const uint32_t firstDay = dayOf(2025, 1, 1);
 
-  // Exactly one window later: the same slot, which must not still hold the old minutes.
-  ReadingStatsDate later = first.date;
-  addDaysToReadingStatsDate(later, static_cast<int>(ReadingDailyMinutes::DAYS));
-  ReadingStatsDateTime next = first;
-  next.date = later;
-  ReadingDailyMinutes::record(&next, 60);
+  // Exactly one window later, in steps: the same slot, which must not still hold the
+  // old minutes.
+  for (const size_t days : {ReadingDailyMinutes::DAYS / 2, ReadingDailyMinutes::DAYS - 1, ReadingDailyMinutes::DAYS}) {
+    ReadingStatsDateTime next = first;
+    addDaysToReadingStatsDate(next.date, static_cast<int>(days));
+    ReadingDailyMinutes::record(&next, 60);
+  }
 
   EXPECT_EQ(minutesOn(firstDay), 0);
   EXPECT_EQ(minutesOn(firstDay + ReadingDailyMinutes::DAYS), 1);
@@ -133,31 +134,83 @@ TEST_F(ReadingDailyMinutesTest, ADayStillInTheWindowCanBeAddedLater) {
   EXPECT_EQ(minutesOn(dayOf(2026, 10, 10)), 5);
 }
 
-TEST_F(ReadingDailyMinutesTest, AClockCorrectedBackPastTheWindowStartsOver) {
+TEST_F(ReadingDailyMinutesTest, AClockCorrectedBackPastTheWindowStartsOverOnTheSecondDay) {
   const auto badDate = at(2030, 1, 1, 10);
   ReadingDailyMinutes::record(&badDate, 600);
 
   const auto corrected = at(2026, 10, 19, 10);
   ReadingDailyMinutes::record(&corrected, 300);
+  ReadingDailyMinutes::record(&corrected, 300);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 0);
+  EXPECT_EQ(minutesOn(dayOf(2030, 1, 1)), 10);
 
-  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 5);
+  const auto nextDay = at(2026, 10, 20, 10);
+  ReadingDailyMinutes::record(&nextDay, 300);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 20)), 5);
   EXPECT_EQ(minutesOn(dayOf(2030, 1, 1)), 0);
 }
 
-// A clock chip that lost its time reads 2000-01-01, where day indexes start (OrbitInk
-// BookOrbit 07747d1, Alexis Gosez, MIT).
-TEST_F(ReadingDailyMinutesTest, AClockResetTo2000StartsOver) {
-  const uint32_t reset = dayOf(2000, 1, 3);
-  ReadingStatsDate sameSlot;  // a day of 2026 kept in the slot 2000-01-03 uses
-  ASSERT_TRUE(readingStatsDateFromDayIndex(reset + 26 * ReadingDailyMinutes::DAYS, sameSlot));
-  const auto before = at(sameSlot.year, sameSlot.month, sameSlot.day, 10);
+TEST_F(ReadingDailyMinutesTest, OneFarDateDoesNotEmptyTheYear) {
+  const auto today = at(2026, 10, 19, 10);
+  ReadingDailyMinutes::record(&today, 600);
+
+  for (const uint16_t year : {uint16_t{2028}, uint16_t{2099}, uint16_t{2024}}) {
+    auto wrong = at(year, 2, 3, 23, 59);
+    ReadingDailyMinutes::record(&wrong, 120);  // also runs into the next day
+    EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 10) << year;
+  }
+  const auto tomorrow = at(2026, 10, 20, 10);
+  ReadingDailyMinutes::record(&tomorrow, 300);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 10);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 20)), 5);
+}
+
+TEST_F(ReadingDailyMinutesTest, ALongBreakIsConfirmedByASecondDay) {
+  const auto before = at(2026, 1, 10, 10);
   ReadingDailyMinutes::record(&before, 600);
+  const auto back = at(2027, 6, 1, 10);
+  ReadingDailyMinutes::record(&back, 600);
+  const auto nextDay = at(2027, 6, 2, 10);
+  ReadingDailyMinutes::record(&nextDay, 600);
+  EXPECT_EQ(minutesOn(dayOf(2027, 6, 2)), 10);
+}
 
-  const auto afterReset = at(2000, 1, 3, 10);
-  ReadingDailyMinutes::record(&afterReset, 300);
+// A clock chip that lost its time reads 2000-01-01, where day indexes start.
+TEST_F(ReadingDailyMinutesTest, AClockResetTo2000LeavesTheYearAlone) {
+  const auto before = at(2026, 10, 19, 10);
+  ReadingDailyMinutes::record(&before, 600);
+  for (const uint8_t day : {uint8_t{1}, uint8_t{2}, uint8_t{3}}) {
+    const auto afterReset = at(2000, 1, day, 10);
+    ReadingDailyMinutes::record(&afterReset, 300);
+  }
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 10);
+}
 
-  EXPECT_EQ(minutesOn(reset), 5);
-  EXPECT_EQ(pendingOn(reset), 5);
+// A reader whose clock was never set counts from 2000; the first real date takes over.
+TEST_F(ReadingDailyMinutesTest, AClockNeverSetStillCounts) {
+  const auto unset = at(2000, 1, 3, 10);
+  ReadingDailyMinutes::record(&unset, 300);
+  EXPECT_EQ(minutesOn(dayOf(2000, 1, 3)), 5);
+  const auto set = at(2026, 10, 19, 10);
+  ReadingDailyMinutes::record(&set, 600);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 10);
+}
+
+TEST_F(ReadingDailyMinutesTest, ACardErrorDoesNotReplaceTheFile) {
+  const auto start = at(2026, 10, 19, 10);
+  ReadingDailyMinutes::record(&start, 600);
+  const std::vector<uint8_t> before = *Storage.bytes(PATH);
+
+  HalFile::failReads = true;
+  ReadingDailyMinutes::record(&start, 600);
+  HalFile::failReads = false;
+  EXPECT_EQ(*Storage.bytes(PATH), before);
+
+  Storage.failOpens = true;
+  ReadingDailyMinutes::record(&start, 600);
+  Storage.failOpens = false;
+  ASSERT_NE(Storage.bytes(PATH), nullptr);
+  EXPECT_EQ(*Storage.bytes(PATH), before);
 }
 
 TEST_F(ReadingDailyMinutesTest, WithoutAStartTheSpanEndsNow) {
@@ -273,9 +326,11 @@ TEST_F(ReadingDailyMinutesTest, ARebuildSkipsDaysOutOfTheWindow) {
 TEST_F(ReadingDailyMinutesTest, AWindowThatMovedOnForgetsPendingTimeToo) {
   const auto first = at(2025, 1, 1, 10);
   ReadingDailyMinutes::record(&first, 600);
-  ReadingStatsDateTime next = first;
-  addDaysToReadingStatsDate(next.date, static_cast<int>(ReadingDailyMinutes::DAYS));
-  ReadingDailyMinutes::record(&next, 60);
+  for (const size_t days : {ReadingDailyMinutes::DAYS / 2, ReadingDailyMinutes::DAYS - 1, ReadingDailyMinutes::DAYS}) {
+    ReadingStatsDateTime next = first;
+    addDaysToReadingStatsDate(next.date, static_cast<int>(days));
+    ReadingDailyMinutes::record(&next, 60);
+  }
 
   EXPECT_EQ(pendingOn(dayOf(2025, 1, 1) + ReadingDailyMinutes::DAYS), 1);
 }
