@@ -440,6 +440,11 @@ static bool decodeScanline(PngDecodeContext& ctx) {
   return true;
 }
 
+// BT.601, as JPEG and the other decoders weigh colors: a cover looks the same in both formats.
+static uint8_t luma(const int red, const int green, const int blue) {
+  return static_cast<uint8_t>((red * 77 + green * 150 + blue * 29) >> 8);
+}
+
 // Batch-convert an entire scanline to grayscale.
 // Branches once on colorType/bitDepth, then runs a tight loop for the whole row.
 static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow) {
@@ -467,11 +472,11 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
         // Fast path: most common EPUB cover format
         for (uint32_t x = 0; x < w; x++) {
           const uint8_t* p = src + x * 3;
-          grayRow[x] = (p[0] * 25 + p[1] * 50 + p[2] * 25) / 100;
+          grayRow[x] = luma(p[0], p[1], p[2]);
         }
       } else {
         for (uint32_t x = 0; x < w; x++) {
-          grayRow[x] = (src[x * 6] * 25 + src[x * 6 + 2] * 50 + src[x * 6 + 4] * 25) / 100;
+          grayRow[x] = luma(src[x * 6], src[x * 6 + 2], src[x * 6 + 4]);
         }
       }
       break;
@@ -485,7 +490,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
         int shift = (ppb - 1 - (x % ppb)) * ctx.bitDepth;
         uint8_t idx = (src[x / ppb] >> shift) & mask;
         if (idx >= palSize) idx = 0;
-        grayRow[x] = (pal[idx * 3] * 25 + pal[idx * 3 + 1] * 50 + pal[idx * 3 + 2] * 25) / 100;
+        grayRow[x] = luma(pal[idx * 3], pal[idx * 3 + 1], pal[idx * 3 + 2]);
       }
       break;
     }
@@ -502,11 +507,11 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       if (ctx.bitDepth == 8) {
         for (uint32_t x = 0; x < w; x++) {
           const uint8_t* p = src + x * 4;
-          grayRow[x] = (p[0] * 25 + p[1] * 50 + p[2] * 25) / 100;
+          grayRow[x] = luma(p[0], p[1], p[2]);
         }
       } else {
         for (uint32_t x = 0; x < w; x++) {
-          grayRow[x] = (src[x * 8] * 25 + src[x * 8 + 2] * 50 + src[x * 8 + 4] * 25) / 100;
+          grayRow[x] = luma(src[x * 8], src[x * 8 + 2], src[x * 8 + 4]);
         }
       }
       break;
@@ -762,13 +767,13 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       // Skip any remaining palette data
       if (chunkLen > palBytes) pngFile.seekCur(chunkLen - palBytes);
       pngFile.seekCur(4);  // CRC
-    } else if (picture && colorType == PNG_COLOR_PALETTE && memcmp(chunkType, "tRNS", 4) == 0) {
+    } else if (colorType == PNG_COLOR_PALETTE && memcmp(chunkType, "tRNS", 4) == 0) {
       uint8_t alpha[256];
       const size_t count = std::min<size_t>(chunkLen, ctx.paletteSize);
       if (readCard(pngFile, alpha, count) != static_cast<int>(count)) break;
       for (size_t i = 0; i < count * 3; i++) ctx.palette[i] = overWhite(ctx.palette[i], alpha[i / 3]);
       pngFile.seekCur(chunkLen - count + 4);  // the rest and the CRC
-    } else if (picture && chunkLen == (colorType == PNG_COLOR_RGB ? 6 : 2) &&
+    } else if (chunkLen == (colorType == PNG_COLOR_RGB ? 6 : 2) &&
                (colorType == PNG_COLOR_RGB || colorType == PNG_COLOR_GRAYSCALE) && memcmp(chunkType, "tRNS", 4) == 0) {
       uint8_t color[6];
       if (readCard(pngFile, color, chunkLen) != static_cast<int>(chunkLen)) break;
@@ -907,11 +912,9 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
     // Batch-convert entire scanline to grayscale (one branch, tight loop)
     convertScanlineToGray(ctx, grayRow);
-    if (picture) {
-      blendRowOverWhite(ctx, grayRow);
-      // A large picture has many rows above its crop, and several for each row written.
-      yieldDuringDecode(rowsSinceYield);
-    }
+    blendRowOverWhite(ctx, grayRow);
+    // A large picture has many rows above its crop, and several for each row written.
+    if (picture) yieldDuringDecode(rowsSinceYield);
     // The next row's filter reads this one, even when it is above the crop and not drawn.
     std::swap(ctx.previousRow, ctx.currentRow);
 

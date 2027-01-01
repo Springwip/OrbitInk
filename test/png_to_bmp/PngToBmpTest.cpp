@@ -237,6 +237,34 @@ Picture picture(const std::vector<uint8_t>& bytes, const int width, const int he
   return result;
 }
 
+// The share of white in columns [from, to) of a cover thumbnail of the picture's own size.
+double coverWhite(const std::vector<uint8_t>& bytes, const int from, const int to) {
+  const auto path =
+      std::filesystem::temp_directory_path() /
+      (std::string("orbitink-png-cover-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+  std::ofstream(path, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  HalFile file;
+  Output out;
+  EXPECT_TRUE(file.open(path.c_str(), "rb"));
+  constexpr int size = 40;
+  const bool ok = PngToBmpConverter::pngFileToCoverBmp(file, out, size, size);
+  std::filesystem::remove(path);
+  EXPECT_TRUE(ok);
+  if (!ok) return -1;
+  const int bits = out.bytes[28];
+  const size_t start = out.bytes[10] | out.bytes[11] << 8;
+  const size_t rowBytes = (size * bits + 31) / 32 * 4;
+  int total = 0;
+  for (int y = 0; y < size; ++y) {
+    for (int x = from; x < to; ++x) {
+      const int at = x * bits;
+      total += out.bytes[start + y * rowBytes + at / 8] >> (8 - bits - at % 8) & ((1 << bits) - 1);
+    }
+  }
+  return total / static_cast<double>((to - from) * size * ((1 << bits) - 1));
+}
+
 TEST(PngSleepPicture, TransparentPartsAreWhite) {
   // Left half transparent, right half opaque, all black.
   constexpr int size = 40;
@@ -258,6 +286,31 @@ TEST(PngSleepPicture, TransparentPartsAreWhite) {
       ASSERT_TRUE(shown.ok);
       EXPECT_EQ(shown.level(target / 8, target / 2), 3) << target;
       EXPECT_EQ(shown.level(target * 7 / 8, target / 2), 0) << target;
+    }
+    EXPECT_NEAR(coverWhite(png, 0, size / 2), 1, 0.01);
+    EXPECT_NEAR(coverWhite(png, size / 2, size), 0, 0.01);
+  }
+}
+
+// The expected grays are those of ITU-R BT.601 (0.299 R + 0.587 G + 0.114 B), which JPEG uses:
+// the same cover must not be lighter as a PNG than as a JPEG.
+TEST(PngToBmp, ColorsWeighAsInJpeg) {
+  constexpr int size = 40;
+  const struct {
+    std::vector<uint8_t> color;
+    uint8_t gray;
+  } cases[] = {{{255, 0, 0}, 76}, {{0, 255, 0}, 150}, {{0, 0, 255}, 29}, {{255, 255, 0}, 226}, {{0, 255, 255}, 179}};
+  for (const auto& [color, gray] : cases) {
+    std::vector<uint8_t> rgb, rgba;
+    for (int i = 0; i < size * size; ++i) {
+      rgb.insert(rgb.end(), color.begin(), color.end());
+      rgba.insert(rgba.end(), color.begin(), color.end());
+      rgba.push_back(255);
+    }
+    const double expected = coverWhite(plainPng(size, size, 0, std::vector<uint8_t>(size * size, gray)), 0, size);
+    for (const auto& png : {plainPng(size, size, 2, rgb), plainPng(size, size, 6, rgba),
+                            plainPng(size, size, 3, std::vector<uint8_t>(size * size), color)}) {
+      EXPECT_NEAR(coverWhite(png, 0, size), expected, 0.03) << static_cast<int>(gray);
     }
   }
 }
