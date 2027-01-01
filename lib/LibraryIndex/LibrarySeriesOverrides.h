@@ -8,8 +8,9 @@
 //
 // /.orbitink/library_series.bin: magic "LSO3", u16 count, then per book u16 path length,
 // the path, u32 file size, u32 modification time, u8 series length, the series, u8 volume length, the volume as the
-// server wrote it ("2.5"). Every change rewrites the file through a temporary one, so a power
-// cut leaves the old or the new list. A book in no series is not listed: its EPUB decides. A
+// server wrote it ("2.5"). Every change rewrites the file through a temporary one and
+// keeps the old list as .bak until the new one is in place, so a power cut leaves one of them;
+// a list the card cannot read is never replaced. A book in no series is not listed: its EPUB decides. A
 // book whose series was taken away keeps an entry with an empty series until the next Library
 // build has read its EPUB again (the index still holds the old series), then the entry goes.
 //

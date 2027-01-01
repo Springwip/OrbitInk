@@ -2,6 +2,7 @@
 
 #include <Logging.h>
 #include <Memory.h>
+#include <OwnedFileSwap.h>
 #include <StoragePaths.h>
 
 #include <algorithm>
@@ -37,7 +38,7 @@ bool readString(HalFile& file, std::string& out, const size_t length) {
   return readExact(file, out.data(), length);
 }
 
-bool readRecord(HalFile& file, Record& record) {
+bool readFields(HalFile& file, Record& record) {
   uint16_t pathLength = 0;
   uint8_t seriesLength = 0;
   uint8_t volumeLength = 0;
@@ -46,6 +47,34 @@ bool readRecord(HalFile& file, Record& record) {
          readExact(file, &record.modified, sizeof(record.modified)) &&
          readExact(file, &seriesLength, sizeof(seriesLength)) && readString(file, record.series, seriesLength) &&
          readExact(file, &volumeLength, sizeof(volumeLength)) && readString(file, record.volume, volumeLength);
+}
+
+// Damaged: the bytes are there and wrong, or the file stops short. Error: the card did not
+// answer, so nothing can be said of the list and nothing may replace it.
+enum class RecordRead : uint8_t { Ok, Damaged, Error };
+enum class ListOpen : uint8_t { Ok, Absent, Damaged, Error };
+
+// A failed read is retried once: true when the card still gives all `size` bytes at `offset`,
+// or as many as the file has.
+bool cardAnswers(HalFile& file, const uint32_t offset, const size_t size) {
+  if (!file.seekSet(offset)) return false;
+  uint8_t chunk[64];
+  size_t left = std::min<size_t>(size, file.fileSize() > offset ? file.fileSize() - offset : 0);
+  while (left > 0) {
+    const size_t part = std::min(left, sizeof(chunk));
+    if (!readExact(file, chunk, part)) return false;
+    left -= part;
+  }
+  return true;
+}
+
+RecordRead readRecord(HalFile& file, Record& record) {
+  const auto start = static_cast<uint32_t>(file.position());
+  if (readFields(file, record)) return RecordRead::Ok;
+  constexpr size_t MAX_RECORD_BYTES =
+      sizeof(uint16_t) + MAX_PATH_BYTES + 2 * sizeof(uint32_t) + 2 * (1 + MAX_TEXT_BYTES);
+  if (!cardAnswers(file, start, MAX_RECORD_BYTES) || !file.seekSet(start)) return RecordRead::Error;
+  return readFields(file, record) ? RecordRead::Ok : RecordRead::Damaged;
 }
 
 size_t recordBytes(const Record& record) {
@@ -67,19 +96,18 @@ bool writeRecord(HalFile& file, const Record& record) {
          file.write(record.volume.data(), record.volume.size()) == record.volume.size();
 }
 
-// Opens the list and reads its count; false when there is none or it is damaged.
-bool openList(HalFile& file, uint16_t& count) {
-  if (!Storage.exists(PATH)) return false;
+// Opens the list and reads its count; `file` is open only on Ok.
+ListOpen openList(HalFile& file, uint16_t& count) {
+  if (!OwnedFileSwap::recover(PATH)) return ListOpen::Error;
   file = Storage.open(PATH, O_RDONLY);
-  if (!file) return false;
+  if (!file) return Storage.exists(PATH) ? ListOpen::Error : ListOpen::Absent;
   char magic[sizeof(MAGIC)];
-  if (!readExact(file, magic, sizeof(magic)) || memcmp(magic, MAGIC, sizeof(MAGIC)) != 0 ||
-      !readExact(file, &count, sizeof(count))) {
-    LOG_ERR("LIBSER", "Series list unreadable; ignored");
-    file.close();
-    return false;
-  }
-  return true;
+  const bool read = readExact(file, magic, sizeof(magic)) && readExact(file, &count, sizeof(count));
+  if (read && memcmp(magic, MAGIC, sizeof(MAGIC)) == 0) return ListOpen::Ok;
+  const bool answers = read || (file.fileSize() < HEADER_BYTES && cardAnswers(file, 0, HEADER_BYTES));
+  file.close();
+  LOG_ERR("LIBSER", answers ? "Series list damaged; ignored" : "Series list unreadable");
+  return answers ? ListOpen::Damaged : ListOpen::Error;
 }
 
 bool sameEntry(const Record& a, const Record& b) {
@@ -128,7 +156,12 @@ bool rewrite(const Change& change) {
   }
   HalFile in;
   uint16_t count = 0;
-  const bool hasList = openList(in, count);
+  const ListOpen list = openList(in, count);
+  if (list == ListOpen::Error) {
+    LOG_ERR("LIBSER", "Series list left as it is: the card did not answer");
+    return false;
+  }
+  const bool hasList = list == ListOpen::Ok;
   const auto isRenameTarget = [&change](const Record& record) {
     return !change.renameFrom.empty() && record.path == change.renameTo;
   };
@@ -139,8 +172,15 @@ bool rewrite(const Change& change) {
   if (hasList) {
     Record record;
     for (uint16_t i = 0; i < count; ++i) {
-      if (!readRecord(in, record)) {
+      const RecordRead read = readRecord(in, record);
+      if (read == RecordRead::Error) {
+        in.close();
+        LOG_ERR("LIBSER", "Series list left as it is: the card did not answer");
+        return false;
+      }
+      if (read == RecordRead::Damaged) {
         changed = true;  // a torn tail: rewrite what was whole
+        count = i;
         break;
       }
       if (dropped(change, record) || isRenameTarget(record)) {
@@ -155,7 +195,10 @@ bool rewrite(const Change& change) {
       if (!change.renameFrom.empty() && record.path == change.renameFrom) changed = true;
       ++kept;
     }
-    in.seekSet(HEADER_BYTES);
+    if (!in.seekSet(HEADER_BYTES)) {
+      in.close();
+      return false;
+    }
   }
   // An add is written with its series, or empty over an entry that had one.
   size_t addsWritten = 0;
@@ -182,7 +225,10 @@ bool rewrite(const Change& change) {
   if (hasList && ok) {
     Record record;
     for (uint16_t i = 0; i < count && ok; ++i) {
-      if (!readRecord(in, record)) break;
+      if (readRecord(in, record) != RecordRead::Ok) {
+        ok = false;
+        break;
+      }
       if (dropped(change, record) || isRenameTarget(record) || addFor(change, record.path)) continue;
       if (skip > 0) {
         --skip;
@@ -200,8 +246,9 @@ bool rewrite(const Change& change) {
     ++written;
   }
   ok = ok && out.seekSet(sizeof(MAGIC)) && out.write(&written, sizeof(written)) == sizeof(written);
+  ok = ok && out.sync();
   ok = out.close() && ok;
-  if (!ok || (Storage.exists(PATH) && !Storage.remove(PATH)) || !Storage.rename(TMP_PATH, PATH)) {
+  if (!ok || !OwnedFileSwap::publish(PATH, TMP_PATH)) {
     LOG_ERR("LIBSER", "Cannot save the series list");
     Storage.remove(TMP_PATH);
     return false;
@@ -261,7 +308,7 @@ bool setSeriesOverride(const std::string& path, const std::string& series, const
 }
 
 void relocateSeriesOverride(const std::string& oldPath, const std::string& newPath) {
-  if (oldPath == newPath || newPath.empty() || newPath.size() > MAX_PATH_BYTES || !Storage.exists(PATH)) return;
+  if (oldPath == newPath || newPath.empty() || newPath.size() > MAX_PATH_BYTES) return;
   Change change;
   change.renameFrom = oldPath;
   change.renameTo = newPath;
@@ -269,7 +316,6 @@ void relocateSeriesOverride(const std::string& oldPath, const std::string& newPa
 }
 
 void pruneSeriesOverrides(const bool dropCleared, const uint64_t* stale, const size_t staleCount) {
-  if (!Storage.exists(PATH)) return;
   Change change;
   change.dropCleared = dropCleared;
   change.stale = stale;
@@ -280,7 +326,7 @@ void pruneSeriesOverrides(const bool dropCleared, const uint64_t* stale, const s
 bool SeriesOverrides::load() {
   close();
   uint16_t count = 0;
-  if (!openList(file_, count) || count == 0) return false;
+  if (openList(file_, count) != ListOpen::Ok || count == 0) return false;
   count = std::min(count, SERIES_OVERRIDES_MAX_ENTRIES);
   // 16 bytes a book, 32 KiB at the cap: the list's size, not the library's.
   slots_ = makeUniqueNoThrow<Slot[]>(count);
@@ -292,7 +338,7 @@ bool SeriesOverrides::load() {
   Record record;
   uint32_t offset = HEADER_BYTES;
   for (uint16_t i = 0; i < count; ++i) {
-    if (!readRecord(file_, record)) break;
+    if (readRecord(file_, record) != RecordRead::Ok) break;
     slots_[count_++] = {clixPathHash(record.path.data(), record.path.size()), offset};
     if (record.series.empty()) hasCleared_ = true;
     offset += static_cast<uint32_t>(recordBytes(record));
@@ -313,7 +359,7 @@ bool SeriesOverrides::find(const std::string& path, const uint32_t fileSize, con
   for (const Slot* slot = last; slot != first;) {
     --slot;
     Record record;
-    if (!file_.seekSet(slot->offset) || !readRecord(file_, record) || record.path != path) continue;
+    if (!file_.seekSet(slot->offset) || readRecord(file_, record) != RecordRead::Ok || record.path != path) continue;
     if (record.size != fileSize || record.modified != modified) {
       // Another file than the one recorded (deleted, then another book put there).
       LOG_DBG("LIBSER", "Series entry for %s is for another file; ignored", path.c_str());

@@ -2079,6 +2079,43 @@ TEST_F(LibraryBuilderTest, DamagedServerSeriesListIsIgnored) {
   EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
 }
 
+// A read the card refused is not an empty list: the next change must not erase the others.
+TEST_F(LibraryBuilderTest, ACardErrorKeepsTheServerSeriesList) {
+  const std::string list = "/.orbitink/library_series.bin";
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "Server series", "2"));
+  const auto before = fake::files[list]->bytes;
+  fake::failOpenPath = list;
+  EXPECT_FALSE(setSeriesOverride("/a.epub", "Server series", "1"));
+  EXPECT_EQ(fake::files[list]->bytes, before);
+  // The card stops answering at each read in turn; the first one that gets through to the
+  // end is the last pass.
+  bool saved = false;
+  for (int read = 0; read < 64 && !saved; ++read) {
+    fake::failReadsFrom = read;
+    saved = setSeriesOverride("/a.epub", "Server series", "1");
+    fake::failReadsFrom = -1;
+    ASSERT_TRUE(fake::files.count(list)) << read;
+    if (!saved) {
+      EXPECT_EQ(fake::files[list]->bytes, before) << read;
+    }
+  }
+  ASSERT_TRUE(saved);
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
+  EXPECT_EQ(seriesAtPath("/b.epub"), "Server series");
+}
+
+// A cut between the two renames leaves the old list as .bak: the next use puts it back.
+TEST_F(LibraryBuilderTest, AServerSeriesListLeftAsBackupIsPutBack) {
+  const std::string list = "/.orbitink/library_series.bin";
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(Storage.rename(list.c_str(), (list + ".bak").c_str()));
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "Server series", "2"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
+  EXPECT_EQ(seriesAtPath("/b.epub"), "Server series");
+}
+
 // BookOrbit takes a book out of its series: the next build reads the EPUB again instead of
 // keeping the old series from the previous index, then forgets the entry.
 TEST_F(LibraryBuilderTest, ServerSeriesTakenAwayFallsBackToTheEpubOnce) {

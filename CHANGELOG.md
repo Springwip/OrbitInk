@@ -149,6 +149,8 @@ French Fonts page of the web portal no longer freezes, and security flaws in how
 pictures and fonts are fixed.
 - **My reading**: a card that failed once to read the minutes of each day, or a clock showing a wrong date, could
   empty the whole year. Such a date now has to be seen on two different days. Not tried on a reader yet.
+- **Series from BookOrbit**: if the card failed to read their list, the next download replaced the whole list. It
+  is now left alone. Not tried on a reader yet.
 
 #### Added
 

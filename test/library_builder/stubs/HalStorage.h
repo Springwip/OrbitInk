@@ -21,6 +21,7 @@ struct Node {
 
 inline std::map<std::string, std::shared_ptr<Node>> files;
 inline int failRead = -1;
+inline int failReadsFrom = -1;  // every read from this one on fails
 inline int failWrite = -1;
 inline int failRename = -1;
 inline std::string failRenameToPath;
@@ -56,6 +57,7 @@ inline bool fail(int& count) {
 inline void reset() {
   files.clear();
   failRead = -1;
+  failReadsFrom = -1;
   failWrite = -1;
   failRename = -1;
   failRenameToPath.clear();
@@ -187,6 +189,8 @@ class HalFile {
   int read(void* out, size_t size) {
     fake::reads++;
     if (size == 0) return 0;
+    if (fake::failReadsFrom == 0) return -1;
+    if (fake::failReadsFrom > 0) --fake::failReadsFrom;
     if (!node || fake::fail(fake::failRead)) return -1;
     size = std::min(size, node->bytes.size() - std::min(pos, node->bytes.size()));
     if (size == 0) return 0;  // at the end: an empty file's data() may be null (UBSan)
