@@ -158,6 +158,8 @@ pictures and fonts are fixed.
   follow at the next opening. Not tried on a reader yet.
 - **Deleting a book**: the other copy of the same file keeps its bookmarks and highlights, and so does a book that
   the card refuses to delete. Not tried on a reader yet.
+- **Damaged cache**: a book whose cache is damaged on the card is laid out again. The reader restarted at each
+  opening. Not tried on a reader yet.
 
 #### Added
 

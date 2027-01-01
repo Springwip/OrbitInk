@@ -139,12 +139,13 @@ TEST(BufferedFile, BufferedSerializationMatchesExistingWireFormat) {
   file.cursor = 0;
   BufferedFileReader reader(file, 2);
   uint32_t number = 0;
-  std::string value;
   serialization::readPod(reader, number);
   EXPECT_EQ(number, 0x12345678U);
-  serialization::readString(reader, value);
+  file.cursor = 4;
+  std::string value;
+  ASSERT_TRUE(serialization::tryReadString(file, value));
   EXPECT_EQ(value, std::string("a\0b", 3));
-  serialization::readString(reader, value);
+  ASSERT_TRUE(serialization::tryReadString(file, value));
   EXPECT_TRUE(value.empty());
 }
 
@@ -171,6 +172,16 @@ TEST(Serialization, CheckedStringReadRejectsTruncatedPayload) {
   file.bytes = {3, 0, 0, 0, 'a', 'b'};
   std::string value;
   EXPECT_FALSE(serialization::tryReadString(file, value));
+  EXPECT_TRUE(value.empty());
+}
+
+// A damaged length asks for 1.5 GB: on the reader the allocation alone restarts it.
+TEST(Serialization, CheckedStringReadAllocatesNothingForADamagedLength) {
+  HalFile file;
+  file.bytes = {0, 0, 0, 0x60, 'a', 'b'};
+  std::string value;
+  EXPECT_FALSE(serialization::tryReadString(file, value));
+  EXPECT_LT(value.capacity(), 64U);
 }
 
 TEST(Serialization, CheckedStringWriteStopsAfterShortLengthWrite) {
