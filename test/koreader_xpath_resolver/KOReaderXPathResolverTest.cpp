@@ -215,7 +215,31 @@ TEST(KOReaderXPathResolver, PositionsComeBackPastInsetsAndQuotes) {
     ASSERT_FALSE(xpath.empty()) << offset;
     const auto position = ProgressMapper::toCrossPoint(epub, {xpath, 0.05f}, 0, 10);
     ASSERT_TRUE(position.valid && position.hasVisibleTextOffset) << xpath;
-    ASSERT_NEAR(position.visibleTextOffset, offset, 1) << xpath;
+    // A place on a space is written at the next letter.
+    ASSERT_GE(position.visibleTextOffset, offset) << xpath;
+    ASSERT_LE(position.visibleTextOffset, offset + 1) << xpath;
+    ASSERT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, position.visibleTextOffset), xpath);
+  }
+}
+
+// Every position the reader writes comes back to the same character: line breaks around <head>,
+// '>' inside an attribute, CDATA, comments and the start of a page included.
+TEST(KOReaderXPathResolver, WrittenPositionsComeBackExactly) {
+  const auto epub = epubWith(
+      "<?xml version='1.0'?>\n<!DOCTYPE html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body class='x'>\n"
+      "<p>First words</p>\n<p>See <img alt=\"a > b / c\" src='x.png'/>the picture</p>\n"
+      "<div title='1 > 0'><p>One <em>two</em> three</p><p>A<![CDATA[ <b> ]] & ]]>tail</p></div>\n"
+      "<p>before<!-- > -->after</p>\n</body>\n</html>\n");
+  constexpr uint32_t visible = 1 + 11 + 1 + 15 + 1 + 13 + 1 + 10 + 4 + 1 + 11;
+  for (uint32_t offset = 0; offset < visible; ++offset) {
+    const auto xpath = ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, offset);
+    ASSERT_FALSE(xpath.empty()) << offset;
+    const auto position = ProgressMapper::toCrossPoint(epub, {xpath, 0.05f}, 0, 10);
+    ASSERT_TRUE(position.valid && position.hasVisibleTextOffset) << offset << ' ' << xpath;
+    // A place on a space is written at the next letter.
+    EXPECT_GE(position.visibleTextOffset, offset) << xpath;
+    EXPECT_LE(position.visibleTextOffset, offset + 2) << xpath;
+    EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, position.visibleTextOffset), xpath);
   }
 }
 

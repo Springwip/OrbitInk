@@ -187,6 +187,8 @@ pictures and fonts are fixed.
   next restart. Not tried on a reader yet.
 - **Books read again**: a card error no longer counts a finished read twice nor forgets the earlier ones. The number of
   finished books also goes down when BookOrbit marks a book unfinished. Not tried on a reader yet.
+- **Reading place from BookOrbit**: a place at the top of a page no longer opens the page before, and a ">" in the
+  description of a picture no longer loses the place. Not tried on a reader yet.
 
 #### Added
 

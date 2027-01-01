@@ -310,6 +310,7 @@ class ParagraphStreamer final : public Print {
   bool insideStep[MAX_XPATH_DEPTH] = {};
   int htmlDepth = 0;
   int bodyDepth = -1;  // depth of <body>, -1 until it opens
+  bool bodyClosed = false;
   int stepEnteredAtDepth[MAX_XPATH_DEPTH] = {};
 
   // Tag name accumulation
@@ -324,6 +325,13 @@ class ParagraphStreamer final : public Print {
   bool declIsComment = false;
   uint8_t declSeen = 0;     // declaration bytes seen so far (saturates at 2)
   uint8_t declDashRun = 0;  // consecutive '-' immediately before the current byte
+
+  // <![CDATA[...]]> is text, in a text node of its own as Expat and the writing side see it.
+  static constexpr char CDATA_OPENING[] = "[CDATA[";
+  static constexpr uint8_t CDATA_OPENING_LENGTH = sizeof(CDATA_OPENING) - 1;
+  bool cdataPossible = false;
+  uint8_t cdataMatched = 0;  // bytes of CDATA_OPENING seen; CDATA_OPENING_LENGTH = inside the section
+  uint8_t cdataBrackets = 0;
 
   int matchedDepth = 0;
 
@@ -484,7 +492,9 @@ class ParagraphStreamer final : public Print {
     }
   }
 
+  // Positions count the text of <body> only, as the layout and the writing side do.
   void onVisibleCodepoint() {
+    if (bodyClosed) return;
     totalVisChars++;
     if (revPFound && !revDone) {
       // Flattened reading: every visible char inside the matched element counts,
@@ -563,6 +573,12 @@ class ParagraphStreamer final : public Print {
       return;
     }
 
+    if (bodyDepth < 0 && strcasecmp(tagName, "body") == 0) {
+      bodyDepth = htmlDepth;
+      totalVisChars = 0;  // line breaks around <head> are no text
+      return;
+    }
+
     if (stepCount == 0) {
       if (strcasecmp(tagName, "p") == 0) onLegacyP();
       return;
@@ -577,11 +593,6 @@ class ParagraphStreamer final : public Print {
 
     if (strcasecmp(tagName, "p") == 0) pCount++;
     if (strcasecmp(tagName, "li") == 0) liCount++;
-
-    if (bodyDepth < 0 && strcasecmp(tagName, "body") == 0) {
-      bodyDepth = htmlDepth;
-      return;
-    }
 
     if (matchedDepth < stepCount) {
       const XPathStep& target = steps[matchedDepth];
@@ -679,7 +690,7 @@ class ParagraphStreamer final : public Print {
           // counts its char offset across the element's flattened text, so fall back to
           // that reading; failing that, the element's start still beats giving up, which
           // would silently degrade the whole position to the byte-estimate fallback.
-          targetVisChars = flatTargetVisChars ? flatTargetVisChars : elementEntryVisChars + 1;
+          targetVisChars = flatTargetVisChars ? flatTargetVisChars : elementEntryVisChars;
           revDone = true;
         }
         for (int i = matchedDepth + 1; i < stepCount; i++) {
@@ -689,7 +700,38 @@ class ParagraphStreamer final : public Print {
         }
       }
     }
+    if (htmlDepth == bodyDepth) bodyClosed = true;
     if (htmlDepth > 0) htmlDepth--;
+  }
+
+  // A byte of <![CDATA[...]]>. False for any other declaration.
+  bool readCdata(const uint8_t c) {
+    if (cdataMatched < CDATA_OPENING_LENGTH) {
+      cdataPossible = cdataPossible && c == static_cast<uint8_t>(CDATA_OPENING[cdataMatched]);
+      if (!cdataPossible) return false;
+      ++cdataMatched;
+      if (cdataMatched == CDATA_OPENING_LENGTH) onDeclarationEnd();
+      return true;
+    }
+    if (c == '>' && cdataBrackets >= 2) {
+      globalInTag = false;
+      tagState = TAG_IDLE;
+      onDeclarationEnd();
+      return true;
+    }
+    if (c == ']' && cdataBrackets < 2) {
+      ++cdataBrackets;  // text, unless the section ends here
+      return true;
+    }
+    if (c != ']') {
+      for (; cdataBrackets > 0; --cdataBrackets) countVisibleByte(']');
+    }
+    countVisibleByte(c);
+    return true;
+  }
+
+  void countVisibleByte(const uint8_t c) {
+    if (nonVisibleDepth == 0 && (c & 0xC0) != 0x80) onVisibleCodepoint();
   }
 
   void processByteInTag(uint8_t c) {
@@ -703,6 +745,9 @@ class ParagraphStreamer final : public Print {
           declIsComment = false;
           declSeen = 0;
           declDashRun = 0;
+          cdataPossible = c == '!';
+          cdataMatched = 0;
+          cdataBrackets = 0;
         } else {
           tagIsClose = false;
           tagName[0] = static_cast<char>(c);
@@ -787,6 +832,8 @@ class ParagraphStreamer final : public Print {
       return 1;
     }
 
+    if (globalInTag && tagState == TAG_DECL && readCdata(c)) return 1;
+
     if (globalInTag && tagState == TAG_DECL) {
       // Swallow the declaration/comment body: no element events, no visible text,
       // and '<' or '/' inside it must not restart or pop tag parsing.
@@ -817,7 +864,7 @@ class ParagraphStreamer final : public Print {
       resetAnchorAttrScan();
       inAttrQuote = false;
       attrQuoteChar = 0;
-    } else if (c == '>') {
+    } else if (c == '>' && !inAttrQuote) {  // alt="a > b" does not end the tag
       if (tagState == TAG_ATTRS) {
         endAnchorIdScan();
       }
@@ -843,8 +890,7 @@ class ParagraphStreamer final : public Print {
         entityBuffer[0] = '&';
         entityLen = 1;
       } else {
-        const bool startsCodepoint = (c & 0xC0) != 0x80;
-        if (startsCodepoint) onVisibleCodepoint();
+        countVisibleByte(c);
       }
     }
     return 1;
@@ -860,6 +906,7 @@ class ParagraphStreamer final : public Print {
   const char* getCapturedAnchorId() const { return capturedAnchorIdLen > 0 ? capturedAnchorId : nullptr; }
   size_t totalBytes() const { return bytesWritten; }
   bool found() const { return revDone || revPFound; }
+  bool located() const { return revDone; }
   size_t getTotalVisChars() const { return totalVisChars; }
   size_t getTargetVisChars() const { return targetVisChars; }
   float progress() const {
@@ -1050,8 +1097,8 @@ CrossPointPosition ProgressMapper::toCrossPoint(const std::shared_ptr<Epub>& epu
     if (s.found()) {
       intra = s.progress();
       resolvedIntra = true;
-      if (s.getTargetVisChars() > 0 && s.getTargetVisChars() <= UINT32_MAX) {
-        result.visibleTextOffset = static_cast<uint32_t>(s.getTargetVisChars() - 1);
+      if (s.located() && s.getTargetVisChars() <= UINT32_MAX) {
+        result.visibleTextOffset = static_cast<uint32_t>(s.getTargetVisChars());
         result.hasVisibleTextOffset = true;
       }
       const int pAtMatch = s.getParagraphAtMatch();
@@ -1085,8 +1132,8 @@ CrossPointPosition ProgressMapper::toCrossPoint(const std::shared_ptr<Epub>& epu
     if (s.found()) {
       intra = s.progress();
       resolvedIntra = true;
-      if (s.getTargetVisChars() > 0 && s.getTargetVisChars() <= UINT32_MAX) {
-        result.visibleTextOffset = static_cast<uint32_t>(s.getTargetVisChars() - 1);
+      if (s.located() && s.getTargetVisChars() <= UINT32_MAX) {
+        result.visibleTextOffset = static_cast<uint32_t>(s.getTargetVisChars());
         result.hasVisibleTextOffset = true;
       }
       LOG_DBG("PM", "XPath p[%d]/text()[%d]+%d -> %.1f%% (target=%zu total=%zu)", xpathP, xpathTextNode, xpathChar,
