@@ -92,6 +92,8 @@ render mode only (163 bytes): 10 04 05 00 02 01 0e 78 00 00 0a 0f 00 00 01 00 01
 safe mode after render mode (163 bytes): 10 14 05 00 02 01 0e 78 00 00 0a 0f 00 00 01 00 01 00 01 00 00 00 02 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 47 6c 6f 62 61 6c 44 69 63 74 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0b 00 00 00 00 01 05 01 00 00 00
 reload safe mode: loaded auto=0/0 custom=0 mask=00000000 safe=1 render=1/2 dict=0/GlobalDict/11 hold=3
   snap ff=1 pt=14 lh=120 ws=0 cs=5 or=0 mv=10 mh=15 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=2 ix=1 sd=
+card error: unreadable
+card error: unreadable
 apply legacy built-in size: pt=14 lh=200 ws=8 mv=5 or=0 ix=1 pf=0
 apply legacy SD size: pt=102
 changed mask: 010c0000

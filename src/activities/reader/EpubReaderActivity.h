@@ -102,6 +102,7 @@ class EpubReaderActivity final : public Activity {
     bool hasSafeModeOverride = false;
     bool hasRenderModeOverride = false;
     uint8_t renderMode = 0;
+    bool unreadable = false;
     ReaderSettingsSnapshot readerSettings;
 
     ActiveBookReaderSettingsData() = default;
@@ -113,6 +114,7 @@ class EpubReaderActivity final : public Activity {
           hasSafeModeOverride(source.hasSafeModeOverride),
           hasRenderModeOverride(source.hasRenderModeOverride),
           renderMode(source.renderMode),
+          unreadable(source.unreadable),
           readerSettings(source.readerSettings) {}
   };
 

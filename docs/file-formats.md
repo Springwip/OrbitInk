@@ -648,7 +648,9 @@ if (parsedSize != fileSize) {
 ### Version 17
 
 Each EPUB cache directory may contain `reader_settings.bin`. Missing files mean
-the book uses global Reader settings and the default auto-page-turn interval.
+the book uses global Reader settings and the default auto-page-turn interval. A save goes
+through `reader_settings.bin.tmp` and keeps the old record as `.bak` until the new one is in
+place; a record the card cannot read is never overwritten.
 The reader and writer live in `src/activities/reader/BookReaderSettingsFile.cpp`;
 `scripts/test_book_reader_settings_file.py` pins every version below.
 

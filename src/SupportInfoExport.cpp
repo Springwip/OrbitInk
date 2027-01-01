@@ -83,7 +83,8 @@ void captureBook(ExportState& state) {
   if (!Storage.exists(cache.c_str())) return;  // No current cache; do not claim missing legacy overrides are inherited.
   EpubReaderActivity::BookSettingsReadStatus status;
   state.bookData = EpubReaderActivity::readBookReaderSettingsForSupport(cache, status);
-  if (status == EpubReaderActivity::BookSettingsReadStatus::Invalid) {
+  if (status == EpubReaderActivity::BookSettingsReadStatus::Invalid ||
+      status == EpubReaderActivity::BookSettingsReadStatus::Unreadable) {
     b.status = SupportInfo::BookStatus::Invalid;
     return;
   }

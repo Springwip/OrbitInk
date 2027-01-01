@@ -38,12 +38,10 @@ uint16_t clampAutoPageTurnIntervalSeconds(uint16_t v) { return std::clamp<uint16
 struct FsFile {
   std::vector<uint8_t>* bytes = nullptr;
   size_t position = 0;
+  size_t size() const { return bytes->size(); }
   int read(void* out, size_t n) {
     if (position + n > bytes->size()) return -1;
     std::memcpy(out, bytes->data() + position, n); position += n; return n;
-  }
-  size_t write(const void* in, size_t n) {
-    auto p = static_cast<const uint8_t*>(in); bytes->insert(bytes->end(), p, p + n); return n;
   }
   void close() {}
 };
@@ -54,10 +52,13 @@ struct StorageFake {
     if (bytes.empty()) return false;
     f.bytes = &bytes; return true;
   }
-  bool openFileForWrite(const char*, const std::string&, FsFile& f) {
-    bytes.clear(); f.bytes = &bytes; return true;
-  }
 } Storage;
+namespace OwnedFileSwap {
+bool recover(const std::string&) { return true; }
+bool save(const char*, const std::string&, const uint8_t* data, size_t n) {
+  Storage.bytes.assign(data, data + n); return true;
+}
+}  // namespace OwnedFileSwap
 '''
 
 CASES = r'''

@@ -151,6 +151,8 @@ pictures and fonts are fixed.
   empty the whole year. Such a date now has to be seen on two different days. Not tried on a reader yet.
 - **Series from BookOrbit**: if the card failed to read their list, the next download replaced the whole list. It
   is now left alone. Not tried on a reader yet.
+- **Settings of a book**: a failed read of the card, or a power cut while saving, could reset the font, the
+  margins and the other choices made for one book. Not tried on a reader yet.
 
 #### Added
 

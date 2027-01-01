@@ -661,6 +661,8 @@ bool EpubReaderActivity::saveBookRenderMode(const std::string& filePath, const u
 bool EpubReaderActivity::resetBookReaderSettings(const std::string& filePath) {
   Epub epub(filePath, ORBITINK_DATA_DIR);
   const std::string settingsPath = epub.getCachePath() + READER_SETTINGS_FILE_NAME;
+  const std::string backup = settingsPath + ".bak";  // a cut save: it would come back
+  if (Storage.exists(backup.c_str()) && !Storage.remove(backup.c_str())) return false;
   if (!Storage.exists(settingsPath.c_str())) {
     return true;
   }
@@ -1322,10 +1324,18 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   }
   data.hasCustomReaderSettings = data.readerSettingsOverrideMask != 0;
   data.hasSafeModeOverride = keepSafeMode;
-  data.hasAutoPageTurnInterval = bookHasAutoPageTurnInterval;
-  data.autoPageTurnSeconds = lastAutoPageTurnIntervalSeconds;
-  data.hasRenderModeOverride = currentSettings.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
-  data.renderMode = currentSettings.epubRenderMode;
+  // A record the card could not give when the book opened: keep what it holds and was not edited.
+  if (initialBookReaderSettings.unreadable) {
+    applyReaderSettingsOverrides(data.readerSettings, priorSettings, priorMask & ~editedMask);
+  } else {
+    data.hasAutoPageTurnInterval = bookHasAutoPageTurnInterval;
+    data.autoPageTurnSeconds = lastAutoPageTurnIntervalSeconds;
+  }
+  if (!initialBookReaderSettings.unreadable || renderModeEdited) {
+    data.hasRenderModeOverride =
+        currentSettings.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
+    data.renderMode = currentSettings.epubRenderMode;
+  }
   if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return;
 
   bookHasCustomReaderSettings = data.hasCustomReaderSettings;

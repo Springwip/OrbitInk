@@ -69,10 +69,12 @@ struct BookReaderSettingsData {
   // Zero follows the reader's current physical point size.
   uint8_t dictionaryFontPointSize = 0;
   uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
+  // The card did not give the record: these are defaults, and saving them is refused.
+  bool unreadable = false;
   ReaderSettingsSnapshot readerSettings;
 };
 
-enum class ReadStatus : uint8_t { Missing, Loaded, Invalid };
+enum class ReadStatus : uint8_t { Missing, Loaded, Invalid, Unreadable };
 
 inline EpubRenderMode normalizeRenderMode(const uint8_t rawMode) {
   return isValidEpubRenderMode(rawMode) ? static_cast<EpubRenderMode>(rawMode) : EpubRenderMode::OrbitInkDefault;

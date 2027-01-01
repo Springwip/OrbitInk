@@ -2,9 +2,11 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <OwnedFileSwap.h>
 
 #include <algorithm>
 #include <cstring>
+#include <initializer_list>
 
 #include "SdCardFontSystem.h"
 
@@ -33,27 +35,48 @@ constexpr uint8_t READER_SETTINGS_FLAG_RENDER_MODE = 1 << 2;
 constexpr uint8_t READER_SETTINGS_FLAG_DICTIONARY_FONT = 1 << 3;
 constexpr uint8_t READER_SETTINGS_FLAG_SAFE_MODE = 1 << 4;
 
-bool readExact(FsFile& file, void* data, const size_t size) { return file.read(data, size) == static_cast<int>(size); }
+// The whole record in RAM: a read the card refused is told apart from a damaged record, and
+// a record is saved in one go. The longest one takes 166 bytes.
+struct RecordBytes {
+  uint8_t data[192];
+  size_t size = 0;
+  size_t position = 0;
 
-bool writeExact(FsFile& file, const void* data, const size_t size) { return file.write(data, size) == size; }
+  bool read(void* out, const size_t length) {
+    if (length > size - position) return false;
+    std::memcpy(out, data + position, length);
+    position += length;
+    return true;
+  }
+  bool write(const void* in, const size_t length) {
+    if (length > sizeof(data) - size) return false;
+    std::memcpy(data + size, in, length);
+    size += length;
+    return true;
+  }
+};
 
-bool readU8(FsFile& file, uint8_t& value) { return readExact(file, &value, sizeof(value)); }
+bool readExact(RecordBytes& file, void* data, const size_t size) { return file.read(data, size); }
 
-bool writeU8(FsFile& file, const uint8_t value) { return writeExact(file, &value, sizeof(value)); }
+bool writeExact(RecordBytes& file, const void* data, const size_t size) { return file.write(data, size); }
 
-bool readU16(FsFile& file, uint16_t& value) {
+bool readU8(RecordBytes& file, uint8_t& value) { return readExact(file, &value, sizeof(value)); }
+
+bool writeU8(RecordBytes& file, const uint8_t value) { return writeExact(file, &value, sizeof(value)); }
+
+bool readU16(RecordBytes& file, uint16_t& value) {
   uint8_t data[2] = {};
   if (!readExact(file, data, sizeof(data))) return false;
   value = static_cast<uint16_t>(data[0]) | (static_cast<uint16_t>(data[1]) << 8);
   return true;
 }
 
-bool writeU16(FsFile& file, const uint16_t value) {
+bool writeU16(RecordBytes& file, const uint16_t value) {
   const uint8_t data[2] = {static_cast<uint8_t>(value & 0xFF), static_cast<uint8_t>((value >> 8) & 0xFF)};
   return writeExact(file, data, sizeof(data));
 }
 
-bool readU32(FsFile& file, uint32_t& value) {
+bool readU32(RecordBytes& file, uint32_t& value) {
   uint8_t data[4] = {};
   if (!readExact(file, data, sizeof(data))) return false;
   value = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
@@ -61,64 +84,90 @@ bool readU32(FsFile& file, uint32_t& value) {
   return true;
 }
 
-bool writeU32(FsFile& file, const uint32_t value) {
+bool writeU32(RecordBytes& file, const uint32_t value) {
   const uint8_t data[4] = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8),
                            static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
   return writeExact(file, data, sizeof(data));
 }
 
-bool readReaderSettingsSnapshot(FsFile& file, ReaderSettingsSnapshot& out, const bool includesWordSpacing,
+// One byte each, in the order of the record. A null pointer stands for a byte this version has not.
+bool readEach(RecordBytes& file, const std::initializer_list<uint8_t*> values) {
+  return std::all_of(values.begin(), values.end(),
+                     [&file](uint8_t* value) { return value == nullptr || readU8(file, *value); });
+}
+
+bool readReaderSettingsSnapshot(RecordBytes& file, ReaderSettingsSnapshot& out, const bool includesWordSpacing,
                                 const bool includesIndexingMethod, const bool includesSplitScreenMargins,
                                 const bool includesLegacyReaderDarkMode) {
-  if (!(readU8(file, out.fontFamily) && readU8(file, out.readerFontPointSize) && readU8(file, out.lineHeightPercent) &&
-        (!includesWordSpacing || readU8(file, out.wordSpacing)) && readU8(file, out.orientation))) {
-    return false;
-  }
-
-  uint8_t legacyScreenMargin = CrossPointSettings::MIN_SCREEN_MARGIN;
-  const bool marginsRead = includesSplitScreenMargins
-                               ? readU8(file, out.screenMarginVertical) && readU8(file, out.screenMarginHorizontal)
-                               : readU8(file, legacyScreenMargin);
-  if (!includesSplitScreenMargins) {
-    out.screenMarginVertical = legacyScreenMargin;
-    out.screenMarginHorizontal = legacyScreenMargin;
-  }
   // Versions 2-8 wrote a per-book Dark Mode byte. Consume it to preserve
   // their remaining reader settings, but never let one book change the
   // global display inversion setting.
   uint8_t discardedLegacyReaderDarkMode = 0;
-  if (!(marginsRead && readU8(file, out.publisherPageNumbers) && readU8(file, out.paragraphAlignment) &&
-        readU8(file, out.embeddedStyle) && readU8(file, out.hyphenationEnabled) && readU8(file, out.textAntiAliasing) &&
-        (!includesLegacyReaderDarkMode || readU8(file, discardedLegacyReaderDarkMode)) &&
-        readU8(file, out.imageRendering) && readU8(file, out.extraParagraphSpacing) &&
-        readU8(file, out.forceParagraphIndents) && readU8(file, out.focusReadingEnabled) &&
-        readU8(file, out.guideReadingEnabled))) {
-    return false;
-  }
-  if (!readU8(file, out.epubRenderMode)) {
-    return false;
-  }
+  const bool read = readEach(file, {&out.fontFamily,
+                                    &out.readerFontPointSize,
+                                    &out.lineHeightPercent,
+                                    includesWordSpacing ? &out.wordSpacing : nullptr,
+                                    &out.orientation,
+                                    &out.screenMarginVertical,
+                                    includesSplitScreenMargins ? &out.screenMarginHorizontal : nullptr,
+                                    &out.publisherPageNumbers,
+                                    &out.paragraphAlignment,
+                                    &out.embeddedStyle,
+                                    &out.hyphenationEnabled,
+                                    &out.textAntiAliasing,
+                                    includesLegacyReaderDarkMode ? &discardedLegacyReaderDarkMode : nullptr,
+                                    &out.imageRendering,
+                                    &out.extraParagraphSpacing,
+                                    &out.forceParagraphIndents,
+                                    &out.focusReadingEnabled,
+                                    &out.guideReadingEnabled,
+                                    &out.epubRenderMode,
+                                    includesIndexingMethod ? &out.indexingMethod : nullptr});
+  if (!read) return false;
+  // One margin for the four sides, in the older versions.
+  if (!includesSplitScreenMargins) out.screenMarginHorizontal = out.screenMarginVertical;
   out.epubRenderMode = normalizeRenderModeRaw(out.epubRenderMode);
-  if (includesIndexingMethod && !readU8(file, out.indexingMethod)) {
-    return false;
-  }
   return readExact(file, out.sdFontFamilyName, sizeof(out.sdFontFamilyName));
 }
 
-bool writeReaderSettingsSnapshot(FsFile& file, const ReaderSettingsSnapshot& in) {
-  return writeU8(file, in.fontFamily) && writeU8(file, in.readerFontPointSize) && writeU8(file, in.lineHeightPercent) &&
-         writeU8(file, std::min<uint8_t>(in.wordSpacing, CrossPointSettings::MAX_WORD_SPACING)) &&
-         writeU8(file, in.orientation) && writeU8(file, in.screenMarginVertical) &&
-         writeU8(file, in.screenMarginHorizontal) && writeU8(file, in.publisherPageNumbers) &&
-         writeU8(file, in.paragraphAlignment) && writeU8(file, in.embeddedStyle) &&
-         writeU8(file, in.hyphenationEnabled) && writeU8(file, in.textAntiAliasing) &&
-         writeU8(file, in.imageRendering) && writeU8(file, in.extraParagraphSpacing) &&
-         writeU8(file, in.forceParagraphIndents) && writeU8(file, in.focusReadingEnabled) &&
-         writeU8(file, in.guideReadingEnabled) && writeU8(file, normalizeRenderModeRaw(in.epubRenderMode)) &&
-         writeU8(file, in.indexingMethod < CrossPointSettings::INDEXING_METHOD_COUNT
-                           ? in.indexingMethod
-                           : CrossPointSettings::INDEXING_FULL_SECTION) &&
-         writeExact(file, in.sdFontFamilyName, sizeof(in.sdFontFamilyName));
+bool writeReaderSettingsSnapshot(RecordBytes& file, const ReaderSettingsSnapshot& in) {
+  const uint8_t values[] = {
+      in.fontFamily,
+      in.readerFontPointSize,
+      in.lineHeightPercent,
+      std::min<uint8_t>(in.wordSpacing, CrossPointSettings::MAX_WORD_SPACING),
+      in.orientation,
+      in.screenMarginVertical,
+      in.screenMarginHorizontal,
+      in.publisherPageNumbers,
+      in.paragraphAlignment,
+      in.embeddedStyle,
+      in.hyphenationEnabled,
+      in.textAntiAliasing,
+      in.imageRendering,
+      in.extraParagraphSpacing,
+      in.forceParagraphIndents,
+      in.focusReadingEnabled,
+      in.guideReadingEnabled,
+      normalizeRenderModeRaw(in.epubRenderMode),
+      in.indexingMethod < CrossPointSettings::INDEXING_METHOD_COUNT
+          ? in.indexingMethod
+          : static_cast<uint8_t>(CrossPointSettings::INDEXING_FULL_SECTION),
+  };
+  return writeExact(file, values, sizeof(values)) && writeExact(file, in.sdFontFamilyName, sizeof(in.sdFontFamilyName));
+}
+
+// Missing, Loaded (the bytes were read, whatever they hold) or Unreadable.
+ReadStatus readRecord(const std::string& path, RecordBytes& record) {
+  if (!OwnedFileSwap::recover(path)) return ReadStatus::Unreadable;
+  FsFile file;
+  if (!Storage.openFileForRead("ERS", path, file)) {
+    return Storage.exists(path.c_str()) ? ReadStatus::Unreadable : ReadStatus::Missing;
+  }
+  record.size = std::min<size_t>(file.size(), sizeof(record.data));
+  const bool ok = record.size == 0 || file.read(record.data, record.size) == static_cast<int>(record.size);
+  file.close();
+  return ok ? ReadStatus::Loaded : ReadStatus::Unreadable;
 }
 }  // namespace
 
@@ -235,15 +284,19 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
   data.dictionarySdFontFamilyName[sizeof(data.dictionarySdFontFamilyName) - 1] = '\0';
   data.dictionaryFontPointSize = settings.dictionaryFontPointSize;
 
-  FsFile file;
-  if (!Storage.openFileForRead("ERS", cachePath + READER_SETTINGS_FILE_NAME, file)) {
-    if (status && !Storage.exists((cachePath + READER_SETTINGS_FILE_NAME).c_str())) *status = ReadStatus::Missing;
+  const std::string path = cachePath + READER_SETTINGS_FILE_NAME;
+  RecordBytes file;
+  ReadStatus read = readRecord(path, file);
+  if (read == ReadStatus::Unreadable) read = readRecord(path, file);  // one more try
+  if (read != ReadStatus::Loaded) {
+    data.unreadable = read == ReadStatus::Unreadable;
+    if (data.unreadable) LOG_ERR("ERS", "Reader settings unreadable, using defaults");
+    if (status) *status = read;
     return data;
   }
 
   uint8_t version = 0;
   if (!readU8(file, version)) {
-    file.close();
     LOG_DBG("ERS", "Reader settings missing version, using defaults");
     return data;
   }
@@ -255,7 +308,6 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
       data.hasAutoPageTurnInterval = true;
       data.autoPageTurnSeconds = clampAutoPageTurnIntervalSeconds(seconds);
     }
-    file.close();
     if (status) *status = valid ? ReadStatus::Loaded : ReadStatus::Invalid;
     return data;
   }
@@ -275,7 +327,6 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
       version != PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION &&
       version != PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION &&
       version != PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION && version != READER_SETTINGS_FILE_VERSION) {
-    file.close();
     LOG_DBG("ERS", "Reader settings version mismatch, using defaults");
     return data;
   }
@@ -348,7 +399,6 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
   if (ok && version >= READER_SETTINGS_FILE_VERSION) {
     ok = readU8(file, wordHoldAction);
   }
-  file.close();
   if (!ok) {
     LOG_ERR("ERS", "Reader settings file is truncated, using defaults");
     return data;
@@ -394,12 +444,12 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
 }
 
 bool saveBookReaderSettingsFile(const std::string& cachePath, const BookReaderSettingsData& data) {
-  FsFile file;
-  if (!Storage.openFileForWrite("ERS", cachePath + READER_SETTINGS_FILE_NAME, file)) {
-    LOG_ERR("ERS", "Could not open reader settings file for write");
+  if (data.unreadable) {
+    LOG_ERR("ERS", "Reader settings left as they are: the card did not answer");
     return false;
   }
 
+  RecordBytes file;
   uint8_t flags = 0;
   if (data.readerSettingsOverrideMask != 0) flags |= READER_SETTINGS_FLAG_CUSTOM;
   if (data.hasSafeModeOverride) flags |= READER_SETTINGS_FLAG_SAFE_MODE;
@@ -430,11 +480,7 @@ bool saveBookReaderSettingsFile(const std::string& cachePath, const BookReaderSe
       writeU8(file, normalizedReaderSettings.twoToneTextAA != 0) &&
       writeU8(file, normalizedReaderSettings.ruledLines <= 3 ? normalizedReaderSettings.ruledLines : 0) &&
       (!hasWordHoldOverride || writeU8(file, data.wordHoldAction));
-  file.close();
-  if (!ok) {
-    LOG_ERR("ERS", "Short write saving reader settings");
-  }
-  return ok;
+  return ok && OwnedFileSwap::save("ERS", cachePath + READER_SETTINGS_FILE_NAME, file.data, file.size);
 }
 
 bool saveBookRenderModeForCache(const CrossPointSettings& settings, const std::string& cachePath,

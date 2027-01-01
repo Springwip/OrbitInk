@@ -129,33 +129,36 @@ std::map<std::string, std::string> FILES;
 struct FsFile {{
   std::string path;
   size_t pos = 0;
-  bool writing = false;
+  size_t size() const {{ return FILES[path].size(); }}
   int read(void* out, size_t size) {{
+    extern bool FAIL_READS;
+    if (FAIL_READS) return -1;
     const std::string& data = FILES[path];
     const size_t n = std::min(size, data.size() - std::min(pos, data.size()));
     std::memcpy(out, data.data() + pos, n);
     pos += n;
     return static_cast<int>(n);
   }}
-  size_t write(const void* in, size_t size) {{
-    FILES[path].append(static_cast<const char*>(in), size);
-    return size;
-  }}
   void close() {{}}
 }};
+bool FAIL_OPENS = false;
+bool FAIL_READS = false;
 struct {{
   bool openFileForRead(const char*, const std::string& path, FsFile& file) {{
-    if (!FILES.count(path)) return false;
+    if (FAIL_OPENS || !FILES.count(path)) return false;
     file = FsFile{{path}};
-    return true;
-  }}
-  bool openFileForWrite(const char*, const std::string& path, FsFile& file) {{
-    FILES[path].clear();
-    file = FsFile{{path, 0, true}};
     return true;
   }}
   bool exists(const char* path) {{ return FILES.count(path) != 0; }}
 }} Storage;
+// The real one is covered by test/pxc_v2: a power cut leaves the old or the new record.
+namespace OwnedFileSwap {{
+bool recover(const std::string&) {{ return true; }}
+bool save(const char*, const std::string& path, const uint8_t* data, size_t length) {{
+  FILES[path].assign(reinterpret_cast<const char*>(data), length);
+  return true;
+}}
+}}  // namespace OwnedFileSwap
 
 {without_includes(MODULE_H.read_text())}
 {without_includes(MODULE.read_text())}
@@ -203,7 +206,7 @@ std::string versionFile(const int v, const uint8_t flags, const uint32_t mask) {
 
 const char* statusName(ReadStatus s) {
   using S = ReadStatus;
-  return s == S::Missing ? "missing" : s == S::Loaded ? "loaded" : "invalid";
+  return s == S::Missing ? "missing" : s == S::Loaded ? "loaded" : s == S::Invalid ? "invalid" : "unreadable";
 }
 
 void dump(const char* label, const BookReaderSettingsData& d,
@@ -313,6 +316,21 @@ int main() {
   hex("safe mode after render mode", FILES[path]);
   load("reload safe mode");
   SETTINGS.epubRenderMode = 0;
+
+  // A card error is not a missing record: nothing may be written over it.
+  const std::string kept = FILES[path];
+  for (bool* failure : {&FAIL_OPENS, &FAIL_READS}) {
+    *failure = true;
+    ReadStatus status;
+    auto unread = loadBookReaderSettingsFile(SETTINGS, cache, &status);
+    std::printf("card error: %s\n", statusName(status));
+    assert(!saveBookReaderSettingsFile(cache, unread));
+    assert(!saveBookRenderModeForCache(SETTINGS, cache, 1));
+    assert(!saveSafeModeReaderSettingsForCache(SETTINGS, cache));
+    *failure = false;
+    assert(FILES[path] == kept);
+  }
+  assert(saveBookRenderModeForCache(SETTINGS, cache, 1));
 
   // Capture and apply: clamping, legacy sizes, the SD-family bit position.
   ReaderSettingsSnapshot in;
