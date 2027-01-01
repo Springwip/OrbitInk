@@ -970,6 +970,12 @@ void ParsedText::addInlineImage(const uint16_t id, const uint16_t width, const u
   if (!rubyTexts.empty()) rubyTexts.push_back("");
 }
 
+// The end of a split word has no ruby of its own: one entry, or every later ruby moves to
+// another word. Without any ruby in the paragraph the list stays empty.
+void ParsedText::insertEmptyRuby(const size_t index) {
+  if (index <= rubyTexts.size()) rubyTexts.insert(rubyTexts.begin() + index, "");
+}
+
 void ParsedText::setRubyForWordAt(size_t index, const std::string& ruby) {
   if (index >= words.size()) return;
   if (rubyTexts.size() <= index) {
@@ -1683,9 +1689,7 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
   wordFocusBoundary.insert(wordFocusBoundary.begin() + wordIndex + 1, remainderFocus.boundary);
   wordGuideDotBefore.insert(wordGuideDotBefore.begin() + wordIndex + 1, false);
   wordBackgroundBlack[wordIndex + 1] &= static_cast<uint8_t>(~TextBlock::WORD_FLAG_INSERTED_HYPHEN);
-  if (wordIndex + 1 <= rubyTexts.size()) {
-    rubyTexts.insert(rubyTexts.begin() + wordIndex + 1, "");
-  }
+  insertEmptyRuby(wordIndex + 1);
 
   // Continuation flag handling after splitting a word into prefix + remainder.
   //
@@ -1709,9 +1713,6 @@ bool ParsedText::hyphenateWordAtIndex(const size_t wordIndex, const int availabl
   // wordContinues[wordIndex] is intentionally left unchanged — the prefix keeps its original attachment.
   wordContinues.insert(wordContinues.begin() + wordIndex + 1, false);
   wordNoSpaceBefore.insert(wordNoSpaceBefore.begin() + wordIndex + 1, false);
-  if (!rubyTexts.empty()) {
-    rubyTexts.insert(rubyTexts.begin() + wordIndex + 1, "");
-  }
 
   // Update cached widths to reflect the new prefix/remainder pairing.
   wordWidths[wordIndex] = static_cast<uint16_t>(chosenWidth);
@@ -1817,6 +1818,7 @@ bool ParsedText::splitTokenAtCodepointBoundary(const size_t wordIndex, const int
   wordBackgroundBlack[wordIndex + 1] &= static_cast<uint8_t>(~TextBlock::WORD_FLAG_INSERTED_HYPHEN);
   wordContinues.insert(wordContinues.begin() + wordIndex + 1, false);
   wordNoSpaceBefore.insert(wordNoSpaceBefore.begin() + wordIndex + 1, true);
+  insertEmptyRuby(wordIndex + 1);
 
   wordWidths[wordIndex] = static_cast<uint16_t>(chosenWidth);
   const uint16_t remainderWidth = remainder.size() >= PATHOLOGICAL_TOKEN_MIN_BYTES

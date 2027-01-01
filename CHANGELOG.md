@@ -189,6 +189,8 @@ pictures and fonts are fixed.
   finished books also goes down when BookOrbit marks a book unfinished. Not tried on a reader yet.
 - **Reading place from BookOrbit**: a place at the top of a page no longer opens the page before, and a ">" in the
   description of a picture no longer loses the place. Not tried on a reader yet.
+- **Japanese reading aids (ruby)**: they stay over their word when an earlier word is cut at the end of a line. Not
+  tried on a reader yet.
 
 #### Added
 

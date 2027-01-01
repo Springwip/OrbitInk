@@ -62,6 +62,29 @@ TEST(KoreanLineBreaking, HyphenationOnSplitsBetweenSyllablesWithoutHyphen) {
   EXPECT_EQ(lines[0].xpos, (std::vector<int16_t>{0, 26}));
 }
 
+// A word cut at the end of a line, by syllable or anywhere for want of a better place, used to
+// move every later ruby to another word.
+TEST(KoreanLineBreaking, RubyStaysOnItsWordAfterACut) {
+  Hyphenator::setPreferredLanguage("ko");
+  for (const char* cut : {"다라마바사아", "abcdefghijkl"}) {
+    GfxRenderer renderer;
+    BlockStyle style;
+    ParsedText text(false, false, true, false, false, 0, style);
+    for (const char* word : {"가나", cut, "자", "차"}) text.addWord(word, EpdFontFamily::REGULAR);
+    text.setRubyForWordAt(2, "r");
+    std::vector<std::string> annotated;
+    size_t words = 0;
+    ASSERT_TRUE(text.layoutAndExtractLines(renderer, 0, 50, [&](std::shared_ptr<TextBlock> block, uint32_t, uint32_t) {
+      const auto& ruby = block->getRubyTexts();
+      for (uint16_t i = 0; i < block->wordCount(); ++i, ++words) {
+        if (i < ruby.size() && !ruby[i].empty()) annotated.emplace_back(block->wordText(i));
+      }
+    }));
+    EXPECT_GT(words, 4u) << cut << " was not cut";
+    EXPECT_EQ(annotated, std::vector<std::string>{"자"}) << cut;
+  }
+}
+
 TEST(KoreanLineBreaking, HyphenationOnKeepsTrailingPunctuationWithSyllable) {
   Hyphenator::setPreferredLanguage("ko");
   // 가나다 + space leaves 36 px. 라마바사 (32 px) would fit, but 사. stays together, so 라마바 is used.

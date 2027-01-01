@@ -139,6 +139,7 @@ class ParsedText {
   uint32_t visibleOffsetAt(size_t wordIndex) const;
   void pushVisibleOffset(uint32_t offset);
   void insertVisibleOffset(size_t wordIndex, uint32_t offset);
+  void insertEmptyRuby(size_t index);
   void eraseVisibleOffsetPrefix(size_t count);
   int16_t inlinePaddingBefore(size_t wordIndex) const;
   void shiftInlinePaddingsAfter(size_t wordIndex);
