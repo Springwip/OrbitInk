@@ -200,6 +200,11 @@ pictures and fonts are fixed.
   next restart. Not tried on a reader yet.
 - **Books read again**: a card error no longer counts a finished read twice nor forgets the earlier ones. The number of
   finished books also goes down when BookOrbit marks a book unfinished. Not tried on a reader yet.
+- **Reading place shared with KOReader**: in books whose files are indented or wrapped, KOReader could stay at
+  the start of the book or open another passage, and a place from KOReader could open the wrong lines here.
+  Both ways now count the text as KOReader's engine does, and are checked against that engine. Windows line
+  breaks and texts longer than 8,192 characters are covered too. Partly adapted from CrossInk BookOrbit.
+  Not tried on a reader yet.
 - **Reading place from BookOrbit**: a place at the top of a page no longer opens the page before, and a ">" in the
   description of a picture no longer loses the place. Not tried on a reader yet.
 - **Japanese reading aids (ruby)**: they stay over their word when an earlier word is cut at the end of a line. Not

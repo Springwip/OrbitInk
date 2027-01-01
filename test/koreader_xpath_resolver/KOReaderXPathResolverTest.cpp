@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "ChapterXPathResolver.h"
+#include "CrenginePositions.h"
 #include "KOReaderXPath.h"
 #include "ProgressMapper.h"
 #include "XmlParserUtils.h"
@@ -395,8 +396,8 @@ TEST(KOReaderXPathResolver, SkipsWhitespaceAnchorsWithoutRenumberingNodes) {
   EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 0),
             "/body/DocFragment[1]/body/div[1]/span[1]/text()[1].0");
   EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 9),
-            "/body/DocFragment[1]/body/div[1]/text()[3].0");
-  EXPECT_EQ(ChapterXPathResolver::findXPathForProgress(epub, 0, 1.0f), "/body/DocFragment[1]/body/div[1]/text()[3].5");
+            "/body/DocFragment[1]/body/div[1]/text()[2].0");
+  EXPECT_EQ(ChapterXPathResolver::findXPathForProgress(epub, 0, 1.0f), "/body/DocFragment[1]/body/div[1]/text()[2].5");
 }
 
 TEST(KOReaderXPathResolver, TrimsProgressEndpointAcrossStreamChunkSizes) {
@@ -463,11 +464,11 @@ TEST(KOReaderXPathResolver, WhitespaceTargetsAreIndependentOfStreamChunkSize) {
     epub->streamChunkSize = chunk;
     internal->streamChunkSize = chunk;
     EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 0),
-              "/body/DocFragment[1]/body/div[1]/text()[1].2");
+              "/body/DocFragment[1]/body/div[1]/text()[1].1");
     EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 8),
               "/body/DocFragment[1]/body/p[1]/text()[1].0");
     EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(internal, 0, 6),
-              "/body/DocFragment[1]/body/div[1]/text()[1].8");
+              "/body/DocFragment[1]/body/div[1]/text()[1].6");
     EXPECT_EQ(ChapterXPathResolver::findXPathForProgress(epub, 0, 0.5f), "/body/DocFragment[1]/body/p[1]/text()[1].0");
   }
 }
@@ -732,4 +733,54 @@ TEST(KOReaderXPathResolver, LeavesAnUndecidablePrologAlone) {
   }
   const auto subset = epubWith("<!DOCTYPE html [<!ELEMENT br EMPTY>]>" + body);
   EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(subset, 0, 7), anchor);
+}
+
+// The reference is KOReader's own engine, not what OrbitInk reads back from itself.
+TEST(KOReaderEngine, WritesAndReadsThePositionsOfCrengine) {
+  for (const auto& chapter : CRENGINE_CHAPTERS) {
+    SCOPED_TRACE(chapter.name);
+    const auto epub = epubWith(std::string("<html>\n<head><title>t</title></head>\n") + chapter.body + "\n</html>");
+    for (const size_t chunk : {1, 7, 1024}) {
+      epub->streamChunkSize = chunk;
+      for (const auto& position : chapter.positions) {
+        EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, position.offset), position.xpath);
+        const auto received = ProgressMapper::toCrossPoint(epub, {position.xpath, 0.5f}, 0, 10);
+        EXPECT_TRUE(received.valid && received.hasVisibleTextOffset) << position.xpath;
+        EXPECT_EQ(received.visibleTextOffset, position.offset) << position.xpath;
+      }
+    }
+  }
+}
+
+// crengine cuts a text longer than 8192 characters after a space: it opens "m1550" at text()[2].0.
+TEST(KOReaderEngine, CutsLongTextsAsCrengineDoes) {
+  std::string text;
+  for (int i = 0; i < 2500; ++i) text += (i ? " m" : "m") + std::to_string(i);
+  const auto epub = epubWith("<html><body><p>" + text + "</p></body></html>");
+  const struct {
+    const char* word;
+    const char* xpath;
+  } cases[] = {{"m1549", "/body/DocFragment[1]/body/p[1]/text()[1].8184"},
+               {"m1551", "/body/DocFragment[1]/body/p[1]/text()[2].6"},
+               {"m2499", "/body/DocFragment[1]/body/p[1]/text()[2].5694"}};
+  for (const auto& c : cases) {
+    const auto offset = static_cast<uint32_t>(text.find(c.word));
+    EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, offset), c.xpath);
+    EXPECT_EQ(ProgressMapper::toCrossPoint(epub, {c.xpath, 0.5f}, 0, 10).visibleTextOffset, offset) << c.xpath;
+  }
+}
+
+// Positions written by earlier versions: a number past the last text still opens its element.
+TEST(KOReaderEngine, KeepsAnOldPositionInsideItsElement) {
+  const auto epub = epubWith("<html><body><p>First</p><h2>\n <img/>\n <br/>3</h2><p>Last</p></body></html>");
+  const auto old = ProgressMapper::toCrossPoint(epub, {"/body/DocFragment[1]/body/h2[1]/text()[3].0", 0.9f}, 0, 10);
+  EXPECT_EQ(old.visibleTextOffset, 5u);
+}
+
+TEST(KOReaderEngine, ReadsAnOffsetJustPastTheText) {
+  const auto epub = epubWith("<html><body><p>Alpha<b>x</b>tail</p><p>Next</p></body></html>");
+  for (const auto& [xpath, offset] : {std::pair{"/body/DocFragment[1]/body/p[1]/text()[1].5", 5u},
+                                      std::pair{"/body/DocFragment[1]/body/p[1]/text()[2].4", 10u}}) {
+    EXPECT_EQ(ProgressMapper::toCrossPoint(epub, {xpath, 0.5f}, 0, 10).visibleTextOffset, offset) << xpath;
+  }
 }

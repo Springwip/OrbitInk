@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 #include "ChapterXPathResolver.h"
+#include "CrengineTextNodes.h"
 #include "Epub/Section.h"
 #include "Epub/htmlEntities.h"
 #include "KOReaderXPath.h"
@@ -39,6 +41,9 @@ int parseCharOffset(const std::string& xpath) {
   }
   return val;
 }
+
+// Whether the XPath names a text node, rather than ending at an element.
+bool hasTextStep(const std::string& xpath) { return xpath.find("/text()") != std::string::npos; }
 
 // Parse the N from text()[N] in the XPath (1-based; defaults to 1 if absent or 1).
 int parseTextNodeIndex(const std::string& xpath) {
@@ -289,19 +294,20 @@ class ParagraphStreamer final : public Print {
   int revChar;
   bool revPFound = false;
   bool revDone = false;
-  int revVisChars = 0;
   size_t totalVisChars = 0;
   size_t targetVisChars = 0;
 
-  // --- Legacy reverse mode (paragraph index only, no ancestry) ---
+  // --- Legacy reverse mode (paragraph index only, no ancestry); without a paragraph, text directly in <body> ---
   int revParagraph = 0;
   int pCount = 0;
   int paragraphAtMatch = 0;
   int liCount = 0;
   int liCountAtMatch = 0;
-  int targetTextNode = 1;
-  int currentTextNode = 0;
-  int paragraphHtmlDepth = -1;
+  int targetTextNode = 0;                      // 0: the target is the element itself
+  int targetDepth = -1;                        // htmlDepth of the target element, -1 until it opens
+  std::optional<CrengineTextNodes> textNodes;  // those directly inside the target element
+  bool targetNodeSeen = false;
+  bool lastWasCarriageReturn = false;
 
   // --- Ancestry-aware reverse mode ---
   const XPathStep* steps = nullptr;
@@ -492,31 +498,58 @@ class ParagraphStreamer final : public Print {
     }
   }
 
+  void locate(const size_t visibleOffset) {
+    targetVisChars = visibleOffset;
+    revDone = true;
+  }
+
+  void onTargetEntered(const char* tag, const bool keepsWhitespace) {
+    revPFound = true;
+    targetDepth = htmlDepth;
+    elementEntryVisChars = totalVisChars;
+    textNodes.emplace(tag, keepsWhitespace);
+    targetNodeSeen = false;
+    if (targetTextNode == 0) locate(totalVisChars);
+  }
+
+  bool inTarget() const { return revPFound && !revDone && htmlDepth == targetDepth; }
+
+  // The target may be a node of whitespace, known to count only once the next one starts.
+  void locateSkippedNode(const size_t visibleOffset) {
+    if (!targetNodeSeen && textNodes->count() >= static_cast<uint32_t>(targetTextNode)) locate(visibleOffset);
+  }
+
+  void onTargetText(const char c) {
+    textNodes->onText(c);
+    if (textNodes->index() != static_cast<uint32_t>(targetTextNode)) {
+      locateSkippedNode(totalVisChars - 1);
+      return;
+    }
+    targetNodeSeen = true;
+    if (textNodes->offset() >= static_cast<uint32_t>(revChar)) locate(totalVisChars - 1);
+  }
+
+  // The offset may point just past the last character of the node.
+  void onTargetTextEnd() {
+    if (textNodes->index() == static_cast<uint32_t>(targetTextNode) &&
+        textNodes->length() == static_cast<uint32_t>(revChar)) {
+      locate(totalVisChars);
+    }
+    textNodes->endNode();
+  }
+
   // Positions count the text of <body> only, as the layout and the writing side do.
-  void onVisibleCodepoint() {
+  void onVisibleCodepoint(const char c = 0) {
     if (bodyClosed) return;
     totalVisChars++;
-    if (revPFound && !revDone) {
-      // Flattened reading: every visible char inside the matched element counts,
-      // whichever text node it is in.
-      if (stepCount > 0 && matchedDepth == stepCount) {
-        flatVisChars++;
-        if (flatTargetVisChars == 0 && revChar > 0 && flatVisChars >= static_cast<size_t>(revChar)) {
-          flatTargetVisChars = totalVisChars;
-        }
-      }
-      // Ancestry mode: count only while inside the fully-matched element and in the target text node.
-      // Legacy mode: count only while still inside the matched paragraph and in the target text node.
-      const bool inTargetNode = (stepCount > 0) ? (matchedDepth == stepCount && currentTextNode == targetTextNode)
-                                                : (paragraphHtmlDepth >= 0 && currentTextNode == targetTextNode);
-      if (inTargetNode) {
-        revVisChars++;
-        if (revVisChars >= revChar) {
-          targetVisChars = totalVisChars;
-          revDone = true;
-        }
-      }
+    if (!revPFound || revDone) return;
+    // Flattened reading: every visible char inside the matched element counts,
+    // whichever text node it is in.
+    flatVisChars++;
+    if (flatTargetVisChars == 0 && revChar > 0 && flatVisChars >= static_cast<size_t>(revChar)) {
+      flatTargetVisChars = totalVisChars;
     }
+    if (inTarget()) onTargetText(c);
   }
 
   void onVisibleText(const char* text) {
@@ -554,18 +587,16 @@ class ParagraphStreamer final : public Print {
   void onLegacyP() {
     pCount++;
     if (!revPFound && revParagraph > 0 && pCount >= revParagraph) {
-      revPFound = true;
-      revVisChars = 0;
-      paragraphHtmlDepth = htmlDepth;
-      currentTextNode = 1;
-      if (revChar <= 0 && targetTextNode <= 1) {
-        targetVisChars = totalVisChars;
-        revDone = true;
-      }
+      onTargetEntered("p", false);
     }
   }
 
   void onOpenTag() {
+    if (inTarget()) {
+      onTargetTextEnd();
+      textNodes->onChild(tagName);
+      if (!revDone) locateSkippedNode(totalVisChars);
+    }
     htmlDepth++;
 
     if (nonVisibleDepth > 0 || isNonVisibleTag()) {
@@ -576,6 +607,7 @@ class ParagraphStreamer final : public Print {
     if (bodyDepth < 0 && strcasecmp(tagName, "body") == 0) {
       bodyDepth = htmlDepth;
       totalVisChars = 0;  // line breaks around <head> are no text
+      if (stepCount == 0 && revParagraph <= 0) onTargetEntered("body", false);
       return;
     }
 
@@ -612,17 +644,9 @@ class ParagraphStreamer final : public Print {
             beginAnchorIdScan();
             paragraphAtMatch = pCount;
             liCountAtMatch = liCount;
-            revPFound = true;
             capturedAnchorIdLen = 0;
-            revVisChars = 0;
-            elementEntryVisChars = totalVisChars;
-            flatVisChars = 0;
-            flatTargetVisChars = 0;
-            currentTextNode = 1;  // Reset text node counter for this element
-            if (revChar <= 0 && targetTextNode <= 1) {
-              targetVisChars = totalVisChars;
-              revDone = true;
-            }
+            onTargetEntered(tagName, std::any_of(steps, steps + stepCount,
+                                                 [](const XPathStep& step) { return isCrenginePreTag(step.tag); }));
           }
         }
       }
@@ -630,21 +654,9 @@ class ParagraphStreamer final : public Print {
   }
 
   // A comment or processing instruction splits the surrounding text into two DOM text
-  // nodes (crengine keeps them apart, and ChapterXPathResolver counts them that way when
-  // it writes text()[N]), so directly inside the target element it advances the text
-  // node index exactly like a direct child element closing.
+  // nodes (crengine keeps them apart, and so does ChapterXPathResolver).
   void onDeclarationEnd() {
-    if (nonVisibleDepth > 0 || !revPFound || revDone) return;
-    // Text directly inside the target sits at the depth the target was entered at.
-    const bool directlyInTarget = stepCount > 0
-                                      ? (matchedDepth == stepCount && htmlDepth == stepEnteredAtDepth[stepCount - 1])
-                                      : (paragraphHtmlDepth >= 0 && htmlDepth == paragraphHtmlDepth);
-    if (!directlyInTarget) return;
-    currentTextNode++;
-    if (currentTextNode == targetTextNode && revChar <= 0) {
-      targetVisChars = totalVisChars;
-      revDone = true;
-    }
+    if (nonVisibleDepth == 0 && inTarget()) onTargetTextEnd();
   }
 
   void onCloseTag() {
@@ -654,29 +666,17 @@ class ParagraphStreamer final : public Print {
       return;
     }
 
-    // Legacy mode: each direct child element closing advances the text node index.
-    if (stepCount == 0 && revPFound && !revDone && paragraphHtmlDepth >= 0 && htmlDepth == paragraphHtmlDepth + 1) {
-      currentTextNode++;
-      if (currentTextNode == targetTextNode && revChar <= 0) {
-        targetVisChars = totalVisChars;
-        revDone = true;
-      }
-    }
-    // Legacy mode: stop tracking when the matched paragraph itself closes.
-    if (stepCount == 0 && revPFound && !revDone && paragraphHtmlDepth >= 0 && htmlDepth == paragraphHtmlDepth) {
-      revPFound = false;
-      paragraphHtmlDepth = -1;
-    }
-
-    // Ancestry mode: advance text node when a direct child of the fully-matched element closes.
-    if (stepCount > 0 && matchedDepth == stepCount && revPFound && !revDone) {
-      const int elementDepth = stepEnteredAtDepth[stepCount - 1];
-      if (htmlDepth == elementDepth + 1) {
-        currentTextNode++;
-        if (currentTextNode == targetTextNode && revChar <= 0) {
-          targetVisChars = totalVisChars;
-          revDone = true;
-        }
+    const bool closesTarget = inTarget();
+    if (closesTarget) onTargetTextEnd();
+    if (closesTarget && !revDone) {
+      if (stepCount == 0 && revParagraph > 0) {
+        revPFound = false;  // the paragraph holds no such place
+      } else {
+        // The element closed before text()[N]+char matched. A crengine sender (KOReader)
+        // counts its char offset across the element's flattened text, so fall back to
+        // that reading; failing that, the element's start still beats giving up, which
+        // would silently degrade the whole position to the byte-estimate fallback.
+        locate(flatTargetVisChars ? flatTargetVisChars : elementEntryVisChars);
       }
     }
 
@@ -685,14 +685,6 @@ class ParagraphStreamer final : public Print {
       if (insideStep[step] && htmlDepth == stepEnteredAtDepth[step]) {
         insideStep[step] = false;
         matchedDepth--;
-        if (matchedDepth < stepCount && revPFound && !revDone) {
-          // The element closed before text()[N]+char matched. A crengine sender (KOReader)
-          // counts its char offset across the element's flattened text, so fall back to
-          // that reading; failing that, the element's start still beats giving up, which
-          // would silently degrade the whole position to the byte-estimate fallback.
-          targetVisChars = flatTargetVisChars ? flatTargetVisChars : elementEntryVisChars;
-          revDone = true;
-        }
         for (int i = matchedDepth + 1; i < stepCount; i++) {
           siblingCounters[i] = 0;
           insideStep[i] = false;
@@ -731,7 +723,11 @@ class ParagraphStreamer final : public Print {
   }
 
   void countVisibleByte(const uint8_t c) {
-    if (nonVisibleDepth == 0 && (c & 0xC0) != 0x80) onVisibleCodepoint();
+    if (nonVisibleDepth > 0 || (c & 0xC0) == 0x80) return;
+    // XML reads "\r\n" as one line break.
+    const bool secondHalf = c == '\n' && lastWasCarriageReturn;
+    lastWasCarriageReturn = c == '\r';
+    if (!secondHalf) onVisibleCodepoint(c == '\r' ? '\n' : static_cast<char>(c));
   }
 
   void processByteInTag(uint8_t c) {
@@ -799,12 +795,12 @@ class ParagraphStreamer final : public Print {
   }
 
  public:
-  ParagraphStreamer(int paragraph, int charOff, int textNodeIdx = 1)
+  ParagraphStreamer(int paragraph, int charOff, int textNodeIdx)
       : revChar(charOff), revParagraph(paragraph), targetTextNode(textNodeIdx) {
     memset(stepEnteredAtDepth, -1, sizeof(stepEnteredAtDepth));
   }
 
-  ParagraphStreamer(const XPathStep* xpathSteps, int xpathStepCount, int charOff, int textNodeIdx = 1)
+  ParagraphStreamer(const XPathStep* xpathSteps, int xpathStepCount, int charOff, int textNodeIdx)
       : revChar(charOff), targetTextNode(textNodeIdx), steps(xpathSteps), stepCount(xpathStepCount) {
     memset(stepEnteredAtDepth, -1, sizeof(stepEnteredAtDepth));
   }
@@ -1051,7 +1047,8 @@ CrossPointPosition ProgressMapper::toCrossPoint(const std::shared_ptr<Epub>& epu
   const int docFrag = parseIndex(mappedKoPos.xpath, "/body/DocFragment[");
   const int xpathP = parseIndex(mappedKoPos.xpath, "/p[", true);
   const int xpathChar = parseCharOffset(mappedKoPos.xpath);
-  const int xpathTextNode = parseTextNodeIndex(mappedKoPos.xpath);
+  // An offset without text() is read in the first text node, as BookOrbit does.
+  const int xpathTextNode = hasTextStep(mappedKoPos.xpath) || xpathChar > 0 ? parseTextNodeIndex(mappedKoPos.xpath) : 0;
   const int xpathSpine = (docFrag >= 1) ? (docFrag - 1) : -1;
 
   XPathStep xpathSteps[MAX_XPATH_DEPTH];
@@ -1122,7 +1119,7 @@ CrossPointPosition ProgressMapper::toCrossPoint(const std::shared_ptr<Epub>& epu
               intra * 100, s.getTargetVisChars(), s.getTotalVisChars(), pAtMatch,
               result.hasLiIndex ? static_cast<int>(result.liIndex) : 0, anchorId ? anchorId : "none");
     }
-  } else if (xpathP > 0) {
+  } else if (xpathP > 0 || mappedKoPos.xpath.find("]/body/text()") != std::string::npos) {
     ParagraphStreamer s(xpathP, xpathChar, xpathTextNode);
     if (!streamSpine(epub, result.spineIndex, s)) {
       LOG_ERR("PM", "Cannot read chapter for remote progress mapping");

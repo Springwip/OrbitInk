@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "ChapterXmlFeed.h"
+#include "CrengineTextNodes.h"
 #include "XPathBuildCommon.h"
 
 namespace {
@@ -428,7 +429,7 @@ class XPathProgressResolver final : public Print {
         insideBody = true;
         bodyDepth = depth;
         parentStates.emplace_back();
-        textNodeIndexStack.push_back(0);
+        textNodes.emplace_back(name, false);
       }
       depth++;
       return;
@@ -437,8 +438,9 @@ class XPathProgressResolver final : public Print {
     const int siblingIndex = parentStates.back().nextIndex(name);
     path.push_back({name, siblingIndex});
     parentStates.emplace_back();
-    textNodeIndexStack.push_back(0);
-    pendingTextNode = true;
+    textNodes.back().onChild(name);
+    if (preDepth > 0 || isCrenginePreTag(name)) preDepth++;
+    textNodes.emplace_back(name, preDepth > 0);
 
     if (nonVisibleDepth > 0 || isNonVisibleTextTag(name)) nonVisibleDepth++;
 
@@ -457,17 +459,18 @@ class XPathProgressResolver final : public Print {
       insideBody = false;
       parentStates.clear();
       path.clear();
-      textNodeIndexStack.clear();
+      textNodes.clear();
       nonVisibleDepth = 0;
+      preDepth = 0;
       return;
     }
 
     if (nonVisibleDepth > 0) nonVisibleDepth--;
+    if (preDepth > 0) preDepth--;
 
-    if (!textNodeIndexStack.empty()) {
-      textNodeIndexStack.pop_back();
+    if (!textNodes.empty()) {
+      textNodes.pop_back();
     }
-    pendingTextNode = true;
     if (!path.empty()) {
       path.pop_back();
     }
@@ -481,62 +484,34 @@ class XPathProgressResolver final : public Print {
       return;
     }
 
-    const size_t codepointCount = countUtf8Codepoints(data, len);
-    if (codepointCount == 0) {
-      return;
-    }
-
-    const bool whitespaceOnly = isWhitespaceOnly(data, len);
-
-    // Start a new text node on first non-empty content after any structural boundary.
-    // Only counting non-empty nodes matches KOReader's text()[N] indexing behavior,
-    // which skips empty text nodes created by bare <a id="anchor"/> anchors.
-    // Keep whitespace-only nodes in the numbering: crengine's block whitespace
-    // rules depend on computed CSS, which this streaming resolver cannot see.
-    if (pendingTextNode) {
-      if (!textNodeIndexStack.empty()) {
-        textNodeIndexStack.back()++;
-      }
-      textNodeStartChars = visibleChars;
-      pendingTextNode = false;
-    }
-
-    const size_t nextVisibleChars = visibleChars + codepointCount;
-    const bool targetInCurrentChunk = boundaryMode == BoundaryMode::Inclusive ? targetVisibleChar <= nextVisibleChars
-                                                                              : targetVisibleChar < nextVisibleChars;
     const bool eligiblePath = path.size() >= minimumPathDepth;
-    if (eligiblePath && !whitespaceOnly) {
-      lastEligibleEnd = nextVisibleChars - static_cast<size_t>(trailingWhitespace(data, len));
-    }
-    if (targetInCurrentChunk && eligiblePath && !whitespaceOnly) {
-      // Advance whitespace targets to real text independently of Expat's chunk
-      // boundaries. Inclusive progress may still end just after a real character.
-      const size_t delta = targetVisibleChar > visibleChars ? targetVisibleChar - visibleChars : 0;
-      const auto* ptr = reinterpret_cast<const unsigned char*>(data);
-      const auto* end = ptr + len;
-      size_t offset = 0;
-      while (ptr < end) {
-        const bool whitespace = isWhitespaceOnly(reinterpret_cast<const XML_Char*>(ptr), 1);
-        const bool reached = boundaryMode == BoundaryMode::Inclusive ? delta <= offset + 1 : delta <= offset;
-        if (reached && !whitespace) {
-          const int textNode = textNodeIndexStack.empty() ? 0 : textNodeIndexStack.back();
-          const size_t charOff = visibleChars - textNodeStartChars + std::max(delta, offset);
-          xpath = buildParagraphXPath(spineIndex, path, textNode, charOff);
+    const auto* ptr = reinterpret_cast<const unsigned char*>(data);
+    const auto* end = ptr + len;
+    while (ptr < end) {
+      const char c = static_cast<char>(*ptr);
+      textNodes.back().onText(c);
+      // A target on whitespace advances to real text. Inclusive progress may end just after a
+      // real character.
+      const size_t next = visibleChars + 1;
+      const bool pastCharacter = boundaryMode == BoundaryMode::Inclusive && targetVisibleChar == next;
+      if (eligiblePath && !isXmlWhitespace(c)) {
+        if (pastCharacter || targetVisibleChar <= visibleChars) {
+          xpath = buildParagraphXPath(spineIndex, path, static_cast<int>(textNodes.back().index()),
+                                      textNodes.back().offset() + (pastCharacter ? 1 : 0));
           stopped = true;
           XML_StopParser(parser, XML_FALSE);
           return;
         }
-        utf8NextCodepoint(&ptr);
-        ++offset;
+        lastEligibleEnd = next;
       }
+      visibleChars = next;
+      utf8NextCodepoint(&ptr);
     }
-
-    visibleChars = nextVisibleChars;
   }
 
   void onMarkupBoundary() {
-    if (!insideBody || nonVisibleDepth > 0 || stopped || pendingTextNode) return;
-    pendingTextNode = true;
+    if (!insideBody || nonVisibleDepth > 0 || stopped) return;
+    textNodes.back().endNode();
   }
 
   XML_Parser parser = nullptr;
@@ -549,13 +524,12 @@ class XPathProgressResolver final : public Print {
   bool parseOk = true;
   bool insideBody = false;
   bool stopped = false;
-  bool pendingTextNode = true;
   int depth = 0;
   int bodyDepth = -1;
   int nonVisibleDepth = 0;
+  int preDepth = 0;
   size_t visibleChars = 0;
-  size_t textNodeStartChars = 0;
-  std::vector<int> textNodeIndexStack;
+  std::vector<CrengineTextNodes> textNodes;  // one per open element
   std::vector<ParentState> parentStates;
   std::vector<PathSegment> path;
   std::string xpath;
