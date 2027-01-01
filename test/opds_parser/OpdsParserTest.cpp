@@ -334,3 +334,21 @@ TEST(OpdsParserTest, RejectsWritesWhenParserCannotBeAllocated) {
   }
   XmlTestHeap::limit = SIZE_MAX;
 }
+
+// A Dublin Core identifier is not the Atom id of the entry, and a limit never cuts a letter in two.
+TEST(OpdsParserNames, KeepsTheAtomIdAndWholeLetters) {
+  OpdsEntry entries[1];
+  OpdsParser parser(entries, 1);
+  std::string title = "a";
+  for (int i = 0; i < 100; ++i) title += "é";
+  const std::string feed =
+      "<feed xmlns='http://www.w3.org/2005/Atom' xmlns:dc='http://purl.org/dc/terms/'><entry><id>urn:book:1</id>"
+      "<dc:identifier>urn:isbn:2</dc:identifier><title>" +
+      title +
+      "</title><link rel='http://opds-spec.org/acquisition' type='application/epub+zip' "
+      "href='/1.epub'/></entry></feed>";
+  ASSERT_TRUE(parser.parse(reinterpret_cast<const uint8_t*>(feed.data()), feed.size()));
+  ASSERT_EQ(parser.getEntryCount(), 1u);
+  EXPECT_EQ(entries[0].id, "urn:book:1");
+  EXPECT_EQ(entries[0].title, title.substr(0, 159));
+}

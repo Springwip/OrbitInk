@@ -3,6 +3,7 @@
 #include <Logging.h>
 #include <XmlParserUtils.h>
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
@@ -58,10 +59,6 @@ int32_t parseSummaryCount(const std::string& summary) {
   }
   while (isSpace(*p)) ++p;
   return *p == '\0' ? value : -1;
-}
-const char* localName(const char* name) {
-  const char* colon = strrchr(name, ':');
-  return colon ? colon + 1 : name;
 }
 
 void storeDescription(std::array<char, MAX_OPDS_DESCRIPTION_BYTES + 1>& out, std::string& text) {
@@ -232,8 +229,10 @@ void OpdsParser::assignBounded(std::string& target, const char* value, const siz
 
 void OpdsParser::appendBounded(std::string& target, const char* value, const size_t len, const size_t maxLen) {
   if (target.size() >= maxLen) return;
-  const size_t remaining = maxLen - target.size();
-  target.append(value, len < remaining ? len : remaining);
+  size_t kept = std::min(len, maxLen - target.size());
+  // Expat hands over whole characters; the limit must not cut one in two.
+  while (kept > 0 && kept < len && (static_cast<unsigned char>(value[kept]) & 0xC0) == 0x80) --kept;
+  target.append(value, kept);
 }
 
 void XMLCALL OpdsParser::startElement(void* userData, const XML_Char* name, const XML_Char** atts) {
@@ -247,7 +246,7 @@ void XMLCALL OpdsParser::startElement(void* userData, const XML_Char* name, cons
     return;  // XHTML descendants must never overwrite Atom title/author/link fields.
   }
 
-  if (strcmp(name, "link") == 0 || strstr(name, ":link") != nullptr) {
+  if (isXmlLocalName(name, "link")) {
     const char* href = findAttribute(atts, "href");
     if (href) {
       const char* rel = findAttribute(atts, "rel");
@@ -302,7 +301,7 @@ void XMLCALL OpdsParser::startElement(void* userData, const XML_Char* name, cons
     }
   }
 
-  if (strcmp(name, "entry") == 0 || strstr(name, ":entry") != nullptr) {
+  if (isXmlLocalName(name, "entry")) {
     self->inEntry = true;
     self->currentEntry = OpdsEntry{};
     self->inTitle = self->inAuthor = self->inAuthorName = self->inId = false;
@@ -311,20 +310,20 @@ void XMLCALL OpdsParser::startElement(void* userData, const XML_Char* name, cons
 
   if (!self->inEntry) return;
 
-  if (strcmp(name, "title") == 0 || strstr(name, ":title") != nullptr) {
+  if (isXmlLocalName(name, "title")) {
     self->inTitle = true;
     self->currentText.clear();
-  } else if (strcmp(name, "author") == 0 || strstr(name, ":author") != nullptr) {
+  } else if (isXmlLocalName(name, "author")) {
     self->inAuthor = true;
-  } else if (self->inAuthor && (strcmp(name, "name") == 0 || strstr(name, ":name") != nullptr)) {
+  } else if (self->inAuthor && isXmlLocalName(name, "name")) {
     self->inAuthorName = true;
     self->currentText.clear();
-  } else if (strcmp(name, "id") == 0 || strstr(name, ":id") != nullptr) {
+  } else if (isXmlLocalName(name, "id")) {
     self->inId = true;
     self->currentText.clear();
-  } else if (strcmp(localName(name), "summary") == 0 || strcmp(localName(name), "content") == 0) {
+  } else if (isXmlLocalName(name, "summary") || isXmlLocalName(name, "content")) {
     self->inSummary = true;
-    self->summaryIsContent = strcmp(localName(name), "content") == 0;
+    self->summaryIsContent = isXmlLocalName(name, "content");
     self->descriptionDepth = 0;
     self->descriptionMarkup = false;
     const char* type = findAttribute(atts, "type");
@@ -357,7 +356,7 @@ void XMLCALL OpdsParser::endElement(void* userData, const XML_Char* name) {
     return;
   }
 
-  if (strcmp(name, "entry") == 0 || strstr(name, ":entry") != nullptr) {
+  if (isXmlLocalName(name, "entry")) {
     if (!self->currentEntry.title.empty() && !self->currentEntry.href.empty()) {
       if (self->currentEntry.type != OpdsEntryType::NAVIGATION)
         self->currentEntry.count = -1;
@@ -373,15 +372,15 @@ void XMLCALL OpdsParser::endElement(void* userData, const XML_Char* name) {
   } else if (self->inEntry) {
     // Retain the shared text scratch: moving it transfers a previous long
     // description's spare capacity into even a short title/author/id.
-    if (strcmp(name, "title") == 0 || strstr(name, ":title") != nullptr) {
+    if (isXmlLocalName(name, "title")) {
       if (self->inTitle) self->currentEntry.title = self->currentText;
       self->inTitle = false;
-    } else if (strcmp(name, "author") == 0 || strstr(name, ":author") != nullptr) {
+    } else if (isXmlLocalName(name, "author")) {
       self->inAuthor = false;
-    } else if (self->inAuthorName && (strcmp(name, "name") == 0 || strstr(name, ":name") != nullptr)) {
+    } else if (self->inAuthorName && isXmlLocalName(name, "name")) {
       if (self->currentEntry.author.empty()) self->currentEntry.author = self->currentText;
       self->inAuthorName = false;
-    } else if (strcmp(name, "id") == 0 || strstr(name, ":id") != nullptr) {
+    } else if (isXmlLocalName(name, "id")) {
       if (self->inId) self->currentEntry.id = self->currentText;
       self->inId = false;
     }
