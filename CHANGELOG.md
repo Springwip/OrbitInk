@@ -174,6 +174,8 @@ pictures and fonts are fixed.
 - **Plain text books**: files made of very long paragraphs no longer take ages to open. Not tried on a reader yet.
 - **Reading progress sent to BookOrbit**: the first pages of a very long chapter were reported too far in the book. Not
   tried on a reader yet.
+- **Clock**: one wrong date received from the network no longer comes back at every restart; the next time sync removes
+  it for good. Not tried on a reader yet.
 
 #### Added
 

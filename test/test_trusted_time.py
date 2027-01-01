@@ -227,7 +227,12 @@ int main() {
   syncCallback(nullptr);
   assert(trustedtime::takeSynced());
   assert(!trustedtime::takeSynced());
+  // One wrong answer, five years ahead, was kept for good: the next right one takes it back.
+  storedFloor = host + 5 * 31536000LL;
+  trustedtime::init();
+  assert(trustedtime::trustedNow() == storedFloor);
   assert(trustedtime::syncNow(200));
+  assert(storedFloor >= host && storedFloor < host + 3600 && trustedtime::trustedNow() < host + 3600);
   assert(configurations == 2 && strcmp(getenv("TZ"), zone) == 0);
   assert(!enabled && dnsClears == 2);
   completed = false;

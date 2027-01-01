@@ -2,11 +2,10 @@
 
 #include <cstdint>
 
-// A monotonic floor under the system clock, for loan-expiry enforcement.
+// A floor under the system clock: only a network answer moves it back.
 //
 // The ESP32-C3 keeps time through deep sleep but loses it on power-off, so a
-// cold boot starts near epoch 0 and a date-based check would never fire
-// offline. Two things lift the clock off that: a battery-backed RTC, seeded
+// cold boot starts near epoch 0. Two things lift the clock off that: a battery-backed RTC, seeded
 // into the system clock at boot through adopt() — the RTC keeps running
 // across power-off, so it is the only real clock while Wi-Fi is down — and
 // SNTP whenever Wi-Fi is up. Between those, this module persists the last
@@ -14,9 +13,8 @@
 // it into the system clock at boot, so time only ever moves forward across
 // power cycles.
 //
-// The floor can lag real time while the device sits powered off; it can never
-// run behind a moment the device has already seen. Enforcement that needs a
-// trustworthy "now" uses trustedNow() and fails closed when it returns 0.
+// The floor can lag real time while the device sits powered off. Code that needs a
+// trustworthy "now" uses trustedNow(), which returns 0 when there is none.
 namespace trustedtime {
 
 // Restore the persisted floor into the system clock. Call once at boot,
@@ -28,7 +26,7 @@ void init();
 // the system clock, so a clock that is already running is never rewound to an
 // older RTC reading; ignored when the epoch falls outside the plausible
 // 2025-2100 window, runs more than a year ahead of the persisted floor (a chip
-// reading that far ahead is faulty, and the floor never lowers again), or
+// reading that far ahead is faulty, and only the network lowers the floor), or
 // predates the trusted floor.
 void adopt(int64_t epoch);
 
@@ -65,8 +63,7 @@ bool takeSynced();
 
 // Epoch seconds when the clock is trustworthy (a plausible present-day
 // value, restored or synced), else 0. Never earlier than a time already seen
-// this boot or restored from the floor, so a backward clock step cannot undo
-// an expiry. Callers enforcing a date fail closed on 0.
+// this boot or restored from the floor, unless the network corrected it.
 int64_t trustedNow();
 
 }  // namespace trustedtime

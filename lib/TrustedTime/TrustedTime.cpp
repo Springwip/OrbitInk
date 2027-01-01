@@ -35,8 +35,7 @@ namespace {
 constexpr int64_t MIN_VALID_EPOCH = 1735689600LL;
 // Above this a value is a fault, not a date (2100-01-01 UTC). Every supported
 // RTC chip stops at 2099, so anything past this is a dead battery or a corrupt read --
-// and the floor never lowers again, so adopting one would lock every real clock
-// out from then on.
+// and only the network lowers the floor, so adopting one would lock every other clock out.
 constexpr int64_t MAX_VALID_EPOCH = 4102444800LL;
 // How far ahead of the persisted floor an RTC may read. A chip whose calendar is
 // a year past what we have already trusted is faulty rather than right, and the
@@ -56,8 +55,7 @@ constexpr const char* PREFS_KEY = "floor";
 constexpr const char* PREFS_CHIP_SYNC_KEY = "chipsync";
 
 // Latest time this boot has seen (or restored from NVS). trustedNow() never
-// reports earlier, so a backward clock step (a bad SNTP answer, a manual set)
-// cannot reopen an expired loan. Updated from the SNTP callback's lwIP task as
+// reports earlier; only a network answer lowers it. Updated from the SNTP callback's lwIP task as
 // well as the main task; 64-bit atomics are not lock-free on the C3.
 std::mutex persistedFloorLock;
 // Background sync and foreground RTC/stats sync share the one lwIP SNTP client.
@@ -100,12 +98,25 @@ void writeStored(const char*, int64_t) {}
 int64_t readFloor() { return readStored(PREFS_KEY); }
 void writeFloor(const int64_t value) { writeStored(PREFS_KEY, value); }
 
+// A network answer is the reference: it also takes back a floor that an earlier wrong
+// answer left in the future, or every restart would bring that date back.
+void noteNetworkTime() {
+  std::lock_guard<std::mutex> lock(persistedFloorLock);
+  const int64_t now = static_cast<int64_t>(time(nullptr));
+  if (now < MIN_VALID_EPOCH || now > MAX_VALID_EPOCH) return;
+  portENTER_CRITICAL(&ramFloorLock);
+  ramFloor = now;
+  portEXIT_CRITICAL(&ramFloorLock);
+  const int64_t moved = now - readFloor();
+  if (moved >= MIN_ADVANCE_SECS || moved <= -MIN_ADVANCE_SECS) writeFloor(now);
+}
+
 // Set by every SNTP sync, taken by the main loop (takeSynced) to write the RTC chip.
 std::atomic<bool> syncedFlag{false};
 
 // SNTP sync callback (lwIP task context; Preferences/NVS is mutex-guarded).
 void onTimeSynced(struct timeval*) {
-  note();
+  noteNetworkTime();
   syncedFlag.store(true);
 }
 
@@ -157,7 +168,7 @@ void init() {
 void note() {
   std::lock_guard<std::mutex> lock(persistedFloorLock);
   const int64_t now = static_cast<int64_t>(time(nullptr));
-  if (now < MIN_VALID_EPOCH) return;
+  if (now < MIN_VALID_EPOCH || now > MAX_VALID_EPOCH) return;
   raiseFloor(now);
   if (now - readFloor() >= MIN_ADVANCE_SECS) writeFloor(now);
 }
