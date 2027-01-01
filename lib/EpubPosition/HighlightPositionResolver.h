@@ -11,8 +11,8 @@
  * exact source text.
  *
  * Returns positions like `/body/DocFragment[8]/body/div[2]/p[4]/text()[1].96`, offsets being
- * codepoints in the whitespace-collapsed view of a single text node (the crengine convention
- * BookOrbit resolves against) -- so a highlight starting inside inline markup gets that
+ * characters of a single text node as KOReader's engine keeps it (see CrengineTextNodes; BookOrbit
+ * follows the same rules) -- so a highlight starting inside inline markup gets that
  * element's node, not the paragraph's. A paragraph-level position is not a usable substitute:
  * a server that resolves the range and reads the text back finds nothing there and flags the
  * annotation as repaired, which reads to the user as a failure. `pos1` is exclusive, matching

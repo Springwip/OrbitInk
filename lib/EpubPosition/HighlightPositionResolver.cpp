@@ -14,11 +14,10 @@
 #include <vector>
 
 #include "ChapterXmlFeed.h"
+#include "CrengineTextNodes.h"
 #include "XPathBuildCommon.h"
 
 namespace {
-bool isXmlSpace(const unsigned char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
-
 // Byte length of a Unicode space at `p`, or 0. Mirrors the JavaScript \s class the server
 // collapses with: French EPUBs put non-breaking (often narrow) spaces before punctuation, and
 // a collapse that does not treat those as whitespace diverges from the server's on exactly
@@ -54,15 +53,15 @@ bool isBlockTag(const std::string_view name) {
 }
 
 /**
- * Streams a chapter through the crengine-style whitespace collapse and hands every visible
- * codepoint of its body text to a consumer, with the position data an xpointer needs.
+ * Streams a chapter through the whitespace collapse of BookOrbit's text search and hands every
+ * visible codepoint of its body text to a consumer, with the position data an xpointer needs.
  *
  * Both resolution passes (locate, then extract) must see byte-identical streams, so the
  * collapse lives here once: whitespace runs become one space, leading whitespace after a
  * block boundary drops, inline elements do not interrupt the flow, and block boundaries
- * arrive as a separator that belongs to no node -- the exact model the server resolves
- * xpointer offsets against. Soft hyphens pass through as ordinary codepoints (the server
- * keeps them too); consumers that must ignore them do so themselves.
+ * arrive as a separator that belongs to no node. Offsets are counted apart, as KOReader's
+ * engine and the server do: they keep a leading space and every Unicode space. Soft hyphens pass through as ordinary
+ * codepoints (the server keeps them too); consumers that must ignore them do so themselves.
  *
  * Memory is deliberately flat: nothing of the chapter is retained beyond the current path,
  * which is what lets this run at highlight-creation time on a heap the reader has already
@@ -78,7 +77,7 @@ class CollapsedParagraphStream final : public Print {
     // for buildTextXPointer; `paragraphOrdinal` is the running <p> count, counted the way the
     // layout counts its paragraph hint. Return false to stop the parse.
     virtual bool onCodepoint(const char* bytes, size_t byteLength, const std::vector<PathSegment>& path,
-                             int textNodeIndex, uint16_t offsetInNode, int paragraphOrdinal) = 0;
+                             int textNodeIndex, uint32_t offsetInNode, int paragraphOrdinal) = 0;
     // A block boundary between two visible codepoints (belongs to no node).
     virtual void onParagraphBreak() = 0;
   };
@@ -93,6 +92,11 @@ class CollapsedParagraphStream final : public Print {
     XML_SetElementHandler(parser, &CollapsedParagraphStream::startElement, &CollapsedParagraphStream::endElement);
     XML_SetCharacterDataHandler(parser, &CollapsedParagraphStream::characterData);
     XML_SetDefaultHandlerExpand(parser, &CollapsedParagraphStream::entity);
+    XML_SetCommentHandler(parser, [](void* self, const XML_Char*) { onMarkupBoundary(self); });
+    XML_SetProcessingInstructionHandler(parser,
+                                        [](void* self, const XML_Char*, const XML_Char*) { onMarkupBoundary(self); });
+    XML_SetCdataSectionHandler(parser, &CollapsedParagraphStream::onMarkupBoundary,
+                               &CollapsedParagraphStream::onMarkupBoundary);
   }
 
   ~CollapsedParagraphStream() override { destroyXmlParser(parser); }
@@ -142,6 +146,11 @@ class CollapsedParagraphStream final : public Print {
     if (!text.empty()) characterData(userData, text.data(), static_cast<int>(text.size()));
   }
 
+  static void XMLCALL onMarkupBoundary(void* userData) {
+    auto& textNodes = static_cast<CollapsedParagraphStream*>(userData)->textNodes;
+    if (!textNodes.empty()) textNodes.back().endNode();
+  }
+
   void onStartElement(const XML_Char* rawName) {
     const std::string name = stripPrefix(rawName);
     if (!insideBody) {
@@ -149,7 +158,7 @@ class CollapsedParagraphStream final : public Print {
         insideBody = true;
         bodyDepth = depth;
         parentStates.emplace_back();
-        textNodeCounts.push_back(0);
+        textNodes.emplace_back(name, false);
       }
       depth++;
       return;
@@ -158,8 +167,9 @@ class CollapsedParagraphStream final : public Print {
     const int siblingIndex = parentStates.back().nextIndex(name);
     path.push_back({name, siblingIndex});
     parentStates.emplace_back();
-    textNodeCounts.push_back(0);
-    atNodeBoundary = true;
+    textNodes.back().onChild(name);
+    if (preDepth > 0 || isCrenginePreTag(name)) preDepth++;
+    textNodes.emplace_back(name, preDepth > 0);
 
     if (equalsTag(name, "p")) paragraphOrdinal++;
     if (isBlockTag(name)) onBlockBoundary();
@@ -174,19 +184,20 @@ class CollapsedParagraphStream final : public Print {
       return;
     }
     if (nonVisibleDepth > 0) nonVisibleDepth--;
+    if (preDepth > 0) preDepth--;
     if (depth == bodyDepth && name == "body") {
       insideBody = false;
       nonVisibleDepth = 0;
+      preDepth = 0;
       parentStates.clear();
-      textNodeCounts.clear();
+      textNodes.clear();
       path.clear();
       return;
     }
     if (isBlockTag(name)) onBlockBoundary();
     if (!path.empty()) path.pop_back();
     if (!parentStates.empty()) parentStates.pop_back();
-    if (!textNodeCounts.empty()) textNodeCounts.pop_back();
-    atNodeBoundary = true;
+    if (!textNodes.empty()) textNodes.pop_back();
   }
 
   void onBlockBoundary() {
@@ -195,23 +206,19 @@ class CollapsedParagraphStream final : public Print {
   }
 
   void onCharacterData(const XML_Char* data, const int len) {
-    if (!insideBody || nonVisibleDepth > 0 || len <= 0 || textNodeCounts.empty()) {
+    if (!insideBody || nonVisibleDepth > 0 || len <= 0 || textNodes.empty()) {
       return;
     }
-    if (atNodeBoundary) {
-      textNodeCounts.back()++;
-      emittedInNode = 0;
-      atNodeBoundary = false;
-    }
-
     const unsigned char* ptr = reinterpret_cast<const unsigned char*>(data);
     const unsigned char* end = ptr + len;
     while (ptr < end && !stopped) {
       const unsigned char* charStart = ptr;
       utf8NextCodepoint(&ptr);
       const size_t byteLength = static_cast<size_t>(ptr - charStart);
+      textNodes.back().onText(static_cast<char>(*charStart));
 
-      const bool isSpace = (byteLength == 1 && isXmlSpace(*charStart)) || utf8SpaceLen(charStart, end) == byteLength;
+      const bool isSpace = (byteLength == 1 && isXmlWhitespace(static_cast<char>(*charStart))) ||
+                           utf8SpaceLen(charStart, end) == byteLength;
       if (isSpace) {
         if (!atBlockBoundary && !lastWasSpace) {
           emit(" ", 1);
@@ -231,12 +238,11 @@ class CollapsedParagraphStream final : public Print {
       pendingParagraphBreak = false;
     }
     emittedAnything = true;
-    if (!consumer.onCodepoint(bytes, byteLength, path, textNodeCounts.back(), emittedInNode, paragraphOrdinal)) {
+    if (!consumer.onCodepoint(bytes, byteLength, path, static_cast<int>(textNodes.back().index()),
+                              textNodes.back().offset(), paragraphOrdinal)) {
       stopped = true;
       XML_StopParser(parser, XML_FALSE);
-      return;
     }
-    emittedInNode++;
   }
 
   Consumer& consumer;
@@ -246,7 +252,6 @@ class CollapsedParagraphStream final : public Print {
   bool parseOk = true;
   bool insideBody = false;
   bool stopped = false;
-  bool atNodeBoundary = true;
   bool atBlockBoundary = true;
   bool lastWasSpace = false;
   bool pendingParagraphBreak = false;
@@ -254,11 +259,11 @@ class CollapsedParagraphStream final : public Print {
   int depth = 0;
   int bodyDepth = -1;
   int nonVisibleDepth = 0;
+  int preDepth = 0;
   int paragraphOrdinal = 0;
-  uint16_t emittedInNode = 0;
   std::vector<ParentState> parentStates;
   std::vector<PathSegment> path;
-  std::vector<int> textNodeCounts;
+  std::vector<CrengineTextNodes> textNodes;  // one per open element
 };
 
 bool isSoftHyphen(const char* bytes, const size_t byteLength) {
@@ -297,7 +302,7 @@ class HighlightLocatePass final : public CollapsedParagraphStream::Consumer {
     ordinalRing.assign(needle.size(), 0);
   }
 
-  bool onCodepoint(const char* bytes, const size_t byteLength, const std::vector<PathSegment>&, int, uint16_t,
+  bool onCodepoint(const char* bytes, const size_t byteLength, const std::vector<PathSegment>&, int, uint32_t,
                    const int paragraphOrdinal) override {
     if (bytes[0] == ' ' || isSoftHyphen(bytes, byteLength)) return true;
 
@@ -349,7 +354,7 @@ class HighlightExtractPass final : public CollapsedParagraphStream::Consumer {
       : startOrdinal(startOrdinal), endOrdinal(endOrdinal), spineIndex(spineIndex), sourceTextCap(sourceTextCap) {}
 
   bool onCodepoint(const char* bytes, const size_t byteLength, const std::vector<PathSegment>& path,
-                   const int textNodeIndex, const uint16_t offsetInNode, int) override {
+                   const int textNodeIndex, const uint32_t offsetInNode, int) override {
     const bool counts = !(bytes[0] == ' ' || isSoftHyphen(bytes, byteLength));
 
     if (inSpan && sourceText.size() + byteLength <= sourceTextCap) {
@@ -432,7 +437,7 @@ bool HighlightPositionResolver::findHighlightXPointers(const std::shared_ptr<Epu
         ptr += spaceLen;
         continue;
       }
-      if (isXmlSpace(*ptr)) {
+      if (isXmlWhitespace(static_cast<char>(*ptr))) {
         ptr++;
         continue;
       }

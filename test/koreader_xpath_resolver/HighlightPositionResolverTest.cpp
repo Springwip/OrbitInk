@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "HighlightPositionResolver.h"
+#include "KOReaderPassages.h"
 
 namespace {
 std::shared_ptr<Epub> epubWith(std::string xhtml) {
@@ -88,13 +89,13 @@ TEST(HighlightPositionResolver, KeepsParagraphPositionsUnchanged) {
   EXPECT_EQ(r.pos1, "/body/DocFragment[1]/body/p[1]/text()[1].32");
 }
 
-TEST(HighlightPositionResolver, DropsLeadingWhitespaceOfIndentedBlockText) {
+TEST(HighlightPositionResolver, CountsTheLeadingSpaceOfIndentedBlockText) {
   const auto r =
       resolve("<html><body><div>\n  <blockquote>\n    Indented   words here\n  </blockquote>\n</div></body></html>", 0,
               "words here");
   ASSERT_TRUE(r.ok);
-  EXPECT_EQ(r.pos0, "/body/DocFragment[1]/body/div[1]/blockquote[1]/text()[1].9");
-  EXPECT_EQ(r.pos1, "/body/DocFragment[1]/body/div[1]/blockquote[1]/text()[1].19");
+  EXPECT_EQ(r.pos0, "/body/DocFragment[1]/body/div[1]/blockquote[1]/text()[1].10");
+  EXPECT_EQ(r.pos1, "/body/DocFragment[1]/body/div[1]/blockquote[1]/text()[1].20");
 }
 
 TEST(HighlightPositionResolver, PrefersTheOccurrenceNearestTheParagraphHint) {
@@ -119,5 +120,17 @@ TEST(HighlightPositionResolver, FindsAHighlightWrittenWithHtmlEntities) {
     ASSERT_TRUE(r.ok);
     EXPECT_EQ(r.pos0, "/body/DocFragment[1]/body/p[1]/text()[1].9");
     EXPECT_EQ(r.pos1, "/body/DocFragment[1]/body/p[1]/text()[1].23");
+  }
+}
+
+TEST(HighlightPositionResolver, APassageCoversTheSameLettersInKOReader) {
+  for (const auto& chapter : KOREADER_PASSAGES) {
+    SCOPED_TRACE(chapter.name);
+    for (const auto& passage : chapter.passages) {
+      const auto r = resolve(chapter.xhtml, 0, passage.text);
+      ASSERT_TRUE(r.ok) << passage.text;
+      EXPECT_EQ(r.pos0, passage.pos0) << passage.text;
+      EXPECT_EQ(r.pos1, passage.pos1) << passage.text;
+    }
   }
 }

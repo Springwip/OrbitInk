@@ -146,6 +146,9 @@ The development line that preceded OrbitInk is archived in
   after hidden text or an image shown by its description. The start of a page is now the same place for KOReader's
   engine, which the tests take as reference. Each book is laid out again once. A place saved after hidden text or such
   an image can move a little the first time. Not tried on a reader yet.
+- **Ends of a highlight in KOReader**: in books whose files are indented, a highlight from the reader started a letter
+  early in KOReader and missed its last one. Its position now follows KOReader's engine. Those already made keep
+  theirs, since BookOrbit knows a highlight by its position. Not tried on a reader yet.
 - **Date of a highlight on BookOrbit**: highlights made on the reader showed an hour or two early on BookOrbit, or on
   the day before. They now carry local time, as KOReader's do. Those already made keep their date. Not tried on a
   reader yet.
