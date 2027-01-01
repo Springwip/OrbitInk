@@ -254,6 +254,7 @@ static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFra
 #endif
   if (!storageStopped) {
     deepSleepInProgress = false;
+    sleepSyncBoot = false;  // the reader stays on: its next sleep may sync again
     APP_STATE.quickLockResumePending = false;
     APP_STATE.quickLockRestoreFrontlight = false;
     if (buttonShortcutController.isQuickLocked()) {
