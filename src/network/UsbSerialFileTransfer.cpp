@@ -265,6 +265,26 @@ bool isDirectory(const char* path, bool& directory) {
 
 void clearCachesForPath(const char* path) { clearBookCachePreservingUserState(path); }
 
+// Looks through a folder before anything in it is deleted: a protected item, or a folder too deep,
+// used to stop the deletion halfway.
+bool canRemoveTree(const std::string& path, const size_t depth = 0) {
+  if (isProtectedPath(path.c_str()) || depth > REMOVE_RECURSIVE_MAX_DEPTH) {
+    LOG_ERR("USB", "Remove refused because of %s", path.c_str());
+    return false;
+  }
+  HalFile file = Storage.open(path.c_str());
+  if (!file) return false;
+  if (!file.isDirectory()) return true;
+  for (HalFile child = file.openNextFile(); child; child = file.openNextFile()) {
+    char name[PATH_BUFFER_SIZE];
+    child.getName(name, sizeof(name));
+    child.close();
+    if (!canRemoveTree(path + (path.back() == '/' ? "" : "/") + name, depth + 1)) return false;
+    yield();
+  }
+  return !FsHelpers::directoryIterationFailed(file);
+}
+
 bool removeRecursive(const char* path, size_t depth = 0) {
   if (isProtectedPath(path)) return false;
   if (depth > REMOVE_RECURSIVE_MAX_DEPTH) {
@@ -581,6 +601,11 @@ void handleRemove() {
   }
   if (!Storage.exists(path)) {
     writeLine("ERR:not_found\n");
+    return;
+  }
+
+  if (!canRemoveTree(path)) {
+    writeLine("ERR:remove_failed\n");
     return;
   }
 

@@ -205,6 +205,8 @@ pictures and fonts are fixed.
 - **Wi-Fi**: a network saved with a password is never joined without it, even when an open one carries the same
   name, and a network that could not be forgotten is reported. Not tried on a reader yet.
 - **Fonts from the SD card**: one failed read no longer leaves letters on top of each other. Not tried on a reader yet.
+- **Deleting a folder over USB**: it is refused as a whole when something inside is protected, instead of stopping
+  halfway. Not tried on a reader yet.
 
 #### Added
 

@@ -138,3 +138,78 @@ with tempfile.TemporaryDirectory(prefix="crossink-usb-test-") as tmp:
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I" + str(ROOT / "src/network"), "-I" + str(ROOT / "lib/StoragePaths"),
                     "-fsanitize=address,undefined", str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
+
+# A folder is looked through before anything in it is deleted.
+REMOVE = SOURCE[SOURCE.index("bool canRemoveTree("):SOURCE.index("bool handleStatus()")]
+REMOVE_HARNESS = r'''
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <string>
+#include <vector>
+#define LOG_ERR(...) ((void)0)
+constexpr size_t PATH_BUFFER_SIZE = 256, REMOVE_RECURSIVE_MAX_DEPTH = 8;
+static std::set<std::string> tree;  // folders end with '/'
+static bool listingFails = false;
+static std::string nameOf(std::string p) { if (p.back() == '/') p.pop_back(); return p.substr(p.rfind('/') + 1); }
+struct HalFile {
+  std::string path; std::vector<std::string> children; size_t next = 0;
+  explicit operator bool() const { return !path.empty(); }
+  bool isDirectory() const { return path.back() == '/'; }
+  void close() {}
+  void getName(char* out, size_t size) { snprintf(out, size, "%s", nameOf(path).c_str()); }
+  HalFile openNextFile();
+};
+static HalFile openItem(const std::string& path) {
+  HalFile f;
+  if (tree.count(path)) f.path = path;
+  if (tree.count(path + "/")) {
+    f.path = path + "/";
+    for (const auto& item : tree) {
+      if (item.size() > f.path.size() && item.compare(0, f.path.size(), f.path) == 0 &&
+          item.find('/', f.path.size()) >= item.size() - 1) f.children.push_back(item);
+    }
+  }
+  return f;
+}
+HalFile HalFile::openNextFile() {
+  if (next >= children.size()) return {};
+  std::string child = children[next++];
+  if (child.back() == '/') child.pop_back();
+  return openItem(child);
+}
+struct {
+  HalFile open(const char* path) { return openItem(path); }
+  bool remove(const char* path) { return tree.erase(path) == 1; }
+  bool rmdir(const char* path) { return tree.erase(std::string(path) + "/") == 1; }
+} Storage;
+namespace FsHelpers { bool directoryIterationFailed(HalFile&) { return listingFails; } }
+namespace library { void invalidateLibraryIndex() {} }
+bool isProtectedPath(const char* path) { return nameOf(path)[0] == '.'; }
+void clearCachesForPath(const char*) {}
+void yield() {}
+'''
+REMOVE_TESTS = r'''
+int main() {
+  const std::set<std::string> all{"/books/", "/books/a.epub", "/books/sub/", "/books/sub/b.epub", "/books/sub/.kept", "/other"};
+  tree = all;
+  assert(!canRemoveTree("/books") && tree == all);
+  tree.erase("/books/sub/.kept");
+  listingFails = true;
+  assert(!canRemoveTree("/books"));
+  listingFails = false;
+  assert(canRemoveTree("/books") && removeRecursive("/books"));
+  assert(tree == std::set<std::string>{"/other"});
+  std::string deep = "/d";
+  for (int i = 0; i < 10; ++i) { tree.insert(deep + "/"); deep += "/d"; }
+  assert(!canRemoveTree("/d") && canRemoveTree("/other"));
+}
+'''
+with tempfile.TemporaryDirectory(prefix="orbitink-usb-remove-") as tmp:
+    cpp = Path(tmp) / "remove.cpp"
+    cpp.write_text(REMOVE_HARNESS + REMOVE + REMOVE_TESTS)
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", str(cpp), "-o", tmp + "/remove"],
+                   check=True)
+    subprocess.run([tmp + "/remove"], check=True)
