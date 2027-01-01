@@ -4882,7 +4882,9 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
     }
     LOG_ERR("EHP", "Parse error at line %lu:\n%s", XML_GetCurrentLineNumber(activeParser),
             XML_ErrorString(XML_GetErrorCode(activeParser)));
-    if (isPreviewBuild()) {
+    // The text goes on: ending the chapter here would cache it cut short.
+    if (XML_GetErrorCode(activeParser) == XML_ERROR_NO_MEMORY) lowMemoryAbort = true;
+    if (isPreviewBuild() || lowMemoryAbort) {
       return ParseStatus::Error;
     }
     malformedMarkupTruncated = true;

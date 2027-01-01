@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <deque>
 #include <memory>
 #include <new>
@@ -2882,6 +2883,28 @@ TEST_F(ChapterHtmlSlimParserTest, BrokenMarkupStillEndsTheChapterEarly) {
   ASSERT_TRUE(parser.beginParse());
   EXPECT_EQ(parser.parseStep(), ChapterHtmlSlimParser::ParseStatus::Done);
   EXPECT_TRUE(parser.malformedMarkupTruncated);
+  parser.abortParse();
+}
+
+// Running out of memory was taken for the end of the text, and the chapter cached cut short.
+TEST_F(ChapterHtmlSlimParserTest, AFullMemoryFailsTheChapterInsteadOfEndingIt) {
+  static bool full;
+  full = false;
+  const XML_Memory_Handling_Suite memory = {
+      [](size_t size) { return full ? nullptr : std::malloc(size); },
+      [](void* old, size_t size) { return full ? nullptr : std::realloc(old, size); },
+      [](void* old) { std::free(old); }};
+  Storage.files[filepath] = "<html><body><p class='" + std::string(8000, 'c') + "'>abc</p></body></html>";
+  ASSERT_TRUE(parser.beginParse());
+  XML_ParserFree(parser.activeParser);
+  parser.activeParser = XML_ParserCreate_MM(nullptr, &memory, nullptr);
+  ASSERT_NE(parser.activeParser, nullptr);
+  full = true;
+  auto status = ChapterHtmlSlimParser::ParseStatus::More;
+  while (status == ChapterHtmlSlimParser::ParseStatus::More) status = parser.parseStep();
+  EXPECT_EQ(status, ChapterHtmlSlimParser::ParseStatus::Error);
+  EXPECT_TRUE(parser.lowMemoryAbort);
+  EXPECT_FALSE(parser.malformedMarkupTruncated);
   parser.abortParse();
 }
 

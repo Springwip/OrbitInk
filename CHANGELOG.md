@@ -169,6 +169,8 @@ pictures and fonts are fixed.
   The book now has to be opened again. Not tried on a reader yet.
 - **Screens that wait for a message to appear**: the work could start while an older frame was still on its way,
   before the message itself was drawn. Not tried on a reader yet.
+- **Chapters cut short**: running out of memory in the middle of a chapter no longer saves it without its end. Not
+  tried on a reader yet.
 
 #### Added
 
