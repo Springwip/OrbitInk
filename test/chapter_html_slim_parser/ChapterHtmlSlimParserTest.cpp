@@ -14,6 +14,7 @@
 
 #define class struct
 #define private public
+#include "ChromiumShownText.h"
 #include "Epub/parsers/ChapterHtmlSlimParser.h"
 #include "KOReaderPlaces.h"
 #undef private
@@ -21,6 +22,7 @@
 
 #include <Epub.h>
 #include <MemoryBudget.h>
+#include <Utf8.h>
 
 namespace {
 
@@ -2977,5 +2979,46 @@ TEST_F(ChapterHtmlSlimParserTest, PagesStartWhereKOReaderPutsTheirFirstWord) {
     }
     ASSERT_FALSE(pageStarts.empty());
     EXPECT_EQ(pageStarts.back(), chapter.places.back().offset);
+  }
+}
+
+// Every character Chromium shows is on a page, once, and nothing it hides is.
+TEST_F(ChapterHtmlSlimParserTest, PagesHoldTheTextABrowserShows) {
+  renderer.textAdvancePerChar = 8;
+  for (const auto& chapter : SHOWN_TEXT) {
+    SCOPED_TRACE(chapter.name);
+    Storage.files[filepath] = chapter.xhtml;
+    std::vector<uint32_t> text;
+    for (const auto* at = reinterpret_cast<const unsigned char*>(chapter.text); *at;) {
+      text.push_back(utf8NextCodepoint(&at));
+    }
+    std::vector<int> shown(text.size(), 0);
+    int pageCount = 0;
+    const auto onPage = [&](std::unique_ptr<Page> page, uint16_t, uint16_t, uint32_t, uint32_t) {
+      ++pageCount;
+      for (const auto& element : page->elements) {
+        if (element->getTag() != TAG_PageLine) continue;
+        const auto& line = static_cast<PageLine&>(*element).getBlock();
+        for (uint16_t i = 0; i < line->wordCount(); i++) {
+          const auto range = line->wordSourceRange(i);
+          if (range.start >= range.end) continue;  // a list marker has no place in the file
+          ASSERT_LE(range.end, text.size());
+          for (uint32_t at = range.start; at < range.end; at++) ++shown[at];
+        }
+      }
+    };
+    ChapterHtmlSlimParser pages{epub,  filepath, renderer, 0,      1.0f, false, false, 0, 240, 60,      false,
+                                false, false,    0,        onPage, true, "",    "",    0, {},  nullptr, &cssParser};
+    ASSERT_TRUE(pages.parseAndBuildPages());
+    EXPECT_GT(pageCount, 1);
+    for (size_t at = 0; at < text.size(); at++) {
+      const uint32_t c = text[at];
+      const bool blank = c <= 0x20 || c == 0xA0 || c == 0xAD || (c >= 0x2000 && c <= 0x200B) || c == 0x202F;
+      const bool hidden = std::any_of(chapter.hidden.begin(), chapter.hidden.end(),
+                                      [at](const auto& range) { return at >= range.first && at < range.second; });
+      if (!blank) {
+        EXPECT_EQ(shown[at], hidden ? 0 : 1) << "character " << at << ", U+" << std::hex << c;
+      }
+    }
   }
 }
