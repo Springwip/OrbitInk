@@ -18,6 +18,7 @@
 
 // Set when the last conversion failed because of the image itself (see lastFailureWasBadImage).
 static bool gPngToBmpConverterBadImage = false;
+static bool gPngToBmpConverterCardFailed = false;
 
 // ============================================================================
 // IMAGE PROCESSING OPTIONS - Same as JpegToBmpConverter for consistency
@@ -94,10 +95,17 @@ bool isValidBitDepth(const uint8_t colorType, const uint8_t bitDepth) {
          (bitDepth == 1 || bitDepth == 2 || bitDepth == 4);
 }
 
+// A card that fails mid-picture is not the picture's fault.
+int readCard(FsFile& file, void* out, const size_t count) {
+  const int got = file.read(out, count);
+  if (got < 0) gPngToBmpConverterCardFailed = true;
+  return got;
+}
+
 // Read a big-endian 32-bit value from file
 bool readBE32(FsFile& file, uint32_t& value) {
   uint8_t buf[4];
-  if (file.read(buf, 4) != 4) return false;
+  if (readCard(file, buf, 4) != 4) return false;
   value = (static_cast<uint32_t>(buf[0]) << 24) | (static_cast<uint32_t>(buf[1]) << 16) |
           (static_cast<uint32_t>(buf[2]) << 8) | buf[3];
   return true;
@@ -323,7 +331,7 @@ static bool findNextIdatChunk(PngDecodeContext& ctx) {
     if (!readBE32(*ctx.file, chunkLen)) return false;
 
     uint8_t chunkType[4];
-    if (ctx.file->read(chunkType, 4) != 4) return false;
+    if (readCard(*ctx.file, chunkType, 4) != 4) return false;
 
     if (memcmp(chunkType, "IDAT", 4) == 0) {
       ctx.chunkBytesRemaining = chunkLen;
@@ -363,7 +371,7 @@ static size_t pngIdatFillCallback(void* vctx, const uint8_t** data) {
   size_t toRead = sizeof(ctx->readBuf);
   if (toRead > ctx->chunkBytesRemaining) toRead = ctx->chunkBytesRemaining;
 
-  const int bytesRead = ctx->file->read(ctx->readBuf, toRead);
+  const int bytesRead = readCard(*ctx->file, ctx->readBuf, toRead);
   if (bytesRead <= 0) {
     ctx->idatFinished = true;
     return 0;
@@ -508,9 +516,10 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
                                                    bool cover, bool crop, bool adaptiveContain,
                                                    ImageToneProfile toneProfile) {
   gPngToBmpConverterBadImage = false;
+  gPngToBmpConverterCardFailed = false;
   // Verify PNG signature
   uint8_t sig[8];
-  if (pngFile.read(sig, 8) != 8 || memcmp(sig, PNG_SIGNATURE, 8) != 0) {
+  if (readCard(pngFile, sig, 8) != 8 || memcmp(sig, PNG_SIGNATURE, 8) != 0) {
     LOG_ERR("PNG", "Invalid PNG signature");
     gPngToBmpConverterBadImage = true;
     return false;
@@ -525,7 +534,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   }
 
   uint8_t ihdrType[4];
-  if (pngFile.read(ihdrType, 4) != 4 || memcmp(ihdrType, "IHDR", 4) != 0) {
+  if (readCard(pngFile, ihdrType, 4) != 4 || memcmp(ihdrType, "IHDR", 4) != 0) {
     LOG_ERR("PNG", "Missing IHDR chunk");
     gPngToBmpConverterBadImage = true;
     return false;
@@ -539,7 +548,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   }
 
   uint8_t ihdrRest[5];
-  if (pngFile.read(ihdrRest, 5) != 5) {
+  if (readCard(pngFile, ihdrRest, 5) != 5) {
     LOG_ERR("PNG", "Truncated PNG header");
     gPngToBmpConverterBadImage = true;
     return false;
@@ -660,14 +669,14 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     if (!readBE32(pngFile, chunkLen)) break;
 
     uint8_t chunkType[4];
-    if (pngFile.read(chunkType, 4) != 4) break;
+    if (readCard(pngFile, chunkType, 4) != 4) break;
 
     if (memcmp(chunkType, "PLTE", 4) == 0) {
       int entries = chunkLen / 3;
       if (entries > 256) entries = 256;
       ctx.paletteSize = entries;
       size_t palBytes = entries * 3;
-      pngFile.read(ctx.palette, palBytes);
+      if (readCard(pngFile, ctx.palette, palBytes) != static_cast<int>(palBytes)) break;
       // Skip any remaining palette data
       if (chunkLen > palBytes) pngFile.seekCur(chunkLen - palBytes);
       pngFile.seekCur(4);  // CRC
@@ -780,11 +789,11 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   uint8_t rowsSinceYield = 0;
 
   // Process each scanline
-  for (uint32_t y = 0; y < height; y++) {
+  for (uint32_t y = 0; success && y < height; y++) {
     // Decode one scanline
     if (!decodeScanline(ctx)) {
       LOG_ERR("PNG", "Failed to decode scanline %u", y);
-      // Damaged or truncated image data (the output is not checked here).
+      // Damaged or truncated image data.
       gPngToBmpConverterBadImage = true;
       success = false;
       break;
@@ -828,7 +837,10 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
         else if (fsDitherer)
           fsDitherer->nextRow();
       }
-      bmpOut.write(rowBuffer, bytesPerRow);
+      if (bmpOut.write(rowBuffer, bytesPerRow) != static_cast<size_t>(bytesPerRow)) {
+        success = false;
+        break;
+      }
       yieldDuringDecode(rowsSinceYield);
     } else {
       const uint64_t srcY_fp = static_cast<uint64_t>(y + 1) << 16;
@@ -899,7 +911,10 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
             fsDitherer->nextRow();
         }
 
-        bmpOut.write(rowBuffer, bytesPerRow);
+        if (bmpOut.write(rowBuffer, bytesPerRow) != static_cast<size_t>(bytesPerRow)) {
+          success = false;
+          break;
+        }
         currentOutY++;
         yieldDuringDecode(rowsSinceYield);
 
@@ -919,8 +934,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     }
   }
 
-  if (success) {
-  }
   return success;
 }
 
@@ -936,4 +949,4 @@ bool PngToBmpConverter::pngFileToCoverBmp(FsFile& pngFile, Print& bmpOut, int ta
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, adaptiveContain);
 }
 
-bool PngToBmpConverter::lastFailureWasBadImage() { return gPngToBmpConverterBadImage; }
+bool PngToBmpConverter::lastFailureWasBadImage() { return gPngToBmpConverterBadImage && !gPngToBmpConverterCardFailed; }

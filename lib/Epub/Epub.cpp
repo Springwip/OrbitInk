@@ -1,6 +1,7 @@
 #include "Epub.h"
 
 #include <ArduinoJson.h>
+#include <CoverFile.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <GifImageLayout.h>
@@ -248,22 +249,23 @@ void releaseReaderSdFontCachesBeforeCoverDecode(const GfxRenderer* renderer, con
 // so an older thumbnail is never drawn again; removeSupersededThumb() deletes it once its
 // successor is written.
 // "g": the 16-grey thumbnails of a panel that shows them (kCoverBits).
-constexpr const char* kThumbRevision = ORBITINK_COVER_BITS == 1 ? "_v5.bmp" : "_v5g.bmp";
+constexpr std::string_view kThumbRevision = ORBITINK_COVER_BITS == 1 ? "_v5.bmp" : "_v5g.bmp";
 constexpr const char* kSupersededThumbRevisions[] = {"_v4.bmp", "_v3.bmp", "_v2.bmp"};
 
 std::string getThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
-  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + kThumbRevision;
+  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + std::string(kThumbRevision);
 }
 
 std::string getAdaptiveThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
-  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_fit" + kThumbRevision;
+  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_fit" +
+         std::string(kThumbRevision);
 }
 
 // The older files of the same size and fit, which nothing reads any more: one small
 // BMP per size and book, removed when the new one is in place rather than all at once
 // (a card can hold hundreds of book caches).
 void removeSupersededThumb(const std::string& thumbPath) {
-  constexpr size_t kRevisionLength = sizeof(kThumbRevision) - 1;
+  constexpr size_t kRevisionLength = kThumbRevision.size();
   if (thumbPath.size() < kRevisionLength ||
       thumbPath.compare(thumbPath.size() - kRevisionLength, kRevisionLength, kThumbRevision) != 0) {
     return;
@@ -1310,7 +1312,6 @@ bool generateGifBmp(const Epub& epub, const std::string& href, const std::string
   const ScopedCleanup unlock{[]() { xSemaphoreGive(gifGenerationMutex); }};
 
   const auto gifTempPath = epub.getCachePath() + "/.cover.gif";
-  const auto bmpTempPath = bmpPath + ".tmp";
   if (!extractGifCover(epub, href, gifTempPath)) return false;
 
   FsFile gifFile;
@@ -1319,31 +1320,10 @@ bool generateGifBmp(const Epub& epub, const std::string& href, const std::string
     removeGifTemporaryFile(gifTempPath);
     return false;
   }
-  FsFile bmpFile;
-  if (!Storage.openFileForWrite("EBP", bmpTempPath, bmpFile)) {
-    LOG_ERR("EBP", "Failed to create GIF BMP: %s", bmpPath.c_str());
-    gifFile.close();
-    removeGifTemporaryFile(gifTempPath);
-    removeGifTemporaryFile(bmpTempPath);
-    return false;
-  }
-
-  bool success = convert(gifFile, bmpFile);
-  const bool sourceClosed = gifFile.close();
-  const bool outputClosed = bmpFile.close();
-  success = success && sourceClosed && outputClosed;
+  const bool success =
+      CoverFile::write("EBP", bmpPath, [&](Print& bmp) { return convert(gifFile, bmp) && gifFile.close(); });
+  gifFile.close();
   removeGifTemporaryFile(gifTempPath);
-  // SdFat cannot rename over an existing file. Only discard the rejected cache
-  // after its replacement has been converted and closed successfully.
-  if (success && Storage.exists(bmpPath.c_str()) && !Storage.remove(bmpPath.c_str())) {
-    LOG_ERR("EBP", "Failed to replace invalid GIF BMP: %s", bmpPath.c_str());
-    success = false;
-  }
-  if (success && !Storage.rename(bmpTempPath.c_str(), bmpPath.c_str())) {
-    LOG_ERR("EBP", "Failed to publish GIF BMP: %s", bmpPath.c_str());
-    success = false;
-  }
-  if (!success) removeGifTemporaryFile(bmpTempPath);
   return success;
 }
 }  // namespace
@@ -1380,20 +1360,14 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
       return false;
     }
 
-    FsFile coverBmp;
-    if (!Storage.openFileForWrite("EBP", getCoverBmpPath(cropped, toneProfile), coverBmp)) {
-      coverJpg.close();
-      return false;
-    }
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "cover JPG decode");
-    const bool success = JpegToBmpConverter::jpegFileToBmpStream(coverJpg, coverBmp, cropped, toneProfile);
-    // Explicitly close() files before leaving the converter path.
+    const bool success = CoverFile::write("EBP", getCoverBmpPath(cropped, toneProfile), [&](Print& bmp) {
+      return JpegToBmpConverter::jpegFileToBmpStream(coverJpg, bmp, cropped, toneProfile);
+    });
     coverJpg.close();
-    coverBmp.close();
 
     if (!success) {
       LOG_ERR("EBP", "Failed to generate BMP from cover image");
-      Storage.remove(getCoverBmpPath(cropped, toneProfile).c_str());
     }
     return success;
   }
@@ -1409,20 +1383,14 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
       return false;
     }
 
-    FsFile coverBmp;
-    if (!Storage.openFileForWrite("EBP", getCoverBmpPath(cropped, toneProfile), coverBmp)) {
-      coverPng.close();
-      return false;
-    }
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "cover PNG decode");
-    const bool success = PngToBmpConverter::pngFileToBmpStream(coverPng, coverBmp, cropped, toneProfile);
-    // Explicitly close() files before leaving the converter path.
+    const bool success = CoverFile::write("EBP", getCoverBmpPath(cropped, toneProfile), [&](Print& bmp) {
+      return PngToBmpConverter::pngFileToBmpStream(coverPng, bmp, cropped, toneProfile);
+    });
     coverPng.close();
-    coverBmp.close();
 
     if (!success) {
       LOG_ERR("EBP", "Failed to generate BMP from PNG cover image");
-      Storage.remove(getCoverBmpPath(cropped, toneProfile).c_str());
     }
     return success;
   }
@@ -1439,7 +1407,9 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
   return false;
 }
 
-std::string Epub::getThumbBmpPath() const { return cachePath + "/thumb_[WIDTH]x[HEIGHT]" + kThumbRevision; }
+std::string Epub::getThumbBmpPath() const {
+  return cachePath + "/thumb_[WIDTH]x[HEIGHT]" + std::string(kThumbRevision);
+}
 std::string Epub::getThumbBmpPath(int height) const { return getThumbBmpPath(0, height); }
 std::string Epub::getThumbBmpPath(int width, int height) const {
   normalizeThumbDimensions(width, height);
@@ -1646,26 +1616,19 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
       return false;
     }
 
-    FsFile thumbBmp;
-    if (!Storage.openFileForWrite("EBP", thumbPath, thumbBmp)) {
-      coverJpg.close();
-      return false;
-    }
-    int THUMB_TARGET_WIDTH = width;
-    int THUMB_TARGET_HEIGHT = height;
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail JPG decode");
-    const bool success = JpegToBmpConverter::jpegFileToCoverBmp(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
-                                                                THUMB_TARGET_HEIGHT, adaptiveContain);
-    // Explicitly close() files before leaving the converter path.
+    bool converted = false;
+    const bool success = CoverFile::write("EBP", thumbPath, [&](Print& bmp) {
+      converted = JpegToBmpConverter::jpegFileToCoverBmp(coverJpg, bmp, width, height, adaptiveContain);
+      return converted;
+    });
     coverJpg.close();
-    thumbBmp.close();
     if (success) removeSupersededThumb(thumbPath);
 
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from JPG cover image");
-      Storage.remove(thumbPath.c_str());
       // Only the image's own fault is remembered: a lack of memory or a failed write is not.
-      if (JpegToBmpConverter::lastFailureWasBadImage()) {
+      if (!converted && JpegToBmpConverter::lastFailureWasBadImage()) {
         rememberFailure();
       }
     }
@@ -1681,25 +1644,18 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
       return false;
     }
 
-    FsFile thumbBmp;
-    if (!Storage.openFileForWrite("EBP", thumbPath, thumbBmp)) {
-      coverPng.close();
-      return false;
-    }
-    int THUMB_TARGET_WIDTH = width;
-    int THUMB_TARGET_HEIGHT = height;
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail PNG decode");
-    const bool success = PngToBmpConverter::pngFileToCoverBmp(coverPng, thumbBmp, THUMB_TARGET_WIDTH,
-                                                              THUMB_TARGET_HEIGHT, adaptiveContain);
-    // Explicitly close() files before leaving the converter path.
+    bool converted = false;
+    const bool success = CoverFile::write("EBP", thumbPath, [&](Print& bmp) {
+      converted = PngToBmpConverter::pngFileToCoverBmp(coverPng, bmp, width, height, adaptiveContain);
+      return converted;
+    });
     coverPng.close();
-    thumbBmp.close();
     if (success) removeSupersededThumb(thumbPath);
 
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from PNG cover image");
-      Storage.remove(thumbPath.c_str());
-      if (PngToBmpConverter::lastFailureWasBadImage()) {
+      if (!converted && PngToBmpConverter::lastFailureWasBadImage()) {
         rememberFailure();
       }
     }

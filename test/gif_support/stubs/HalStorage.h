@@ -7,6 +7,7 @@
 namespace HalFileTest {
 inline bool failNextWrite = false;
 inline bool failNextClose = false;
+inline int readsBeforeError = -1;  // -1: the card reads
 }  // namespace HalFileTest
 
 class HalFile {
@@ -22,7 +23,11 @@ class HalFile {
     return file_ != nullptr;
   }
   int available() const { return file_ ? static_cast<int>(size() - position()) : 0; }
-  size_t read(void* buffer, size_t count) { return file_ ? std::fread(buffer, 1, count, file_) : 0; }
+  int read(void* buffer, size_t count) {
+    if (HalFileTest::readsBeforeError == 0) return -1;
+    if (HalFileTest::readsBeforeError > 0) --HalFileTest::readsBeforeError;
+    return file_ ? static_cast<int>(std::fread(buffer, 1, count, file_)) : 0;
+  }
   size_t write(const void* buffer, size_t count) {
     if (HalFileTest::failNextWrite) {
       HalFileTest::failNextWrite = false;

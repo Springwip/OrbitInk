@@ -61,6 +61,7 @@ class HalStorage {
   bool openFileForWrite(const char*, const std::string&, HalFile&) { return false; }
   bool mkdir(const char*) { return false; }
   bool remove(const char*) { return false; }
+  bool rename(const char*, const char*) { return false; }
   bool removeDir(const char*) { return false; }
 };
 

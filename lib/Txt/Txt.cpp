@@ -1,5 +1,6 @@
 #include "Txt.h"
 
+#include <CoverFile.h>
 #include <FsHelpers.h>
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
@@ -120,46 +121,28 @@ bool Txt::generateCoverBmp(ImageToneProfile toneProfile) const {
 
   if (FsHelpers::hasBmpExtension(coverImagePath)) {
     // Copy BMP file to cache
-    HalFile src, dst;
-    if (!Storage.openFileForRead("TXT", coverImagePath, src)) {
-      return false;
-    }
-    if (!Storage.openFileForWrite("TXT", destination, dst)) {
-      src.close();
-      return false;
-    }
-    uint8_t buffer[256];
-    bool success = true;
-    while (src.available()) {
-      const int bytesRead = src.read(buffer, sizeof(buffer));
-      if (bytesRead <= 0 || dst.write(buffer, bytesRead) != static_cast<size_t>(bytesRead)) {
-        LOG_ERR("TXT", "Failed to copy BMP cover");
-        success = false;
-        break;
+    HalFile src;
+    if (!Storage.openFileForRead("TXT", coverImagePath, src)) return false;
+    const bool success = CoverFile::write("TXT", destination, [&src](Print& bmp) {
+      uint8_t buffer[256];
+      while (src.available()) {
+        const int bytesRead = src.read(buffer, sizeof(buffer));
+        if (bytesRead <= 0 || bmp.write(buffer, bytesRead) != static_cast<size_t>(bytesRead)) return false;
       }
-    }
+      return true;
+    });
     src.close();
-    dst.close();
-    if (!success) Storage.remove(destination.c_str());
+    if (!success) LOG_ERR("TXT", "Failed to copy BMP cover");
     return success;
   } else if (FsHelpers::hasJpgExtension(coverImagePath)) {
     // Convert JPG/JPEG to BMP (same approach as Epub)
-    HalFile coverJpg, coverBmp;
-    if (!Storage.openFileForRead("TXT", coverImagePath, coverJpg)) {
-      return false;
-    }
-    if (!Storage.openFileForWrite("TXT", destination, coverBmp)) {
-      coverJpg.close();
-      return false;
-    }
-    const bool success = JpegToBmpConverter::jpegFileToBmpStream(coverJpg, coverBmp, true, toneProfile);
-
+    HalFile coverJpg;
+    if (!Storage.openFileForRead("TXT", coverImagePath, coverJpg)) return false;
+    const bool success = CoverFile::write("TXT", destination, [&](Print& bmp) {
+      return JpegToBmpConverter::jpegFileToBmpStream(coverJpg, bmp, true, toneProfile);
+    });
     coverJpg.close();
-    coverBmp.close();
-    if (!success) {
-      LOG_ERR("TXT", "Failed to generate BMP from JPG cover image");
-      Storage.remove(destination.c_str());
-    }
+    if (!success) LOG_ERR("TXT", "Failed to generate BMP from JPG cover image");
     return success;
   }
 

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <BitmapHelpers.h>
+#include <CoverFile.h>
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -301,27 +302,19 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersio
   }
   HalFile jpeg = Storage.open(jpegPath);
   if (!jpeg) return CatalogCover::Later;
-  // Decoded beside its name, then renamed: a reset mid-write leaves no half BMP that
-  // would pass for the cover.
-  char partPath[68];
-  snprintf(partPath, sizeof(partPath), "%s.part", path);
-  HalFile bmp;
   bool decoded = false;
-  if (Storage.openFileForWrite("BookOrbit", partPath, bmp)) {
+  const bool placed = CoverFile::write("BookOrbit", path, [&](Print& bmp) {
     decoded = JpegToBmpConverter::jpegFileToCoverBmp(jpeg, bmp, width, height, true);
-    bmp.close();
-  }
+    return decoded;
+  });
   jpeg.close();
-  if (decoded && Storage.rename(partPath, path)) {
+  if (placed) {
     removeSupersededCover(book, width, height);
     return CatalogCover::Ready;
   }
-  Storage.remove(partPath);
-  if (decoded) {
-    LOG_ERR("BookOrbit", "Catalog cover of book %ld not put in place", static_cast<long>(bookId));
-    return CatalogCover::Later;
-  }
-  // As Home does: with the heap it asked for, a failed decode means a bad file.
+  // The card's fault, not the picture's: the JPEG stays for a later try.
+  if (decoded || !JpegToBmpConverter::lastFailureWasBadImage()) return CatalogCover::Later;
+  // As Home does: a bad file, which a later fetch replaces.
   LOG_ERR("BookOrbit", "Dropping the catalog cover of book %ld", static_cast<long>(bookId));
   Storage.remove(jpegPath);
   return CatalogCover::None;
@@ -615,23 +608,25 @@ bool decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan, cons
     }
     if (!announced && beforeDecoding != nullptr) beforeDecoding(context);
     announced = true;
-    HalFile bmp;
     bool decoded = false;
-    if (Storage.openFileForWrite("BookOrbit", path, bmp)) {
+    const bool placed = CoverFile::write("BookOrbit", path, [&](Print& bmp) {
       decoded = JpegToBmpConverter::jpegFileToCoverBmp(jpeg, bmp, width, height, true);
-      bmp.close();
-    }
+      return decoded;
+    });
     jpeg.close();
-    wrote = wrote || decoded;
-    if (decoded) removeSupersededCover(book, width, height);
-    // With the heap it asked for, a failed decode means a bad file: a retry would fail
-    // the same way, and the next sync can fetch it again. A good one stays for the other
-    // sizes, today's and those of a page changed later.
-    if (!decoded) {
-      LOG_ERR("BookOrbit", "Dropping the cover of book %ld", static_cast<long>(book.id));
-      Storage.remove(path);
-      Storage.remove(jpegPath);
+    wrote = wrote || placed;
+    if (placed) {
+      removeSupersededCover(book, width, height);
+      return;
     }
+    // A bad file would fail the same way again, and the next sync can fetch it anew. A good
+    // one stays: for a later pass when the card or the memory failed, for the other sizes.
+    if (decoded || !JpegToBmpConverter::lastFailureWasBadImage()) {
+      waiting = true;
+      return;
+    }
+    LOG_ERR("BookOrbit", "Dropping the cover of book %ld", static_cast<long>(book.id));
+    Storage.remove(jpegPath);
   });
   // Every cover now has its BMP or no JPEG to make one from, which only a sync changes.
   settledCovers.store(waiting ? 0 : key);

@@ -5,6 +5,8 @@
 #include <gtest/gtest.h>
 #include <zlib.h>
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -20,8 +22,10 @@ constexpr int HEIGHT = 120;
 class Output final : public Print {
  public:
   std::vector<uint8_t> bytes;
+  size_t room = SIZE_MAX;
   size_t write(uint8_t value) override { return write(&value, 1); }
   size_t write(const uint8_t* data, size_t count) override {
+    count = std::min(count, room - std::min(room, bytes.size()));
     bytes.insert(bytes.end(), data, data + count);
     return count;
   }
@@ -170,6 +174,35 @@ TEST(PngToBmpHeaderTest, AcceptsOnlyTheDepthsPngDefines) {
           << "type " << type << " depth " << depth;
       EXPECT_EQ(PngToBmpConverter::lastFailureWasBadImage(), !valid);
     }
+  }
+  std::filesystem::remove(path);
+}
+
+// A full card used to pass for a success, and a card error for a bad picture.
+TEST(PngToBmp, ACardErrorIsNeitherASuccessNorABadPicture) {
+  const auto path = std::filesystem::temp_directory_path() / "orbitink-png-bmp-card";
+  const auto bytes = png(Up);
+  {
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  }
+  for (const int size : {32, HEIGHT}) {
+    HalFile file;
+    Output full;
+    full.room = 100;
+    ASSERT_TRUE(file.open(path.c_str(), "rb"));
+    EXPECT_FALSE(PngToBmpConverter::pngFileToCoverBmp(file, full, size == 32 ? 32 : WIDTH, size));
+    EXPECT_FALSE(PngToBmpConverter::lastFailureWasBadImage());
+  }
+  for (int call = 0; call < 9; ++call) {
+    HalFile file;
+    Output out;
+    ASSERT_TRUE(file.open(path.c_str(), "rb"));
+    HalFileTest::readsBeforeError = call;
+    if (!PngToBmpConverter::pngFileToCoverBmp(file, out, 32, 32)) {
+      EXPECT_FALSE(PngToBmpConverter::lastFailureWasBadImage()) << "read " << call;
+    }
+    HalFileTest::readsBeforeError = -1;
   }
   std::filesystem::remove(path);
 }

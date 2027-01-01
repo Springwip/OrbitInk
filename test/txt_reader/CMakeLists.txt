@@ -5,6 +5,7 @@ add_executable(TxtReadContentTest
 
 target_include_directories(TxtReadContentTest PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/Txt
   ${REPO_ROOT}/lib/GfxRenderer
 )

@@ -181,6 +181,8 @@ pictures and fonts are fixed.
   menu and the keyboard are covered. Not tried on a reader yet.
 - **Lost reading position**: a book opened while the card did not answer starts at the beginning, but leaving it no
   longer saves that place over yours. Not tried on a reader yet.
+- **Cut covers**: a reset or a full card while a cover is being prepared no longer leaves half a picture for good, and
+  a card error no longer makes the reader give up on a cover that is fine. Not tried on a reader yet.
 
 #### Added
 
