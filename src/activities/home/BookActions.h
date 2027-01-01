@@ -18,11 +18,6 @@ namespace BookActions {
 std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std::string& fullPath,
                                                                       bool includeRemoveFromRecents);
 bool hasClearableBookCache(const std::string& path);
-// Drops what the card keeps for a book: its cache, bookmarks and highlights. The hash names
-// the bookmarks and highlights and needs the file: once the file is deleted, pass the one
-// BookContentId::contentHash() gave before.
-void clearFileMetadata(const std::string& fullPath);
-void clearFileMetadata(const std::string& fullPath, const std::string& contentHash);
 bool clearBookCache(const std::string& fullPath);
 bool deleteBookStats(const std::string& fullPath);
 std::unique_ptr<Activity> createReadingStatsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

@@ -847,6 +847,36 @@ bool BookmarkStore::migrateForFilePath(const std::string& oldFilePath, const std
   return true;
 }
 
+bool BookmarkStore::hasStoreForHash(const std::string& contentHash, const std::string& bookType) {
+  const std::string path = contentStoreFilePathForHash(contentHash, bookType);
+  return !path.empty() && hasBookmarkFile(path);
+}
+
+std::string BookmarkStore::bookPathForHash(const std::string& contentHash, const std::string& bookType) {
+  if (!hasStoreForHash(contentHash, bookType)) return {};
+  BookmarkFileHeader header;
+  return readBookmarkFileHeader(contentStoreFilePathForHash(contentHash, bookType), nullptr, header) ? header.path : "";
+}
+
+bool BookmarkStore::handToCopy(const std::string& contentHash, const std::string& oldFilePath,
+                               const std::string& newFilePath, const std::string& bookType) {
+  const std::string path = contentStoreFilePathForHash(contentHash, bookType);
+  BookmarkFileHeader header;
+  const bool hasStore = hasStoreForHash(contentHash, bookType);
+  if (hasStore && !readBookmarkFileHeader(path, nullptr, header)) return false;
+  if (!migrateForFilePath(oldFilePath, newFilePath, header.title, header.author, bookType)) return false;
+  // Saved items skips a store whose book is gone: name the copy that is left.
+  if (!hasStore || header.path != oldFilePath || bookPathForHash(contentHash, bookType) != oldFilePath) return true;
+  BookmarkStore store;
+  bool needsRewrite = false;
+  if (!store.readFromFile(path, store.bookmarks, needsRewrite, /*enforceStoredPath=*/false)) return false;
+  store.bookFilePath = newFilePath;
+  store.bookTitle = header.title;
+  store.bookAuthor = header.author;
+  store.storeFilePath = path;
+  return store.writeToFile();
+}
+
 std::string BookmarkStore::storePathForHash(const std::string& contentHash) {
   return std::string(BOOKMARKS_DIR) + "/epub_" + contentHash + ".bin";
 }

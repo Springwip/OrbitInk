@@ -158,6 +158,13 @@ class BookmarkStore {
   static bool migrateForFilePath(const std::string& oldFilePath, const std::string& newFilePath,
                                  const std::string& title, const std::string& author, const std::string& bookType);
   static bool hasStoredStateForFilePath(const std::string& filePath, const std::string& bookType);
+  // Two identical copies of a book share one content-keyed store (see BookDeletion): whether
+  // there is one, and the path of the copy it was last saved for.
+  static bool hasStoreForHash(const std::string& contentHash, const std::string& bookType);
+  static std::string bookPathForHash(const std::string& contentHash, const std::string& bookType);
+  // The copy at oldFilePath is gone: what was kept for it goes on under newFilePath.
+  static bool handToCopy(const std::string& contentHash, const std::string& oldFilePath, const std::string& newFilePath,
+                         const std::string& bookType);
   // The content-keyed store of the EPUB whose content hash this is (see BookUpdateMigration).
   static std::string storePathForHash(const std::string& contentHash);
 

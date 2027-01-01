@@ -42,7 +42,7 @@
 #include "components/icons/listIcons.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
-#include "util/BookContentId.h"
+#include "util/BookDeletion.h"
 #include "util/BookMoveUtils.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FileBatchOps.h"
@@ -804,11 +804,7 @@ void FileBrowserActivity::onBatchEvent(const fui::ActionEvent& event, void* user
 
 bool FileBrowserActivity::deleteFileNow(const std::string& fullPath) {
   library::invalidateLibraryIndex();
-  BookActions::clearFileMetadata(fullPath);
-  if (!Storage.remove(fullPath.c_str())) {
-    LOG_ERR("FileBrowser", "Failed to delete file: %s", fullPath.c_str());
-    return false;
-  }
+  if (!BookDeletion::remove(fullPath)) return false;
   ImageFolderIndex::invalidateForPath(fullPath.c_str());
   sdFontSystem.markRegistryDirtyForPath(fullPath.c_str());
   dictionaryRegistry.markDirty();  // Settings keeps its dictionary scan otherwise
@@ -827,10 +823,9 @@ bool FileBrowserActivity::deleteDirectoryNow(const std::string& dirPath) {
   collectMetadataPathsRecursively(dirPath, metadataPaths);
   // Hashed while the books are still there: without it their bookmarks and highlights stayed
   // on the card, and came back with the same book (A4 log, 1.1.0-rc.1).
-  std::vector<std::string> contentHashes;
-  contentHashes.reserve(metadataPaths.size());
-  std::transform(metadataPaths.begin(), metadataPaths.end(), std::back_inserter(contentHashes),
-                 [](const auto& metadataPath) { return BookContentId::contentHash(metadataPath); });
+  std::vector<BookDeletion::Book> books;
+  books.reserve(metadataPaths.size());
+  std::transform(metadataPaths.begin(), metadataPaths.end(), std::back_inserter(books), BookDeletion::describe);
 
   library::invalidateLibraryIndex();
   if (!Storage.removeDir(dirPath.c_str())) {
@@ -841,9 +836,7 @@ bool FileBrowserActivity::deleteDirectoryNow(const std::string& dirPath) {
   sdFontSystem.markRegistryDirtyForPath(dirPath.c_str());
   dictionaryRegistry.markDirty();
 
-  for (size_t i = 0; i < metadataPaths.size(); ++i) {
-    BookActions::clearFileMetadata(metadataPaths[i], contentHashes[i]);
-  }
+  std::for_each(books.begin(), books.end(), BookDeletion::forget);
 
   const std::string favoritePrefix = dirPath + "/";
   if (!APP_STATE.favoriteSleepImagePath.empty() && APP_STATE.favoriteSleepImagePath.rfind(favoritePrefix, 0) == 0) {

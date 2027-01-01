@@ -234,6 +234,9 @@ class ClippingStore {
   static bool markOrphanedChapters(const std::string& filePath, const uint8_t* chapterChanged, size_t chapterCount);
   // The content-keyed store of the EPUB whose content hash this is (see BookUpdateMigration).
   static std::string storePathForHash(const std::string& contentHash);
+  // As for BookmarkStore.
+  static bool hasStoreForHash(const std::string& contentHash, const std::string& bookType);
+  static std::string bookPathForHash(const std::string& contentHash, const std::string& bookType);
 
  private:
   static bool refreshContentStoreHeader(const std::string& oldFilePath, const std::string& newFilePath,

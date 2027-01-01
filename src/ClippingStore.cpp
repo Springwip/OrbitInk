@@ -1214,6 +1214,17 @@ bool ClippingStore::markOrphanedChapters(const std::string& filePath, const uint
   return writeOrphans(stateDir, orphans);
 }
 
+bool ClippingStore::hasStoreForHash(const std::string& contentHash, const std::string& bookType) {
+  const std::string path = storeFilePathForHash(contentHash, bookType);
+  return !path.empty() && Storage.exists(path.c_str());
+}
+
+std::string ClippingStore::bookPathForHash(const std::string& contentHash, const std::string& bookType) {
+  ClippingFileHeader header;
+  if (!hasStoreForHash(contentHash, bookType)) return {};
+  return readClippingFileHeader(storeFilePathForHash(contentHash, bookType), nullptr, header) ? header.path : "";
+}
+
 std::string ClippingStore::storePathForHash(const std::string& contentHash) {
   return std::string(CLIPPINGS_DIR) + "/epub_" + contentHash + ".bin";
 }

@@ -20,6 +20,7 @@
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
+#include "util/BookDeletion.h"
 
 namespace BookActionFlow {
 namespace {
@@ -196,11 +197,7 @@ void confirmDelete(Host& host, GfxRenderer& renderer, MappedInputManager& mapped
   if (question) question->setOptionLabels(StrId::STR_CANCEL, StrId::STR_DELETE);
   host.openBookDialog(std::move(question), [&host, path = book.path](const ActivityResult& res) {
     if (res.isCancelled) return;
-    BookActions::clearFileMetadata(path);
-    if (!Storage.remove(path.c_str())) {
-      LOG_ERR("BKACT", "Failed to delete file: %s", path.c_str());
-      return;
-    }
+    if (!BookDeletion::remove(path)) return;
     library::invalidateLibraryIndex();
     RECENT_BOOKS.removeByPath(path);
     host.onBookActionDone(path, Outcome::Deleted);

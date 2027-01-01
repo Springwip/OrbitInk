@@ -156,6 +156,8 @@ pictures and fonts are fixed.
 - **Saved items**: deleting every highlight of a book now asks first, as for its bookmarks.
 - **A book downloaded again**: a failed read of the old copy could lose its bookmarks and highlights. They now
   follow at the next opening. Not tried on a reader yet.
+- **Deleting a book**: the other copy of the same file keeps its bookmarks and highlights, and so does a book that
+  the card refuses to delete. Not tried on a reader yet.
 
 #### Added
 

@@ -28,7 +28,6 @@
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "SynopsisCache.h"
-#include "activities/home/BookActions.h"
 #include "activities/home/BookSheetActivity.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -48,6 +47,7 @@
 #include "diagnostics/Diagnostics.h"
 #include "fontIds.h"
 #include "network/WifiUtils.h"
+#include "util/BookDeletion.h"
 #include "util/ListFocus.h"
 
 namespace fui = freeink::ui;
@@ -1307,11 +1307,7 @@ void BookOrbitCatalogBrowserActivity::promptDeleteBook(const int row) {
                Entry* current = window.at(row);
                if (result.isCancelled || !current) return;
                Entry& entry = *current;
-               BookActions::clearFileMetadata(entry.path);
-               if (!Storage.remove(entry.path.c_str())) {
-                 LOG_ERR("BookOrbit", "Failed to delete book: %s", entry.path.c_str());
-                 return;
-               }
+               if (!BookDeletion::remove(entry.path)) return;
                RECENT_BOOKS.removeByPath(entry.path);
                library::invalidateLibraryIndex();
                localOnDeviceCount = -1;  // recounted by the next root
