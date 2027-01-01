@@ -87,6 +87,13 @@ bool bookOrbitPageSeconds(uint32_t elapsedMs, uint32_t& seconds, uint32_t* shown
 inline uint32_t bookOrbitPageStart(const uint32_t nowEpoch, const uint32_t shownSeconds) {
   return nowEpoch > shownSeconds ? nowEpoch - shownSeconds : nowEpoch;
 }
+// Page number of an event, out of `scale`: how far the book is read at the end of the page. The
+// first page of the book is page 1, as on KOReader: BookOrbit takes a sitting that starts there
+// for the start of a new read.
+constexpr uint16_t bookOrbitEventPage(const float overallProgress, const bool openingPage, const uint16_t scale) {
+  const auto page = static_cast<uint16_t>(overallProgress * scale + 0.5f);
+  return openingPage && page < scale ? uint16_t{1} : page;
+}
 
 // Validate a measured page interval against its captured local wall times.
 // Reject unavailable clocks, timezone changes, and clock corrections.

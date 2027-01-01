@@ -61,7 +61,7 @@ class ReaderStatsSession {
 
   // BookOrbit page events, buffered in RAM and queued on the card at each statistics
   // checkpoint and when the session ends, never once per page turn.
-  void captureBookOrbitPageEvent(uint32_t dwellSeconds, uint32_t shownSeconds, float overallProgress);
+  void captureBookOrbitPageEvent(uint32_t dwellSeconds, uint32_t shownSeconds, float overallProgress, bool openingPage);
   void queueBookOrbitEvents(const std::string& bookPath, bool trackingActive);
 
   // Session summary.

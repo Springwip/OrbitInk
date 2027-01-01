@@ -114,6 +114,19 @@ bool bookOrbitParseDatetime(const char* datetime, uint32_t& outEpochSeconds);
 bool bookOrbitFormatDatetime(uint32_t epochSeconds, char (&outDatetime)[20]);
 
 /**
+ * The identityEpoch of a highlight made on this device: local wall-clock time, as KOReader writes
+ * it. The server reads that datetime in the account's time zone to date the highlight.
+ *
+ * Local time goes back an hour in autumn, or further after a journey west. Uploads only look past
+ * the watermark, so the identity always stays above it.
+ */
+constexpr uint32_t bookOrbitHighlightIdentity(const uint32_t utcNow, const int32_t utcOffsetSeconds,
+                                              const uint32_t watermark) {
+  const uint32_t local = static_cast<uint32_t>(static_cast<int64_t>(utcNow) + utcOffsetSeconds);
+  return local > watermark ? local : watermark + 1;
+}
+
+/**
  * Compute the server's identity key for an annotation.
  * @param datetime The annotation's datetime, exactly as it will be sent
  * @param pos0 The annotation's xpointer, exactly as it will be sent

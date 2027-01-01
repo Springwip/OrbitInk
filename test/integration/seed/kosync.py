@@ -304,6 +304,14 @@ class AdminClient:
         detail = request_json("GET", self.api(f"/books/{book_id}"), self._headers(), ok=(200,))
         return sorted(f["format"].lower() for f in detail["files"])
 
+    def set_time_zone(self, zone: str) -> None:
+        request_json("PATCH", self.api("/users/me/settings"), self._headers(), {"settings": {"timezone": zone}},
+                     ok=(200,))
+
+    def highlights(self, book_id: int) -> list[dict]:
+        """The book's highlights as the web pages show them, ``highlightedAt`` included."""
+        return request_json("GET", self.api(f"/books/{book_id}/annotations"), self._headers(), ok=(200,))
+
     def reading_attempts(self, book_id: int) -> list[dict]:
         """The book's reads as BookOrbit keeps them: each with its dates and its outcome
         (``completed``, ``abandoned``...; ``None`` for the read in progress)."""

@@ -1131,13 +1131,16 @@ Records join back to their `Clipping` by `timestamp` **plus** `spineIndex` and
 so two highlights made at the same offset in different sessions share it; the chapter and
 paragraph make a remaining collision mean the same highlight in practice.
 
-`identityEpoch` is the datetime the server hashes into the annotation's key, and it is a real
-UTC epoch taken from `wallclock.bin`. It is deliberately *not* derived from `timestamp`:
-seconds-since-boot dated every highlight 1970 on the server and made the upload watermark
-non-monotonic, so a highlight created early in a session looked older than one from a previous
-session and was skipped as already sent. For a highlight received *from* the server it holds
-that server's own datetime, without which the server saw a foreign key, re-offered the
-highlight on every sync, and never reported its deletion.
+`identityEpoch` is the datetime the server hashes into the annotation's key, a real date taken
+from `wallclock.bin`. Since January 2027 it is local time written as if it were UTC, as KOReader
+does: the server reads it in the account's time zone. Older records hold UTC and keep it, since
+a changed datetime would be another highlight. A new one is always above the watermark.
+It is deliberately *not* derived from `timestamp`: seconds-since-boot dated every highlight 1970
+on the server and made the upload watermark non-monotonic, so a highlight created early in a
+session looked older than one from a previous session and was skipped as already sent. For a
+highlight received *from* the server it holds that server's own datetime, without which the
+server saw a foreign key, re-offered the highlight on every sync, and never reported its
+deletion.
 
 Kept separate from the clipping format because several screens read that one: highlight
 sync can gain fields without any of them caring. A file whose magic does not match is
@@ -1162,7 +1165,7 @@ on the device.
 - `[4-7]` `watermark` (`uint32_t`, newest highlight timestamp the server has accepted; `1` after an exchange that sent nothing; `0` until the first exchange)
 - Repeated variable-length records:
   - `[0-3]` `timestamp` (`uint32_t`, `Clipping::timestamp`, seconds since boot; part of the join key)
-  - `[4-7]` `identityEpoch` (`uint32_t`, the datetime the server keys on, real UTC epoch seconds)
+  - `[4-7]` `identityEpoch` (`uint32_t`, the datetime the server keys on, see above)
   - `[8-9]` `spineIndex` (`uint16_t`)
   - `[10-11]` `paragraphIndex` (`uint16_t`)
   - `[12-13]` `pos0Length` (`uint16_t`, 1-512)

@@ -7,12 +7,16 @@ from __future__ import annotations
 import random
 import re
 import time
+from datetime import datetime
 
 from formats import local_highlight, read_boa_store, read_clipping_store, write_boa_store, write_clipping_store
 from kosync import KosyncDevice, kodatetime
-from server import (FRESH_BOOK, annotation_adds, load_seed, offered_annotation_texts, peer_device,
+from server import (FRESH_BOOK, admin_book, annotation_adds, load_seed, offered_annotation_texts, peer_device,
                     server_accepts_sidecar_state, sim_device, verify_device)
 from sim import run_simulator, sd_card, sync
+
+
+CLOCK_ZONE_ZURICH = 3  # clockTimeZone, lib/ClockZone
 
 
 def server_highlight(text: str, epoch: int, paragraph: int = 2, **fields) -> dict:
@@ -370,7 +374,10 @@ def scenario_highlight_mint_outside_paragraph() -> None:
     one wake into the chapter per highlight; the last wake also syncs. Clippings are
     stored in the order they must be minted, and a highlight the resolver cannot
     position is retried first on every visit, so with the old resolver the heading
-    starves the other two and the scenario fails on all three."""
+    starves the other two and the scenario fails on all three.
+
+    The reader and the account are both in Zurich: BookOrbit must date the highlights from
+    the moment they were positioned, which a datetime in UTC puts an hour or two earlier."""
     manifest, books = load_seed()
     book = books[FRESH_BOOK["highlight_mint_outside_paragraph"]]
     fragment = f"/body/DocFragment[{OUTSIDE_PARAGRAPH_SPINE + 1}]/body"
@@ -378,7 +385,11 @@ def scenario_highlight_mint_outside_paragraph() -> None:
                             f"{fragment}/{h['node']}/text()[1].{len(h['text'])}")
                 for h in OUTSIDE_PARAGRAPH_HIGHLIGHTS}
 
+    admin, book_id = admin_book(manifest, book)
+    admin.set_time_zone("Europe/Zurich")
+    started = time.time()
     with sd_card(manifest) as fs:
+        fs.update_settings(clockTimeZone=CLOCK_ZONE_ZURICH)
         sim_path = fs.open_book(book, progress=(OUTSIDE_PARAGRAPH_SPINE, 0, 1))
         write_clipping_store(fs.clippings_store(book["hash"]), book.get("title", ""),
                              book.get("author", ""), sim_path,
@@ -417,3 +428,12 @@ def scenario_highlight_mint_outside_paragraph() -> None:
         assert mine, f"\"{text}\" not on server; offered texts={[a['text'] for a in adds]}"
         assert (mine[-1]["pos0"], mine[-1]["pos1"]) == (pos0, pos1), \
             f"\"{text}\" stored at {mine[-1]['pos0']} .. {mine[-1]['pos1']} on the server"
+
+    try:
+        shown = {h["text"]: h["highlightedAt"] for h in admin.highlights(book_id)}
+        for text in expected:
+            made = datetime.fromisoformat(shown[text].replace("Z", "+00:00")).timestamp()
+            assert started - 60 <= made <= time.time() + 60, \
+                f"\"{text}\" dated {made - started:+.0f} s from the start of the scenario on the server"
+    finally:
+        admin.set_time_zone("UTC")

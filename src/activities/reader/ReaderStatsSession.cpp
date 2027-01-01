@@ -158,7 +158,7 @@ void ReaderStatsSession::resetPaceSamples() {
 }
 
 void ReaderStatsSession::captureBookOrbitPageEvent(const uint32_t dwellSeconds, const uint32_t shownSeconds,
-                                                   const float overallProgress) {
+                                                   const float overallProgress, const bool openingPage) {
   if (!BOOKORBIT_STORE.hasCredentials()) {
     return;
   }
@@ -177,7 +177,7 @@ void ReaderStatsSession::captureBookOrbitPageEvent(const uint32_t dwellSeconds, 
   BookOrbitStatEvent event;
   event.startTime = bookOrbitPageStart(nowEpoch, std::max(shownSeconds, dwellSeconds));
   event.durationSeconds = std::min<uint32_t>(dwellSeconds, BOOKORBIT_PAGE_MAX_SECONDS);
-  event.page = static_cast<uint16_t>(overallProgress * BookOrbitStatsQueue::PROGRESS_SCALE + 0.5f);
+  event.page = bookOrbitEventPage(overallProgress, openingPage, BookOrbitStatsQueue::PROGRESS_SCALE);
   event.totalPages = BookOrbitStatsQueue::PROGRESS_SCALE;
   event.era = static_cast<uint16_t>(WallClock::era());
   event.flags = approximate ? BookOrbitStatEvent::FLAG_CLOCK_APPROXIMATE : 0;

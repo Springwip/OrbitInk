@@ -895,7 +895,8 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds, const
       static_cast<float>(section->currentPage + 1) / static_cast<float>(section->estimatedTotalPages());
   float overall = epub->calculateSizeProgress(currentSpineIndex, chapterProgress);
   overall = std::min(1.0f, std::max(0.0f, overall));
-  statsSession.captureBookOrbitPageEvent(dwellSeconds, shownSeconds, overall);
+  statsSession.captureBookOrbitPageEvent(dwellSeconds, shownSeconds, overall,
+                                         currentSpineIndex == 0 && section->currentPage == 0);
 }
 
 void EpubReaderActivity::flushBookOrbitReadingEvents() {
@@ -7676,13 +7677,18 @@ EpubReaderActivity::PositionMint EpubReaderActivity::recordAnnotationPosition(co
   // it dated every highlight 1970 on the server, and made the upload watermark non-monotonic --
   // a highlight created early in a session looked older than one from a previous session and was
   // skipped as already sent. WallClock gives real time, corrected on devices with no clock chip.
-  if (!WallClock::now(record.identityEpoch)) {
+  uint32_t utcNow = 0;
+  if (!WallClock::now(utcNow)) {
     LOG_ERR("BOA", "No plausible clock yet; this highlight syncs after the next time sync");
     return PositionMint::Skipped;
   }
+  const std::string stateDir = BookContentId::bookStateDir(epub->getPath());
+  record.identityEpoch =
+      bookOrbitHighlightIdentity(utcNow, static_cast<int32_t>(LocalTime::offsetSecondsAt(static_cast<time_t>(utcNow))),
+                                 BookOrbitAnnotationStore::readWatermark(stateDir));
   record.spineIndex = static_cast<uint16_t>(currentSpineIndex);
   record.paragraphIndex = paragraphIndex;
-  if (BookOrbitAnnotationStore::put(BookContentId::bookStateDir(epub->getPath()), record)) {
+  if (BookOrbitAnnotationStore::put(stateDir, record)) {
     LOG_DBG("BOA", "Stored highlight position %s", record.pos0.c_str());
   }
   return PositionMint::Done;

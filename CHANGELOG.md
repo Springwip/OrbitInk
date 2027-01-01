@@ -146,6 +146,11 @@ The development line that preceded OrbitInk is archived in
   after hidden text or an image shown by its description. The start of a page is now the same place for KOReader's
   engine, which the tests take as reference. Each book is laid out again once. A place saved after hidden text or such
   an image can move a little the first time. Not tried on a reader yet.
+- **Date of a highlight on BookOrbit**: highlights made on the reader showed an hour or two early on BookOrbit, or on
+  the day before. They now carry local time, as KOReader's do. Those already made keep their date. Not tried on a
+  reader yet.
+- **Books read again in one sitting**: BookOrbit did not count such a read unless it was started with "Read again",
+  since the reader never said that it opened on the first page. Not tried on a reader yet.
 - **Highlights with a BookOrbit account**: the text kept for a highlight was sometimes cut, or ended with stray
   characters. A highlight already damaged stays as it is. Not tried on a reader yet.
 - **Reading time of a book**: it no longer restarts from zero when the card fails to answer while the book is opened.
