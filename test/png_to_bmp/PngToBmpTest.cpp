@@ -215,7 +215,10 @@ struct Picture {
 };
 
 Picture picture(const std::vector<uint8_t>& bytes, const int width, const int height, const bool crop) {
-  const auto path = std::filesystem::temp_directory_path() / "orbitink-png-bmp-picture";
+  // One file per case: CTest runs the cases at the same time, each in its own process.
+  const auto path =
+      std::filesystem::temp_directory_path() /
+      (std::string("orbitink-png-bmp-picture-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
   std::ofstream(path, std::ios::binary)
       .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
   HalFile file;
