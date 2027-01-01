@@ -725,7 +725,7 @@ ExportResult exportReport() {
   w.line("[benchmarks] (%s)", BENCH_PATH);
   w.tail(BENCH_PATH, 2048, tailBuffer, TAIL_BYTES);
   w.line("");
-  w.line("[last_lines_before_previous_crash]");
+  w.line("[last_lines] (before the crash when this start follows one, else of this start)");
   {
     const std::string crash = getLastLogs();
     if (crash.empty()) {
