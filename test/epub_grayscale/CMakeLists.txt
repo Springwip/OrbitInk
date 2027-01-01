@@ -57,6 +57,17 @@ target_compile_definitions(RetainedPxcCacheTest PRIVATE ARDUINO_ARCH_ESP32=1 ORB
 target_link_libraries(RetainedPxcCacheTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(RetainedPxcCacheTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")
 
+# The same cache with the budget of the 4 Plus, whose full page is larger.
+add_executable(RetainedPxcFullPageTest RetainedPxcFullPageTest.cpp
+  ${REPO_ROOT}/src/activities/reader/EpubGrayscale.cpp)
+target_include_directories(RetainedPxcFullPageTest PRIVATE stubs ../memory_policy/stubs
+  ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/lib/MemoryBudget
+  ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading)
+target_compile_definitions(RetainedPxcFullPageTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1
+  FREEINK_DEVICE_METALIO_EINK4_PLUS=1)
+target_link_libraries(RetainedPxcFullPageTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(RetainedPxcFullPageTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")
+
 add_executable(DeferredGrayscaleTest DeferredGrayscaleTest.cpp)
 target_include_directories(DeferredGrayscaleTest PRIVATE stubs ../memory_policy/stubs
   ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading)

@@ -191,6 +191,8 @@ pictures and fonts are fixed.
   description of a picture no longer loses the place. Not tried on a reader yet.
 - **Japanese reading aids (ruby)**: they stay over their word when an earlier word is cut at the end of a line. Not
   tried on a reader yet.
+- **Full-page pictures on the 4 Plus**: kept in memory between the passes of their greys instead of being read from the
+  card each time. Not tried on a reader yet.
 
 #### Added
 

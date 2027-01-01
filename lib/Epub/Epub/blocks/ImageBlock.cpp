@@ -168,10 +168,16 @@ uint64_t failedImageHashes[MAX_SESSION_IMAGE_FAILURES];
 size_t failedImageCount = 0;
 
 // Retain up to two recently rendered 2-bit PXC payloads. Their allocated
-// capacities share this 128 KB budget (a full 800x480 payload is 96 KB), so
-// alternating images avoid repeated SD reads without adding PSRAM pressure.
+// capacities share this budget, so alternating images avoid repeated SD reads
+// without adding PSRAM pressure. 128 KB holds a full 800x480 payload (96 KB); a
+// full page of the 4 Plus, 684x1216, takes 203 KB and is read again at each pass
+// of its greys when it does not fit.
 // PSRAM-only ownership leaves C3 on the existing small streamed-reader path.
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+constexpr size_t MAX_RETAINED_PXC_BYTES = 256 * 1024;
+#else
 constexpr size_t MAX_RETAINED_PXC_BYTES = 128 * 1024;
+#endif
 constexpr size_t RETAINED_PXC_ENTRY_COUNT = 2;
 
 struct RetainedPxcEntry {
@@ -312,7 +318,7 @@ RetainedPxcEntry* prepareRetainedPxcEntry(const size_t pixelBytes) {
   }
 
   // A larger image may need to evict both entries before its own fallible
-  // PSRAM allocation fits the aggregate 128 KB budget.
+  // PSRAM allocation fits the aggregate budget.
   while (pixelBytes > MAX_RETAINED_PXC_BYTES - retainedPxcCapacity) {
     auto* victim = leastRecentlyUsedEntry(1);
     if (!victim) return nullptr;
