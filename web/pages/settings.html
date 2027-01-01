@@ -1,16 +1,53 @@
 <div id="message" class="message"></div>
 
-  <div id="settings-container">
-    <div class="loader-container">
-      <span class="loader"></span>
+<div class="set-layout">
+  <nav class="set-nav" id="set-nav" aria-label="Settings sections"></nav>
+  <select class="set-select" id="set-select" aria-label="Settings sections"></select>
+  <div class="set-content">
+    <div id="settings-container">
+      <div class="loader-container"><span class="loader"></span></div>
+    </div>
+    <section class="set-section" id="section-reading" hidden>
+      <div id="settings-reading"></div>
+    </section>
+    <section class="set-section" id="section-bars" hidden>
+      <div id="status-bars-container"></div>
+      <div id="settings-bars"></div>
+    </section>
+    <section class="set-section" id="section-display" hidden>
+      <div id="settings-display"></div>
+    </section>
+    <section class="set-section" id="section-controls" hidden>
+      <div id="settings-controls"></div>
+    </section>
+    <section class="set-section" id="section-stats" hidden>
+      <div id="settings-stats"></div>
+    </section>
+    <section class="set-section" id="section-wifi" hidden>
+      <div id="wifi-container"></div>
+      <div id="settings-wifi"></div>
+    </section>
+    <section class="set-section" id="section-bookorbit" hidden>
+      <div id="settings-bookorbit"></div>
+    </section>
+    <section class="set-section" id="section-opds" hidden>
+      <div id="opds-container"></div>
+      <div id="settings-opds"></div>
+    </section>
+    <section class="set-section" id="section-time" hidden>
+      <div id="settings-time"></div>
+    </section>
+    <section class="set-section" id="section-device" hidden>
+      <div id="settings-device"></div>
+    </section>
+    <section class="set-section" id="section-storage" hidden>
+      <div id="settings-storage"></div>
+    </section>
+    <section class="set-section" id="section-diagnostics" hidden>
+      <div id="settings-diagnostics"></div>
+    </section>
+    <div class="save-container" id="save-container" style="display:none;">
+      <button class="save-btn" id="saveBtn" onclick="saveSettings()">Save Settings</button>
     </div>
   </div>
-
-  <div id="status-bars-container"></div>
-
-  <div class="save-container" id="save-container" style="display:none;">
-    <button class="save-btn" id="saveBtn" onclick="saveSettings()">Save Settings</button>
-  </div>
-
-  <div id="wifi-container"></div>
-  <div id="opds-container"></div>
+</div>

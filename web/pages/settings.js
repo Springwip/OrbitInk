@@ -1,4 +1,6 @@
 let allSettings = [];
+  let shownKeys = new Set();
+  let deviceModel = '';
   let originalValues = {};
   let preserveQuickResumeTimeoutOn = false;
   let quickResumeTimeoutAutoEnabled = false;
@@ -24,6 +26,183 @@ let allSettings = [];
     msg.hideTimer = setTimeout(function() { msg.style.display = 'none'; }, 4000);
   }
 
+  // Where each setting is shown: the sections of the reader's own Settings screen, then groups.
+  // The device still names the settings; NAMES only replaces a name that needs its context.
+  // A setting missing here is still shown, in the last section.
+  const LAYOUT = [
+    ['reading', 'Reading', [
+      ['Text', ['fontFamily', 'fontSize', 'publisherFonts', 'textDarkness', 'textAntiAliasing', 'twoToneTextAA',
+        'focusReadingEnabled', 'guideReadingEnabled', 'ruledLines']],
+      ['Spacing', ['lineHeightPercent', 'wordSpacing', 'characterSpacing', 'extraParagraphSpacing',
+        'forceParagraphIndents']],
+      ['Page', ['orientation', 'screenMarginVertical', 'screenMarginHorizontal', 'paragraphAlignment',
+        'hyphenationEnabled', 'embeddedStyle', 'imageRendering', 'publisherPageNumbers', 'indexingMethod']],
+    ]],
+    ['bars', 'Status bars', []],
+    ['display', 'Display', [
+      ['Screen', ['refreshFrequency', 'screenInverted', 'uiScale']],
+      ['Frontlight', ['frontlightOn', 'frontlightBrightness', 'frontlightWarmth', 'frontlightRestoreOnWake',
+        'frontlightScheduleEnabled', 'frontlightScheduleStart', 'frontlightScheduleEnd']],
+      ['Sleep screen', ['sleepScreen', 'sleepScreenCoverMode', 'sleepScreenCoverFilter', 'quickResumeSleepScreen']],
+    ]],
+    ['controls', 'Controls', []],
+    ['stats', 'Reading statistics', [
+      ['', ['trackReadingStats', 'readingIdleTimeThresholdUnits', 'sessionSummary', 'autoBackupStats']],
+    ]],
+    ['wifi', 'Wi-Fi', [['', ['wifiTransmitPower']]]],
+    ['bookorbit', 'BookOrbit', [
+      ['Account', ['boServerUrl', 'boUsername', 'boPassword']],
+      ['Synchronization', ['boSyncBehavior', 'boSyncOnSleep']],
+      ['Cloudflare Access', ['boCfClientId', 'boCfClientSecret']],
+    ]],
+    ['opds', 'OPDS Servers', []],
+    ['time', 'Language and time', [
+      ['', ['clockFormat', 'clockTimeZone', 'clockUtcOffsetQ', 'dateFormat', 'dateSeparator', 'keepClockInSleep',
+        'clockHasBeenSynced']],
+    ]],
+    ['device', 'Device', [
+      ['', ['deviceName', 'sleepTimeoutMinutes', 'customBootscreenEnabled', 'otaIncludePrereleases']],
+    ]],
+    ['storage', 'Books and files', [
+      ['Library', ['libraryUseMetadata', 'swapLibraryFiles', 'removeReadBooksFromRecents', 'moveFinishedToReadFolder']],
+      ['File browser', ['showHiddenFiles', 'hideFileExtension', 'fileBrowserDisplay']],
+    ]],
+    ['diagnostics', 'Diagnostics', [
+      ['', ['diagLogEnabled', 'diagAnonymize', 'diagTrace', 'diagTraceMinutes']],
+    ]],
+  ];
+
+  const NAMES = {
+    screenMarginVertical: 'Top and bottom margins', screenMarginHorizontal: 'Left and right margins',
+    frontlightOn: 'Light on', frontlightScheduleEnabled: 'Turn on by schedule',
+    frontlightScheduleStart: 'From', frontlightScheduleEnd: 'To',
+    boServerUrl: 'Server address', boUsername: 'Username', boPassword: 'Password',
+    boCfClientId: 'Client ID', boCfClientSecret: 'Client secret',
+    wordHoldAction: 'Long press on a word', tapToHideStatusBar: 'A tap hides the status bar',
+    pinchFontResizeEnabled: 'Pinch to change the text size', twoFingerRotationEnabled: 'Rotate the screen with two fingers',
+    disableReaderTouchscreen: 'Touchscreen off while reading',
+    homeButtonInReaderEnabled: 'Home button while reading',
+    sideButtonOrientationAware: 'Follow the page rotation', frontButtonOrientationAware: 'Follow the page rotation',
+
+  };
+  const UNITS = {
+    lineHeightPercent: '%', screenMarginVertical: 'px', screenMarginHorizontal: 'px', frontlightBrightness: '%',
+    frontlightWarmth: '%', sleepTimeoutMinutes: 'min', readingIdleTimeThresholdUnits: 's',
+  };
+  const HINTS = {
+    clockHasBeenSynced: 'Turn off to set the clock again at the next Wi-Fi connection.',
+    boPassword: 'Left empty: the saved password is kept.', boCfClientSecret: 'Left empty: the saved secret is kept.',
+  };
+
+  function settingRow(key) {
+    const s = findSetting(key);
+    if (!s || shownKeys.has(key)) return '';
+    shownKeys.add(key);
+    return '<div class="setting-row" id="row-setting-' + key + '">' +
+      '<label class="setting-name" for="setting-' + key + '">' + escapeHtml(NAMES[key] || s.name) +
+      (HINTS[key] ? '<small>' + HINTS[key] + '</small>' : '') + '</label>' +
+      '<span class="setting-control">' + renderControl(s) +
+      (UNITS[key] ? '<span class="unit" translate="no">' + UNITS[key] + '</span>' : '') + '</span></div>';
+  }
+
+  function card(title, body, note) {
+    if (!body) return '';
+    return '<div class="card">' + (title ? '<h2>' + title + '</h2>' : '') +
+      (note ? '<p class="card-note">' + note + '</p>' : '') + body + '</div>';
+  }
+
+  // One line per physical button, one column per kind of press. A cell is a setting key, or
+  // [key, action] when the firmware may not offer the key: the page then names its fixed action.
+  function buttonTable(columns, rows) {
+    const body = rows.map(function(row) {
+      const cells = row.slice(1).map(function(cell, i) {
+        const key = Array.isArray(cell) ? cell[0] : cell;
+        const s = key && findSetting(key);
+        if (!s && !Array.isArray(cell)) return '<div class="press none"></div>';
+        if (s) shownKeys.add(key);
+        return '<div class="press" role="group" aria-label="' + row[0] + '"><label><span class="press-name">' +
+          columns[i] + '</span>' + (s ? renderControl(s) : '<span class="fixed">' + cell[1] + '</span>') +
+          '</label></div>';
+      });
+      return '<div class="button-name">' + row[0] + '</div>' + cells.join('');
+    }).join('');
+    return '<div class="button-table cols-' + columns.length + '"><div class="head"></div>' +
+      columns.map(function(c) { return '<div class="head">' + c + '</div>'; }).join('') + body + '</div>';
+  }
+
+  function grid(columns, cells) {
+    return '<div class="zone-grid" style="grid-template-columns:repeat(' + columns + ',minmax(0,1fr))">' +
+      cells.map(function(cell) {
+        const s = findSetting(cell[0]);
+        if (!s) return '';
+        shownKeys.add(cell[0]);
+        return '<label class="zone"><span>' + (cell[1] || escapeHtml(s.name)) + '</span>' + renderControl(s) + '</label>';
+      }).join('') + '</div>';
+  }
+
+  function renderControls() {
+    const fourPlus = deviceModel === 'metalio_eink4_plus';
+    NAMES.sideButtonChordAction = fourPlus ? 'Volume Up + Volume Down together' : 'Up + Down together';
+    NAMES.powerChordAction = fourPlus ? 'Power + Volume Up together' : 'Power + Up together';
+    const rows = function(keys) { return keys.map(settingRow).join(''); };
+    let html = '';
+    html += card('Side buttons', buttonTable(['Short press', 'Long press'],
+      (fourPlus ? [['Confirm button', ['confirmButtonShort', 'Reading menu'], 'longPressMenuAction']] : []).concat([
+        [fourPlus ? 'Volume Up' : 'Up', 'sideButtonUpShort', 'sideButtonUpLong'],
+        [fourPlus ? 'Volume Down' : 'Down', 'sideButtonDownShort', 'sideButtonDownLong'],
+      ])) + rows(['sideButtonChordAction', 'sideButtonOrientationAware']), 'While reading.');
+    html += card(fourPlus ? 'Front buttons' : 'Home button', buttonTable(['Short press', 'Double press', 'Long press'],
+      [['Home', 'homeButtonTapAction', 'homeButtonDoubleTapAction', 'homeButtonLongPressAction']].concat(fourPlus ? [
+        ['Previous', ['frontButtonLeftShort', 'Previous page'], null, 'frontButtonLeftLong'],
+        ['Next', ['frontButtonRightShort', 'Next page'], null, 'frontButtonRightLong'],
+      ] : [])) + rows(['homeButtonInReaderEnabled'].concat(fourPlus ? ['frontButtonOrientationAware'] : [])));
+    html += card('Power', buttonTable(['Short press', 'Long press'], [['Power', 'shortPwrBtn', 'longPwrBtn']]) +
+      rows(['powerChordAction', 'pwrBtnFootnoteBack']));
+    html += card('Taps and gestures', rows(['pageTurnGesture', 'previousPageGesture', 'wordHoldAction',
+      'tapToHideStatusBar', 'pinchFontResizeEnabled', 'twoFingerRotationEnabled', 'disableReaderTouchscreen']));
+    const pos = ['TopLeft', 'TopCenter', 'TopRight', 'MiddleLeft', 'MiddleCenter', 'MiddleRight', 'BottomLeft',
+      'BottomCenter', 'BottomRight'];
+    html += card('Tap zones', '<div class="page-shape">' + grid(3, pos.map(function(p) { return ['tapZone' + p]; })) +
+      '</div>', 'What a tap does on each part of the page.');
+    html += card('Swipes along the edges', grid(2, [['leftEdgeUp', 'Left edge, upwards'],
+      ['rightEdgeUp', 'Right edge, upwards'], ['leftEdgeDown', 'Left edge, downwards'],
+      ['rightEdgeDown', 'Right edge, downwards']]));
+    if (findSetting('twoFingerSwipeUp')) {
+      html += card('Two-finger swipes', grid(2, [['twoFingerSwipeUp', 'Upwards'], ['twoFingerSwipeDown', 'Downwards'],
+        ['twoFingerSwipeLeft', 'To the left'], ['twoFingerSwipeRight', 'To the right']]));
+    }
+    html += card('Tilt', rows(['tiltPageTurn', 'tiltPageTurnDirection', 'tiltSensitivity', 'tiltNextPageOnly']));
+    return html;
+  }
+
+  // Keys of buttons the reader does not have: saved for other models, without effect here.
+  function absentButtons() {
+    return ['longPressBackAction'].concat(deviceModel === 'metalio_eink4_plus' ? [] :
+      ['confirmButtonShort', 'longPressMenuAction', 'frontButtonLeftShort', 'frontButtonLeftLong',
+        'frontButtonRightShort', 'frontButtonRightLong', 'frontButtonOrientationAware']);
+  }
+
+  // A setting LAYOUT does not know yet stays reachable, under the name its firmware gives it.
+  function renderUnplaced() {
+    const absent = absentButtons();
+    return card('', allSettings.filter(function(s) { return !shownKeys.has(s.key) && !absent.includes(s.key); })
+      .map(function(s) { return settingRow(s.key); }).join(''));
+  }
+
+  function showSection(id) {
+    if (!LAYOUT.some(function(s) { return s[0] === id; })) id = LAYOUT[0][0];
+    document.querySelectorAll('.set-section').forEach(function(el) { el.hidden = el.id !== 'section-' + id; });
+    document.querySelectorAll('#set-nav button').forEach(function(b) {
+      if (b.dataset.section === id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+    document.getElementById('set-select').value = id;
+    history.replaceState(null, '', '#' + id);
+    window.scrollTo(0, 0);
+  }
+
+  // Stored as minutes since midnight; 65535 means not set.
+  const TIMES = ['frontlightScheduleStart', 'frontlightScheduleEnd'];
+
   function renderControl(setting) {
     const id = 'setting-' + setting.key;
 
@@ -44,13 +223,30 @@ let allSettings = [];
       return html;
     }
 
+    if (TIMES.includes(setting.key)) {
+      const pad = function(n) { return String(n).padStart(2, '0'); };
+      return '<input type="time" id="' + id + '" value="' + (setting.value >= 1440 ? '' :
+        pad(Math.floor(setting.value / 60)) + ':' + pad(setting.value % 60)) + '"' +
+        ' onchange="handleSettingChanged(\'' + setting.key + '\')">';
+    }
+    if (setting.key === 'clockUtcOffsetQ') {
+      let html = '<select id="' + id + '" onchange="handleSettingChanged(\'' + setting.key + '\')">';
+      for (let q = setting.min; q <= setting.max; q++) {
+        const minutes = Math.abs(q - 48) * 15;
+        html += '<option value="' + q + '"' + (q === setting.value ? ' selected' : '') + '>UTC' + (q < 48 ? '-' : '+') +
+          Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0') + '</option>';
+      }
+      return html + '</select>';
+    }
+
     if (setting.type === 'value') {
       const wordSpacing = setting.key === 'wordSpacing';
-      const value = wordSpacing && setting.value > 4 ? 4 - setting.value : setting.value;
-      const minimum = wordSpacing ? -4 : setting.min;
-      const maximum = wordSpacing ? 4 : setting.max;
+      const seconds = setting.key === 'readingIdleTimeThresholdUnits' ? 10 : 1;  // stored in tens of seconds
+      const value = (wordSpacing && setting.value > 4 ? 4 - setting.value : setting.value) * seconds;
+      const minimum = wordSpacing ? -4 : setting.min * seconds;
+      const maximum = wordSpacing ? 4 : setting.max * seconds;
       return '<input type="number" id="' + id + '" value="' + value + '"' +
-        ' min="' + minimum + '" max="' + maximum + '" step="' + setting.step + '"' +
+        ' min="' + minimum + '" max="' + maximum + '" step="' + setting.step * seconds + '"' +
         ' onchange="handleSettingChanged(\'' + setting.key + '\')">';
     }
 
@@ -75,6 +271,11 @@ let allSettings = [];
     if (setting.type === 'enum') {
       return parseInt(el.value, 10);
     }
+    if (TIMES.includes(setting.key)) {
+      const parts = el.value.split(':');
+      if (parts.length < 2) return originalValues[setting.key] >= 1440 ? originalValues[setting.key] : 65535;
+      return Number(parts[0]) * 60 + Number(parts[1]);
+    }
     if (setting.type === 'value') {
       const value = parseInt(el.value, 10);
       if (setting.key === 'wordSpacing' && Number.isFinite(value)) {
@@ -82,6 +283,7 @@ let allSettings = [];
         el.value = String(level);
         return level < 0 ? 4 - level : level;
       }
+      if (setting.key === 'readingIdleTimeThresholdUnits') return Math.round(value / 10);
       return value;
     }
     if (setting.type === 'string') {
@@ -218,29 +420,16 @@ let allSettings = [];
         originalValues[s.key] = s.value;
       });
 
-      // Group by category
-      const groups = {};
-      allSettings.forEach(function(s) {
-        if (!groups[s.category]) groups[s.category] = [];
-        groups[s.category].push(s);
-      });
-
-      const container = document.getElementById('settings-container');
-      let html = '';
-
-      for (const category in groups) {
-        html += '<div class="card"><h2>' + escapeHtml(category) + '</h2>';
-        groups[category].forEach(function(s) {
-          if (s.key === 'opdsDownloadFolder') return;
-          html += '<div class="setting-row" id="row-setting-' + s.key + '">' +
-            '<span class="setting-name">' + escapeHtml(s.name) + '</span>' +
-            '<span class="setting-control">' + renderControl(s) + '</span>' +
-            '</div>';
-        });
-        html += '</div>';
+      shownKeys = new Set(['opdsDownloadFolder']);
+      deviceModel = await portalStatus.then(function(d) { return d.device; }, function() { return ''; });
+      for (const section of LAYOUT) {
+        const html = section[0] === 'controls' ? renderControls() : section[2].map(function(group) {
+          return card(group[0], group[1].map(settingRow).join(''));
+        }).join('');
+        document.getElementById('settings-' + section[0]).innerHTML = html;
       }
-
-      container.innerHTML = html;
+      document.getElementById('settings-diagnostics').insertAdjacentHTML('beforeend', renderUnplaced());
+      document.getElementById('settings-container').innerHTML = '';
       updateSettingsVisibility();
       const folderControl = document.getElementById('setting-opdsDownloadFolder');
       if (folderControl) {
@@ -440,8 +629,7 @@ let allSettings = [];
       const response = await fetch('/api/status-bars');
       if (!response.ok) throw new Error('Failed to load status bars');
       statusBars = await response.json();
-      container.innerHTML = '<div class="card"><h2>' + escapeHtml(statusBars.labels.top) + ' / ' +
-        escapeHtml(statusBars.labels.bottom) + '</h2>' + renderStatusBar('top') +
+      container.innerHTML = '<div class="card">' + renderStatusBar('top') +
         renderStatusBar('bottom') + renderDisplayStatusBar() +
         '<div class="save-container"><button class="save-btn" id="statusBarsSaveBtn" ' +
         'onclick="saveStatusBars()" disabled>Save Status Bars</button></div></div>';
@@ -510,7 +698,7 @@ let allSettings = [];
 
   function renderWifiSection() {
     const container = document.getElementById('wifi-container');
-    let html = '<div class="card"><h2>Wi-Fi Networks</h2>';
+    let html = '<div class="card"><h2>Saved networks</h2>';
 
     if (wifiNetworks.length === 0) {
       html += '<p style="color:var(--label-color);text-align:center;">No Wi-Fi networks saved</p>';
@@ -796,3 +984,17 @@ let allSettings = [];
     await loadWifiNetworks();
     await loadOpdsServers();
   })();
+
+  // The section list, on the side of the page or as a menu on a small screen.
+  document.getElementById('set-nav').innerHTML = LAYOUT.map(function(section) {
+    return '<button type="button" data-section="' + section[0] + '">' + section[1] + '</button>';
+  }).join('');
+  document.getElementById('set-select').innerHTML = LAYOUT.map(function(section) {
+    return '<option value="' + section[0] + '">' + section[1] + '</option>';
+  }).join('');
+  document.getElementById('set-nav').addEventListener('click', function(event) {
+    const button = event.target.closest('button');
+    if (button) showSection(button.dataset.section);
+  });
+  document.getElementById('set-select').addEventListener('change', function(event) { showSection(event.target.value); });
+  showSection(location.hash.slice(1));

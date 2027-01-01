@@ -561,8 +561,8 @@ jobs:
 
       - name: Install Playwright for the web portal tests
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
-        # test_web_epub_repair.cjs and test_web_feedback.cjs drive the portal pages in
-        # headless Chromium. A pinned Playwright, outside the repository, found by NODE_PATH.
+        # test_web_epub_repair.cjs, test_web_feedback.cjs and test_web_settings.cjs drive the portal
+        # pages in headless Chromium. A pinned Playwright, outside the repository, found by NODE_PATH.
         run: |
           npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/playwright" playwright@1.63.0
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
@@ -587,7 +587,7 @@ jobs:
             echo "::endgroup::"
           done
           python3 scripts/test_rotate_shortcuts.py --home
-          node --test scripts/test_web_epub_repair.cjs scripts/test_web_feedback.cjs scripts/test_web_files.cjs
+          node --test scripts/test_web_epub_repair.cjs scripts/test_web_feedback.cjs scripts/test_web_files.cjs scripts/test_web_settings.cjs
 
 
 

@@ -30,6 +30,10 @@ The development line that preceded OrbitInk is archived in
   of asking to hold the power button. An install from the SD card uses the Update page.
 - **Home without a book**: when the card holds no book, Home says so and offers two ways to bring
   one, the BookOrbit Catalog (or its set-up) and File Transfer.
+- **Settings in the web portal**: one section at a time, named as on the reader, instead of about a hundred
+  rows in one list. Controls has one line per button, with its short and long press, and the tap zones are
+  laid out as on the page. Light schedules and the UTC offset are shown as times. Buttons the reader does
+  not have are left out. Saved settings do not change. Not tried on a reader yet.
 - **Confirmations**: larger text, and two full-width buttons of the same size at the bottom of the page.
 - **My reading**: the Month chart has a dot under each day.
 - **Battery icon**: the gauge now fills to the exact level instead of three bars, in the menus, the quick settings
