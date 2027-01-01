@@ -315,12 +315,14 @@ class CoverImageRefScanner final : public Print {
 
  private:
   static constexpr size_t kMaxImageRefLen = 512;
-  static constexpr const char* kXlinkPattern = "xlink:href=\"";
-  static constexpr const char* kSrcPattern = "src=\"";
+  static constexpr const char* kXlinkPattern = "xlink:href=";
+  static constexpr const char* kSrcPattern = "src=";
 
   size_t xlinkMatched = 0;
   size_t srcMatched = 0;
+  bool awaitingQuote = false;
   bool collecting = false;
+  char quote = '"';  // XML allows either quote around an attribute
   std::string candidate;
 
   static bool isSupportedImageRef(const std::string& ref) {
@@ -329,8 +331,15 @@ class CoverImageRefScanner final : public Print {
   }
 
   void consume(const char c) {
+    if (awaitingQuote) {
+      if (c == ' ' || c == '\t' || c == '\r' || c == '\n') return;
+      awaitingQuote = false;
+      collecting = c == '"' || c == '\'';
+      quote = c;
+      return;
+    }
     if (collecting) {
-      if (c == '"') {
+      if (c == quote) {
         if (isSupportedImageRef(candidate)) {
           imageRef = candidate;
         }
@@ -360,7 +369,9 @@ class CoverImageRefScanner final : public Print {
     srcMatched = advance(kSrcPattern, srcMatched);
 
     if (kXlinkPattern[xlinkMatched] == '\0' || kSrcPattern[srcMatched] == '\0') {
-      collecting = true;
+      awaitingQuote = true;
+      xlinkMatched = 0;
+      srcMatched = 0;
       candidate.clear();
     }
   }
@@ -584,7 +595,7 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   // Grab data from opfParser into epub. Normalize titles to NFC so NFD (combining
   // mark) text renders correctly — the device fonts have no mark positioning.
   bookMetadata.title = utf8ComposeNfc(opfParser.title);
-  bookMetadata.author = opfParser.author;
+  bookMetadata.author = utf8ComposeNfc(opfParser.author);
   bookMetadata.language = opfParser.language;
   bookMetadata.series = utf8ComposeNfc(opfParser.series);
   if (syncMetadata) {
@@ -657,7 +668,9 @@ bool Epub::parseTocNcxFile() const {
     return false;
   }
 
-  TocNcxParser ncxParser(contentBasePath, ncxSize, bookMetadataCache.get());
+  // Like the nav document, the NCX resolves its links from its own folder.
+  const std::string ncxContentBasePath = tocNcxItem.substr(0, tocNcxItem.find_last_of('/') + 1);
+  TocNcxParser ncxParser(ncxContentBasePath, ncxSize, bookMetadataCache.get());
 
   if (!ncxParser.setup()) {
     LOG_ERR("EBP", "Could not setup toc ncx parser");
@@ -1097,10 +1110,11 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
 
   // Try EPUB 3 nav document first (preferred)
   if (!tocNavItem.empty()) {
-    tocParsed = parseTocNavFile();
+    parseTocNavFile();
+    tocParsed = bookMetadataCache->getTocCount() > 0;
   }
 
-  // Fall back to NCX if nav parsing failed or wasn't available
+  // Fall back to NCX if the nav document is missing or gave no entry
   if (!tocParsed && !tocNcxItem.empty()) {
     tocParsed = parseTocNcxFile();
   }

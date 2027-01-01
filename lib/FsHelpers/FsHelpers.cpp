@@ -164,7 +164,7 @@ std::string normalisePath(const std::string& path) {
           if (!components.empty()) {
             components.pop_back();
           }
-        } else {
+        } else if (component != ".") {  // RFC 3986 5.2.4: "./" names the same folder
           components.push_back(component);
         }
       }

@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "Epub/BookMetadataCache.h"
+#include "TocLabel.h"
 
 bool TocNavParser::setup() {
   parser = XML_ParserCreate(nullptr);
@@ -18,6 +19,7 @@ bool TocNavParser::setup() {
   }
 
   XML_SetUserData(parser, this);
+  acceptWindows1252(parser);
   XML_SetElementHandler(parser, startElement, endElement);
   XML_SetCharacterDataHandler(parser, characterData);
   return true;
@@ -69,20 +71,20 @@ void XMLCALL TocNavParser::startElement(void* userData, const XML_Char* name, co
   auto* self = static_cast<TocNavParser*>(userData);
 
   // Track HTML structure loosely - we mainly care about finding <nav epub:type="toc">
-  if (strcmp(name, "html") == 0) {
+  if (isXmlLocalName(name, "html")) {
     self->state = IN_HTML;
     return;
   }
 
-  if (self->state == IN_HTML && strcmp(name, "body") == 0) {
+  if (self->state == IN_HTML && isXmlLocalName(name, "body")) {
     self->state = IN_BODY;
     return;
   }
 
   // Look for <nav epub:type="toc"> anywhere in body (or nested elements)
-  if (self->state >= IN_BODY && strcmp(name, "nav") == 0) {
+  if (self->state >= IN_BODY && isXmlLocalName(name, "nav")) {
     for (int i = 0; atts[i]; i += 2) {
-      if ((strcmp(atts[i], "epub:type") == 0 || strcmp(atts[i], "type") == 0) && hasTocType(atts[i + 1])) {
+      if (isXmlLocalName(atts[i], "type") && hasTocType(atts[i + 1])) {
         self->state = IN_NAV_TOC;
         return;
       }
@@ -95,29 +97,43 @@ void XMLCALL TocNavParser::startElement(void* userData, const XML_Char* name, co
     return;
   }
 
-  if (strcmp(name, "ol") == 0) {
+  if (isXmlLocalName(name, "ol")) {
     self->olDepth++;
     self->state = IN_OL;
     return;
   }
 
-  if (self->state == IN_OL && strcmp(name, "li") == 0) {
+  if (self->state == IN_OL && isXmlLocalName(name, "li")) {
     self->state = IN_LI;
     self->currentLabel.clear();
     self->currentHref.clear();
     return;
   }
 
-  if (self->state == IN_LI && strcmp(name, "a") == 0) {
+  if (self->state == IN_LI && isXmlLocalName(name, "a")) {
     self->state = IN_ANCHOR;
-    // Get href attribute
+    self->currentTitle.clear();
     for (int i = 0; atts[i]; i += 2) {
       if (strcmp(atts[i], "href") == 0) {
         self->currentHref = atts[i + 1];
-        break;
+      } else if (strcmp(atts[i], "title") == 0) {
+        self->currentTitle = atts[i + 1];
       }
     }
     return;
+  }
+
+  // An image stands for its alternative text (HTML); its title is the next best name.
+  if (self->state == IN_ANCHOR && isXmlLocalName(name, "img")) {
+    const char* alt = "";
+    for (int i = 0; atts[i]; i += 2) {
+      if (strcmp(atts[i], "alt") == 0 && atts[i + 1][0] != '\0') {
+        alt = atts[i + 1];
+        break;
+      }
+      if (strcmp(atts[i], "title") == 0) alt = atts[i + 1];
+    }
+    appendTocLabel(self->currentLabel, alt, strlen(alt));
   }
 }
 
@@ -126,15 +142,20 @@ void XMLCALL TocNavParser::characterData(void* userData, const XML_Char* s, cons
 
   // Only collect text when inside an anchor within the TOC nav
   if (self->state == IN_ANCHOR) {
-    self->currentLabel.append(s, len);
+    appendTocLabel(self->currentLabel, s, static_cast<size_t>(len));
   }
 }
 
 void XMLCALL TocNavParser::endElement(void* userData, const XML_Char* name) {
   auto* self = static_cast<TocNavParser*>(userData);
 
-  if (strcmp(name, "a") == 0 && self->state == IN_ANCHOR) {
+  if (isXmlLocalName(name, "a") && self->state == IN_ANCHOR) {
     // Create TOC entry when closing anchor tag (we have all data now)
+    trimTocLabel(self->currentLabel);
+    if (self->currentLabel.empty()) {
+      appendTocLabel(self->currentLabel, self->currentTitle.data(), self->currentTitle.size());
+      trimTocLabel(self->currentLabel);
+    }
     if (!self->currentLabel.empty() && !self->currentHref.empty()) {
       const std::string rawTarget = self->baseContentPath + self->currentHref;
       const size_t pos = rawTarget.find('#');
@@ -158,12 +179,12 @@ void XMLCALL TocNavParser::endElement(void* userData, const XML_Char* name) {
     return;
   }
 
-  if (strcmp(name, "li") == 0 && (self->state == IN_LI || self->state == IN_OL)) {
+  if (isXmlLocalName(name, "li") && (self->state == IN_LI || self->state == IN_OL)) {
     self->state = IN_OL;
     return;
   }
 
-  if (strcmp(name, "ol") == 0 && self->state >= IN_NAV_TOC) {
+  if (isXmlLocalName(name, "ol") && self->state >= IN_NAV_TOC) {
     self->olDepth--;
     if (self->olDepth == 0) {
       self->state = IN_NAV_TOC;
@@ -173,7 +194,7 @@ void XMLCALL TocNavParser::endElement(void* userData, const XML_Char* name) {
     return;
   }
 
-  if (strcmp(name, "nav") == 0 && self->state >= IN_NAV_TOC) {
+  if (isXmlLocalName(name, "nav") && self->state >= IN_NAV_TOC) {
     self->state = IN_BODY;
     return;
   }

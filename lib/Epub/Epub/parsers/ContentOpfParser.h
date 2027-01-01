@@ -150,6 +150,7 @@ class ContentOpfParser final : public Print {
   std::string series;
   std::string seriesIndex;
   std::string tocNcxPath;
+  bool severalNcx = false;
   std::string tocNavPath;        // EPUB 3 nav document path
   std::string guideTocPageHref;  // EPUB 2 guide TOC page, if declared
   std::string coverItemHref;

@@ -4752,6 +4752,7 @@ uint32_t ChapterHtmlSlimParser::publisherBodyFontFamily(const std::string& path,
     file.close();
     return 0;
   }
+  acceptWindows1252(parser);
   uint32_t family = 0;
   bool readFailed = false;
   const bool ok = scanBodyFont(parser, file, css, family, true, readFailed);
@@ -4830,6 +4831,7 @@ bool ChapterHtmlSlimParser::beginParse() {
     blockStyleBuf_ = nullptr;
     return false;
   }
+  acceptWindows1252(activeParser);
 
   // Handle HTML entities (like &nbsp;) that aren't in XML spec or DTD
   // Using DefaultHandlerExpand preserves normal entity expansion from DOCTYPE

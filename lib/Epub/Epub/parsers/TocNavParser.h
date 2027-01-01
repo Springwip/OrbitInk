@@ -34,6 +34,7 @@ class TocNavParser final : public Print {
   // Current entry data being collected
   std::string currentLabel;
   std::string currentHref;
+  std::string currentTitle;
 
   static void startElement(void* userData, const XML_Char* name, const XML_Char** atts);
   static void characterData(void* userData, const XML_Char* s, int len);

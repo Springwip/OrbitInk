@@ -262,6 +262,7 @@ bool ContentOpfParser::setup() {
   }
 
   XML_SetUserData(parser, this);
+  acceptWindows1252(parser);
   XML_SetElementHandler(parser, startElement, endElement);
   XML_SetCharacterDataHandler(parser, characterData);
   return true;
@@ -426,6 +427,16 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
     self->sortItemIndexChunks();
     LOG_DBG("COF", "Using chunked manifest index for %zu items in %zu chunks (arena high-water=%u bytes)",
             self->itemIndexCount, self->itemIndexChunkCount, static_cast<unsigned>(self->itemIndexArena.used()));
+
+    // The spine names its NCX. It decides when the manifest lists several, or none with the right type.
+    if (self->tempItemStore && (self->tocNcxPath.empty() || self->severalNcx)) {
+      for (int i = 0; atts[i]; i += 2) {
+        std::string href;
+        if (strcmp(atts[i], "toc") == 0 && self->findItemHref(atts[i + 1], href) == ItemLookup::Found) {
+          self->tocNcxPath = std::move(href);
+        }
+      }
+    }
     return;
   }
 
@@ -557,7 +568,8 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
       if (self->tocNcxPath.empty()) {
         self->tocNcxPath = href;
       } else {
-        LOG_DBG("COF", "Warning: Multiple NCX files found in manifest. Ignoring duplicate: %s", href.c_str());
+        self->severalNcx = true;
+        LOG_DBG("COF", "Warning: Multiple NCX files found in manifest. The spine decides: %s", href.c_str());
       }
     }
 

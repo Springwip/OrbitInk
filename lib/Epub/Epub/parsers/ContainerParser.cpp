@@ -11,6 +11,7 @@ bool ContainerParser::setup() {
   }
 
   XML_SetUserData(parser, this);
+  acceptWindows1252(parser);
   XML_SetElementHandler(parser, startElement, endElement);
   return true;
 }
@@ -53,17 +54,17 @@ void XMLCALL ContainerParser::startElement(void* userData, const XML_Char* name,
   auto* self = static_cast<ContainerParser*>(userData);
 
   // Simple state tracking to ensure we are looking at the valid schema structure
-  if (self->state == START && strcmp(name, "container") == 0) {
+  if (self->state == START && isXmlLocalName(name, "container")) {
     self->state = IN_CONTAINER;
     return;
   }
 
-  if (self->state == IN_CONTAINER && strcmp(name, "rootfiles") == 0) {
+  if (self->state == IN_CONTAINER && isXmlLocalName(name, "rootfiles")) {
     self->state = IN_ROOTFILES;
     return;
   }
 
-  if (self->state == IN_ROOTFILES && strcmp(name, "rootfile") == 0) {
+  if (self->state == IN_ROOTFILES && isXmlLocalName(name, "rootfile")) {
     const char* mediaType = nullptr;
     const char* path = nullptr;
 
@@ -75,8 +76,8 @@ void XMLCALL ContainerParser::startElement(void* userData, const XML_Char* name,
       }
     }
 
-    // Check if this is the standard OEBPS package
-    if (mediaType && path && strcmp(mediaType, "application/oebps-package+xml") == 0) {
+    // With several renditions, the first package document is the default one (EPUB OCF).
+    if (self->fullPath.empty() && mediaType && path && strcmp(mediaType, "application/oebps-package+xml") == 0) {
       self->fullPath = path;
     }
   }
@@ -85,9 +86,9 @@ void XMLCALL ContainerParser::startElement(void* userData, const XML_Char* name,
 void XMLCALL ContainerParser::endElement(void* userData, const XML_Char* name) {
   auto* self = static_cast<ContainerParser*>(userData);
 
-  if (self->state == IN_ROOTFILES && strcmp(name, "rootfiles") == 0) {
+  if (self->state == IN_ROOTFILES && isXmlLocalName(name, "rootfiles")) {
     self->state = IN_CONTAINER;
-  } else if (self->state == IN_CONTAINER && strcmp(name, "container") == 0) {
+  } else if (self->state == IN_CONTAINER && isXmlLocalName(name, "container")) {
     self->state = START;
   }
 }
