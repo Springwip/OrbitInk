@@ -42,5 +42,4 @@ target_compile_definitions(MetalioEpdiyDriverTest PRIVATE FREEINK_DEVICE_METALIO
 target_compile_options(MetalioEpdiyDriverTest PRIVATE -Wno-unused-parameter -Wno-pedantic
   -Wno-missing-field-initializers)
 target_link_libraries(MetalioEpdiyDriverTest PRIVATE MetalioEpdiy GTest::gtest_main)
-# The driver keeps its state for the life of the program: each test runs in a process of its own.
 gtest_discover_tests(MetalioEpdiyDriverTest)

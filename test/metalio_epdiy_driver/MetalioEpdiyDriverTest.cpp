@@ -2,10 +2,15 @@
 #include <BoardConfig.h>
 #include <ImagePageRefresh.h>
 #include <gtest/gtest.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <vector>
 
 #include "EpdiyDriver.h"
@@ -36,9 +41,36 @@ void paint(Image& image, const int count, const int ink) {
   std::fill_n(image.begin(), count / 2, static_cast<uint8_t>(ink * 17));
 }
 
-struct MetalioEpdiyDriver : testing::Test {
+// The driver, the glass and EPDiy keep their state for the life of the program: each case runs in
+// a child process, so that none sees what another left, whatever their order.
+void runAlone(const std::function<void()>& body) {
+  std::fflush(nullptr);
+  const pid_t child = fork();
+  ASSERT_GE(child, 0);
+  if (child == 0) {
+    body();
+    std::fflush(nullptr);
+    std::exit(testing::Test::HasFailure() ? 1 : 0);
+  }
+  int status = 0;
+  ASSERT_EQ(waitpid(child, &status, 0), child);
+  EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0) << "the case failed in its own process, see above";
+}
+#define ALONE(suite, name)                     \
+  struct suite##_##name : suite {              \
+    void body();                               \
+  };                                           \
+  TEST(suite, name) {                          \
+    runAlone([] { suite##_##name().body(); }); \
+  }                                            \
+  void suite##_##name::body()
+
+struct MetalioEpdiyDriverStart {
   freeink::EpdBus bus;
-  void SetUp() override { epdiyDriver().begin(bus); }
+};
+
+struct MetalioEpdiyDriver : MetalioEpdiyDriverStart {
+  MetalioEpdiyDriver() { epdiyDriver().begin(bus); }
   bool show(const Image& image, const bool fast) {
     return epdiyDriver().displayGray16Image(bus, image.data(), false, fast);
   }
@@ -53,7 +85,7 @@ Image stripOfInks() {
 }
 }  // namespace
 
-TEST_F(MetalioEpdiyDriver, FastChangeSettlesOnTheGreysOfAFullOne) {
+ALONE(MetalioEpdiyDriver, FastChangeSettlesOnTheGreysOfAFullOne) {
   ASSERT_TRUE(show(filled(0), false));
   ASSERT_TRUE(show(stripOfInks(), true));
   EXPECT_EQ(glass.ink[2 * 8], glass.ink[2 * 15]) << "a middle grey waits as black";
@@ -68,7 +100,7 @@ TEST_F(MetalioEpdiyDriver, FastChangeSettlesOnTheGreysOfAFullOne) {
   EXPECT_GT(settled[2 * 8], 0);
 }
 
-TEST_F(MetalioEpdiyDriver, TwentyQuickChangesKeepBlackAndWhite) {
+ALONE(MetalioEpdiyDriver, TwentyQuickChangesKeepBlackAndWhite) {
   ASSERT_TRUE(show(filled(0), false));
   Image page = filled(0);
   paint(page, 64, 15);
@@ -82,7 +114,7 @@ TEST_F(MetalioEpdiyDriver, TwentyQuickChangesKeepBlackAndWhite) {
   for (int i = 64; i < PIXELS - 32; ++i) ASSERT_EQ(glass.ink[i], 0) << i;
 }
 
-TEST_F(MetalioEpdiyDriver, FrameCutTwiceIsDrawnAgain) {
+ALONE(MetalioEpdiyDriver, FrameCutTwiceIsDrawnAgain) {
   ASSERT_TRUE(show(filled(0), false));
   Image page = filled(0);
   paint(page, 64, 15);
@@ -97,7 +129,7 @@ TEST_F(MetalioEpdiyDriver, FrameCutTwiceIsDrawnAgain) {
   for (int i = 0; i < PIXELS; ++i) ASSERT_EQ(glass.ink[i], i < 64 ? Glass::BLACK : 0) << i;
 }
 
-TEST_F(MetalioEpdiyDriver, FrameWithoutSupplyIsDrawnOnceItIsBack) {
+ALONE(MetalioEpdiyDriver, FrameWithoutSupplyIsDrawnOnceItIsBack) {
   ASSERT_TRUE(show(filled(0), false));
   while (glass.fireTimer()) {
   }
@@ -111,7 +143,7 @@ TEST_F(MetalioEpdiyDriver, FrameWithoutSupplyIsDrawnOnceItIsBack) {
   EXPECT_EQ(glass.ink[0], Glass::BLACK);
 }
 
-TEST_F(MetalioEpdiyDriver, SleepImageThatFailedIsDrawnBeforeTheNight) {
+ALONE(MetalioEpdiyDriver, SleepImageThatFailedIsDrawnBeforeTheNight) {
   ASSERT_TRUE(show(filled(0), false));
   glass.cutFrames = 2;
   EXPECT_FALSE(show(filled(15), false));
@@ -120,7 +152,7 @@ TEST_F(MetalioEpdiyDriver, SleepImageThatFailedIsDrawnBeforeTheNight) {
   EXPECT_FALSE(glass.powered);
 }
 
-TEST_F(MetalioEpdiyDriver, LostPowerDownIsTriedAgain) {
+ALONE(MetalioEpdiyDriver, LostPowerDownIsTriedAgain) {
   ASSERT_TRUE(show(filled(0), false));
   glass.powerOffFailures = 2;
   EXPECT_TRUE(glass.fireTimer());
@@ -131,7 +163,7 @@ TEST_F(MetalioEpdiyDriver, LostPowerDownIsTriedAgain) {
   EXPECT_FALSE(glass.fireTimer()) << "confirmed: nothing more to try";
 }
 
-TEST_F(MetalioEpdiyDriver, AFlashWriteThatNeverEndsDoesNotHoldTheScreen) {
+ALONE(MetalioEpdiyDriver, AFlashWriteThatNeverEndsDoesNotHoldTheScreen) {
   ASSERT_TRUE(show(filled(0), false));
   ASSERT_TRUE(freeink::epdiyBeginFlashWrite(0));
   EXPECT_TRUE(show(filled(15), true));
@@ -142,7 +174,7 @@ TEST_F(MetalioEpdiyDriver, AFlashWriteThatNeverEndsDoesNotHoldTheScreen) {
 }
 
 // A page with a picture: the reader's own sequence (ImagePageRefresh) on this driver.
-TEST_F(MetalioEpdiyDriver, PageWithAPictureTakesOneRefresh) {
+ALONE(MetalioEpdiyDriver, PageWithAPictureTakesOneRefresh) {
   struct Screen {
     freeink::EpdBus& bus;
     std::vector<uint8_t> frame = std::vector<uint8_t>(PIXELS / 8, 0xFF);
@@ -188,8 +220,7 @@ TEST_F(MetalioEpdiyDriver, PageWithAPictureTakesOneRefresh) {
   EXPECT_EQ(picture(false), 2) << "blank first, then the picture: the sequence of other panels";
 }
 
-TEST(MetalioEpdiyDriverStart, RefusedFramebuffersLeaveTheScreenOff) {
-  freeink::EpdBus bus;
+ALONE(MetalioEpdiyDriverStart, RefusedFramebuffersLeaveTheScreenOff) {
   glass.outOfMemory = true;
   epdiyDriver().begin(bus);
   EXPECT_FALSE(epdiyStatus().ready);
@@ -200,8 +231,7 @@ TEST(MetalioEpdiyDriverStart, RefusedFramebuffersLeaveTheScreenOff) {
   EXPECT_EQ(glass.frames, 0);
 }
 
-TEST(MetalioEpdiyDriverStart, AStuckPassRestartsTheReader) {
-  freeink::EpdBus bus;
+ALONE(MetalioEpdiyDriverStart, AStuckPassRestartsTheReader) {
   workerTask = true;  // it takes the pass and never ends it
   epdiyDriver().begin(bus);
   const Image page = filled(15);
