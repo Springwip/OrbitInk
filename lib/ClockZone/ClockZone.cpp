@@ -42,9 +42,9 @@ constexpr Zone ZONES[ZONE_COUNT] = {
     Zone{720, 780, NZ_START, NZ_END},          // 12 Auckland
     fixed(-600),                               // 13 Hawaii
     Zone{-540, -480, US_START, US_END},        // 14 Alaska
-    Zone{-480, -420, US_START, US_END},        // 15 Pacific (Los Angeles, Vancouver)
+    Zone{-480, -420, US_START, US_END},        // 15 Pacific (Los Angeles)
     Zone{-420, -360, US_START, US_END},        // 16 Mountain (Denver)
-    fixed(-420),                               // 17 Arizona
+    fixed(-420),                               // 17 Arizona; British Columbia since 2026-03-09
     Zone{-360, -300, US_START, US_END},        // 18 Central (Chicago)
     Zone{-300, -240, US_START, US_END},        // 19 Eastern (New York, Toronto, Montreal)
     Zone{-240, -180, US_START, US_END},        // 20 Atlantic (Halifax)
