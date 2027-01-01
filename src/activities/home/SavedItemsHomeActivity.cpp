@@ -329,45 +329,51 @@ void SavedItemsHomeActivity::showSavedBookActionMenu(const int bookIndex, const 
     items.push_back({FileBrowserAction::DeleteClippings, StrId::STR_DELETE_CLIPPINGS});
   }
 
-  startActivityForResult(
-      std::make_unique<FileBrowserActionActivity>(renderer, mappedInput, entry.bookTitle, std::move(items),
-                                                  ignoreInitialConfirmRelease),
-      [this, entry](const ActivityResult& result) {
-        longPressOpenHandled = false;
-        const auto* actionResult = std::get_if<FileBrowserActionResult>(&result.data);
-        if (!result.isCancelled && actionResult) {
-          switch (static_cast<FileBrowserAction>(actionResult->action)) {
-            case FileBrowserAction::DeleteBookmarks: {
-              auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(
-                  renderer, mappedInput, BookActions::confirmationHeading(StrId::STR_DELETE_BOOKMARKS),
-                  entry.bookTitle);
-              if (!confirmation) {
-                LOG_ERR("SVA", "OOM: bookmark clear ConfirmationActivity");
-                reloadSavedBooks();
-                requestUpdate();
-                return;
-              }
-              startActivityForResult(std::move(confirmation), [this, entry](const ActivityResult& confirmation) {
-                if (!confirmation.isCancelled) {
-                  BOOKMARKS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType);
-                  BOOKMARKS.clearAll();
-                }
-                reloadSavedBooks();
-                requestUpdate();
-              });
-              return;
-            }
-            case FileBrowserAction::DeleteClippings:
-              CLIPPINGS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType);
-              CLIPPINGS.clearAll();
-              break;
-            default:
-              break;
-          }
-        }
-        reloadSavedBooks();
-        requestUpdate();
-      });
+  startActivityForResult(std::make_unique<FileBrowserActionActivity>(renderer, mappedInput, entry.bookTitle,
+                                                                     std::move(items), ignoreInitialConfirmRelease),
+                         [this, entry](const ActivityResult& result) {
+                           longPressOpenHandled = false;
+                           const auto* actionResult = std::get_if<FileBrowserActionResult>(&result.data);
+                           if (!result.isCancelled && actionResult) {
+                             switch (static_cast<FileBrowserAction>(actionResult->action)) {
+                               case FileBrowserAction::DeleteBookmarks:
+                                 confirmClear(entry, StrId::STR_DELETE_BOOKMARKS);
+                                 return;
+                               case FileBrowserAction::DeleteClippings:
+                                 confirmClear(entry, StrId::STR_DELETE_CLIPPINGS);
+                                 return;
+                               default:
+                                 break;
+                             }
+                           }
+                           reloadSavedBooks();
+                           requestUpdate();
+                         });
+}
+
+// action: which of the book's two lists goes.
+void SavedItemsHomeActivity::confirmClear(const SavedBookEntry& entry, const StrId action) {
+  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(
+      renderer, mappedInput, BookActions::confirmationHeading(action), entry.bookTitle);
+  if (!confirmation) {
+    LOG_ERR("SVA", "OOM: clear ConfirmationActivity");
+    reloadSavedBooks();
+    requestUpdate();
+    return;
+  }
+  startActivityForResult(std::move(confirmation), [this, entry, action](const ActivityResult& result) {
+    if (!result.isCancelled) {
+      if (action == StrId::STR_DELETE_BOOKMARKS) {
+        BOOKMARKS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType);
+        BOOKMARKS.clearAll();
+      } else {
+        CLIPPINGS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType);
+        CLIPPINGS.clearAll();
+      }
+    }
+    reloadSavedBooks();
+    requestUpdate();
+  });
 }
 
 bool SavedItemsHomeActivity::handleAnnotationsNav(const ActivityResult& result, const SavedBookEntry& entry) {

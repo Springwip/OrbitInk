@@ -1,6 +1,7 @@
 #pragma once
 
 #include <FreeInkUIGfxRenderer.h>
+#include <I18n.h>
 
 #include <atomic>
 #include <string>
@@ -57,6 +58,7 @@ class SavedItemsHomeActivity final : public Activity {
 
   void reloadSavedBooks();
   void openSavedItems(int bookIndex);
+  void confirmClear(const SavedBookEntry& entry, StrId action);
   bool handleAnnotationsNav(const ActivityResult& result, const SavedBookEntry& entry);
   void openBookmarkList(const SavedBookEntry& entry);
   void openClippingList(const SavedBookEntry& entry);
