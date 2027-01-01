@@ -572,7 +572,7 @@ jobs:
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Production functions compiled against small fakes (USB transfer, restart
         # and drive storage, per-book settings file and transitions, reader statistics across
-        # restarts, framebuffer loans, WebDAV GET), then checks
+        # restarts, framebuffer loans, WebDAV GET, waiting for a frame), then checks
         # that drive the simulator built above (OPDS folders, shortcuts, Quick Lock,
         # silent restart light, web rename), then the web portal scripts under Node.
         run: |
@@ -581,7 +581,7 @@ jobs:
                       reader_control_settings chapter_shortcuts quick_lock_resume opds_download_folders \
                       silent_restart_frontlight web_rename_state web_rename_content_keyed \
                       reader_restart_stats reader_stats_latency reader_stats_session reader_progress_keeper chapter_group_estimate usb_drive_storage image_probe_framebuffer \
-                      webdav_get web_diagnostics_bundle web_nav; do
+                      webdav_get web_diagnostics_bundle web_nav render_wait; do
             echo "::group::$test"
             python3 "scripts/test_$test.py"
             echo "::endgroup::"

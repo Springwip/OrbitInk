@@ -122,10 +122,9 @@ class ActivityManager {
   static void renderTaskTrampoline(void* param);
   [[noreturn]] virtual void renderTaskLoop();
 
-  // Set by requestUpdateAndWait(); read and cleared by the render task after render completes.
+  // Set by requestUpdateAndWait(), taken by the render task when it starts a frame: both under renderingMutex.
   // Note: only one waiting task is supported at a time
   TaskHandle_t waitingTaskHandle = nullptr;
-  portMUX_TYPE renderStateMux = portMUX_INITIALIZER_UNLOCKED;
 
   // Mutex to protect rendering operations from race conditions
   // Must only be used via RenderLock

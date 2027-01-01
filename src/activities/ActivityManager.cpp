@@ -562,6 +562,9 @@ void ActivityManager::renderTaskLoop() {
       continue;
     }
     entryRenderRequested = false;
+    // Taken before drawing: a task that asks from now on waits for the next frame.
+    const TaskHandle_t waiter = waitingTaskHandle;
+    waitingTaskHandle = nullptr;
     TouchRegistry::getInstance().setEnabled(mappedInput.hasTouch());
     TouchRegistry::getInstance().beginFrame();
     if (currentActivity) {
@@ -612,12 +615,6 @@ void ActivityManager::renderTaskLoop() {
       restoredActivityNeedsRender = false;
     }
     TouchRegistry::getInstance().endFrame();
-    // Notify any task blocked in requestUpdateAndWait() that the render is done.
-    TaskHandle_t waiter = nullptr;
-    taskENTER_CRITICAL(&renderStateMux);
-    waiter = waitingTaskHandle;
-    waitingTaskHandle = nullptr;
-    taskEXIT_CRITICAL(&renderStateMux);
     if (waiter) {
       xTaskNotify(waiter, 1, eIncrement);
     }
@@ -1604,36 +1601,26 @@ RequestUpdateResult ActivityManager::requestUpdateAndWait(const bool backdropOnl
     return RequestUpdateResult::Rejected;
   }
 
-  // Atomic section to perform checks
-  taskENTER_CRITICAL(&renderStateMux);
-  auto currTaskHandler = xTaskGetCurrentTaskHandle();
-  auto mutexHolder = xSemaphoreGetMutexHolder(renderingMutex);
-  bool isRenderTask = (currTaskHandler == renderTaskHandle);
-  bool alreadyWaiting = (waitingTaskHandle != nullptr);
-  bool holdingRenderLock = (mutexHolder == currTaskHandler);
-  if (!alreadyWaiting && !isRenderTask && !holdingRenderLock) {
-    waitingTaskHandle = currTaskHandler;
-  }
-  taskEXIT_CRITICAL(&renderStateMux);
-
-  if (isRenderTask) {
+  const TaskHandle_t currentTask = xTaskGetCurrentTaskHandle();
+  if (currentTask == renderTaskHandle) {
     LOG_ERR("ACT", "requestUpdateAndWait() called from render task; rejecting sync update");
     return RequestUpdateResult::Rejected;
   }
 
-  if (alreadyWaiting) {
-    LOG_ERR("ACT", "requestUpdateAndWait() called while another task is waiting; rejecting sync update");
-    return RequestUpdateResult::Rejected;
-  }
-
   // Cannot call while holding RenderLock or it will cause a deadlock
-  if (holdingRenderLock) {
+  if (xSemaphoreGetMutexHolder(renderingMutex) == currentTask) {
     LOG_ERR("ACT", "requestUpdateAndWait() called while holding RenderLock; rejecting sync update");
     return RequestUpdateResult::Rejected;
   }
 
   {
+    // Under the lock, so that the frame being drawn now, older than this request, cannot answer it.
     RenderLock lock;
+    if (waitingTaskHandle) {
+      LOG_ERR("ACT", "requestUpdateAndWait() called while another task is waiting; rejecting sync update");
+      return RequestUpdateResult::Rejected;
+    }
+    waitingTaskHandle = currentTask;
     // onEnter explicitly promises that its state is ready for this one render.
     entryRenderRequested = enteringActivity;
     backdropRenderRequested = backdropOnly;

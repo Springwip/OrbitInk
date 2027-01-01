@@ -167,6 +167,8 @@ pictures and fonts are fixed.
   replaces. It is refused. Not tried on a reader yet.
 - **Missing chapters**: a failed read of the card while a book was first opened could leave a chapter out for good.
   The book now has to be opened again. Not tried on a reader yet.
+- **Screens that wait for a message to appear**: the work could start while an older frame was still on its way,
+  before the message itself was drawn. Not tried on a reader yet.
 
 #### Added
 
