@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <FilePublication.h>
 #include <FontFileTypes.h>
+#include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -467,7 +468,9 @@ bool FontDownloadActivity::fetchAndParseManifest() {
       for (JsonObject fileObj : filesArr) {
         ManifestFile file;
         const char* const fileName = fileObj["name"] | "";
-        if (!parseManifestPointSize(fileName, file.pointSize)) {
+        // The name becomes a file on the card: it has to stay inside the font's own folder.
+        if (!FsHelpers::isSafePathComponent(std::string_view(fileName)) ||
+            !parseManifestPointSize(fileName, file.pointSize)) {
           LOG_ERR("FONT", "Malformed manifest file entry: invalid filename %s", fileName);
           errorMessage_ = "Invalid font manifest";
           return false;
