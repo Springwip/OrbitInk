@@ -575,6 +575,12 @@ def patch_env(env: str) -> None:
             '#define WEBSOCKETS_SERVER_CLIENT_MAX 5\n#endif\n', 1)):
         changed.append("WebSockets client limit")
 
+    # The reader's web server hands the path over as the client sent it: handlers decode it
+    # themselves, and decoding it here too hid that "+" was read as a space over WebDAV.
+    if patch(src / "WebServer.cpp", "path = target.substr(0, queryStart)", lambda t: t.replace(
+            "path = urlDecodeStd(target.substr(0, queryStart))", "path = target.substr(0, queryStart)", 1)):
+        changed.append("raw request path")
+
     # 6. Panel size override for profiles the package does not know (the
     #    EEGO A4, 768x552; the Metalio E-Ink 4 Plus, 1216x684):
     #    -DSIMULATOR_DISPLAY_WIDTH/HEIGHT. The package's own Metalio profile
