@@ -644,36 +644,55 @@ bool ZipFile::loadZipDetails() {
     return false;  // Minimum EOCD size is 22 bytes
   }
 
-  // We scan the last 1KB (or the whole file if smaller) for the EOCD signature
-  // 0x06054b50 is stored as 0x50, 0x4b, 0x05, 0x06 in little-endian
-  const int scanRange = fileSize > 1024 ? 1024 : fileSize;
-  const auto buffer = static_cast<uint8_t*>(malloc(scanRange));
+  // The EOCD record (0x06054b50, little-endian) ends the file, followed only by a comment of up
+  // to 65,535 bytes. Scan backwards in 1 KB blocks that overlap by one record: books without a
+  // comment are found in the first read. The comment must reach the end of the file exactly, so its
+  // own text cannot pass for the record; a record followed by stray bytes is the second choice.
+  constexpr size_t EOCD_SIZE = 22;
+  constexpr size_t BLOCK_SIZE = 1024;
+  constexpr size_t MAX_TAIL = EOCD_SIZE + UINT16_MAX;
+  const auto buffer = static_cast<uint8_t*>(malloc(BLOCK_SIZE));
   if (!buffer) {
     LOG_ERR("ZIP", "Failed to allocate memory for EOCD scan buffer");
     return false;
   }
 
-  if (!file.seek(fileSize - scanRange) || file.read(buffer, scanRange) != scanRange) {
-    LOG_ERR("ZIP", "Failed to read ZIP end-of-directory record");
-    free(buffer);
-    return false;
-  }
-
-  // Scan backwards for the signature
-  int foundOffset = -1;
-  for (int i = scanRange - 22; i >= 0; i--) {
-    constexpr uint32_t signature = 0x06054b50;
-    uint32_t candidate = 0;
-    memcpy(&candidate, buffer + i, sizeof(candidate));
-    if (candidate == signature) {
-      foundOffset = i;
-      break;
+  const size_t oldestStart = fileSize > MAX_TAIL ? fileSize - MAX_TAIL : 0;
+  size_t blockEnd = fileSize;
+  uint8_t record[EOCD_SIZE];
+  size_t recordOffset = 0;
+  bool found = false, exact = false;
+  while (!exact) {
+    const size_t blockStart = std::max<size_t>(oldestStart, blockEnd > BLOCK_SIZE ? blockEnd - BLOCK_SIZE : 0);
+    const size_t length = blockEnd - blockStart;
+    if (!file.seek(blockStart) || file.read(buffer, length) != static_cast<int>(length)) {
+      LOG_ERR("ZIP", "Failed to read ZIP end-of-directory record");
+      free(buffer);
+      return false;
     }
+    for (int i = static_cast<int>(length) - static_cast<int>(EOCD_SIZE); i >= 0; i--) {
+      constexpr uint32_t signature = 0x06054b50;
+      uint32_t candidate = 0;
+      uint16_t commentLength = 0;
+      memcpy(&candidate, buffer + i, sizeof(candidate));
+      memcpy(&commentLength, buffer + i + 20, sizeof(commentLength));
+      if (candidate != signature) continue;
+      const size_t end = blockStart + i + EOCD_SIZE + commentLength;
+      exact = end == fileSize;
+      if (exact || (!found && end < fileSize)) {
+        memcpy(record, buffer + i, EOCD_SIZE);
+        recordOffset = blockStart + i;
+        found = true;
+      }
+      if (exact) break;
+    }
+    if (blockStart == oldestStart) break;
+    blockEnd = blockStart + EOCD_SIZE - 1;
   }
 
-  if (foundOffset == -1) {
+  free(buffer);
+  if (!found) {
     LOG_ERR("ZIP", "EOCD signature not found in zip file");
-    free(buffer);
     return false;
   }
 
@@ -681,13 +700,12 @@ bool ZipFile::loadZipDetails() {
   // Relative positions within EOCD:
   // Offset 10: Total number of entries (2 bytes)
   // Offset 16: Offset of start of central directory with respect to the starting disk number (4 bytes)
-  memcpy(&zipDetails.totalEntries, buffer + foundOffset + 10, sizeof(zipDetails.totalEntries));
-  memcpy(&zipDetails.centralDirOffset, buffer + foundOffset + 16, sizeof(zipDetails.centralDirOffset));
-  memcpy(&zipDetails.centralDirSize, buffer + foundOffset + 12, sizeof(zipDetails.centralDirSize));
-  zipDetails.eocdOffset = fileSize - scanRange + static_cast<size_t>(foundOffset);
+  memcpy(&zipDetails.totalEntries, record + 10, sizeof(zipDetails.totalEntries));
+  memcpy(&zipDetails.centralDirOffset, record + 16, sizeof(zipDetails.centralDirOffset));
+  memcpy(&zipDetails.centralDirSize, record + 12, sizeof(zipDetails.centralDirSize));
+  zipDetails.eocdOffset = recordOffset;
   zipDetails.isSet = true;
 
-  free(buffer);
   return true;
 }
 
