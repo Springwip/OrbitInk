@@ -1124,6 +1124,14 @@ void upstreamFontTests(const std::string& path) {
     assert(f.buildAdvanceTable(kernText(0x300, 256).c_str(), 2) == 0);
     assert(f.buildAdvanceTable(cached.c_str(), 3) == 0);
     assert(f.getAdvance(0x100, 1) == advance(0, 1));
+    // One failed read, seek or open used to leave letters without a width.
+    for (int* failCall : {&failReadCall, &failSeekCall}) {
+      f.clearPersistentCache();
+      *failCall = failCall == &failReadCall ? readCalls : seekCalls;
+      assert(f.buildAdvanceTable(cached.c_str(), 1) == 0);
+      *failCall = -1;
+      for (uint32_t cp = 0x100; cp < 0x200; ++cp) assert(f.getAdvance(cp, 0) == advance(cp - 0x100, 0));
+    }
     f.clearPersistentCache();
     // Missing low codepoints must not displace valid higher codepoints.
     text = kernText(0x80, 128) + cached;

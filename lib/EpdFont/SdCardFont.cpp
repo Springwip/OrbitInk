@@ -2032,42 +2032,45 @@ int SdCardFont::fetchAdvancesForCodepoints(uint32_t* codepoints, uint32_t cpCoun
     std::sort(mappings.get(), mappings.get() + needCount,
               [](const CpIdx& a, const CpIdx& b) { return a.glyphIndex < b.glyphIndex; });
 
-    // Open file once and read advanceX for each needed glyph.
-    HalFile file;
-    if (!Storage.openFileForRead("SDCF", filePath_, file)) {
-      LOG_ERR("SDCF", "buildAdvanceTable: failed to open .cpfont for style %u", si);
-      continue;
-    }
-
     std::unique_ptr<AdvanceEntry[]> staged(new (std::nothrow) AdvanceEntry[needCount]);
     if (!staged) {
       LOG_ERR("SDCF", "buildAdvanceTable: failed to allocate staging for style %u", si);
-      file.close();
       continue;
     }
 
+    // A width that is missing here counts as zero and stacks the letters of a page that is then
+    // kept on the card: a read that fails, or a glyph that makes no sense, gets a second try.
     uint32_t fetched = 0;
-    EpdGlyph tempGlyph;
-    int32_t lastReadIndex = INT32_MIN;
-    for (uint32_t i = 0; i < needCount; i++) {
-      int32_t gIdx = mappings[i].glyphIndex;
-      uint32_t fileOff = s.glyphsFileOffset + static_cast<uint32_t>(gIdx) * sizeof(EpdGlyph);
-      if (gIdx != lastReadIndex + 1) {
-        if (!file.seekSet(fileOff)) {
+    for (int attempt = 0; attempt < 2 && fetched < needCount; ++attempt) {
+      const bool lastAttempt = attempt == 1;
+      HalFile file;
+      if (!Storage.openFileForRead("SDCF", filePath_, file)) {
+        LOG_ERR("SDCF", "buildAdvanceTable: failed to open .cpfont for style %u", si);
+        continue;
+      }
+      EpdGlyph tempGlyph;
+      int32_t lastReadIndex = INT32_MIN;
+      while (fetched < needCount) {
+        const CpIdx& wanted = mappings[fetched];
+        const int32_t gIdx = wanted.glyphIndex;
+        const uint32_t fileOff = s.glyphsFileOffset + static_cast<uint32_t>(gIdx) * sizeof(EpdGlyph);
+        if (gIdx != lastReadIndex + 1 && !file.seekSet(fileOff)) {
           LOG_ERR("SDCF", "buildAdvanceTable: failed to seek to glyph %d (style %u)", gIdx, si);
           break;
         }
+        if (file.read(reinterpret_cast<uint8_t*>(&tempGlyph), sizeof(EpdGlyph)) != sizeof(EpdGlyph)) {
+          LOG_ERR("SDCF", "buildAdvanceTable: short glyph read (style %u, glyph %d)", si, gIdx);
+          break;
+        }
+        lastReadIndex = gIdx;
+        const bool valid = glyphEntryValid(s, tempGlyph, wanted.codepoint);
+        if (!valid && !lastAttempt) break;
+        staged[fetched].codepoint = wanted.codepoint;
+        staged[fetched].advanceX = valid ? tempGlyph.advanceX : 0;
+        fetched++;
       }
-      if (file.read(reinterpret_cast<uint8_t*>(&tempGlyph), sizeof(EpdGlyph)) != sizeof(EpdGlyph)) {
-        LOG_ERR("SDCF", "buildAdvanceTable: short glyph read (style %u, glyph %d)", si, gIdx);
-        break;
-      }
-      lastReadIndex = gIdx;
-      staged[fetched].codepoint = mappings[i].codepoint;
-      staged[fetched].advanceX = glyphEntryValid(s, tempGlyph, mappings[i].codepoint) ? tempGlyph.advanceX : 0;
-      fetched++;
+      file.close();
     }
-    file.close();
 
     if (fetched > 0) {
       // Sort staged by codepoint, then merge into the persistent table.
