@@ -183,6 +183,8 @@ pictures and fonts are fixed.
   longer saves that place over yours. Not tried on a reader yet.
 - **Cut covers**: a reset or a full card while a cover is being prepared no longer leaves half a picture for good, and
   a card error no longer makes the reader give up on a cover that is fine. Not tried on a reader yet.
+- **Broken PNG pictures**: a book picture or a sleep picture that is not really a PNG no longer keeps memory until the
+  next restart. Not tried on a reader yet.
 
 #### Added
 

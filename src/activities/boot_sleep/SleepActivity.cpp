@@ -1625,6 +1625,7 @@ void SleepActivity::renderOverlaySleepScreen(Bitmap* cover) const {
     int rc = png->open(filename.c_str(), pngSleepOpen, pngSleepClose, pngSleepRead, pngSleepSeek, pngOverlayDraw);
     if (rc != PNG_SUCCESS) {
       LOG_ERR("SLP", "PNG overlay open failed for %s: %d", filename.c_str(), rc);
+      png->close();
       return OverlayDrawResult::Failed;
     }
 
@@ -1695,6 +1696,7 @@ void SleepActivity::renderOverlaySleepScreen(Bitmap* cover) const {
       rc = png->open(filename.c_str(), pngSleepOpen, pngSleepClose, pngSleepRead, pngSleepSeek, pngOverlayDraw);
       if (rc != PNG_SUCCESS) {
         LOG_ERR("SLP", "PNG grayscale open failed for %s: %d", filename.c_str(), rc);
+        png->close();
         return grayscaleFallback();
       }
 

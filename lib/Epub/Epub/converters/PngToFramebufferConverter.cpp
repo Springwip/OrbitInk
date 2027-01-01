@@ -333,8 +333,10 @@ bool PngToFramebufferConverter::getDimensionsStatic(const std::string& imagePath
   int rc = png->open(imagePath.c_str(), pngOpenWithHandle, pngCloseWithHandle, pngReadWithHandle, pngSeekWithHandle,
                      nullptr);
 
-  if (rc != 0) {
+  // The decoder answers success, without a size, when the file itself does not open.
+  if (rc != PNG_SUCCESS || png->getWidth() <= 0) {
     LOG_ERR("PNG", "Failed to open PNG for dimensions: %d", rc);
+    png->close();  // a file that is not a PNG was opened all the same
     delete png;
     return false;
   }
@@ -372,6 +374,7 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
                                          pngSeekWithHandle, pngDrawCallback);
   if (rc != PNG_SUCCESS) {
     LOG_ERR("PNG", "Failed to open PNG: %d", rc);
+    png->close();
     delete png;
     return false;
   }
