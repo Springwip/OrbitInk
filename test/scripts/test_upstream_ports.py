@@ -39,11 +39,11 @@ class KeyboardEntryActivity {
   bool passwordVisible = false, cursorMode = false;
   size_t cursorPos = 0;
   static size_t utf8Prev(const std::string&, size_t);
-  std::string displayTextForCurrentState() const;
+  std::string displayTextFor(std::string, size_t) const;
 };
 '''
 source += function(keyboard, 'size_t KeyboardEntryActivity::utf8Prev(')
-source += function(keyboard, 'std::string KeyboardEntryActivity::displayTextForCurrentState(')
+source += function(keyboard, 'std::string KeyboardEntryActivity::displayTextFor(')
 source += r'''
 namespace BidiUtils { bool isTransparentMark(uint32_t cp) { return cp == 0x05b0; } }
 struct EpdFontFamily {
@@ -90,13 +90,13 @@ int main() {
       k.inputType = KeyboardEntryActivity::InputType::Password;
       k.passwordVisible = false;
       k.cursorMode = true;
-      assert(k.displayTextForCurrentState() == std::string(text.size(), '*'));
+      assert(k.displayTextFor(text, cursor) == std::string(text.size(), '*'));
       k.cursorMode = false;
       const size_t prev = k.utf8Prev(text, cursor);
-      assert(k.displayTextForCurrentState() == std::string(prev, '*') + text.substr(prev, cursor-prev) + std::string(text.size()-cursor, '*'));
-      k.passwordVisible = true; assert(k.displayTextForCurrentState() == text);
+      assert(k.displayTextFor(text, cursor) == std::string(prev, '*') + text.substr(prev, cursor-prev) + std::string(text.size()-cursor, '*'));
+      k.passwordVisible = true; assert(k.displayTextFor(text, cursor) == text);
       k.passwordVisible = false; k.inputType = KeyboardEntryActivity::InputType::Url;
-      assert(k.displayTextForCurrentState() == text);
+      assert(k.displayTextFor(text, cursor) == text);
     }
   }
   assert(measure("aaaaaaaaaa") == 10); // Previously rounds 170/16 once, giving 11.

@@ -88,6 +88,7 @@ void ControlsOptionsActivity::onEnter() {
 void ControlsOptionsActivity::onExit() { Activity::onExit(); }
 
 void ControlsOptionsActivity::rebuildSettingsList() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   settings.clear();
   powerSettings.clear();
   homeButtonSettings.clear();

@@ -557,7 +557,7 @@ void ActivityManager::renderTaskLoop() {
     // Acquire the lock before reading currentActivity to avoid a TOCTOU race
     // where the main task deletes the activity between the null-check and render().
     RenderLock lock;
-    if (enteringActivity && !entryRenderRequested) {
+    if ((enteringActivity && !entryRenderRequested) || framesHeld) {
       requestedUpdate = true;
       continue;
     }
@@ -747,8 +747,10 @@ void ActivityManager::processPendingActivities() {
           // Move it here to avoid the case where handler calling another startActivityForResult()
           auto handler = std::move(currentActivity->resultHandler);
           currentActivity->resultHandler = nullptr;
-          lock.unlock();  // Handler may acquire its own lock
+          framesHeld = true;  // what the screen draws is about to change
+          lock.unlock();      // Handler may acquire its own lock
           handler(pendingResult);
+          framesHeld = false;
         }
 
         // Continue an explicit Home/Reader unwind through each child using
@@ -1576,6 +1578,7 @@ ScreenshotInfo ActivityManager::getScreenshotInfo() const {
 
 void ActivityManager::requestUpdate(bool immediate) {
   if (immediate) {
+    framesHeld = false;
     if (renderTaskHandle) {
       xTaskNotify(renderTaskHandle, 1, eIncrement);
     }
@@ -1623,6 +1626,7 @@ RequestUpdateResult ActivityManager::requestUpdateAndWait(const bool backdropOnl
     waitingTaskHandle = currentTask;
     // onEnter explicitly promises that its state is ready for this one render.
     entryRenderRequested = enteringActivity;
+    framesHeld = false;
     backdropRenderRequested = backdropOnly;
   }
   xTaskNotify(renderTaskHandle, 1, eIncrement);
@@ -1633,6 +1637,7 @@ RequestUpdateResult ActivityManager::requestUpdateAndWait(const bool backdropOnl
 // RenderLock
 
 RenderLock::RenderLock(const Mode mode) {
+  if (mode == Mode::IfNotHeld && heldByCurrentTask()) return;
   isLocked = xSemaphoreTake(activityManager.renderingMutex, mode == Mode::Try ? 0 : portMAX_DELAY) == pdTRUE;
   assert(mode == Mode::Try || isLocked);
 }
@@ -1640,6 +1645,14 @@ RenderLock::RenderLock(const Mode mode) {
 RenderLock::RenderLock([[maybe_unused]] Activity&, const Mode mode) : RenderLock(mode) {}
 
 RenderLock::~RenderLock() { unlock(); }
+
+FrameHold::FrameHold() {
+  // Once the lock is free, the frame being drawn is done and no other one starts.
+  const RenderLock lock(RenderLock::Mode::IfNotHeld);
+  heldBefore = activityManager.framesHeld.exchange(true);
+}
+
+FrameHold::~FrameHold() { activityManager.framesHeld = heldBefore; }
 
 void RenderLock::unlock() {
   if (isLocked) {

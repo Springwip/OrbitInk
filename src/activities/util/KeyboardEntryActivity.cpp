@@ -315,14 +315,22 @@ void KeyboardEntryActivity::insertUtf8(const char* out) {
   if (!out || !*out) return;
   const size_t n = strlen(out);
   if (maxLength != 0 && text.length() + n > maxLength) return;
+  const std::lock_guard<std::mutex> lock(textLock);
   if (cursorPos > text.length()) cursorPos = text.length();
   text.insert(cursorPos, out, n);
   cursorPos += n;
 }
 
+void KeyboardEntryActivity::clearText() {
+  const std::lock_guard<std::mutex> lock(textLock);
+  text.clear();
+  cursorPos = 0;
+}
+
 bool KeyboardEntryActivity::backspaceUtf8() {
   if (text.empty() || cursorPos == 0) return false;
   const size_t prev = utf8Prev(text, cursorPos);
+  const std::lock_guard<std::mutex> lock(textLock);
   text.erase(prev, cursorPos - prev);
   cursorPos = prev;
   return true;
@@ -372,8 +380,7 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
       return false;
     case fui::QWERTY_KEY_BACKSPACE:
       if (longPress) {
-        text.clear();
-        cursorPos = 0;
+        clearText();
         return true;
       }
       delPressCount++;
@@ -405,8 +412,7 @@ bool KeyboardEntryActivity::clearAllOrAltOnSelected() {
   const fui::KeyboardKey* key = selectedKey();
   if (!key) return false;
   if (key->value == fui::QWERTY_KEY_BACKSPACE) {
-    text.clear();
-    cursorPos = 0;
+    clearText();
     return true;
   }
   // Explicit alts and the letter case-flip, same as touch long-press.
@@ -418,21 +424,16 @@ bool KeyboardEntryActivity::clearAllOrAltOnSelected() {
   return false;
 }
 
-std::string KeyboardEntryActivity::displayTextForCurrentState() const {
-  std::string displayText = text;
-  if (inputType != InputType::Password || passwordVisible) {
-    return displayText;
-  }
+std::string KeyboardEntryActivity::displayTextFor(std::string shown, const size_t cursor) const {
+  if (inputType != InputType::Password || passwordVisible) return shown;
 
   // Keep byte offsets aligned with text, but never reveal a lone UTF-8 byte.
-  const size_t revealEnd = cursorMode ? 0 : std::min(cursorPos, text.length());
-  const size_t revealStart = utf8Prev(text, revealEnd);
-  for (size_t i = 0; i < displayText.length(); i++) {
-    if (i < revealStart || i >= revealEnd) {
-      displayText[i] = '*';
-    }
+  const size_t revealEnd = cursorMode ? 0 : std::min(cursor, shown.length());
+  const size_t revealStart = utf8Prev(shown, revealEnd);
+  for (size_t i = 0; i < shown.length(); i++) {
+    if (i < revealStart || i >= revealEnd) shown[i] = '*';
   }
-  return displayText;
+  return shown;
 }
 
 int KeyboardEntryActivity::measureRange(std::string& s, const int start, const int end) const {
@@ -503,7 +504,7 @@ KeyboardEntryActivity::InputFieldTouchTarget KeyboardEntryActivity::inputFieldTo
   const int textAreaWidth = pageWidth - 2 * effectiveMargin - toggleReserve;
   const int maxLineWidth = textAreaWidth;
   const bool centerText = centeredText();
-  std::string displayText = displayTextForCurrentState();
+  std::string displayText = displayTextFor(text, cursorPos);
 
   int lineStartIdx = 0;
   int lineY = inputStartY;
@@ -633,8 +634,8 @@ void KeyboardEntryActivity::loop() {
 #ifdef SIMULATOR
   // Scripted "ms:TEXT:value": typed and confirmed as a user would (n° 14).
   if (std::string typed; simulator_text_input::takeDue(typed)) {
-    text = maxLength > 0 ? typed.substr(0, maxLength) : typed;  // 0: no limit
-    cursorPos = text.length();
+    clearText();
+    insertUtf8((maxLength > 0 ? typed.substr(0, maxLength) : typed).c_str());  // 0: no limit
     if (text.length() >= minLength) {
       onComplete(text);
       return;
@@ -930,7 +931,15 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int inputStartY = inputTop();
   int inputHeight = 0;
 
-  std::string displayText = displayTextForCurrentState();
+  // The keys go on writing in the field while this frame is drawn: it shows one state of it.
+  std::string typed;
+  size_t cursor = 0;
+  {
+    const std::lock_guard<std::mutex> lock(textLock);
+    typed = text;
+    cursor = cursorPos;
+  }
+  std::string displayText = displayTextFor(typed, cursor);
 
   const bool isPassword = (inputType == InputType::Password);
   const int effectiveMargin = textFieldMargin();
@@ -945,13 +954,13 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   // The cursor spans a whole code point: a lone byte of it renders as a replacement glyph.
   // Masking is per byte, so displayText keeps text's length and the same span applies to both.
-  const size_t cursorCharBytes = (cursorPos < text.length()) ? utf8Next(text, cursorPos) - cursorPos : 0;
+  const size_t cursorCharBytes = (cursor < typed.length()) ? utf8Next(typed, cursor) - cursor : 0;
   char cursorChar[8] = {};         // the character under the cursor
   char displayCursorChar[8] = {};  // same span of displayText, masked for passwords
   if (cursorCharBytes > 0) {
     const size_t n = std::min(cursorCharBytes, sizeof(cursorChar) - 1);
-    memcpy(cursorChar, text.data() + cursorPos, n);
-    memcpy(displayCursorChar, displayText.data() + cursorPos, n);
+    memcpy(cursorChar, typed.data() + cursor, n);
+    memcpy(displayCursorChar, displayText.data() + cursor, n);
   }
 
   int cursorCharWidth = 6;
@@ -975,13 +984,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
       const int lineStartX = centerText ? effectiveMargin + (maxLineWidth - textWidth) / 2 : effectiveMargin;
       const bool isLastLine = (lineEndIdx == static_cast<int>(displayText.length()));
       bool isCursorLine = false;
-      if (!cursorDrawn && cursorPos >= lineStartIdx &&
-          (isLastLine ? cursorPos <= lineEndIdx : cursorPos < lineEndIdx)) {
+      if (!cursorDrawn && cursor >= lineStartIdx && (isLastLine ? cursor <= lineEndIdx : cursor < lineEndIdx)) {
         std::string beforeCursor;
         if (isPassword && !passwordVisible && cursorMode) {
-          beforeCursor = std::string(cursorPos - lineStartIdx, '*');
+          beforeCursor = std::string(cursor - lineStartIdx, '*');
         } else {
-          beforeCursor = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
+          beforeCursor = displayText.substr(lineStartIdx, cursor - lineStartIdx);
         }
         int beforeWidth = renderer.getTextAdvanceX(fieldFont, beforeCursor.c_str(), EpdFontFamily::REGULAR);
         int throughCursorWidth = beforeWidth;
@@ -1007,11 +1015,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
         // Draw text in 3 parts to avoid block cursor overflowing onto next char.
         // displayText uses '*' for all chars; actual char may be wider than '*'.
         // Part 1: chars before cursor position
-        const std::string part1 = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
+        const std::string part1 = displayText.substr(lineStartIdx, cursor - lineStartIdx);
         renderer.drawText(fieldFont, lineStartX, inputStartY + inputHeight, part1.c_str());
         // Part 2: skip cursor slot (block + actual char drawn later)
         // Part 3: chars after cursor position (skip char under cursor), starting at cursorPixelX + cursorCharWidth
-        const int afterStart = static_cast<int>(cursorPos + cursorCharBytes);
+        const int afterStart = static_cast<int>(cursor + cursorCharBytes);
         const int afterEnd = lineEndIdx;
         if (afterStart < afterEnd) {
           const std::string part3 = displayText.substr(afterStart, afterEnd - afterStart);
@@ -1049,13 +1057,13 @@ void KeyboardEntryActivity::render(RenderLock&&) {
                       pageWidth - 2 * lineMargin);
   }
 
-  if (cursorMode && !togglePos && cursorPos <= displayText.length()) {
+  if (cursorMode && !togglePos && cursor <= displayText.length()) {
     static constexpr int blockPadding = 1;
     renderer.fillRect(cursorPixelX - blockPadding, cursorLineY, cursorCharWidth + blockPadding * 2, lineHeight, true);
     if (cursorCharBytes > 0) {
       renderer.drawText(fieldFont, cursorPixelX, cursorLineY, cursorChar, false);
     }
-  } else if (cursorPos <= displayText.length()) {
+  } else if (cursor <= displayText.length()) {
     static constexpr int serifW = 3;
     const int cX = cursorPixelX;
     const int cY = cursorLineY;
@@ -1082,7 +1090,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     }
   }
 
-  if (!mappedInput.hasTouchHardware() && hintVisible && cursorMode && !text.empty()) {
+  if (!mappedInput.hasTouchHardware() && hintVisible && cursorMode && !typed.empty()) {
     const int hintLh = renderer.getLineHeight(SMALL_FONT_ID);
     const int underlineY = inputStartY + inputHeight + lineHeight + metrics.verticalSpacing;
     const int hintY = underlineY + 4;
@@ -1147,11 +1155,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     } else if (urlPanel) {
       drawTip(tr(STR_KB_HINT_EXIT_URL_MODE), y);
       y += tipsLh;
-      if (!text.empty()) {
+      if (!typed.empty()) {
         drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
       }
     } else if (symbols) {
-      if (!text.empty()) {
+      if (!typed.empty()) {
         drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
       }
     } else {
@@ -1169,7 +1177,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
         drawTip(tr(STR_KB_HINT_URL_SNIPPETS), y);
         y += tipsLh;
       }
-      if (!text.empty()) {
+      if (!typed.empty()) {
         drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
       }
     }

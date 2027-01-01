@@ -66,6 +66,7 @@ SavedItemsHomeActivity::SavedItemsHomeActivity(GfxRenderer& renderer, MappedInpu
       app(uiTarget, uiTarget.deviceContext()) {}
 
 void SavedItemsHomeActivity::reloadSavedBooks() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   books.clear();
 
   std::vector<BookmarkedBookEntry> bookmarkedBooks;

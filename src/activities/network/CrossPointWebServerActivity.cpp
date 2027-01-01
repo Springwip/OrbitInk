@@ -297,8 +297,8 @@ void CrossPointWebServerActivity::startAccessPoint() {
   const IPAddress apIP = WiFi.softAPIP();
   char ipStr[16];
   snprintf(ipStr, sizeof(ipStr), "%d.%d.%d.%d", apIP[0], apIP[1], apIP[2], apIP[3]);
-  connectedIP = ipStr;
-  connectedSSID = AP_SSID;
+  setDrawn(connectedIP, ipStr);
+  setDrawn(connectedSSID, AP_SSID);
 
   // Start mDNS for hostname resolution
   restartMdns(AP_HOSTNAME, "WEBACT");

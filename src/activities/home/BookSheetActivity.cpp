@@ -535,6 +535,7 @@ void BookSheetActivity::openReader() {
 
 void BookSheetActivity::openNext() {
   if (nextPath.empty()) return;
+  const FrameHold hold;  // render() reads what is rebuilt here
   path = nextPath;
   load();
   requestUpdate();

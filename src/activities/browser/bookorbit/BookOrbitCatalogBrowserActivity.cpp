@@ -206,7 +206,7 @@ void BookOrbitCatalogBrowserActivity::openAccountSetup() {
       return;
     }
     LOG_INF("BookOrbit", "Account set up: loading the catalog");
-    errorMessage.clear();
+    setDrawn(errorMessage, {});
     state = BrowserState::CHECK_WIFI;
     requestUpdate();
     checkAndConnectWifi();
@@ -301,7 +301,7 @@ void BookOrbitCatalogBrowserActivity::openLocalBook(const std::string& path) {
 
 void BookOrbitCatalogBrowserActivity::showLoadingBeforeFetch() {
   state = BrowserState::LOADING;
-  statusMessage = tr(STR_LOADING);
+  setDrawn(statusMessage, tr(STR_LOADING));
   if (requestUpdateAndWait() != RequestUpdateResult::Rendered) {
     LOG_ERR("BookOrbit", "Loading screen could not be rendered before catalog fetch");
     requestUpdate(true);
@@ -310,8 +310,8 @@ void BookOrbitCatalogBrowserActivity::showLoadingBeforeFetch() {
 
 void BookOrbitCatalogBrowserActivity::showFetchError() {
   state = BrowserState::ERROR;
-  errorMessage = BookOrbitCatalogClient::lastFetchBadResponse ? tr(STR_BOOKORBIT_CATALOG_BAD_RESPONSE)
-                                                              : tr(STR_BOOKORBIT_CATALOG_ERROR);
+  setDrawn(errorMessage, BookOrbitCatalogClient::lastFetchBadResponse ? tr(STR_BOOKORBIT_CATALOG_BAD_RESPONSE)
+                                                                      : tr(STR_BOOKORBIT_CATALOG_ERROR));
   requestUpdate();
 }
 
@@ -750,7 +750,7 @@ void BookOrbitCatalogBrowserActivity::settleListingState() {
   const bool filteredEmpty = navLevel == NavLevel::Books && !bookList.local && bookList.query.shelf.empty() &&
                              bookList.query.readStatus != bookList.defaultReadStatus;
   state = window.empty() && !filteredEmpty ? BrowserState::ERROR : BrowserState::BROWSING;
-  if (window.empty()) errorMessage = tr(STR_NO_ENTRIES);
+  if (window.empty()) setDrawn(errorMessage, tr(STR_NO_ENTRIES));
 }
 
 // What an empty list says, by why it is empty: nothing downloaded or in progress on the
@@ -1326,7 +1326,7 @@ void BookOrbitCatalogBrowserActivity::showDownloadScreen(const std::string& titl
   // Truncate once, up front: render() used to re-truncate this unchanging title on
   // every progress repaint, an avoidable heap allocation racing the TLS session's
   // own tight budget mid-download (see HttpDownloader heap notes).
-  statusMessage = renderer.truncatedText(UI_10_FONT_ID, title.c_str(), renderer.getScreenWidth() - 40);
+  setDrawn(statusMessage, renderer.truncatedText(UI_10_FONT_ID, title.c_str(), renderer.getScreenWidth() - 40));
   downloadProgress = downloadTotal = 0;
   downloadCount++;
   goHomeAfterCancel = false;
@@ -1429,7 +1429,7 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   BookOrbitCatalogFile epubFile;
   if (!BookOrbitCatalogDownload::findEpubFile(detail, epubFile)) {
     state = BrowserState::ERROR;
-    errorMessage = tr(STR_NO_EPUB_FORMAT);
+    setDrawn(errorMessage, tr(STR_NO_EPUB_FORMAT));
     requestUpdate();
     return;
   }
@@ -1460,7 +1460,7 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   }
   if (!BookOrbitCatalogDownload::makeFolders(finalPath)) {
     state = BrowserState::ERROR;
-    errorMessage = tr(STR_DOWNLOAD_FAILED);
+    setDrawn(errorMessage, tr(STR_DOWNLOAD_FAILED));
     requestUpdate();
     return;
   }
@@ -1508,7 +1508,8 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
     mappedInput.suppressNextBackRelease();
   } else {
     LOG_ERR("BookOrbit", "Download failed (err=%d)", static_cast<int>(result));
-    errorMessage = result == HttpDownloader::INSUFFICIENT_SPACE ? tr(STR_SD_CARD_FULL) : tr(STR_DOWNLOAD_FAILED);
+    setDrawn(errorMessage,
+             result == HttpDownloader::INSUFFICIENT_SPACE ? tr(STR_SD_CARD_FULL) : tr(STR_DOWNLOAD_FAILED));
   }
 
   // A download from Home goes back there once done or cancelled; a failure first shows
@@ -1558,7 +1559,7 @@ bool BookOrbitCatalogBrowserActivity::findMissingBooks(MissingBooks& missing) {
       if (!missing.ids) {
         LOG_ERR("BookOrbit", "Download missing books: no memory to list %d books", total);
         state = BrowserState::ERROR;
-        errorMessage = tr(STR_MEMORY_ERROR);
+        setDrawn(errorMessage, tr(STR_MEMORY_ERROR));
         requestUpdate();
         return false;
       }

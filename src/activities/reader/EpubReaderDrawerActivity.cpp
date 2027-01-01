@@ -572,7 +572,7 @@ void EpubReaderDrawerActivity::onEnter() {
 
 void EpubReaderDrawerActivity::onExit() {
   commitSettings();
-  ownedPreviewModel.reset();
+  setDrawn(ownedPreviewModel, nullptr);
   if (!mappedInput.hasTouchHardware()) {
     const auto heap = MemoryBudget::snapshot();
     LOG_DBG("ERDM", "Button preview released: free=%u maxAlloc=%u", heap.freeHeap, heap.maxAllocHeap);
@@ -612,6 +612,7 @@ void EpubReaderDrawerActivity::discoverFonts() {
 }
 
 void EpubReaderDrawerActivity::refreshTtfRenderingRow() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   paneRows.erase(std::remove(paneRows.begin(), paneRows.end(), RowId::TtfRendering), paneRows.end());
   if (state.pane == ReaderDrawerPane::ReaderFont && sdFontSystem.isScalableFamily(draft.sdFontFamilyName.data())) {
     const auto spacing = std::find(paneRows.begin(), paneRows.end(), RowId::CharacterSpacing);
@@ -620,6 +621,7 @@ void EpubReaderDrawerActivity::refreshTtfRenderingRow() {
 }
 
 void EpubReaderDrawerActivity::rebuildTtfRenderingRows() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   paneRows = {RowId::TtfHinting, RowId::TtfRaster};
   if (ttfRenderProfile.hinting == 1) paneRows.push_back(RowId::TtfInterpreter);
   paneRows.push_back(RowId::TtfWeight);
@@ -798,7 +800,7 @@ void EpubReaderDrawerActivity::closeAndReturn(const bool cancelled, const EpubRe
   finishTtfRenderingEdit();
   const bool changed = didChangeSettings;
   commitSettings();
-  ownedPreviewModel.reset();
+  setDrawn(ownedPreviewModel, nullptr);
   if (!mappedInput.hasTouchHardware()) previewModel = nullptr;
   MenuResult menu{cancelled ? -1 : static_cast<int>(action), draft.orientation, changed};
   menu.drawerState = state;
@@ -1637,13 +1639,13 @@ void EpubReaderDrawerActivity::openPane(const ReaderDrawerPane pane) {
     keypadBackspaceFocused = false;
     resetKeypadEntry();
   }
-  paneRows.clear();
+  setDrawn(paneRows, {});
   if (pane == ReaderDrawerPane::ReaderFont) {
-    paneRows = {RowId::FontFamily, RowId::FontSize, RowId::CharacterSpacing};
+    setDrawn(paneRows, {RowId::FontFamily, RowId::FontSize, RowId::CharacterSpacing});
     refreshTtfRenderingRow();
   }
   if (pane == ReaderDrawerPane::DictionaryFont) {
-    paneRows = {RowId::DictionaryFontFamily, RowId::DictionaryFontSize};
+    setDrawn(paneRows, {RowId::DictionaryFontFamily, RowId::DictionaryFontSize});
   }
   if (pane == ReaderDrawerPane::TtfRendering) {
     ttfRenderProfile = TTF_RENDER_PROFILES.profileFor(draft.sdFontFamilyName.data());
@@ -1690,13 +1692,13 @@ void EpubReaderDrawerActivity::closePane() {
   } else {
     state.pane = ReaderDrawerPane::Root;
   }
-  paneRows.clear();
+  setDrawn(paneRows, {});
   if (state.pane == ReaderDrawerPane::ReaderFont) {
-    paneRows = {RowId::FontFamily, RowId::FontSize, RowId::CharacterSpacing};
+    setDrawn(paneRows, {RowId::FontFamily, RowId::FontSize, RowId::CharacterSpacing});
     refreshTtfRenderingRow();
   }
   if (state.pane == ReaderDrawerPane::DictionaryFont) {
-    paneRows = {RowId::DictionaryFontFamily, RowId::DictionaryFontSize};
+    setDrawn(paneRows, {RowId::DictionaryFontFamily, RowId::DictionaryFontSize});
   }
   if (state.pane == ReaderDrawerPane::TtfRendering) rebuildTtfRenderingRows();
   state.paneTopIndex = 0;
@@ -1723,7 +1725,7 @@ void EpubReaderDrawerActivity::activateListIndex(const int index) {
   if (state.pane == ReaderDrawerPane::Dictionary) {
     if (index < 0 || index >= static_cast<int>(dictionaryPaths.size())) return;
     if (saveBookDictionary(dictionaryPaths[static_cast<size_t>(index)])) {
-      bookDictionaryPath = dictionaryPaths[static_cast<size_t>(index)];
+      setDrawn(bookDictionaryPath, dictionaryPaths[static_cast<size_t>(index)]);
       if (menuShown()) {
         closePane();
         return;
@@ -1739,7 +1741,7 @@ void EpubReaderDrawerActivity::activateListIndex(const int index) {
     if (index < 0 || index >= static_cast<int>(fontSettingIndexes.size())) return;
     if (state.pendingFontIndex == index) {
       state.pane = ReaderDrawerPane::ReaderFont;
-      paneRows = {RowId::FontFamily, RowId::FontSize, RowId::CharacterSpacing};
+      setDrawn(paneRows, {RowId::FontFamily, RowId::FontSize, RowId::CharacterSpacing});
       refreshTtfRenderingRow();
       state.pendingFontIndex = -1;
       state.selectedIndex = 0;
@@ -2207,8 +2209,8 @@ void EpubReaderDrawerActivity::openEnumOptions(const RowId row, const StrId titl
   if (labels.empty() || labels.size() != values.size()) return;
   enumOptionRow = row;
   enumOptionTitle = title;
-  enumOptionLabels = std::move(labels);
-  enumOptionValues = std::move(values);
+  setDrawn(enumOptionLabels, std::move(labels));
+  setDrawn(enumOptionValues, std::move(values));
   enumOptionSelectedIndex =
       static_cast<int16_t>(std::clamp(selectedIndex, 0, static_cast<int>(enumOptionLabels.size()) - 1));
   previewedEnumOptionIndex = -1;

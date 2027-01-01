@@ -323,6 +323,7 @@ SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& ma
       app(uiTarget, uiTarget.deviceContext()) {}
 
 void SettingsActivity::rebuildSettingsLists() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   displaySettings.clear();
   displaySleepSettings.clear();
   displayFrontlightSettings.clear();
@@ -425,6 +426,7 @@ void SettingsActivity::rebuildSettingsLists() {
 }
 
 void SettingsActivity::setCurrentSettingsForCategory() {
+  const RenderLock lock(RenderLock::Mode::IfNotHeld);
   if (isFileBrowserView()) {
     currentSettings = &fileBrowserSettings;
     settingsCount = static_cast<int>(currentSettings->size());

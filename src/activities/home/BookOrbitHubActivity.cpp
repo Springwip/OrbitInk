@@ -115,6 +115,7 @@ void BookOrbitHubActivity::onEnter() {
 }
 
 void BookOrbitHubActivity::load() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   hasAccount = BOOKORBIT_STORE.hasCredentials();
   syncedAt = 0;
   if (hasAccount) {

@@ -120,6 +120,7 @@ struct Activity {
 };
 enum class RequestUpdateResult { Rendered, Rejected };
 struct ActivityManager {
+  std::atomic<bool> framesHeld{false};
   bool enteringActivity = false, entryRenderRequested = false, backdropRenderRequested = false;
   bool restoredActivityNeedsRender = false;
   std::atomic<bool> requestedUpdate{false};
@@ -130,6 +131,7 @@ struct ActivityManager {
   std::unique_ptr<Activity> currentActivity = std::make_unique<Activity>();
   void renderTaskLoop();
   RequestUpdateResult requestUpdateAndWait(bool backdropOnly);
+  void requestUpdate(bool immediate);
 };
 @FUNCTIONS@
 int main() {
@@ -167,6 +169,20 @@ int main() {
     RenderLock lock;
     if (manager.requestUpdateAndWait(false) != RequestUpdateResult::Rejected) result = 1;
   }
+  // A screen rewrites what it draws: a frame asked for earlier waits, an explicit one does not.
+  if (!result) {
+    const int before = frames;
+    manager.framesHeld = true;
+    xTaskNotify(&render, 1, eIncrement);
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    const bool held = frames == before && manager.requestedUpdate;
+    manager.requestUpdate(true);
+    while (frames == before && held) std::this_thread::yield();
+    if (!held) {
+      std::puts("a frame was drawn from data being rewritten");
+      result = 1;
+    }
+  }
   stopping = true;
   { std::lock_guard<std::mutex> g(render.m); render.cv.notify_all(); }
   thread.join();
@@ -176,7 +192,7 @@ int main() {
 
 functions = function("void ActivityManager::renderTaskLoop() {") + function(
     "RequestUpdateResult ActivityManager::requestUpdateAndWait(const bool backdropOnly) {"
-)
+) + function("void ActivityManager::requestUpdate(bool immediate) {")
 assert re.search(r"currentActivity->render\(std::move\(lock\)\)", functions)
 with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / "test.cpp"

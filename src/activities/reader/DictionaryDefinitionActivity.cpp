@@ -659,6 +659,7 @@ void DictionaryDefinitionActivity::drawModalFrame() const {
 // definition) and counts all lines to recompute totalPages. Called on entry and
 // on every page turn (Stage 2a: re-parse every turn, both directions).
 void DictionaryDefinitionActivity::loadPage(int page) {
+  const FrameHold hold;  // render() reads what is rebuilt here
   MemoryBudget::logHeapShape("dict.page_before");
   layoutLines.clear();
   layoutLines.reserve(static_cast<size_t>(linesPerPage) + 1);
@@ -1123,7 +1124,7 @@ void DictionaryDefinitionActivity::openDictionarySwitch(const std::string& displ
       return;
     }
     Dictionary::setLookupDictPathOverride(selection->path.c_str());
-    dictionaryName_ = dictionaryNameFromPath(selection->path);
+    setDrawn(dictionaryName_, dictionaryNameFromPath(selection->path));
     dictionarySwitchLookupInProgress = true;
     controller.startLookup(headword, false, false);
   });

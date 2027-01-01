@@ -203,6 +203,7 @@ int EpubReaderClippingListActivity::getDetailPageCount() const {
 }
 
 void EpubReaderClippingListActivity::closeDetail() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   detailMode = false;
   detailPage = 0;
   detailText.clear();
@@ -231,6 +232,7 @@ bool EpubReaderClippingListActivity::selectedClippingOrphaned() const {
 }
 
 void EpubReaderClippingListActivity::openSelectedDetail() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   if (selectedIndex < 0 || selectedIndex >= static_cast<int>(CLIPPINGS.clippingCount())) return;
 
   std::string text;
@@ -252,6 +254,7 @@ void EpubReaderClippingListActivity::openSelectedDetail() {
 }
 
 void EpubReaderClippingListActivity::rebuildDetailLayoutIfNeeded() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   const int textWidth = getDetailTextWidth();
   const int linesPerPage = getDetailLinesPerPage();
   if (textWidth == detailLayoutWidth && linesPerPage == detailLinesPerPage && !detailLines.empty()) return;
@@ -264,6 +267,7 @@ void EpubReaderClippingListActivity::rebuildDetailLayoutIfNeeded() {
 }
 
 void EpubReaderClippingListActivity::deleteSelectedClipping() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   if (selectedIndex < 0 || selectedIndex >= static_cast<int>(CLIPPINGS.clippingCount())) return;
 
   if (!CLIPPINGS.removeClippingAt(static_cast<size_t>(selectedIndex))) return;

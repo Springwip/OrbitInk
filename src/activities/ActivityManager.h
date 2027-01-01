@@ -70,6 +70,7 @@ enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, BOOKORBIT_BROWSER, FILE_T
  */
 class ActivityManager {
   friend class RenderLock;
+  friend class FrameHold;
 
  protected:
   GfxRenderer& renderer;
@@ -107,6 +108,9 @@ class ActivityManager {
   // with requestUpdateAndWait(), but stale/asynchronous notifications must wait.
   bool enteringActivity = false;
   bool entryRenderRequested = false;
+  // No frame starts while a screen rewrites what it draws (FrameHold, result handlers),
+  // unless requestUpdate(true) or requestUpdateAndWait() says that it is ready.
+  std::atomic<bool> framesHeld{false};
   // Guarded by RenderLock. The next render only has to supply the pixels behind
   // a partial-screen overlay, so the activity may skip its panel refresh.
   bool backdropRenderRequested = false;

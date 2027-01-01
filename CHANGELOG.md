@@ -176,6 +176,9 @@ pictures and fonts are fixed.
   tried on a reader yet.
 - **Clock**: one wrong date received from the network no longer comes back at every restart; the next time sync removes
   it for good. Not tried on a reader yet.
+- **Screens drawn while they change**: a list or a text replaced during a redraw could show wrong characters, or
+  restart the reader at worst. Settings, Wi-Fi, OPDS, BookOrbit, highlights, dictionaries, the book sheet, the reader
+  menu and the keyboard are covered. Not tried on a reader yet.
 
 #### Added
 

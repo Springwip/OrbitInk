@@ -237,7 +237,7 @@ bool DictionarySelectActivity::applySelection() {
     } else {
       LOG_ERR("DSEL", "Could not save per-book dictionary");
     }
-    currentBookDictPath = folder;
+    setDrawn(currentBookDictPath, folder);
   }
   return true;
 }

@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <utility>
 
@@ -51,6 +52,9 @@ class KeyboardEntryActivity : public Activity {
   std::string title;
   const char* fieldLabel = nullptr;
   const char* submitLabel = nullptr;
+  // Written by the main task, copied by render(). Not the render lock: a key must not wait for
+  // the panel. Never held while measuring or drawing.
+  std::mutex textLock;
   std::string text;
   size_t maxLength;
   InputType inputType;
@@ -140,7 +144,9 @@ class KeyboardEntryActivity : public Activity {
   void onComplete(std::string text);
   void onCancel();
   InputFieldTouchTarget inputFieldTouchTargetFromPoint(int x, int y, size_t& position) const;
-  std::string displayTextForCurrentState() const;
+  void clearText();
+  // What the field shows for this text and cursor: a password masked, but for its last character.
+  std::string displayTextFor(std::string shown, size_t cursor) const;
   // Advance of s[start, end) measured in place by temporarily null-terminating
   // at `end` — avoids a substr temporary per measurement.
   int measureRange(std::string& s, int start, int end) const;

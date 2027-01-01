@@ -160,7 +160,8 @@ class WifiSelectionActivity final : public Activity {
   void releaseWifiForNetworkList();
   void showWifiScanFailure();
   void processWifiScanResults();
-  void appendHiddenNetworkEntry();
+  void setNetworks(std::vector<WifiNetworkInfo> found);
+  static void appendHiddenNetworkEntry(std::vector<WifiNetworkInfo>& list);
   void selectNetwork(int index);
   void promptHiddenSsid();
   void promptPasswordEntry();

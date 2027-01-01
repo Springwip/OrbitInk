@@ -73,6 +73,7 @@ enum class WifiSelectionState { SCANNING, NETWORK_LIST };
 struct WifiSelectionActivity {
 @CONSTANTS@
   uint8_t scanRetriesLeft = 0;
+  void setNetworks(std::vector<int> found) { networks = std::move(found); }
   unsigned long scanRequestedAt = 0;
   WifiSelectionState state = WifiSelectionState::SCANNING;
   std::vector<int> networks, networkStatuses, networkRowItems;

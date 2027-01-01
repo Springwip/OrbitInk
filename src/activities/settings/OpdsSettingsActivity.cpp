@@ -252,13 +252,15 @@ void OpdsSettingsActivity::handleSelection() {
 }
 
 void OpdsSettingsActivity::updateDownloadFolderLabel() {
+  std::string label;
   if (editServer.downloadFolder.empty()) {
-    downloadFolderLabel = tr(STR_OPDS_USE_DEFAULT);
-    downloadFolderLabel += std::string(tr(STR_LABEL_COLON)) + " ";
-    downloadFolderLabel += SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
+    label = tr(STR_OPDS_USE_DEFAULT);
+    label += std::string(tr(STR_LABEL_COLON)) + " ";
+    label += SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
   } else {
-    downloadFolderLabel = editServer.downloadFolder == "/" ? tr(STR_OPDS_SD_ROOT) : editServer.downloadFolder;
+    label = editServer.downloadFolder == "/" ? tr(STR_OPDS_SD_ROOT) : editServer.downloadFolder;
   }
+  setDrawn(downloadFolderLabel, std::move(label));
 }
 
 void OpdsSettingsActivity::setDownloadFolder(std::string folder) {

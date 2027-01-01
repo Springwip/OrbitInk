@@ -3692,7 +3692,7 @@ struct ScreenCalibrationSmokeTest {
     keyboard->cursorPos = keyboard->text.size();
     keyboard->passwordVisible = false;
     keyboard->cursorMode = false;
-    valid &= keyboard->displayTextForCurrentState() == "***é";
+    valid &= keyboard->displayTextFor(keyboard->text, keyboard->cursorPos) == "***é";
     keyboard->render(std::move(lock));
     capture("upstream-password-utf8");
     keyboard->text.clear();

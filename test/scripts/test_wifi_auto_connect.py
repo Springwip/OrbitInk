@@ -34,6 +34,7 @@ harness = r'''
 #include <vector>
 #define LOG_DBG(...) ((void)0)
 
+template <typename T> void setDrawn(T& field, T value) { field = std::move(value); }
 struct WifiCredential { std::string ssid, password; };
 struct WifiNetworkInfo { std::string ssid; bool hasSavedPassword; };
 struct {

@@ -78,6 +78,7 @@ void InProgressActivity::onEnter() {
 }
 
 void InProgressActivity::load() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   entries.clear();
   localCount = 0;
   // The card's books, most recent first. A finished book is left out; an unknown state is

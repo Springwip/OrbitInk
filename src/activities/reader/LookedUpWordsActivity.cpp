@@ -67,6 +67,7 @@ void LookedUpWordsActivity::onEnter() {
 }
 
 void LookedUpWordsActivity::reloadEntries() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   entries = LookupHistory::load(cachePath);
   labels.clear();
   labels.reserve(entries.size());

@@ -166,6 +166,7 @@ void TtfRenderOptionsActivity::onExit() {
 }
 
 void TtfRenderOptionsActivity::rebuildRows() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   rows_ = {Row::Hinting, Row::Raster};
   if (profile_.hinting == 1) rows_.push_back(Row::Interpreter);
   rows_.push_back(Row::Weight);

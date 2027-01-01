@@ -127,6 +127,7 @@ DiagnosticsActivity::DiagnosticsActivity(GfxRenderer& renderer, MappedInputManag
       app(uiTarget, uiTarget.deviceContext()) {}
 
 void DiagnosticsActivity::refreshSnapshot() {
+  const FrameHold hold;  // render() reads what is rebuilt here
   Diagnostics::capture(snapshot);
   if (!benchKnown && snapshot.lastBench[0]) benchKnown = Diagnostics::parseBenchRow(snapshot.lastBench, bench);
 }
