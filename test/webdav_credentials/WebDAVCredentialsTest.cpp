@@ -64,7 +64,7 @@ struct NetworkClient {
 constexpr size_t CONTENT_LENGTH_UNKNOWN = -1;
 struct WebServer {
   HTTPMethod verb = HTTP_GET;
-  String path = "/", destination, depth = "1", body;
+  String path = "/", destination, depth = "1", body, transferEncoding;
   int status = 0;
   NetworkClient socket;
   HTTPMethod method() const { return verb; }
@@ -72,6 +72,7 @@ struct WebServer {
   String header(const char* name) const {
     if (strcmp(name, "Destination") == 0) return destination;
     if (strcmp(name, "Depth") == 0) return depth;
+    if (strcmp(name, "Transfer-Encoding") == 0) return transferEncoding;
     return "";
   }
   void send(int code, const char* = "", const String& content = "") {
@@ -212,6 +213,8 @@ bool publish(const char* staged, const char* destination, bool replace = true, b
 namespace webtransfer {
 bool active = false;
 bool isWebSocketUploadInProgress() { return active; }
+bool trusted = true;
+bool isTrustedRequest(WebServer&) { return trusted; }
 }  // namespace webtransfer
 bool HalFile::isDirectory() const { return Storage.files.at(path).directory; }
 size_t HalFile::getName(char* buffer, size_t length) const {
@@ -460,6 +463,25 @@ int main() {
   assert(request(incompletePut, HTTP_PUT, interrupted.path.c_str()).status == 500);
   assert(Storage.files.at("/books/kept.txt").data == "original");
   assert(!Storage.exists("/.orbitink/xfer/dav") && FilePublication::publishCalls == 0);
+  // A chunked body, which the server does not read, and another site's upload leave the file.
+  for (const bool chunked : {true, false}) {
+    reset();
+    Storage.files["/books/kept.txt"] = {false, "original"};
+    WebDAVHandler refusedPut;
+    WebServer client;
+    client.verb = HTTP_PUT;
+    client.path = "/books/kept.txt";
+    if (chunked) client.transferEncoding = "chunked";
+    webtransfer::trusted = chunked;
+    for (int status : {RAW_START, RAW_END}) {
+      HTTPRaw empty{status};
+      refusedPut.raw(client, client.path, empty);
+    }
+    webtransfer::trusted = true;
+    assert(request(refusedPut, HTTP_PUT, client.path.c_str()).status == (chunked ? 411 : 403));
+    assert(Storage.files.at("/books/kept.txt").data == "original" && Storage.mutations == 0);
+  }
+  reset();
   // Ordinary tilde names remain valid PUT destinations.
   WebServer put;
   put.verb = HTTP_PUT;

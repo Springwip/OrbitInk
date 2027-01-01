@@ -97,6 +97,18 @@ void WebDAVHandler::raw(WebServer& server, const String& uri, HTTPRaw& raw) {
       _putOk = false;
       return;
     }
+    if (!webtransfer::isTrustedRequest(server)) {
+      _putErrorStatus = 403;  // the middleware answers
+      _putOk = false;
+      return;
+    }
+    // The server hands over a body only by its length: a chunked one would arrive empty and
+    // replace the file with nothing.
+    if (!server.header("Transfer-Encoding").isEmpty()) {
+      _putErrorStatus = 411;
+      _putOk = false;
+      return;
+    }
     if (!FilePublication::recover()) {
       _putErrorStatus = 500;
       _putOk = false;
@@ -465,6 +477,10 @@ void WebDAVHandler::handlePut(WebServer& s) {
 
   if (_putErrorStatus == 423) {
     s.send(423, "text/plain", "A file transfer is in progress");
+    return;
+  }
+  if (_putErrorStatus == 411) {
+    s.send(411, "text/plain", "Send the file with its length (Content-Length), not chunked");
     return;
   }
   if (_putErrorStatus) {

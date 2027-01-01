@@ -50,6 +50,9 @@ The development line that preceded OrbitInk is archived in
 
 - The update check and the download of hyphenation packs now refuse an expired certificate. They already
   checked its authority and its name, but not its dates.
+- File Transfer now refuses requests made by another website open in a browser on the same network. Open it by the
+  IP address of the reader or its `.local` name: a public domain name pointing at it no longer works. Not tried on
+  a reader yet.
 
 #### Fixed
 
@@ -160,6 +163,8 @@ pictures and fonts are fixed.
   the card refuses to delete. Not tried on a reader yet.
 - **Damaged cache**: a book whose cache is damaged on the card is laid out again. The reader restarted at each
   opening. Not tried on a reader yet.
+- **File transfer over WebDAV**: an upload sent in chunks, without its length, no longer empties the file it
+  replaces. It is refused. Not tried on a reader yet.
 
 #### Added
 

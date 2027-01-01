@@ -5,6 +5,9 @@
 
 namespace webtransfer {
 bool isWebSocketUploadInProgress();
+// False for a page of another site open in a browser on the same network: the portal has no
+// password. Uploads reach the card before the middleware that refuses the request, so they ask too.
+bool isTrustedRequest(WebServer& server);
 
 inline bool rejectMutationDuringWebSocketUpload(WebServer& server) {
   if (!isWebSocketUploadInProgress()) return false;

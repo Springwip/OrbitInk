@@ -32,3 +32,26 @@ TEST(OpdsUrlTest, ExpandsBothSearchDialectsWithEscapedQuery) {
   EXPECT_EQ(expandOpdsSearchTemplate("search{?query,title,author}", query), "search?query=a%20%26%20caf%C3%A9");
   EXPECT_EQ(expandOpdsSearchTemplate("?q={searchTerms}&page={startPage?}", query), "?q=a%20%26%20caf%C3%A9&page=");
 }
+
+// The web portal has no password: a page of another site open on the same network must not
+// drive it, even under a public name that resolves to the reader.
+TEST(PortalOriginTest, OnlyThePortalItselfAndAppsAreLetIn) {
+  constexpr char IP[] = "192.168.1.20";
+  for (const char* host : {"", "192.168.1.20", "192.168.1.20:80", "orbitink.local", "ORBITINK.LOCAL", "orbitink",
+                           "orbitink.lan", "orbitink.home.arpa", "orbitink.fritz.box", "[fe80::1]"}) {
+    EXPECT_FALSE(UrlUtils::isForeignHost(host)) << host;
+  }
+  for (const char* host :
+       {"evil.example", "orbitink.evil.example:80", "orbitink.local.evil.example", "1.evil.example"}) {
+    EXPECT_TRUE(UrlUtils::isForeignHost(host)) << host;
+  }
+  for (const char* origin : {"", "http://192.168.1.20", "http://192.168.1.20:81", "http://orbitink.local",
+                             "http://orbitink.lan:80", "chrome-extension://abcdef", "capacitor://localhost"}) {
+    EXPECT_TRUE(UrlUtils::isPortalOrigin(origin, IP)) << origin;
+  }
+  for (const char* origin :
+       {"null", "http://evil.example", "https://evil.example:80", "http://192.168.1.2", "http://192.168.1.200",
+        "http://192.168.1.50", "HTTPS://EVIL.EXAMPLE", "http://[fe80::1]"}) {
+    EXPECT_FALSE(UrlUtils::isPortalOrigin(origin, IP)) << origin;
+  }
+}

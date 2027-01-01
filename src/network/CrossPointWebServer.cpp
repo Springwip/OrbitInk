@@ -320,8 +320,25 @@ bool isProtectedPath(const String& path) {
 }
 }  // namespace
 
+namespace {
+String deviceIp() { return ((WiFi.getMode() & WIFI_MODE_AP) ? WiFi.softAPIP() : WiFi.localIP()).toString(); }
+
+#ifndef SIMULATOR
+// The WebSocket of uploads listens on its own port, without the web server's middleware.
+bool isTrustedWebSocketHeader(const String name, const String value) {
+  if (name.equalsIgnoreCase("Host")) return !UrlUtils::isForeignHost(value.c_str());
+  return !name.equalsIgnoreCase("Origin") || UrlUtils::isPortalOrigin(value.c_str(), deviceIp().c_str());
+}
+#endif
+}  // namespace
+
 namespace webtransfer {
 bool isWebSocketUploadInProgress() { return wsUploadInProgress; }
+
+bool isTrustedRequest(WebServer& server) {
+  return !UrlUtils::isForeignHost(server.header("Host").c_str()) &&
+         UrlUtils::isPortalOrigin(server.header("Origin").c_str(), deviceIp().c_str());
+}
 }  // namespace webtransfer
 
 // File listing page template - now using generated headers:
@@ -391,6 +408,12 @@ void CrossPointWebServer::begin() {
       return true;
     });
   }
+  server->addMiddleware([](WebServer& request, Middleware::Callback next) {
+    if (webtransfer::isTrustedRequest(request)) return next();
+    LOG_ERR("WEB", "Refused a request made by another site");
+    request.send(403, "text/plain", "Open the reader by its IP address or its .local name");
+    return true;
+  });
 #endif
 
   // Setup routes
@@ -488,9 +511,9 @@ void CrossPointWebServer::begin() {
   server->onNotFound([this] { handleNotFound(); });
 
   // Collect WebDAV headers and register handler
-  const char* davHeaders[] = {"Depth",   "Destination",   "Overwrite", "If",    "Lock-Token",
-                              "Timeout", "If-None-Match", "Host",      "Cookie"};
-  server->collectHeaders(davHeaders, 9);
+  const char* davHeaders[] = {"Depth",         "Destination", "Overwrite", "If",     "Lock-Token",       "Timeout",
+                              "If-None-Match", "Host",        "Cookie",    "Origin", "Transfer-Encoding"};
+  server->collectHeaders(davHeaders, std::size(davHeaders));
   // The WebServer takes ownership of the handler and deletes it when it stops. Without
   // memory for it the portal still runs, without WebDAV, instead of aborting.
   if (auto* dav = new (std::nothrow) WebDAVHandler()) {
@@ -508,6 +531,9 @@ void CrossPointWebServer::begin() {
   wsInstance = const_cast<CrossPointWebServer*>(this);
   std::fill(std::begin(wsLastActivity), std::end(wsLastActivity), 0);
   if (wsServer) {
+#ifndef SIMULATOR
+    wsServer->onValidateHttpHeader(isTrustedWebSocketHeader, nullptr, 0);
+#endif
     wsServer->begin();
     wsServer->onEvent(wsEventCallback);
   } else {
@@ -1221,6 +1247,10 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
     state.success = false;
     state.errorStatus = 0;
     state.error = "";
+    if (!webtransfer::isTrustedRequest(*server)) {
+      state.error = "Refused";  // the middleware answers
+      return;
+    }
     uploadStartTime = millis();
     state.bufferPos = 0;
 
@@ -2758,6 +2788,7 @@ void CrossPointWebServer::handleFontUploadData() {
       fontUpload.bytesWritten = 0;
       fontUpload.bufferPos = 0;
 
+      if (!webtransfer::isTrustedRequest(*server)) break;  // the middleware answers
       if (webtransfer::isWebSocketUploadInProgress()) {
         fontUpload.errorStatus = 423;
         break;

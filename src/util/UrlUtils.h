@@ -37,7 +37,14 @@ std::string buildUrl(const std::string& serverUrl, const std::string& path);
 // Unlike buildUrl's directory join, a relative link replaces the base filename.
 std::string resolveReference(const std::string& baseUrl, const std::string& reference);
 
-// Captive-portal checks use a foreign DNS host; IP, .local and single-label hosts stay local.
+// Captive-portal checks use a foreign DNS host; IP, single-label and private-network hosts
+// (.local, .lan, .home...) stay local. A public name that resolves to the reader is foreign
+// too: that is how a page of another site reaches it as its own (DNS rebinding).
 bool isForeignHost(const char* hostHeader);
+
+// Whether a request with this Origin header may use the web portal of the reader at deviceIp:
+// one of its own pages, or a client that is not a web page (none, or an extension's or an
+// app's own scheme, which a page cannot send).
+bool isPortalOrigin(const char* origin, const char* deviceIp);
 
 }  // namespace UrlUtils

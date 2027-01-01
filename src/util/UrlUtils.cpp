@@ -152,9 +152,10 @@ bool isForeignHost(const char* hostHeader) {
   if (hostHeader == nullptr) return false;  // a String whose allocation failed
   const size_t len = strcspn(hostHeader, ":");
   if (len == 0 || hostHeader[0] == '[') return false;  // no host, or an IPv6 literal
-  constexpr char LOCAL_SUFFIX[] = ".local";
-  constexpr size_t SUFFIX_LEN = sizeof(LOCAL_SUFFIX) - 1;
-  if (len >= SUFFIX_LEN && strncasecmp(hostHeader + len - SUFFIX_LEN, LOCAL_SUFFIX, SUFFIX_LEN) == 0) return false;
+  for (const char* suffix : {".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".fritz.box"}) {
+    const size_t suffixLen = strlen(suffix);
+    if (len >= suffixLen && strncasecmp(hostHeader + len - suffixLen, suffix, suffixLen) == 0) return false;
+  }
   bool hasDot = false;
   bool allDigits = true;
   for (size_t i = 0; i < len; i++) {
@@ -166,6 +167,18 @@ bool isForeignHost(const char* hostHeader) {
     }
   }
   return hasDot && !allDigits;
+}
+
+bool isPortalOrigin(const char* origin, const char* deviceIp) {
+  if (origin == nullptr) return false;  // a String whose allocation failed
+  if (origin[0] == '\0') return true;
+  const char* const scheme = strstr(origin, "://");
+  if (scheme == nullptr) return false;  // "null": a sandboxed page or a local file
+  if (strncasecmp(origin, "http://", 7) != 0 && strncasecmp(origin, "https://", 8) != 0) return true;
+  const char* const host = scheme + 3;
+  const size_t len = strcspn(host, ":");
+  if (strspn(host, "0123456789.") == len) return len == strlen(deviceIp) && strncmp(host, deviceIp, len) == 0;
+  return host[0] != '[' && !isForeignHost(host);
 }
 
 }  // namespace UrlUtils
