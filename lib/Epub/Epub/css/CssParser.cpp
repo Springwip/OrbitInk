@@ -191,7 +191,7 @@ size_t collectEdgeValueTokens(std::string_view s, std::string_view (&out)[4]) {
 }
 
 std::string_view stripTrailingImportant(std::string_view value) {
-  constexpr std::string_view IMPORTANT = "!important";
+  constexpr std::string_view IMPORTANT = "important";
 
   while (!value.empty() && isCssWhitespace(value.back())) {
     value.remove_suffix(1);
@@ -206,11 +206,14 @@ std::string_view stripTrailingImportant(std::string_view value) {
     return value;
   }
 
-  value.remove_suffix(IMPORTANT.size());
-  while (!value.empty() && isCssWhitespace(value.back())) {
-    value.remove_suffix(1);
-  }
-  return value;
+  // CSS allows spaces between "!" and "important".
+  const std::string_view before = trimCssWhitespace(value.substr(0, suffixPos));
+  if (before.empty() || before.back() != '!') return value;
+  return trimCssWhitespace(before.substr(0, before.size() - 1));
+}
+
+bool isCssWideKeyword(const std::string_view value) {
+  return iequalsAscii(value, "inherit") || iequalsAscii(value, "initial") || iequalsAscii(value, "unset");
 }
 
 bool tryInterpretCssPageBreak(std::string_view value, bool& out) {
@@ -351,39 +354,48 @@ bool CssParser::SvEqual::operator()(std::string_view sv, CompositeKey k) const n
 
 // Property value interpreters
 
-CssTextAlign CssParser::interpretAlignment(std::string_view val) {
-  val = trimCssWhitespace(val);
-
-  if (iequalsAscii(val, "left") || iequalsAscii(val, "start")) return CssTextAlign::Left;
-  if (iequalsAscii(val, "right") || iequalsAscii(val, "end")) return CssTextAlign::Right;
-  if (iequalsAscii(val, "center")) return CssTextAlign::Center;
-  if (iequalsAscii(val, "justify")) return CssTextAlign::Justify;
-
-  return CssTextAlign::Left;
+// The try* functions below return false for "inherit"/"unset" and for anything CSS does
+// not define: the declaration is then ignored, as the specification requires, and the
+// value inherited from the parent or set by another rule stays in force.
+bool CssParser::tryInterpretAlignment(std::string_view val, CssTextAlign& out) {
+  if (iequalsAscii(val, "left") || iequalsAscii(val, "start") || iequalsAscii(val, "initial"))
+    out = CssTextAlign::Left;
+  else if (iequalsAscii(val, "right") || iequalsAscii(val, "end"))
+    out = CssTextAlign::Right;
+  else if (iequalsAscii(val, "center"))
+    out = CssTextAlign::Center;
+  else if (iequalsAscii(val, "justify"))
+    out = CssTextAlign::Justify;
+  else
+    return false;
+  return true;
 }
 
-CssFontStyle CssParser::interpretFontStyle(std::string_view val) {
-  val = trimCssWhitespace(val);
-
-  if (iequalsAscii(val, "italic") || iequalsAscii(val, "oblique")) return CssFontStyle::Italic;
-  return CssFontStyle::Normal;
+bool CssParser::tryInterpretFontStyle(std::string_view val, CssFontStyle& out) {
+  val = val.substr(0, val.find_first_of(" \t\r\n\f"));  // "oblique 14deg"
+  if (iequalsAscii(val, "italic") || iequalsAscii(val, "oblique"))
+    out = CssFontStyle::Italic;
+  else if (iequalsAscii(val, "normal") || iequalsAscii(val, "initial"))
+    out = CssFontStyle::Normal;
+  else
+    return false;
+  return true;
 }
 
-CssFontWeight CssParser::interpretFontWeight(std::string_view val) {
-  val = trimCssWhitespace(val);
-
-  // Named values
-  if (iequalsAscii(val, "bold") || iequalsAscii(val, "bolder")) return CssFontWeight::Bold;
-  if (iequalsAscii(val, "normal") || iequalsAscii(val, "lighter")) return CssFontWeight::Normal;
-
-  // Numeric values: 100-900
-  // CSS spec: 400 = normal, 700 = bold
-  // We use: 0-400 = normal, 700+ = bold, 500-600 = normal (conservative)
-  long numericWeight = 0;
-  if (tryParseNumber(val, numericWeight)) {
-    return numericWeight >= 700 ? CssFontWeight::Bold : CssFontWeight::Normal;
+bool CssParser::tryInterpretFontWeight(std::string_view val, CssFontWeight& out) {
+  if (iequalsAscii(val, "bold") || iequalsAscii(val, "bolder")) {
+    out = CssFontWeight::Bold;
+    return true;
   }
-  return CssFontWeight::Normal;
+  if (iequalsAscii(val, "normal") || iequalsAscii(val, "lighter") || iequalsAscii(val, "initial")) {
+    out = CssFontWeight::Normal;
+    return true;
+  }
+  // 700 and above is bold; 500-600 stays normal (conservative).
+  long numericWeight = 0;
+  if (!tryParseNumber(val, numericWeight)) return false;
+  out = numericWeight >= 700 ? CssFontWeight::Bold : CssFontWeight::Normal;
+  return true;
 }
 
 CssFontVariantCaps CssParser::interpretFontVariantCaps(std::string_view val) {
@@ -417,12 +429,6 @@ CssTextDecoration CssParser::interpretDecoration(std::string_view val) {
   return explicitNone ? CssTextDecoration::None : result;
 }
 
-CssLength CssParser::interpretLength(std::string_view val) {
-  CssLength result;
-  tryInterpretLength(val, result);
-  return result;
-}
-
 bool CssParser::tryInterpretLength(std::string_view val, CssLength& out) {
   val = trimCssWhitespace(val);
   if (val.empty()) {
@@ -453,11 +459,50 @@ bool CssParser::tryInterpretLength(std::string_view val, CssLength& out) {
     unit = CssUnit::Rem;
   } else if (iequalsAscii(unitPart, "pt")) {
     unit = CssUnit::Points;
-  } else if (unitPart == "%") {
-    unit = CssUnit::Percent;
+  } else if (unitPart == "%" || iequalsAscii(unitPart, "vw") || iequalsAscii(unitPart, "vh")) {
+    unit = CssUnit::Percent;  // Percentages already resolve against the page area.
+  } else if (iequalsAscii(unitPart, "ex") || iequalsAscii(unitPart, "ch")) {
+    unit = CssUnit::Em;
+    numericValue *= 0.5f;
+  } else if (iequalsAscii(unitPart, "in")) {
+    numericValue *= 96.0f;
+  } else if (iequalsAscii(unitPart, "cm")) {
+    numericValue *= 96.0f / 2.54f;
+  } else if (iequalsAscii(unitPart, "mm")) {
+    numericValue *= 96.0f / 25.4f;
+  } else if (iequalsAscii(unitPart, "pc")) {
+    numericValue *= 16.0f;
+  } else if (!unitPart.empty() && !iequalsAscii(unitPart, "px")) {
+    out = CssLength{};
+    return false;
   }
 
   out = CssLength{numericValue, unit};
+  return true;
+}
+
+// Margins, padding and indents: "auto" and "initial" mean no extra space here.
+bool CssParser::tryInterpretSpacing(const std::string_view val, CssLength& out) {
+  CssLength parsed;
+  if (!tryInterpretLength(val, parsed) && !iequalsAscii(val, "auto") && !iequalsAscii(val, "initial")) return false;
+  out = parsed;
+  return true;
+}
+
+// One to four values in CSS order; one invalid value discards the whole declaration.
+bool CssParser::tryInterpretEdges(const std::string_view val, CssLength& top, CssLength& right, CssLength& bottom,
+                                  CssLength& left) {
+  std::string_view tokens[4];
+  CssLength parsed[4];
+  const size_t count = collectEdgeValueTokens(val, tokens);
+  if (count == 0) return false;
+  for (size_t i = 0; i < count; ++i) {
+    if (!tryInterpretSpacing(tokens[i], parsed[i])) return false;
+  }
+  top = parsed[0];
+  right = count >= 2 ? parsed[1] : top;
+  bottom = count >= 3 ? parsed[2] : top;
+  left = count >= 4 ? parsed[3] : right;
   return true;
 }
 
@@ -622,19 +667,20 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
   if (colonPos == std::string_view::npos || colonPos == 0) return;
 
   const std::string_view name = trimCssWhitespace(decl.substr(0, colonPos));
-  const std::string_view value = trimCssWhitespace(decl.substr(colonPos + 1));
+  // Every property accepts "!important"; strip it once so no value parser can miss it.
+  const std::string_view value = trimCssWhitespace(stripTrailingImportant(decl.substr(colonPos + 1)));
 
   if (name.empty() || value.empty()) return;
 
   if (iequalsAscii(name, "float")) {
-    const auto mode = trimCssWhitespace(stripTrailingImportant(value));
+    const auto mode = value;
     if (iequalsAscii(mode, "left") || iequalsAscii(mode, "none")) {
       style.floatLeft = iequalsAscii(mode, "left");
       style.defined.floatLeft = 1;
     }
   } else if (iequalsAscii(name, "initial-letter") || iequalsAscii(name, "-webkit-initial-letter")) {
     float lines = 0;
-    const auto raw = trimCssWhitespace(stripTrailingImportant(value));
+    const auto raw = value;
     if (iequalsAscii(raw, "normal")) {
       style.initialLetter = 0;
       style.defined.initialLetter = 1;
@@ -643,7 +689,7 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
       style.defined.initialLetter = 1;
     }
   } else if (iequalsAscii(name, "white-space")) {
-    const auto mode = trimCssWhitespace(stripTrailingImportant(value));
+    const auto mode = value;
     if (iequalsAscii(mode, "pre") || iequalsAscii(mode, "pre-wrap") || iequalsAscii(mode, "break-spaces")) {
       style.preserveWhitespace = true;
       style.defined.whiteSpace = 1;
@@ -656,16 +702,15 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
   }
 
   if (iequalsAscii(name, "text-align")) {
-    style.textAlign = interpretAlignment(value);
-    style.defined.textAlign = 1;
+    if (tryInterpretAlignment(value, style.textAlign)) style.defined.textAlign = 1;
   } else if (iequalsAscii(name, "font-family")) {
-    const auto familyValue = trimCssWhitespace(stripTrailingImportant(value));
+    const auto familyValue = value;
     if (!iequalsAscii(familyValue, "inherit") && !iequalsAscii(familyValue, "unset")) {
       style.fontFamily = firstFontFamily(familyValue);
       style.defined.fontFamily = 1;
     }
   } else if (iequalsAscii(name, "font-size")) {
-    const auto sizeValue = trimCssWhitespace(stripTrailingImportant(value));
+    const auto sizeValue = value;
     CssLength size;
     bool valid = false;
     if (iequalsAscii(sizeValue, "inherit") || iequalsAscii(sizeValue, "unset")) {
@@ -708,11 +753,9 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
       style.defined.fontSize = 1;
     }
   } else if (iequalsAscii(name, "font-style")) {
-    style.fontStyle = interpretFontStyle(value);
-    style.defined.fontStyle = 1;
+    if (tryInterpretFontStyle(value, style.fontStyle)) style.defined.fontStyle = 1;
   } else if (iequalsAscii(name, "font-weight")) {
-    style.fontWeight = interpretFontWeight(value);
-    style.defined.fontWeight = 1;
+    if (tryInterpretFontWeight(value, style.fontWeight)) style.defined.fontWeight = 1;
   } else if (iequalsAscii(name, "font-variant") || iequalsAscii(name, "font-variant-caps")) {
     style.fontVariantCaps = interpretFontVariantCaps(value);
     style.defined.fontVariantCaps = 1;
@@ -720,50 +763,29 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
     style.textDecoration = interpretDecoration(value);
     style.defined.textDecoration = 1;
   } else if (iequalsAscii(name, "text-indent")) {
-    style.textIndent = interpretLength(value);
-    style.defined.textIndent = 1;
+    if (tryInterpretSpacing(value, style.textIndent)) style.defined.textIndent = 1;
   } else if (iequalsAscii(name, "margin-top")) {
-    style.marginTop = interpretLength(value);
-    style.defined.marginTop = 1;
+    if (tryInterpretSpacing(value, style.marginTop)) style.defined.marginTop = 1;
   } else if (iequalsAscii(name, "margin-bottom")) {
-    style.marginBottom = interpretLength(value);
-    style.defined.marginBottom = 1;
+    if (tryInterpretSpacing(value, style.marginBottom)) style.defined.marginBottom = 1;
   } else if (iequalsAscii(name, "margin-left")) {
-    style.marginLeft = interpretLength(value);
-    style.defined.marginLeft = 1;
+    if (tryInterpretSpacing(value, style.marginLeft)) style.defined.marginLeft = 1;
   } else if (iequalsAscii(name, "margin-right")) {
-    style.marginRight = interpretLength(value);
-    style.defined.marginRight = 1;
+    if (tryInterpretSpacing(value, style.marginRight)) style.defined.marginRight = 1;
   } else if (iequalsAscii(name, "margin")) {
-    std::string_view margins[4];
-    const size_t count = collectEdgeValueTokens(value, margins);
-    if (count > 0) {
-      style.marginTop = interpretLength(margins[0]);
-      style.marginRight = count >= 2 ? interpretLength(margins[1]) : style.marginTop;
-      style.marginBottom = count >= 3 ? interpretLength(margins[2]) : style.marginTop;
-      style.marginLeft = count >= 4 ? interpretLength(margins[3]) : style.marginRight;
+    if (tryInterpretEdges(value, style.marginTop, style.marginRight, style.marginBottom, style.marginLeft)) {
       style.defined.marginTop = style.defined.marginRight = style.defined.marginBottom = style.defined.marginLeft = 1;
     }
   } else if (iequalsAscii(name, "padding-top")) {
-    style.paddingTop = interpretLength(value);
-    style.defined.paddingTop = 1;
+    if (tryInterpretSpacing(value, style.paddingTop)) style.defined.paddingTop = 1;
   } else if (iequalsAscii(name, "padding-bottom")) {
-    style.paddingBottom = interpretLength(value);
-    style.defined.paddingBottom = 1;
+    if (tryInterpretSpacing(value, style.paddingBottom)) style.defined.paddingBottom = 1;
   } else if (iequalsAscii(name, "padding-left")) {
-    style.paddingLeft = interpretLength(value);
-    style.defined.paddingLeft = 1;
+    if (tryInterpretSpacing(value, style.paddingLeft)) style.defined.paddingLeft = 1;
   } else if (iequalsAscii(name, "padding-right")) {
-    style.paddingRight = interpretLength(value);
-    style.defined.paddingRight = 1;
+    if (tryInterpretSpacing(value, style.paddingRight)) style.defined.paddingRight = 1;
   } else if (iequalsAscii(name, "padding")) {
-    std::string_view paddings[4];
-    const size_t count = collectEdgeValueTokens(value, paddings);
-    if (count > 0) {
-      style.paddingTop = interpretLength(paddings[0]);
-      style.paddingRight = count >= 2 ? interpretLength(paddings[1]) : style.paddingTop;
-      style.paddingBottom = count >= 3 ? interpretLength(paddings[2]) : style.paddingTop;
-      style.paddingLeft = count >= 4 ? interpretLength(paddings[3]) : style.paddingRight;
+    if (tryInterpretEdges(value, style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft)) {
       style.defined.paddingTop = style.defined.paddingRight = style.defined.paddingBottom = style.defined.paddingLeft =
           1;
     }
@@ -780,20 +802,21 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
       style.defined.imageWidth = 1;
     }
   } else if (iequalsAscii(name, "display")) {
-    const std::string_view displayValue = stripTrailingImportant(value);
+    const std::string_view displayValue = value;
+    if (isCssWideKeyword(displayValue)) return;
     style.display = iequalsAscii(displayValue, "none")     ? CssDisplay::None
                     : iequalsAscii(displayValue, "inline") ? CssDisplay::Inline
                     : iequalsAscii(displayValue, "block")  ? CssDisplay::Block
                                                            : CssDisplay::Other;
     style.defined.display = 1;
   } else if (iequalsAscii(name, "visibility")) {
-    const auto visibility = stripTrailingImportant(value);
+    const auto visibility = value;
     if (iequalsAscii(visibility, "hidden") || iequalsAscii(visibility, "visible")) {
       style.visibilityHidden = iequalsAscii(visibility, "hidden");
       style.defined.visibility = 1;
     }
   } else if (iequalsAscii(name, "background-image")) {
-    const auto image = trimCssWhitespace(stripTrailingImportant(value));
+    const auto image = value;
     const bool hasImage = hasBackgroundImageUrl(image);
     if (hasImage || iequalsAscii(image, "none")) {
       style.backgroundImage = hasImage;
@@ -805,7 +828,7 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
       style.backgroundImage = hasBackgroundImageUrl(value);
       style.defined.backgroundImage = 1;
     }
-    const auto color = trimCssWhitespace(stripTrailingImportant(value));
+    const auto color = value;
     if (iequalsAscii(color, "gray") || iequalsAscii(color, "grey") || iequalsAscii(color, "lightgray") ||
         iequalsAscii(color, "lightgrey") || iequalsAscii(color, "silver") ||
         ((color.size() == 4 || color.size() == 7) && color[0] == '#' && color != "#000" && color != "#000000" &&
@@ -825,7 +848,7 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
       style.defined.shaded = 1;
     }
   } else if (iequalsAscii(name, "direction")) {
-    const std::string_view directionValue = stripTrailingImportant(value);
+    const std::string_view directionValue = value;
     if (iequalsAscii(directionValue, "rtl")) {
       style.direction = CssTextDirection::Rtl;
       style.defined.direction = 1;
@@ -842,7 +865,7 @@ void CssParser::parseDeclarationIntoStyle(std::string_view decl, CssStyle& style
       style.defined.verticalAlign = 1;
     }
   } else if (iequalsAscii(name, "list-style-type")) {
-    const std::string_view listStyleValue = stripTrailingImportant(value);
+    const std::string_view listStyleValue = value;
     style.listStyleType = iequalsAscii(listStyleValue, "none") ? CssListStyleType::None : CssListStyleType::Disc;
     style.defined.listStyleType = 1;
   } else if (iequalsAscii(name, "page-break-before") || iequalsAscii(name, "break-before")) {
@@ -864,8 +887,11 @@ CssStyle CssParser::parseDeclarations(std::string_view declBlock) {
   CssStyle style;
 
   size_t start = 0;
+  int parenDepth = 0;
   for (size_t i = 0; i <= declBlock.size(); ++i) {
-    if (i == declBlock.size() || declBlock[i] == ';') {
+    if (i < declBlock.size() && declBlock[i] == '(') ++parenDepth;
+    if (i < declBlock.size() && declBlock[i] == ')' && parenDepth > 0) --parenDepth;
+    if (i == declBlock.size() || (declBlock[i] == ';' && parenDepth == 0)) {
       if (i > start) {
         parseDeclarationIntoStyle(declBlock.substr(start, i - start), style);
       }
@@ -1159,6 +1185,7 @@ bool CssParser::loadFromStream(FsFile& source, const std::string_view baseDir) {
   bool atKeywordDone = false, inFontFace = false, faceTruncated = false;
 
   int bodyDepth = 0;
+  int parenDepth = 0;  // A ';' inside url(data:...;base64,...) does not end the declaration.
   bool skippingRule = false;
   bool stopParsing = false;
   CssStyle currentStyle;
@@ -1207,6 +1234,7 @@ bool CssParser::loadFromStream(FsFile& source, const std::string_view baseDir) {
       }
       if (c == '{') {
         bodyDepth = 1;
+        parenDepth = 0;
         currentStyle = CssStyle{};
         declBuffer.clear();
         if (selector.size() > MAX_SELECTOR_LENGTH * 4) {
@@ -1243,7 +1271,9 @@ bool CssParser::loadFromStream(FsFile& source, const std::string_view baseDir) {
       return;
     }
     if (!skippingRule) {
-      if (c == ';') {
+      if (c == '(') ++parenDepth;
+      if (c == ')' && parenDepth > 0) --parenDepth;
+      if (c == ';' && parenDepth == 0) {
         if (!declBuffer.empty()) {
           parseDeclarationIntoStyle(declBuffer, currentStyle);
           declBuffer.clear();
@@ -1347,6 +1377,7 @@ CssStyle CssParser::resolveStyle(std::string_view tagName, std::string_view clas
       result.applyOver(descendantRules_[matches[applied++]].style);
   };
   CssStyle matchedStyle;
+  applyThrough(0);  // "*" is weaker than any other selector, whatever the order.
   if (!firstLetter && lookupRule(tagName, matchedStyle)) result.applyOver(matchedStyle);
   applyThrough(255);
   if (firstLetter) {
@@ -2288,7 +2319,8 @@ bool CssParser::parseFontFace(const std::string_view declBlock, const std::strin
           const std::string_view family = unquoteCss(value);
           if (!family.empty()) face.family = hashFontFamily(family);
         } else if (iequalsAscii(name, "font-weight")) {
-          face.bold = interpretFontWeight(value) == CssFontWeight::Bold;
+          CssFontWeight weight = CssFontWeight::Normal;
+          face.bold = tryInterpretFontWeight(value, weight) && weight == CssFontWeight::Bold;
         } else if (iequalsAscii(name, "font-style")) {
           face.italic = !iequalsAscii(value, "normal");
         } else if (iequalsAscii(name, "src")) {

@@ -66,7 +66,7 @@ class CssParser {
 
   // Bump when CSS cache format or rules change; section caches are invalidated when this changes
   static constexpr uint32_t CSS_CACHE_MAGIC = 0x435843FF;  // bytes: 0xFF, "CXC"
-  static constexpr uint8_t CSS_CACHE_VERSION = 25;
+  static constexpr uint8_t CSS_CACHE_VERSION = 26;
 
   // Source text is streamed, never loaded as one allocation. PSRAM readers
   // can admit larger publisher stylesheets; rule-count and internal-heap
@@ -305,12 +305,14 @@ class CssParser {
   static void parseDeclarationIntoStyle(std::string_view decl, CssStyle& style);
 
   // Individual property value parsers
-  static CssTextAlign interpretAlignment(std::string_view val);
-  static CssFontStyle interpretFontStyle(std::string_view val);
-  static CssFontWeight interpretFontWeight(std::string_view val);
+  static bool tryInterpretAlignment(std::string_view val, CssTextAlign& out);
+  static bool tryInterpretFontStyle(std::string_view val, CssFontStyle& out);
+  static bool tryInterpretFontWeight(std::string_view val, CssFontWeight& out);
   static CssFontVariantCaps interpretFontVariantCaps(std::string_view val);
   static CssTextDecoration interpretDecoration(std::string_view val);
-  static CssLength interpretLength(std::string_view val);
+  static bool tryInterpretSpacing(std::string_view val, CssLength& out);
+  static bool tryInterpretEdges(std::string_view val, CssLength& top, CssLength& right, CssLength& bottom,
+                                CssLength& left);
   /** Returns true only when a numeric length was parsed (e.g. 2em, 50%). False for auto/inherit/initial. */
   static bool tryInterpretLength(std::string_view val, CssLength& out);
   static uint32_t selectorHash(std::string_view selector);

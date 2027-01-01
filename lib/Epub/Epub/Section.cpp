@@ -60,11 +60,12 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // v120: Chapters without a full DOCTYPE no longer stop at their first HTML entity.
 // v121: A bare '&' no longer ends its chapter.
 // v122: Page starts count the chapter's text from <body>, hidden text included.
-constexpr uint8_t SECTION_FILE_VERSION = 122;
+// v123: "./" in links and images, CSS values read as the specification defines them.
+constexpr uint8_t SECTION_FILE_VERSION = 123;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xEB;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xEC;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +
