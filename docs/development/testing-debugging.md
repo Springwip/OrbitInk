@@ -50,6 +50,40 @@ python3 scripts/card_activity.py                                      # SD files
 
 The ceilings are in `scripts/firmware_budget.json` and `scripts/card_activity_budget.json`. A change that needs more raises them in the same commit and says why; a change that saves a lot lowers them. The second script runs the built EEGO A4 simulator under `strace` (Linux). It counts what the firmware asks for, not SD commands or time: speed is measured on a reader, see [EEGO A4 performance notes](../eego-a4-performance.md#comparing-two-published-versions).
 
+## What a test may compare with
+
+A test where OrbitInk reads back what OrbitInk wrote proves one thing: both sides agree. The same mistake on both sides passes. Three wrong reading places in KOReader and an EPUB the reader refused went through several thousand green tests that way.
+
+- For a format or an exchange that OrbitInk did not invent (EPUB, CSS, Unicode, ZIP, WebDAV, KOReader, BookOrbit), the expected value comes from outside: the standard, its test files, or another program that implements it. The test says which one, and in which version.
+- Never write an expected value by copying what OrbitInk prints, and never regenerate one that way to turn a test green.
+- A fix comes with a test seen failing without it.
+- A stub of production code must not remove the part under test. A stub that returns its argument unchanged needs a reason.
+- An exchange is tested in both directions.
+
+`test/conformance` holds the comparisons with other implementations. The expected values are stored in the repository, so the tests need nothing else; the generators need the packages named at their top:
+
+| Generator | Compared with |
+| --- | --- |
+| `make_package_cases.py` | EPUB packages read by lxml |
+| `make_css_cases.py` | CSS values read by tinycss2 and cssselect2 |
+| `make_bidi_cases.py` | order of Hebrew and Arabic lines given by GNU FriBidi |
+| `make_dictionary_cases.cjs` | HTML definitions shown by Chromium |
+
+CTest runs every case in its own process, several at once: a temporary file carries the name of its case. Before a push, run the new cases many times, `ctest -j16 -R <name> --repeat until-fail:30`.
+
+## Before a version is published
+
+Each of these blocks a publication:
+
+1. CI is green on the exact commit to publish, sanitizers and BookOrbit scenarios included.
+2. No open defect loses user data, keeps a valid book from opening, or restarts the reader.
+3. Every fix since the last version has its test, or a line in the release notes that says it was not tried.
+4. Both images are within their ceilings (`scripts/firmware_budget.json`), and so is card activity.
+5. The physical protocol has been run on each reader the version is for, with that build: open a book from the previous version, 50 page turns, a picture page, Home and back, a sleep of one hour, a BookOrbit sync in both directions, an update and a return to the previous version. A line that was not run is written down as such.
+6. Someone, or another session, who did not write the changes has read them and tried to break them.
+
+Say separately what was compiled, tested on a computer, tried in the simulator and tried on a reader. One never stands for another.
+
 ## Flash and monitor
 
 Flash firmware:

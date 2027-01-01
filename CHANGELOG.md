@@ -152,6 +152,27 @@ The development line that preceded OrbitInk is archived in
 - **Date of a highlight on BookOrbit**: highlights made on the reader showed an hour or two early on BookOrbit, or on
   the day before. They now carry local time, as KOReader's do. Those already made keep their date. Not tried on a
   reader yet.
+- **Books that did not open**: an EPUB whose files are listed with a "./" or a folder to skip in their path was refused
+  as invalid. It now opens. So do books whose package uses prefixed XML names, holds several packages, or ends with a
+  long comment in its ZIP file. Not tried on a reader yet.
+- **Table of contents**: the contents of more books show, among them those with two contents files, a file kept in
+  another folder or an unnamed list. Not tried on a reader yet.
+- **Tables inside tables** no longer lose their text, and a chapter saved in windows-1252 or ISO-8859-1 shows instead of
+  staying empty. Each book is laid out again once. Not tried on a reader yet.
+- **Hebrew and Arabic**: brackets, numbers, prices and words in another script take the place Unicode gives them. Mixed
+  lines could have words in the wrong order. Not tried on a reader yet.
+- **Publisher styles**: `!important`, `inherit`, invalid values and the less common units are read as a browser reads
+  them. Not tried on a reader yet.
+- **Dictionaries**: definitions written in HTML keep their lines, lists, table cells and special characters. Not
+  tried on a reader yet.
+- **Covers in PNG**: transparent parts are white instead of black, and colors turn into the same grays as in a JPEG.
+  Covers already made keep their look. Not tried on a reader yet.
+- **Pictures in CMYK JPEG** show an empty frame instead of noise. They are still not supported.
+- **File transfer over WebDAV**: a "+" in a file name is kept. "C++.epub" was saved as "C  .epub". Not tried on a
+  reader yet.
+- **OPDS catalogs**: a book keeps its own identifier when the catalog gives its ISBN too, and a long title is no longer
+  cut in the middle of a letter. Not tried on a reader yet.
+- **Time zone of Vancouver**: it stays on summer time all year, as British Columbia decided for 2026.
 - **Books read again in one sitting**: BookOrbit did not count such a read unless it was started with "Read again",
   since the reader never said that it opened on the first page. Not tried on a reader yet.
 - **Highlights with a BookOrbit account**: the text kept for a highlight was sometimes cut, or ended with stray

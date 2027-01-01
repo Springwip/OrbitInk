@@ -562,10 +562,13 @@ and record offset) and reads a record back only when a path's hash matches.
 
 ## `book.bin`
 
-### Version 10
+### Version 11
 
 `book.bin` stores EPUB metadata plus lookup tables for spine and TOC entries.
 The current firmware writes this version from `BookMetadataCache`.
+Version 11 rebuilds metadata read from packages with several root files, XML prefixes,
+`./` in paths, several contents files or an old encoding, which were missed or refused.
+The binary layout is that of version 10.
 Version 10 rebuilds metadata with namespace-aware OPF parsing so optimizer-generated
 XML prefixes do not leave an empty chapter list. The binary layout is unchanged.
 Version 9 stores book and TOC title strings NFC-composed so decomposed
@@ -579,7 +582,7 @@ import std.mem;
 import std.string;
 import std.core;
 
-#define EXPECTED_VERSION 10
+#define EXPECTED_VERSION 11
 #define MAX_STRING_LENGTH 65535
 
 struct String {
@@ -1761,6 +1764,10 @@ removed; the current revision made for other levels stays.
 
 ## `section.bin`
 
+### Version 123
+
+Complete sections use version 123 and partial sections use `0xEC`. The binary layout matches version 122. Hebrew and Arabic lines follow the Unicode bidirectional algorithm, a table inside a table keeps its text, chapters in windows-1252 or ISO-8859-1 show, some spaces and brackets written as entities are the right ones, and the publisher's styles are read as CSS defines them, so layouts rebuild.
+
 ### Version 122
 
 Complete sections use version 122 and partial sections use `0xEB`. The binary layout matches version 121. The visible-text offset of a page now counts the decoded text of `<body>`, as KOReader and BookOrbit do: it starts at 0 at `<body>`, hidden text counts, and ruby annotations, list markers and the alt text shown for an image do not.
@@ -2833,6 +2840,10 @@ publication; partial marker writes cannot authorize reuse. Existing layouts rema
 unchanged during unchanged terminal reuse or a retry that is still transiently
 partial. Source/version invalidation rebuilds CSS and refreshes layouts under the
 existing invalid-cache policy. Progress files are unaffected.
+
+### CSS rules cache revision 26
+
+Values are read as CSS defines them: `!important`, `inherit`, an invalid value (the declaration is ignored) and every unit. A rule for an element now wins over a rule for `*`. The binary format is unchanged; older rules rebuild on reopen.
 
 ### CSS rules cache revision 25
 
