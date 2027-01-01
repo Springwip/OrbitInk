@@ -23,7 +23,10 @@ class HalFile {
   size_t position() const { return position_; }
   size_t size() const { return bytes_ ? bytes_->size() : 0; }
   int available() const { return static_cast<int>(size() - position_); }
+  static inline int failRead = -1;  // the read, counted from now, that the card refuses
+  static inline int failWrite = -1;
   int read(void* out, size_t length) {
+    if (failRead >= 0 && failRead-- == 0) return -1;
     if (!open_ || position_ > size()) return 0;
     const size_t count = std::min(length, size() - position_);
     if (count) std::memcpy(out, bytes_->data() + position_, count);
@@ -31,7 +34,7 @@ class HalFile {
     return static_cast<int>(count);
   }
   size_t write(const void* data, size_t length) {
-    if (!open_) return 0;
+    if (!open_ || (failWrite >= 0 && failWrite-- == 0)) return 0;
     bytes_->resize(std::max(bytes_->size(), position_ + length));
     std::memcpy(bytes_->data() + position_, data, length);
     position_ += length;

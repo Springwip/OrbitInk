@@ -165,6 +165,8 @@ pictures and fonts are fixed.
   opening. Not tried on a reader yet.
 - **File transfer over WebDAV**: an upload sent in chunks, without its length, no longer empties the file it
   replaces. It is refused. Not tried on a reader yet.
+- **Missing chapters**: a failed read of the card while a book was first opened could leave a chapter out for good.
+  The book now has to be opened again. Not tried on a reader yet.
 
 #### Added
 

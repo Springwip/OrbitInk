@@ -230,6 +230,36 @@ TEST(ContentOpfParserNamespaces, RecognizesOptimizerPrefixesAndAlternateDublinCo
   EXPECT_EQ(Storage.readOpens, 2);
 }
 
+// A chapter the card could not look up was left out, and the book cached without it.
+TEST(ContentOpfParserSpine, ACardErrorFailsTheBookInsteadOfSkippingAChapter) {
+  const std::string xml = R"(<package xmlns="http://www.idpf.org/2007/opf"><manifest>
+      <item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/><item id="c" href="c.xhtml"/></manifest>
+    <spine><itemref idref="a"/><itemref idref="b"/><itemref idref="missing"/><itemref idref="c"/></spine></package>)";
+  const auto parseAll = [&xml](BookMetadataCache& cache) {
+    Storage = {};
+    ContentOpfParser parser(kEmptyPath, kEmptyPath, xml.size(), &cache);
+    EXPECT_TRUE(parser.setup());
+    return parser.write(reinterpret_cast<const uint8_t*>(xml.data()), xml.size()) == xml.size();
+  };
+  for (int* failure : {&HalFile::failRead, &HalFile::failWrite}) {
+    int failed = 0;
+    for (int at = 0; at < 100; ++at) {
+      *failure = at;
+      BookMetadataCache cache;
+      const bool parsed = parseAll(cache);
+      const bool refused = *failure == -1;
+      *failure = -1;
+      EXPECT_EQ(parsed, !refused) << at;
+      if (!refused) {
+        EXPECT_EQ(cache.spine.size(), 3u);
+        break;
+      }
+      ++failed;
+    }
+    EXPECT_GT(failed, 8);
+  }
+}
+
 TEST(ContentOpfParserNamespaces, MetadataOnlyStopsBeforePrefixedManifest) {
   const std::string xml = R"(<ns0:package xmlns:ns0="http://www.idpf.org/2007/opf"
       xmlns:dc="http://purl.org/dc/elements/1.1/">

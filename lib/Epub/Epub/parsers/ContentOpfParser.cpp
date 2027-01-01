@@ -166,11 +166,12 @@ void ContentOpfParser::sortItemIndexChunks() {
   }
 }
 
-bool ContentOpfParser::findItemHref(const std::string& idref, std::string& href) {
-  if (!tempItemStore) {
-    return false;
-  }
+void ContentOpfParser::stopParsing() {
+  parseFailed = true;
+  if (parser) XML_StopParser(parser, XML_FALSE);
+}
 
+ContentOpfParser::ItemLookup ContentOpfParser::findItemHref(const std::string& idref, std::string& href) {
   const uint64_t targetHash = fnvHash(idref);
   const uint16_t targetLen = static_cast<uint16_t>(idref.size());
   const ItemIndexEntry target{targetHash, targetLen, 0};
@@ -181,34 +182,34 @@ bool ContentOpfParser::findItemHref(const std::string& idref, std::string& href)
     while (it != end && it->idHash == targetHash && it->idLen == targetLen) {
       if (!tempItemStore.seek(it->fileOffset)) {
         LOG_ERR("COF", "Failed seeking manifest index row at %u", static_cast<unsigned>(it->fileOffset));
-        return false;
+        return ItemLookup::ReadError;
       }
 
       uint64_t rowHash = 0;
       uint16_t rowLen = 0;
       if (!serialization::tryReadPod(tempItemStore, rowHash) || !serialization::tryReadPod(tempItemStore, rowLen)) {
         LOG_ERR("COF", "Failed reading manifest index row at %u", static_cast<unsigned>(it->fileOffset));
-        return false;
+        return ItemLookup::ReadError;
       }
 
       if (rowHash == targetHash && rowLen == targetLen) {
         bool idMatches = false;
         if (!readItemIdMatches(tempItemStore, idref, idMatches)) {
           LOG_ERR("COF", "Failed reading manifest item ID at %u", static_cast<unsigned>(it->fileOffset));
-          return false;
+          return ItemLookup::ReadError;
         }
         if (idMatches && !serialization::tryReadString(tempItemStore, href)) {
           LOG_ERR("COF", "Failed reading manifest item href at %u", static_cast<unsigned>(it->fileOffset));
-          return false;
+          return ItemLookup::ReadError;
         }
         if (idMatches) {
-          return true;
+          return ItemLookup::Found;
         }
       }
       ++it;
     }
   }
-  return false;
+  return ItemLookup::Missing;
 }
 
 uint16_t ContentOpfParser::storeCollectionText(const char* text, const size_t length) {
@@ -408,7 +409,8 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
   if (self->state == IN_PACKAGE && isOpfElement(name, "manifest")) {
     self->state = IN_MANIFEST;
     if (!Storage.openFileForWrite("COF", self->cachePath + itemCacheFile, self->tempItemStore)) {
-      LOG_ERR("COF", "Couldn't open temp items file for writing. This is probably going to be a fatal error.");
+      LOG_ERR("COF", "Couldn't open temp items file for writing");
+      if (self->cache) self->stopParsing();
     }
     return;
   }
@@ -416,7 +418,8 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
   if (self->state == IN_PACKAGE && isOpfElement(name, "spine")) {
     self->state = IN_SPINE;
     if (!Storage.openFileForRead("COF", self->cachePath + itemCacheFile, self->tempItemStore)) {
-      LOG_ERR("COF", "Couldn't open temp items file for reading. This is probably going to be a fatal error.");
+      LOG_ERR("COF", "Couldn't open temp items file for reading");
+      if (self->cache) self->stopParsing();
     }
 
     // Sort each fixed-capacity chunk so every idref lookup can use binary search.
@@ -521,21 +524,23 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
       entry.fileOffset = static_cast<uint32_t>(self->tempItemStore.position());
       if (!self->appendItemIndexEntry(entry)) {
         LOG_ERR("COF", "Manifest index arena OOM at %zu items", self->itemIndexCount);
-        self->parseFailed = true;
         self->lowMemoryFailure = true;
-        if (self->parser) {
-          XML_StopParser(self->parser, XML_FALSE);
-        }
+        self->stopParsing();
         return;
       }
     }
 
     // Write manifest rows down to SD card. The full ID makes hash collisions
     // safe while the in-memory index keeps idref lookup fast.
-    serialization::writePod(self->tempItemStore, fnvHash(itemId));
-    serialization::writePod(self->tempItemStore, static_cast<uint16_t>(itemId.size()));
-    serialization::writeString(self->tempItemStore, itemId);
-    serialization::writeString(self->tempItemStore, href);
+    const bool stored = serialization::tryWritePod(self->tempItemStore, fnvHash(itemId)) &&
+                        serialization::tryWritePod(self->tempItemStore, static_cast<uint16_t>(itemId.size())) &&
+                        serialization::tryWriteString(self->tempItemStore, itemId) &&
+                        serialization::tryWriteString(self->tempItemStore, href);
+    if (!stored && self->cache) {
+      LOG_ERR("COF", "Couldn't write the temp items file");
+      self->stopParsing();
+      return;
+    }
 
     if (itemId == self->coverItemId) {
       // Some EPUBs set meta name="cover" to an XHTML wrapper item.
@@ -587,9 +592,13 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
         if (strcmp(atts[i], "idref") == 0) {
           const std::string idref = atts[i + 1];
           std::string href;
-          if (self->findItemHref(idref, href)) {
-            self->cache->createSpineEntry(href);
+          const ItemLookup lookup = self->findItemHref(idref, href);
+          if (lookup == ItemLookup::ReadError) {
+            // A chapter left out here would stay out of the cached book for good.
+            self->stopParsing();
+            return;
           }
+          if (lookup == ItemLookup::Found) self->cache->createSpineEntry(href);
         }
       }
       return;

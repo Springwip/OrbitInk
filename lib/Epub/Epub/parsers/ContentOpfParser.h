@@ -103,7 +103,10 @@ class ContentOpfParser final : public Print {
 
   bool appendItemIndexEntry(const ItemIndexEntry& entry);
   void sortItemIndexChunks();
-  bool findItemHref(const std::string& idref, std::string& href);
+  enum class ItemLookup : uint8_t { Found, Missing, ReadError };
+  ItemLookup findItemHref(const std::string& idref, std::string& href);
+  // The card or the memory failed: nothing of this book may be kept.
+  void stopParsing();
   static bool itemIndexEntryLess(const ItemIndexEntry& lhs, const ItemIndexEntry& rhs) {
     return lhs.idHash < rhs.idHash || (lhs.idHash == rhs.idHash && lhs.idLen < rhs.idLen);
   }
