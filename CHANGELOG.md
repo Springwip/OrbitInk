@@ -209,6 +209,8 @@ pictures and fonts are fixed.
   halfway. Not tried on a reader yet.
 - **Go to a percentage**: landing in an empty chapter no longer moves the next one to its middle. Not tried on a reader yet.
 - **Sleep images**: their prepared copies no longer pile up on the card. Not tried on a reader yet.
+- **Dictionary updates**: a power cut while one is installed no longer loses the dictionary, and a card without room
+  for it is reported before anything is unpacked. Not tried on a reader yet.
 
 #### Added
 

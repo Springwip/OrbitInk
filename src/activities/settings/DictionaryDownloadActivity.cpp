@@ -4,6 +4,7 @@
 #include <Logging.h>
 #include <ZipFile.h>
 
+#include "util/CardSpace.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 
@@ -21,6 +22,41 @@ constexpr size_t UNPACK_CHUNK = 16384;
 std::string digestPath(const std::string& root, const std::string& name) {
   return root + "/" + name + "/" + name + ".sha256";
 }
+
+// The replaced dictionary, kept under a hidden name until the new one has taken its place.
+std::string replacedPath(const std::string& root, const std::string& name) { return root + "/." + name + ".old"; }
+
+// Puts back a dictionary whose replacement was cut between its two renames.
+void restoreReplaced(const std::string& root, const std::string& name) {
+  const std::string replaced = replacedPath(root, name);
+  const std::string target = root + "/" + name;
+  if (!Storage.exists(replaced.c_str())) return;
+  if (!Storage.exists(target.c_str())) {
+    if (!Storage.rename(replaced.c_str(), target.c_str())) LOG_ERR("DICTDL", "Cannot put %s back", name.c_str());
+  } else if (!Storage.removeDir(replaced.c_str())) {
+    LOG_ERR("DICTDL", "Cannot remove the replaced %s", name.c_str());
+  }
+}
+
+// The archive passed the download's own check, but its contents are larger than it is.
+bool hasRoomToUnpack(const std::string& archive, const std::string& name) {
+#ifndef SIMULATOR
+  const uint64_t totalBytes = Storage.totalBytes();
+  // Counting can take minutes on some cards: there the unpacking is left to fail.
+  if (totalBytes == 0 || !CardSpace::isQuickToCount()) return true;
+  uint64_t needed = 0;
+  for (const char* extension : FILES) {
+    size_t size = 0;
+    if (ZipFile(archive).getInflatedFileSize((name + "/" + name + extension).c_str(), &size)) needed += size;
+  }
+  const uint64_t usedBytes = Storage.usedBytes();
+  return totalBytes > usedBytes && totalBytes - usedBytes >= needed;
+#else
+  (void)archive;
+  (void)name;
+  return true;
+#endif
+}
 }  // namespace
 
 DictionaryDownloadActivity::DictionaryDownloadActivity(GfxRenderer& renderer, MappedInputManager& input)
@@ -37,6 +73,7 @@ std::string DictionaryDownloadActivity::folder() {
 
 CatalogDownloadActivity::Installed DictionaryDownloadActivity::installed(const std::string& root,
                                                                          const Edition& edition) {
+  restoreReplaced(root, edition.name);
   if (!Storage.exists((root + "/" + edition.name + "/" + edition.name + ".idx").c_str())) return Installed::No;
   // Without a digest, the dictionary was installed by an older version or copied by hand.
   return replacedSince(digestPath(root, edition.name), edition) ? Installed::Older : Installed::Yes;
@@ -54,6 +91,7 @@ StrId DictionaryDownloadActivity::place(const std::string& archive, const std::s
   const std::string target = root + "/" + name;
   showBusy(StrId::STR_ASSET_INSTALLING);
   if (Storage.exists(staging.c_str()) && !Storage.removeDir(staging.c_str())) return StrId::STR_LANGUAGE_IO_ERROR;
+  if (!hasRoomToUnpack(archive, name)) return StrId::STR_SD_CARD_FULL;
   if (!Storage.mkdir(staging.c_str())) return StrId::STR_LANGUAGE_IO_ERROR;
   for (const char* extension : FILES) {
     const std::string entry = name + extension;
@@ -83,8 +121,15 @@ StrId DictionaryDownloadActivity::place(const std::string& archive, const std::s
   if (!Storage.writeFile((staging + "/" + name + ".sha256").c_str(), edition.sha256.c_str())) {
     LOG_ERR("DICTDL", "Cannot keep the digest of %s", name.c_str());
   }
-  if (Storage.exists(target.c_str()) && !Storage.removeDir(target.c_str())) return StrId::STR_LANGUAGE_IO_ERROR;
-  if (!Storage.rename(staging.c_str(), target.c_str())) return StrId::STR_LANGUAGE_IO_ERROR;
+  // The old dictionary steps aside instead of being deleted first, which could take long enough for a cut.
+  restoreReplaced(root, name);
+  const std::string replaced = replacedPath(root, name);
+  if (Storage.exists(target.c_str()) && !Storage.rename(target.c_str(), replaced.c_str())) {
+    return StrId::STR_LANGUAGE_IO_ERROR;
+  }
+  const bool placed = Storage.rename(staging.c_str(), target.c_str());
+  restoreReplaced(root, name);
+  if (!placed) return StrId::STR_LANGUAGE_IO_ERROR;
   Dictionary::saveGlobalDictPath((target + "/" + name).c_str());
   return StrId::STR_OK;
 }
