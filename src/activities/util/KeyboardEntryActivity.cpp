@@ -897,8 +897,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   flashShownAt = 0;
   const int keysTop = keyboardRect().y;
   const uint32_t keys = 1u + static_cast<uint32_t>(layoutId) * 8 + shifted * 4 + symbols * 2 + urlPanel;
+  // Never on the A4, where the analyzer sees a constant.
   const bool onlyField = SLOW_REFRESH && r3Layout && !cursorMode && !buttonSelectionVisible.load() &&
                          keys == drawnKeys && renderer.framesShown() == drawnFrame;
+  // cppcheck-suppress knownConditionTrueFalse
   if (onlyField) {
     const int height = keysTop - FIELD_CLEARANCE - kFieldTop;
     renderer.toneReset(0, kFieldTop, renderer.getScreenWidth(), height, 0);
@@ -910,6 +912,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
 
+  // cppcheck-suppress knownConditionTrueFalse
   if (onlyField) {
     // The header and the keys are on the screen.
   } else if (r3Layout) {
@@ -1100,6 +1103,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     }
   }
 
+  // cppcheck-suppress knownConditionTrueFalse
   if (onlyField) {
     showKeyTyped(feedback);
     finishFrame(feedback);
