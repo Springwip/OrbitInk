@@ -932,6 +932,13 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
 
   const ScopedCleanup cleanup{[&jpeg]() { jpeg->close(); }};
 
+  // JPEGDEC leaves the fourth component of a CMYK picture in the stream and draws noise.
+  if (jpeg->getBpp() > 24) {
+    LOG_ERR("JPG", "CMYK JPEG not supported");
+    gJpegToBmpConverterBadImage = true;
+    return false;
+  }
+
   const int srcWidth = jpeg->getWidth();
   const int srcHeight = jpeg->getHeight();
 

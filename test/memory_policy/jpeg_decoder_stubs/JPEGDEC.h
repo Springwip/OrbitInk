@@ -70,6 +70,7 @@ class JPEGDEC {
   int getLastError() const { return 77; }
   int getWidth() const { return jpegdec_test::width; }
   int getHeight() const { return jpegdec_test::height; }
+  int getBpp() const { return 24; }
   int getJPEGType() const { return jpegdec_test::jpegType; }
   void setPixelType(int) {}
   void setUserPointer(void*) {}

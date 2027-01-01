@@ -97,6 +97,21 @@ TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
   out.close();
 }
 
+// It used to come out as noise, and no later try could do better.
+TEST(JpegThumbnailFailures, RefusesACmykPicture) {
+  std::ifstream input(std::string(JPEG_FIXTURE_DIR) + "/cmyk.jpg", std::ios::binary);
+  ASSERT_TRUE(input.is_open());
+  Storage.reset();
+  Storage.put("cover", {std::istreambuf_iterator<char>(input), {}});
+  FsFile jpeg, out;
+  ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
+  ASSERT_TRUE(Storage.openFileForWrite("TEST", "out", out));
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileToCoverBmp(jpeg, out, 24, 40));
+  EXPECT_TRUE(JpegToBmpConverter::lastFailureWasBadImage());
+  jpeg.close();
+  out.close();
+}
+
 // A sleep picture: 2 bits, with the left half black and the right half white in the fixture.
 TEST(JpegSleepPicture, AcceptsAPhoneSizedPhoto) {
   std::ifstream input(std::string(JPEG_FIXTURE_DIR) + "/photo-4032x3024.jpg", std::ios::binary);

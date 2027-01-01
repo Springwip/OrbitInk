@@ -132,6 +132,12 @@ TEST_F(JpegMappedDecodeTest, BaselineDecodesAtTwoPixelsPerOutputPixel) {
   EXPECT_LT(error, 8.0);
 }
 
+// The frame of a missing picture, rather than noise.
+TEST_F(JpegMappedDecodeTest, RefusesACmykPicture) {
+  Storage.put("cmyk.jpg", fixture("../../jpeg_decoder/fixtures/cmyk.jpg"));
+  EXPECT_FALSE(decode("cmyk.jpg", 12, 20));
+}
+
 TEST_F(JpegMappedDecodeTest, ProgressiveUsesTheSdkDecoderAndBeatsTheEighthScale) {
   ASSERT_TRUE(decode("progressive.jpg", 30, 22));
   EXPECT_EQ(report().scaleDenom, 2);

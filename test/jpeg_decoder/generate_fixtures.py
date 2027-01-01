@@ -34,3 +34,10 @@ with tempfile.TemporaryDirectory() as temp:
             command += ["-scans", str(scans)]
         command += ["-outfile", str(ROOT / "fixtures" / f"{name}.jpg"), str(source)]
         subprocess.run(command, check=True)
+
+# Four components, which cjpeg does not write. Needs Pillow.
+from PIL import Image  # noqa: E402
+
+cmyk = Image.new("CMYK", (24, 40))
+cmyk.putdata([((0, 90, 200)[x // 8], 10, 20, 30) for y in range(40) for x in range(24)])
+cmyk.save(ROOT / "fixtures" / "cmyk.jpg", quality=90)

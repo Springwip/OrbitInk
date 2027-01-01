@@ -732,6 +732,12 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
     return false;
   }
 
+  // JPEGDEC leaves the fourth component of a CMYK picture in the stream and draws noise.
+  if (jpeg->getBpp() > 24) {
+    warnUnsupportedFeature("CMYK JPEG", imagePath);
+    return false;
+  }
+
   int srcWidth = jpeg->getWidth();
   int srcHeight = jpeg->getHeight();
 
