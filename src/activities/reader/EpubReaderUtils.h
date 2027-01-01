@@ -24,16 +24,22 @@ struct Progress {
   bool hasVisibleTextOffset = false;
 };
 
-inline progress_record::Slot readProgressSlot(const char* moduleName, const std::string& path) {
+// unreadable is set, never cleared, when the slot is there and the card does not give it.
+inline progress_record::Slot readProgressSlot(const char* moduleName, const std::string& path,
+                                              bool* unreadable = nullptr) {
   if (!Storage.exists(path.c_str())) return {};
+  const auto fail = [unreadable]() -> progress_record::Slot {
+    if (unreadable) *unreadable = true;
+    return {};
+  };
   FsFile file;
-  if (!Storage.openFileForRead(moduleName, path, file)) return {};
+  if (!Storage.openFileForRead(moduleName, path, file)) return fail();
   uint8_t data[progress_record::RECORD_BYTES] = {};
   const size_t size = file.fileSize();
   const size_t wanted = std::min(size, sizeof(data));
   const int n = file.read(data, wanted);
   file.close();
-  if (n < 0 || static_cast<size_t>(n) != wanted) return {};
+  if (n < 0 || static_cast<size_t>(n) != wanted) return fail();
   return progress_record::decode(data, size);
 }
 
@@ -51,9 +57,10 @@ inline bool readProgressFile(const char* moduleName, const std::string& path, Pr
   return copyProgress(readProgressSlot(moduleName, path), progress);
 }
 
-inline bool loadProgressPath(const std::string& path, Progress& progress, const char* moduleName = "ERS") {
-  const auto primary = readProgressSlot(moduleName, path);
-  const auto backup = readProgressSlot(moduleName, path + ".bak");
+inline bool loadProgressPath(const std::string& path, Progress& progress, const char* moduleName = "ERS",
+                             bool* unreadable = nullptr) {
+  const auto primary = readProgressSlot(moduleName, path, unreadable);
+  const auto backup = readProgressSlot(moduleName, path + ".bak", unreadable);
   const auto newest = progress_record::newest(primary, backup);
   return newest != progress_record::NONE &&
          copyProgress(newest == progress_record::PRIMARY ? primary : backup, progress);
@@ -79,16 +86,18 @@ inline bool progressIsFurther(const Progress& a, const Progress& b) {
 // OrbitInk reads and writes, so a firmware revert keeps working. When both exist, the
 // further position wins: a detour through stock firmware never rewinds the fork's
 // position, and vice versa. Each home is a pair of slots (ProgressRecord.h).
-inline bool loadProgress(const Epub& epub, Progress& progress, const char* moduleName = "ERS") {
+// unreadable (optional) tells a position the card did not give from a book never opened.
+inline bool loadProgress(const Epub& epub, Progress& progress, const char* moduleName = "ERS",
+                         bool* unreadable = nullptr) {
   Progress pathCopy;
-  const bool hasPathCopy = loadProgressPath(epub.getCachePath() + "/progress.bin", pathCopy, moduleName);
+  const bool hasPathCopy = loadProgressPath(epub.getCachePath() + "/progress.bin", pathCopy, moduleName, unreadable);
 
   Progress stateCopy;
   bool hasStateCopy = false;
   // Name-only lookup: reading must not create directories for every book a list renders.
   const std::string stateDir = BookContentId::bookStateDirName(epub.getPath());
   if (!stateDir.empty()) {
-    hasStateCopy = loadProgressPath(stateDir + "/progress.bin", stateCopy, moduleName);
+    hasStateCopy = loadProgressPath(stateDir + "/progress.bin", stateCopy, moduleName, unreadable);
   }
 
   if (hasPathCopy && hasStateCopy) {

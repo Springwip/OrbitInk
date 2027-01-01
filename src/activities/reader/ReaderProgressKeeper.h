@@ -24,9 +24,20 @@ class ReaderProgressKeeper {
     return spineIndex != lastSavedSpineIndex || page != lastSavedPage || pageCount != lastSavedPageCount;
   }
 
+  // The card did not give the saved position, so the book opened at its start: that place is
+  // not written over the real one until the reader moves.
+  void protectUnreadPosition() { unreadPosition = true; }
+  bool keepsUnreadPosition(const int spineIndex, const int page) {
+    if (!unreadPosition) return false;
+    if (unreadOpenedAt == positionKey(spineIndex, page)) return true;
+    unreadPosition = false;
+    return false;
+  }
+
   // A rendered position: skip it (debounced), hand it to the idle loop, or write it now.
   Decision queue(const int spineIndex, const int page, const int pageCount, const bool force,
                  const bool deferToIdleAllowed) {
+    if (unreadPosition && unreadOpenedAt == UINT32_MAX) unreadOpenedAt = positionKey(spineIndex, page);
     if (!debouncer.observe(positionKey(spineIndex, page), static_cast<uint32_t>(pageCount)) && !force) {
       return Decision::Skip;
     }
@@ -73,6 +84,8 @@ class ReaderProgressKeeper {
     return (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(page);
   }
 
+  bool unreadPosition = false;
+  uint32_t unreadOpenedAt = UINT32_MAX;
   int lastSavedSpineIndex = -1;
   int lastSavedPage = -1;
   int lastSavedPageCount = -1;

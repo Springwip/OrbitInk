@@ -144,9 +144,10 @@ struct Progress {
   bool hasPageCount = true, hasVisibleTextOffset = false;
   unsigned visibleTextOffset = 12;
 } saved;
-bool valid = true;
-bool loadProgress(Epub&, Progress& progress) {
+bool valid = true, cardFails = false;
+bool loadProgress(Epub&, Progress& progress, const char*, bool* unreadable) {
   progress = saved;
+  *unreadable = cardFails;
   return valid;
 }
 }  // namespace EpubReaderUtils
@@ -158,6 +159,10 @@ struct AppState {
   void saveToFile() {}
 } APP_STATE;
 struct Reader {
+  struct {
+    bool isProtected = false;
+    void protectUnreadPosition() { isProtected = true; }
+  } progressKeeper;
   std::unique_ptr<Epub> epub = std::make_unique<Epub>();
   int currentSpineIndex = 0, nextPageNumber = 0, cachedSpineIndex = -1;
   float pendingSpineProgress = -1;
@@ -245,6 +250,12 @@ int main() {
   Reader fresh;
   fresh.restore();
   assert(fresh.currentSpineIndex == 2 && fresh.epub->guideReads == 1);
+  assert(!fresh.progressKeeper.isProtected);
+  EpubReaderUtils::cardFails = true;
+  Reader unread;
+  unread.restore();
+  assert(unread.progressKeeper.isProtected);
+  EpubReaderUtils::cardFails = false;
   Reader noGuide;
   noGuide.epub->guide = 0;
   noGuide.restore();

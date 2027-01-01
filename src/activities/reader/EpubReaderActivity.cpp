@@ -1578,7 +1578,13 @@ void EpubReaderActivity::onEnter() {
     APP_STATE.saveToFile();
   } else {
     EpubReaderUtils::Progress progress;
-    if (EpubReaderUtils::loadProgress(*epub, progress)) {
+    bool unreadable = false;
+    const bool found = EpubReaderUtils::loadProgress(*epub, progress, "ERS", &unreadable);
+    if (!found && unreadable) {
+      LOG_ERR("ERS", "Saved position unreadable: kept on the card until a page is turned");
+      progressKeeper.protectUnreadPosition();
+    }
+    if (found) {
       progressLoaded = true;
       currentSpineIndex = progress.spineIndex;
       nextPageNumber = progress.pageNumber;
@@ -7200,6 +7206,7 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   pageCount = progress_record::pageCountToSave(
       currentPage, pageCount, spineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_EMPTY_ITEMS,
       section && spineIndex == currentSpineIndex && sectionTotalIsExact());
+  if (progressKeeper.keepsUnreadPosition(spineIndex, currentPage)) return true;
   const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, visibleTextOffset);
   if (saved) {
     // Home reads this lightweight value instead of opening the EPUB, so keep it

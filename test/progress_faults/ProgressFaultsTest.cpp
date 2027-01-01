@@ -83,6 +83,18 @@ TEST_F(ProgressFaults, UnreadableNewestSlotFallsBackOneSaveNotToTheStart) {
   EXPECT_EQ(loaded(), 11);
 }
 
+TEST_F(ProgressFaults, AnUnreadablePositionIsToldFromABookNeverOpened) {
+  EpubReaderUtils::Progress progress;
+  bool unreadable = false;
+  EXPECT_FALSE(EpubReaderUtils::loadProgress(epub, progress, "ERS", &unreadable));
+  EXPECT_FALSE(unreadable);
+  twoSaves();
+  Storage.faults().readErrorAt[OTHER] = 0;
+  Storage.faults().readErrorAt[SLOT] = 0;
+  EXPECT_FALSE(EpubReaderUtils::loadProgress(epub, progress, "ERS", &unreadable));
+  EXPECT_TRUE(unreadable);
+}
+
 TEST_F(ProgressFaults, TruncatedSlotIsIgnoredThenRewritten) {
   twoSaves();
   auto bytes = *Storage.bytes(OTHER);

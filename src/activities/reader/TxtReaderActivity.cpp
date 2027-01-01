@@ -954,6 +954,9 @@ bool TxtReaderActivity::saveProgress(const int page) {
 
   // On a partial index the page shown may only be the last one indexed: keep the saved position.
   if (!indexComplete) return true;
+  // The card did not give the saved position: the start of the file must not replace it.
+  if (page == unreadOpenedAt) return true;
+  unreadOpenedAt = -1;
 
   // 6-byte format: page(2 bytes LE) + file offset(4 bytes LE)
   // The offset lets drawCurrentPageToBuffer render without requiring index.bin.
@@ -986,11 +989,15 @@ bool TxtReaderActivity::flushQueuedProgress() {
 }
 
 void TxtReaderActivity::loadProgress() {
+  const std::string path = txt->getCachePath() + "/progress.bin";
+  const bool recovered = OwnedFileSwap::recover(path);
+  unreadOpenedAt = -1;
+  if (recovered && !Storage.exists(path.c_str())) return;
   HalFile f;
-  if (OwnedFileSwap::recover(txt->getCachePath() + "/progress.bin") &&
-      Storage.openFileForRead("TRS", txt->getCachePath() + "/progress.bin", f)) {
+  int bytes = -1;
+  if (recovered && Storage.openFileForRead("TRS", path, f)) {
     uint8_t data[6]{};
-    const int bytes = f.read(data, sizeof(data));
+    bytes = f.read(data, sizeof(data));
     if (bytes >= 2) {
       currentPage = data[0] + (data[1] << 8);
       // Page numbers change when status bars change while the book is closed.
@@ -1012,6 +1019,7 @@ void TxtReaderActivity::loadProgress() {
     }
     f.close();
   }
+  if (bytes < 0) unreadOpenedAt = currentPage;
 }
 
 bool TxtReaderActivity::loadPageIndexCache() {

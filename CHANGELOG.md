@@ -179,6 +179,8 @@ pictures and fonts are fixed.
 - **Screens drawn while they change**: a list or a text replaced during a redraw could show wrong characters, or
   restart the reader at worst. Settings, Wi-Fi, OPDS, BookOrbit, highlights, dictionaries, the book sheet, the reader
   menu and the keyboard are covered. Not tried on a reader yet.
+- **Lost reading position**: a book opened while the card did not answer starts at the beginning, but leaving it no
+  longer saves that place over yours. Not tried on a reader yet.
 
 #### Added
 

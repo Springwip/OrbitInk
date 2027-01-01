@@ -124,3 +124,15 @@ TEST(ReaderProgressKeeper, FiveMinutesWithoutSaveMakeTheNextTurnDue) {
   fakeNowMs += 5UL * 60UL * 1000UL;
   EXPECT_EQ(keeper.queue(2, 2, 30, false, false), Decision::SaveNow);
 }
+
+// The start of a book opened there for want of its saved position used to replace it on exit.
+TEST(ReaderProgressKeeper, AnUnreadPositionIsKeptUntilAPageIsTurned) {
+  ReaderProgressKeeper keeper;
+  EXPECT_FALSE(keeper.keepsUnreadPosition(0, 0));
+  keeper.protectUnreadPosition();
+  keeper.queue(1, 0, 20, false, false);
+  EXPECT_TRUE(keeper.keepsUnreadPosition(1, 0));
+  keeper.queue(1, 1, 20, false, false);
+  EXPECT_FALSE(keeper.keepsUnreadPosition(1, 1));
+  EXPECT_FALSE(keeper.keepsUnreadPosition(1, 0));
+}

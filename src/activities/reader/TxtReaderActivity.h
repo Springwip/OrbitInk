@@ -88,6 +88,7 @@ class TxtReaderActivity final : public Activity {
   bool flushQueuedProgress();
   void saveProgressBeforeRestart();
   void loadProgress();
+  int unreadOpenedAt = -1;  // page shown in place of a saved position that could not be read
   void toggleDarkMode();
   void toggleHomeButtonInReader();
   bool consumeLongPowerButtonRelease();
