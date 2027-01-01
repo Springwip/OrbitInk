@@ -202,6 +202,8 @@ pictures and fonts are fixed.
   bus. Not tried on a reader yet.
 - **Table of contents**: a book that labels its contents with several types, such as "toc landmarks", shows them
   again. Not tried on a reader yet.
+- **Wi-Fi**: a network saved with a password is never joined without it, even when an open one carries the same
+  name, and a network that could not be forgotten is reported. Not tried on a reader yet.
 
 #### Added
 

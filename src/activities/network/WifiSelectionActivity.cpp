@@ -17,6 +17,7 @@
 #include <algorithm>
 
 #include "CrossPointSettings.h"
+#include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
@@ -575,6 +576,9 @@ void WifiSelectionActivity::selectNetwork(const int index) {
     // Use saved password - connect directly
     enteredPassword = savedCred->password;
     usedSavedPassword = true;
+    // An open access point can carry the same name, louder than the real one: a network known
+    // with a password is never joined without it.
+    selectedRequiresPassword = true;
     LOG_INF("WIFI", "Selected network: ssid=%s encrypted=%d saved=1 rssi=%d", selectedSSID.c_str(),
             selectedRequiresPassword, network.rssi);
     attemptConnection();
@@ -708,6 +712,21 @@ void WifiSelectionActivity::showNetworkListFromAutoConnect() {
   state = WifiSelectionState::NETWORK_LIST;
   selectedNetworkIndex = 0;
   requestUpdate();
+}
+
+void WifiSelectionActivity::forgetSelectedNetwork() {
+  RenderLock lock(*this);
+  if (!WIFI_STORE.removeCredential(selectedSSID)) {
+    // Forgotten until the next start only: the card still has it.
+    LOG_ERR("WIFI", "Could not save that %s is forgotten", selectedSSID.c_str());
+    snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_FORGET_NETWORK));
+    snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", tr(STR_ERROR_GENERAL_FAILURE));
+    APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);
+    APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
+  }
+  const auto network = std::find_if(networks.begin(), networks.end(),
+                                    [this](const WifiNetworkInfo& net) { return net.ssid == selectedSSID; });
+  if (network != networks.end()) network->hasSavedPassword = false;
 }
 
 void WifiSelectionActivity::attemptConnection() {
@@ -1119,15 +1138,7 @@ void WifiSelectionActivity::loop() {
         const int touchedOption = TouchActionButtons::indexAt(actions, tx, ty);
         if (touchedOption < 0) return;
         forgetPromptSelection = touchedOption == 0 ? 1 : 0;
-        if (touchedOption == 0) {
-          RenderLock lock(*this);
-          WIFI_STORE.removeCredential(selectedSSID);
-          const auto network = find_if(networks.begin(), networks.end(),
-                                       [this](const WifiNetworkInfo& net) { return net.ssid == selectedSSID; });
-          if (network != networks.end()) {
-            network->hasSavedPassword = false;
-          }
-        }
+        if (touchedOption == 0) forgetSelectedNetwork();
         startWifiScan();
         return;
       }
@@ -1146,17 +1157,7 @@ void WifiSelectionActivity::loop() {
         requestUpdate();
       }
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      if (forgetPromptSelection == 1) {
-        RenderLock lock(*this);
-        // User chose "Forget network" - forget the network
-        WIFI_STORE.removeCredential(selectedSSID);
-        // Update the network list to reflect the change
-        const auto network = std::find_if(networks.begin(), networks.end(),
-                                          [this](const WifiNetworkInfo& net) { return net.ssid == selectedSSID; });
-        if (network != networks.end()) {
-          network->hasSavedPassword = false;
-        }
-      }
+      if (forgetPromptSelection == 1) forgetSelectedNetwork();
       // Go back to network list (whether Cancel or Forget network was selected)
       startWifiScan();
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {

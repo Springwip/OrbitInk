@@ -166,6 +166,7 @@ class WifiSelectionActivity final : public Activity {
   void promptHiddenSsid();
   void promptPasswordEntry();
   void attemptConnection();
+  void forgetSelectedNetwork();
   void checkConnectionStatus();
   bool tryAutoConnectCredential(const WifiCredential& cred);
   bool tryNextSavedNetworkFromScan();
