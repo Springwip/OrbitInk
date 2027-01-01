@@ -194,15 +194,19 @@ keeps at most 24 modified family profiles to bound RAM use while settings are op
 
 ## `/.orbitink/sleep_<hash>.bmp`
 
-Custom sleep images are converted to native 1-bit or 2-bit BMPs using the selected
-Fit/Crop mode. The rebuildable cache key includes the source path, a streamed
-content fingerprint, runtime screen dimensions, sizing mode, tone profile and
-conversion version. The source is read once on each use to detect replacements
-even when FAT timestamps and file sizes are unchanged on devices without a clock. Conversion writes a temporary `.bmp.tmp` file and renames it
+Custom sleep images (BMP, PNG and JPEG) are converted to native 1-bit or 2-bit BMPs
+using the selected Fit/Crop mode. The rebuildable cache key includes the source path, a
+content fingerprint, the drawn dimensions, sizing mode, tone profile and conversion
+version. The source is read on each use to detect replacements even when FAT timestamps
+and file sizes are unchanged on devices without a clock: in full for a BMP, and only its
+size with its first and last 64 KB for a PNG or JPEG over 128 KB. PNG files up to
+4096 x 4096 (not interlaced) and JPEG files up to 6144 x 6144 are converted; a larger or
+unreadable one is skipped. Agenda prepares its picture and the image viewer its JPEG files
+in the same way (`PreparedSleepImage`). Conversion writes a temporary `.bmp.tmp` file and renames it
 only after a successful close. Removing these files forces conversion on next use.
 No EPUB cache reset is needed.
 
-## `/.orbitink/sleep-image-index/<directory-hash>-{bmp,all}.idx`
+## `/.orbitink/sleep-image-index/<directory-hash>-{bmp,all,pictures}.idx`
 
 ### Version 2
 
@@ -212,8 +216,9 @@ folder and the boot-screen folder (`/bootscreen` or `/.bootscreen`); the
 directory name predates the boot-screen use and was kept as-is so existing
 sleep caches aren't orphaned by an unrelated rename. The index uses only one
 fixed-size filename record at a time in RAM. `bmp` contains BMP files and `all`
-contains BMP and PNG files (sleep's Page Overlay mode only; the boot screen is
-BMP-only and always uses a `bmp` index). The `validated` header flag means BMP
+contains BMP and PNG files (sleep's Page Overlay mode only), and `pictures` contains BMP,
+PNG and JPEG files (the other sleep screens that show an image). The boot screen is
+BMP-only and always uses a `bmp` index. The `validated` header flag means BMP
 headers were checked while rebuilding after a failed render.
 
 Version 2 appends an ordered folder fingerprint to the packed header; version 1
@@ -235,7 +240,7 @@ the full-deck guarantee requires a writable cache and renderable images.
 struct ImageFolderIndexHeader {
     char magic[4];       // "CSIX"
     u8 version;          // 2
-    u8 flags;            // bit 0: BMP+PNG, bit 1: BMP headers validated
+    u8 flags;            // bit 0: PNG included, bit 1: BMP headers validated, bit 2: JPEG included
     u16 pathLength;
     u16 recordCount;
     u16 recordSize;      // sizeof(ImageFolderIndexRecord)
@@ -274,8 +279,9 @@ struct SleepImageDeckHeader {
 Numeric fields are little-endian, without padding. The checkpoint survives deep
 sleep and restart. Once all cards are drawn the bitmap clears; with more than one
 eligible image, the first successful display excludes the previous round's last
-displayed image, even if earlier attempts in the new round failed. Changes to the
-collection start a fresh deck; normal BMP and Page Overlay collections have
+displayed image, even if earlier attempts in the new round failed, unless every other
+image did. Changes to the
+collection start a fresh deck; the `pictures` and Page Overlay collections have
 independent checkpoints. Hidden files and subfolders are excluded, as before.
 Sleep retries retain the same index positions and deck: BMP validation and the
 BMP-only retry after a PNG failure filter the remaining cards, without resetting

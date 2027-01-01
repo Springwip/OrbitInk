@@ -12,6 +12,15 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+#### Added
+
+- **PNG and JPEG sleep screens**: the Custom sleep screen shows PNG and JPEG images as well as BMP, pinned from Files
+  or drawn from the sleep folder, and `/sleep.png` or `/sleep.jpg` at the root of the card. JPEG files go up to
+  6144 pixels a side and PNG files up to 4096. Interlaced PNG files are not read, and the rotation a phone notes in a
+  photo is ignored. The first sleep with a new image takes longer, since the image is prepared once and kept. An image
+  that cannot be read is skipped. Pinning an image from a sleep screen that shows none now switches to Custom; a PNG
+  used to switch to Page Overlay. Tried in the simulator, not on a reader yet.
+
 #### Changed
 
 - **Reading font**: Bitter replaces Lexend Deca in the firmware and is the default, at 14 pt with 120 % line

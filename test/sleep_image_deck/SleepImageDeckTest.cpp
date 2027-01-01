@@ -22,9 +22,10 @@ std::string read(const fs::path& path) {
   std::ifstream file(path, std::ios::binary);
   return {std::istreambuf_iterator<char>(file), {}};
 }
-std::string draw(const std::string& folder, bool png = false, bool validate = false) {
+using ImageFolderIndex::Formats;
+std::string draw(const std::string& folder, Formats formats = Formats::Bmp, bool validate = false) {
   ImageFolderIndex::Selection selection;
-  assert(ImageFolderIndex::selectShuffled(folder, png, validate, selection));
+  assert(ImageFolderIndex::selectShuffled(folder, formats, validate, selection));
   assert(Storage.exists(selection.path.c_str()));
   assert(ImageFolderIndex::recordSleepAttempt(selection, true));
   assert(test_storage::openReaders.empty());
@@ -64,35 +65,35 @@ int main() {
   put("/sleep/C.png");
   ImageFolderIndex::Selection retry;
   forcedSleepRank = 0;
-  assert(draw("/sleep", true) == "/sleep/A.bmp");
+  assert(draw("/sleep", Formats::BmpPng) == "/sleep/A.bmp");
   forcedSleepRank = 1;
-  assert(ImageFolderIndex::selectShuffled("/sleep", true, false, retry));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::BmpPng, false, retry));
   assert(retry.path == "/sleep/C.png");
   assert(ImageFolderIndex::recordSleepAttempt(retry, false));
   forcedSleepRank = 0;
-  assert(ImageFolderIndex::selectShuffled("/sleep", true, false, retry, true));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::BmpPng, false, retry, true));
   assert(retry.path == "/sleep/B.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, true));
   // The first draw in the next round fails: the retry still must avoid B,
   // which was the previous round's last successfully displayed image.
   forcedSleepRank = 1;
-  assert(ImageFolderIndex::selectShuffled("/sleep", true, false, retry));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::BmpPng, false, retry));
   assert(retry.path == "/sleep/C.png");
   assert(ImageFolderIndex::recordSleepAttempt(retry, false));
   forcedSleepRank = 0;
-  assert(ImageFolderIndex::selectShuffled("/sleep", true, false, retry, true));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::BmpPng, false, retry, true));
   assert(retry.path == "/sleep/A.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, true));
-  assert(ImageFolderIndex::selectShuffled("/sleep", true, false, retry, true));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::BmpPng, false, retry, true));
   assert(retry.path == "/sleep/B.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, true));
   // A retry subset can be exhausted while untried PNGs remain. Do not restart
   // a subset deck or silently fall back to an unrestricted scan.
   put("/sleep/D.png");
   forcedSleepRank = 0;
-  assert(draw("/sleep", true) == "/sleep/A.bmp");
-  assert(draw("/sleep", true) == "/sleep/B.bmp");
-  assert(!ImageFolderIndex::selectShuffled("/sleep", true, false, retry, true));
+  assert(draw("/sleep", Formats::BmpPng) == "/sleep/A.bmp");
+  assert(draw("/sleep", Formats::BmpPng) == "/sleep/B.bmp");
+  assert(!ImageFolderIndex::selectShuffled("/sleep", Formats::BmpPng, false, retry, true));
   assert(retry.noEligibleRemaining);
   // Header validation filters candidates without discarding successful draws.
   reset();
@@ -102,11 +103,11 @@ int main() {
   forcedSleepRank = 0;
   assert(draw("/sleep") == "/sleep/A.bmp");
   forcedSleepRank = 1;
-  assert(ImageFolderIndex::selectShuffled("/sleep", false, false, retry));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, retry));
   assert(retry.path == "/sleep/C.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, false));
   forcedSleepRank = 0;
-  assert(ImageFolderIndex::selectShuffled("/sleep", false, true, retry));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, true, retry));
   assert(retry.path == "/sleep/B.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, true));
   std::cout
@@ -120,10 +121,10 @@ int main() {
   put("/sleep/C.bmp", "Bad BMP");
   forcedSleepRank = 0;
   assert(draw("/sleep") == "/sleep/A.bmp");
-  assert(ImageFolderIndex::selectShuffled("/sleep", false, false, retry));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, retry));
   assert(retry.path == "/sleep/B.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, false));
-  for (int i = 0; i < 3; ++i) assert(draw("/sleep", false, true) == "/sleep/A.bmp");
+  for (int i = 0; i < 3; ++i) assert(draw("/sleep", Formats::Bmp, true) == "/sleep/A.bmp");
   // Learning about several bad cards must retain the next unseen valid card
   // and still avoid a repeated display at the next round's boundary.
   reset();
@@ -134,12 +135,12 @@ int main() {
   forcedSleepRank = 0;
   assert(draw("/sleep") == "/sleep/A.bmp");
   forcedSleepRank = 1;
-  assert(ImageFolderIndex::selectShuffled("/sleep", false, false, retry));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, retry));
   assert(retry.path == "/sleep/C.bmp");
   assert(ImageFolderIndex::recordSleepAttempt(retry, false));
   forcedSleepRank = 0;
-  assert(draw("/sleep", false, true) == "/sleep/B.bmp");
-  assert(draw("/sleep", false, true) == "/sleep/A.bmp");
+  assert(draw("/sleep", Formats::Bmp, true) == "/sleep/B.bmp");
+  assert(draw("/sleep", Formats::Bmp, true) == "/sleep/A.bmp");
   std::cout << "Multiple malformed BMPs are skipped together without losing valid wallpapers\n";
 
   for (const int count : {1, 2, 3, 16, 17, 18, 255, 1000}) {
@@ -213,43 +214,71 @@ int main() {
   put("/sleep/nested/inside.bmp");
   ImageFolderIndex::Selection invalid;
   for (int i = 0; i < 2; ++i) {
-    assert(ImageFolderIndex::selectShuffled("/sleep", false, false, invalid));
+    assert(ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, invalid));
     const bool displayed = invalid.path != "/sleep/bad.bmp";
     assert(ImageFolderIndex::recordSleepAttempt(invalid, displayed));
     if (!displayed) break;
   }
   assert(invalid.path == "/sleep/bad.bmp");
-  assert(draw("/sleep", false, true) == "/sleep/good.bmp");
+  assert(draw("/sleep", Formats::Bmp, true) == "/sleep/good.bmp");
   put("/sleep/bad.bmp", "Valid repaired BMP, larger");
   std::set<std::string> repaired;
-  for (int i = 0; i < 2; ++i) assert(repaired.insert(draw("/sleep", false, true)).second);
+  for (int i = 0; i < 2; ++i) assert(repaired.insert(draw("/sleep", Formats::Bmp, true)).second);
   assert(repaired.contains("/sleep/bad.bmp"));
   std::set<std::string> overlay;
-  for (int i = 0; i < 3; ++i) assert(overlay.insert(draw("/sleep", true, true)).second);
+  for (int i = 0; i < 3; ++i) assert(overlay.insert(draw("/sleep", Formats::BmpPng, true)).second);
   assert(overlay.contains("/sleep/overlay.PNG"));
   populate("/separate", 3);
   std::set<std::string> independent;
   for (int i = 0; i < 3; ++i) assert(independent.insert(draw("/separate")).second);
   std::cout << "BMP validation/repair, PNG mode, hidden files, subfolders and independent folders\n";
 
+  // The Custom screen draws every format, from a deck of its own; a bad PNG or JPEG leaves it
+  // like any other failed image.
+  reset();
+  put("/sleep/A.bmp");
+  put("/sleep/B.png");
+  put("/sleep/C.JPG");
+  put("/sleep/D.jpeg");
+  put("/sleep/E.bmp", "Bad BMP");
+  put("/sleep/._C.JPG");
+  put("/sleep/notes.txt");
+  std::set<std::string> custom;
+  for (int i = 0; i < 4; ++i) assert(custom.insert(draw("/sleep", Formats::All, true)).second);
+  assert(custom.contains("/sleep/B.png") && custom.contains("/sleep/C.JPG") && custom.contains("/sleep/D.jpeg"));
+  assert(!custom.contains("/sleep/E.bmp"));
+  std::set<std::string> overlayOnly;
+  for (int i = 0; i < 2; ++i) assert(overlayOnly.insert(draw("/sleep", Formats::BmpPng, true)).second);
+  assert(overlayOnly == (std::set<std::string>{"/sleep/A.bmp", "/sleep/B.png"}));
+  reset();
+  put("/sleep/A.png");
+  put("/sleep/B.jpg");
+  forcedSleepRank = 0;
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::All, false, retry) && retry.path == "/sleep/A.png");
+  assert(ImageFolderIndex::recordSleepAttempt(retry, false));
+  assert(ImageFolderIndex::selectShuffled("/sleep", Formats::All, true, retry) && retry.path == "/sleep/B.jpg");
+  assert(ImageFolderIndex::recordSleepAttempt(retry, true));
+  forcedSleepRank = -1;
+  std::cout << "Custom images: BMP, PNG and JPEG in one deck, apart from Page Overlay's\n";
+
   reset();
   fs::create_directories(test_storage::root + "/sleep");
   ImageFolderIndex::Selection selection;
-  assert(!ImageFolderIndex::selectShuffled("/sleep", false, false, selection));
+  assert(!ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, selection));
   put("/sleep/first.bmp");
   assert(draw("/sleep") == "/sleep/first.bmp");
   put("/sleep/second.bmp");
   draw("/sleep");
   test_storage::failIterationAfter = 0;
-  assert(!ImageFolderIndex::selectShuffled("/sleep", false, false, selection));
+  assert(!ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, selection));
   test_storage::failIterationAfter = -1;
   const auto beforeFailure = read(findDeck());
   test_storage::failAllocation = true;
-  assert(!ImageFolderIndex::selectShuffled("/sleep", false, false, selection));
+  assert(!ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, selection));
   test_storage::failAllocation = false;
   assert(read(findDeck()) == beforeFailure);
   const auto failedCheckpoint = [&] {
-    assert(ImageFolderIndex::selectShuffled("/sleep", false, false, selection));
+    assert(ImageFolderIndex::selectShuffled("/sleep", Formats::Bmp, false, selection));
     assert(!ImageFolderIndex::recordSleepAttempt(selection, true));
     assert(read(findDeck()) == beforeFailure);
   };

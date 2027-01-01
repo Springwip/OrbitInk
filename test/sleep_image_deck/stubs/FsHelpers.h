@@ -14,6 +14,9 @@ inline bool checkFileExtension(std::string_view name, const char* extension) {
 }
 inline bool hasBmpExtension(std::string_view name) { return checkFileExtension(name, ".bmp"); }
 inline bool hasPngExtension(std::string_view name) { return checkFileExtension(name, ".png"); }
+inline bool hasJpgExtension(std::string_view name) {
+  return checkFileExtension(name, ".jpg") || checkFileExtension(name, ".jpeg");
+}
 inline bool directoryIterationFailed(const HalFile& file) { return file.iterationFailed(); }
 inline bool resolveRootDirectoryIgnoreCase(const char* expected, char* output, size_t length) {
   auto dir = Storage.open("/");

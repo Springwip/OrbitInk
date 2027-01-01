@@ -15,6 +15,7 @@
 #include "Epub/converters/PngToFramebufferConverter.h"
 #include "ImageViewerGrayscale.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
+#include "activities/boot_sleep/PreparedSleepImage.h"
 #include "activities/home/BookActions.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -22,10 +23,6 @@
 #include "fontIds.h"
 
 namespace {
-
-bool isViewableImageFile(const std::string& filename) {
-  return FsHelpers::hasBmpExtension(filename) || FsHelpers::hasPngExtension(filename);
-}
 
 bool isMacOSSidecarFile(const std::string& filename) { return filename.rfind("._", 0) == 0; }
 
@@ -70,7 +67,7 @@ void BmpViewerActivity::loadSiblingImages() {
       file.getName(name, sizeof(name));
       if (name[0] != '.' && !isMacOSSidecarFile(name)) {
         std::string fname(name);
-        if (isViewableImageFile(fname)) {
+        if (PreparedSleepImage::isSupported(fname)) {
           siblingImages.push_back(fname);
         }
       }
@@ -179,9 +176,20 @@ void BmpViewerActivity::drawImage() {
     return;
   }
 
+  // A JPEG is shown through the copy the Custom sleep screen uses.
+  const bool jpeg = FsHelpers::hasJpgExtension(filePath);
+  const auto toneProfile = imageToneProfile(renderer.supportsAbsoluteGrayscale());
+  const std::string bmpPath =
+      jpeg ? PreparedSleepImage::prepare(renderer, filePath, pageWidth, pageHeight, false, toneProfile) : filePath;
+  if (bmpPath.empty()) {
+    drawImageError(renderer, mappedInput, "Invalid JPEG File");
+    return;
+  }
+
   // 1. Open the file
-  if (Storage.openFileForRead("BMP", filePath, file)) {
-    Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  if (Storage.openFileForRead("BMP", bmpPath, file)) {
+    // The prepared copy already holds the panel's levels.
+    Bitmap bitmap(file, !jpeg, jpeg ? ImageToneProfile::Legacy : toneProfile);
 
     // 2. Parse headers to get dimensions
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
@@ -277,10 +285,9 @@ void BmpViewerActivity::onExit() {
 
 void BmpViewerActivity::confirmSetSleepCover() {
   std::string subject = imageDisplayName(filePath);
-  if (FsHelpers::hasPngExtension(filePath) && SETTINGS.sleepScreen != CrossPointSettings::OVERLAY &&
-      SETTINGS.sleepScreen != CrossPointSettings::COVER_OVERLAY) {
+  if (PreparedSleepImage::pinNeedsCustomScreen(filePath)) {
     subject += "\n";
-    subject += tr(STR_PIN_PNG_WARNING);
+    subject += tr(STR_PIN_SWITCHES_TO_CUSTOM);
   }
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_SET_SLEEP_COVER_CONFIRM), subject);
@@ -306,16 +313,13 @@ void BmpViewerActivity::doSetSleepCover() {
   if (APP_STATE.saveToFile()) {
     LOG_INF("BmpViewer", "Pinned favorite sleep image: %s", filePath.c_str());
 
-    // PNG covers render in the overlay sleep modes; other modes silently skip them (see
-    // selectPinnedSleepImage() in SleepActivity.cpp), so switch the setting for the user.
-    if (FsHelpers::hasPngExtension(filePath) &&
-        SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY &&
-        SETTINGS.sleepScreen != CrossPointSettings::COVER_OVERLAY) {
-      SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY;
+    // The other sleep screens silently skip the image, so switch the setting for the user.
+    if (PreparedSleepImage::pinNeedsCustomScreen(filePath)) {
+      SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
       if (SETTINGS.saveToFile()) {
-        LOG_INF("BmpViewer", "Switched sleep wallpaper mode to Page Overlay for PNG cover");
+        LOG_INF("BmpViewer", "Switched the sleep screen to Custom for the pinned image");
       } else {
-        LOG_ERR("BmpViewer", "Failed to save sleep wallpaper mode after setting PNG cover");
+        LOG_ERR("BmpViewer", "Failed to save the sleep screen after pinning an image");
       }
     }
 
@@ -497,7 +501,7 @@ void BmpViewerActivity::loop() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    if (isViewableImageFile(filePath)) {
+    if (PreparedSleepImage::isSupported(filePath)) {
       confirmSetSleepCover();
     }
     return;

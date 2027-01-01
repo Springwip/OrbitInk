@@ -32,6 +32,7 @@ constexpr char INDEX_MAGIC[] = {'C', 'S', 'I', 'X'};
 constexpr uint8_t INDEX_VERSION = 2;
 constexpr uint8_t FLAG_INCLUDE_PNG = 1 << 0;
 constexpr uint8_t FLAG_VALIDATED = 1 << 1;
+constexpr uint8_t FLAG_INCLUDE_JPEG = 1 << 2;
 constexpr size_t MAX_FILENAME_LENGTH = 255;
 constexpr size_t NAME_BUFFER_SIZE = MAX_FILENAME_LENGTH + 1;
 constexpr size_t MAX_CACHE_PATH = 128;
@@ -62,6 +63,13 @@ struct IndexRecord {
 };
 #pragma pack(pop)
 
+// An open index, where it is stored and its header.
+struct IndexFile {
+  HalFile file;
+  IndexHeader header{};
+  char path[MAX_CACHE_PATH] = {};
+};
+
 static_assert(sizeof(IndexRecord) == sizeof(uint16_t) + 2 + NAME_BUFFER_SIZE, "image index record packing");
 
 uint64_t fnv1a64(std::string_view value) {
@@ -73,9 +81,16 @@ uint64_t fnv1a64(std::string_view value) {
   return hash;
 }
 
-bool isCandidate(const FsFile& file, const std::string_view name, const bool includePng) {
+constexpr uint8_t formatFlags(const Formats formats) {
+  return formats == Formats::Bmp      ? 0
+         : formats == Formats::BmpPng ? FLAG_INCLUDE_PNG
+                                      : FLAG_INCLUDE_PNG | FLAG_INCLUDE_JPEG;
+}
+
+bool isCandidate(const FsFile& file, const std::string_view name, const Formats formats) {
   return !file.isDirectory() && !name.empty() && name.front() != '.' &&
-         (FsHelpers::hasBmpExtension(name) || (includePng && FsHelpers::hasPngExtension(name)));
+         (FsHelpers::hasBmpExtension(name) || (formats != Formats::Bmp && FsHelpers::hasPngExtension(name)) ||
+          (formats == Formats::All && FsHelpers::hasJpgExtension(name)));
 }
 
 void fingerprintEntry(uint64_t& fingerprint, FsFile& file, const std::string_view name) {
@@ -89,7 +104,7 @@ void fingerprintEntry(uint64_t& fingerprint, FsFile& file, const std::string_vie
   fingerprint *= 1099511628211ULL;
 }
 
-bool folderFingerprint(const std::string& directory, const bool includePng, uint64_t& fingerprint) {
+bool folderFingerprint(const std::string& directory, const Formats formats, uint64_t& fingerprint) {
   FsFile dir = Storage.open(directory.c_str());
   if (!dir || !dir.isDirectory()) {
     dir.close();
@@ -101,7 +116,7 @@ bool folderFingerprint(const std::string& directory, const bool includePng, uint
   uint32_t scanned = 0;
   for (auto file = dir.openNextFile(); file; file = dir.openNextFile()) {
     const size_t length = file.getName(name, sizeof(name));
-    if (length > 0 && length <= MAX_FILENAME_LENGTH && isCandidate(file, std::string_view(name, length), includePng)) {
+    if (length > 0 && length <= MAX_FILENAME_LENGTH && isCandidate(file, std::string_view(name, length), formats)) {
       fingerprintEntry(fingerprint, file, std::string_view(name, length));
     }
     file.close();
@@ -142,10 +157,13 @@ bool isTrackedImageFolderPath(std::string_view path) {
          pathHasPrefix("/bootscreen", path, true);
 }
 
-bool makeCachePath(const std::string& directory, const bool includePng, char* output, const size_t outputSize) {
+bool makeCachePath(const std::string& directory, const Formats formats, char* output, const size_t outputSize) {
   const uint64_t hash = fnv1a64(directory);
-  const int written = snprintf(output, outputSize, "%s/%016llx-%s.idx", INDEX_DIR,
-                               static_cast<unsigned long long>(hash), includePng ? "all" : "bmp");
+  const int written =
+      snprintf(output, outputSize, "%s/%016llx-%s.idx", INDEX_DIR, static_cast<unsigned long long>(hash),
+               formats == Formats::Bmp      ? "bmp"
+               : formats == Formats::BmpPng ? "all"
+                                            : "pictures");
   return written > 0 && static_cast<size_t>(written) < outputSize;
 }
 
@@ -155,23 +173,25 @@ bool readExact(HalFile& file, void* buffer, const size_t size) {
 
 bool writeExact(HalFile& file, const void* buffer, const size_t size) { return file.write(buffer, size) == size; }
 
-bool headerMatches(const IndexHeader& header, const std::string& directory, const bool includePng,
+bool headerMatches(const IndexHeader& header, const std::string& directory, const Formats formats,
                    const bool requireValidated) {
   return memcmp(header.magic, INDEX_MAGIC, sizeof(INDEX_MAGIC)) == 0 && header.version == INDEX_VERSION &&
-         (header.flags & FLAG_INCLUDE_PNG) == (includePng ? FLAG_INCLUDE_PNG : 0) &&
+         (header.flags & (FLAG_INCLUDE_PNG | FLAG_INCLUDE_JPEG)) == formatFlags(formats) &&
          (!requireValidated || (header.flags & FLAG_VALIDATED) != 0) && header.pathLength == directory.size() &&
          header.recordSize == sizeof(IndexRecord) && header.recordsOffset == sizeof(IndexHeader) + header.pathLength &&
          header.recordCount <= MAX_RECORDS;
 }
 
-bool openValidIndex(const std::string& directory, const bool includePng, const bool requireValidated, HalFile& file,
-                    IndexHeader& header, char* cachePath, const size_t cachePathSize) {
-  if (!makeCachePath(directory, includePng, cachePath, cachePathSize)) return false;
-  if (!OwnedFileSwap::recover(cachePath)) return false;
-  file = Storage.open(cachePath);
-  if (!file) return false;
+bool openValidIndex(const std::string& directory, const Formats formats, const bool requireValidated,
+                    IndexFile& index) {
+  if (!makeCachePath(directory, formats, index.path, sizeof(index.path))) return false;
+  if (!OwnedFileSwap::recover(index.path)) return false;
+  index.file = Storage.open(index.path);
+  if (!index.file) return false;
 
-  if (!readExact(file, &header, sizeof(header)) || !headerMatches(header, directory, includePng, requireValidated)) {
+  HalFile& file = index.file;
+  IndexHeader& header = index.header;
+  if (!readExact(file, &header, sizeof(header)) || !headerMatches(header, directory, formats, requireValidated)) {
     file.close();
     return false;
   }
@@ -210,7 +230,8 @@ bool readRecordName(HalFile& file, const IndexHeader& header, const uint16_t ind
   if (!readExact(file, name.data(), NAME_BUFFER_SIZE) || name[nameLength] != '\0') return false;
   name.resize(nameLength);
   isPng = (flags & 1) != 0;
-  return (isPng && FsHelpers::hasPngExtension(name)) || (!isPng && FsHelpers::hasBmpExtension(name));
+  return isPng ? FsHelpers::hasPngExtension(name)
+               : FsHelpers::hasBmpExtension(name) || FsHelpers::hasJpgExtension(name);
 }
 
 bool cacheRecordExists(const std::string& directory, const std::string& name) {
@@ -253,103 +274,89 @@ uint16_t chooseIndex(const uint16_t recordCount, const uint16_t* recentIndices, 
   return rank;
 }
 
-bool buildIndex(const std::string& directory, const bool includePng, const bool validateBmpHeaders, char* cachePath,
-                const size_t cachePathSize) {
+// Adds the image to the index after its predecessors. A file that is not one, or a BMP whose
+// requested check fails, is passed over; false is only for a card that cannot be written.
+bool indexEntry(FsFile& file, const Formats formats, IndexRecord& record, HalFile& output, IndexHeader& header) {
+  memset(&record, 0, sizeof(record));
+  const size_t nameLength = file.getName(record.name, sizeof(record.name));
+  if (nameLength == 0 || nameLength > MAX_FILENAME_LENGTH) return true;
+  const std::string_view name(record.name, nameLength);
+  if (!isCandidate(file, name, formats)) return true;
+  fingerprintEntry(header.fingerprint, file, name);
+
+  if ((header.flags & FLAG_VALIDATED) != 0 && FsHelpers::hasBmpExtension(name)) {
+    Bitmap bitmap(file);
+    if (bitmap.parseHeaders() != BmpReaderError::Ok) return true;
+  }
+  if (header.recordCount >= MAX_RECORDS) return true;
+  record.nameLength = static_cast<uint16_t>(nameLength);
+  record.flags = FsHelpers::hasPngExtension(name) ? 1 : 0;
+  if (!writeExact(output, &record, sizeof(record))) return false;
+  ++header.recordCount;
+  return true;
+}
+
+// The whole index of a folder: the header is written again at the end, with the record count.
+bool writeIndex(const std::string& directory, const Formats formats, IndexHeader& header, HalFile& output) {
+  auto record = makeUniqueNoThrow<IndexRecord>();
+  if (!record) {
+    LOG_ERR("IMGIDX", "Index scratch allocation failed");
+    return false;
+  }
+  if (!writeExact(output, &header, sizeof(header)) || !writeExact(output, directory.data(), directory.size())) {
+    return false;
+  }
+
+  FsFile folder = Storage.open(directory.c_str());
+  if (!folder || !folder.isDirectory()) return false;
+  bool written = true;
+  uint32_t scanned = 0;
+  for (auto file = folder.openNextFile(); file && written; file = folder.openNextFile()) {
+    written = indexEntry(file, formats, *record, output, header);
+    file.close();
+    if ((++scanned & 0xFF) == 0) delay(1);
+  }
+  const bool iterationFailed = FsHelpers::directoryIterationFailed(folder);
+  folder.close();
+  if (!written) return false;
+  if (iterationFailed) {
+    LOG_ERR("IMGIDX", "Directory index build failed before EOF: %s", directory.c_str());
+    return false;
+  }
+  return output.seek(0) && writeExact(output, &header, sizeof(header)) && output.sync();
+}
+
+bool buildIndex(const std::string& directory, const Formats formats, const bool validateBmpHeaders) {
   if (!Storage.ensureDirectoryExists(ORBITINK_DATA_DIR) || !Storage.ensureDirectoryExists(INDEX_DIR)) {
     LOG_ERR("IMGIDX", "Cannot create image index directory");
     return false;
   }
-
-  if (!makeCachePath(directory, includePng, cachePath, cachePathSize)) return false;
+  char cachePath[MAX_CACHE_PATH] = {};
   char tempPath[MAX_CACHE_PATH] = {};
+  if (directory.size() > MAX_FILENAME_LENGTH || !makeCachePath(directory, formats, cachePath, sizeof(cachePath))) {
+    return false;
+  }
   const int tempWritten = snprintf(tempPath, sizeof(tempPath), "%s.tmp", cachePath);
   if (tempWritten <= 0 || static_cast<size_t>(tempWritten) >= sizeof(tempPath)) return false;
 
-  auto record = makeUniqueNoThrow<IndexRecord>();
-  auto nameBuffer = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);
-  if (!record || !nameBuffer) {
-    LOG_ERR("IMGIDX", "Index scratch allocation failed");
-    return false;
-  }
+  IndexHeader header{};
+  memcpy(header.magic, INDEX_MAGIC, sizeof(INDEX_MAGIC));
+  header.version = INDEX_VERSION;
+  header.flags = formatFlags(formats);
+  header.flags |= validateBmpHeaders ? FLAG_VALIDATED : 0;
+  header.pathLength = static_cast<uint16_t>(directory.size());
+  header.recordSize = sizeof(IndexRecord);
+  header.recordsOffset = sizeof(IndexHeader) + header.pathLength;
+  header.fingerprint = 1469598103934665603ULL;
 
   HalFile output;
   if (!Storage.openFileForWrite("IMGIDX", tempPath, output)) {
     LOG_ERR("IMGIDX", "Cannot open cache temp file: %s", tempPath);
     return false;
   }
-
-  IndexHeader header{};
-  memcpy(header.magic, INDEX_MAGIC, sizeof(INDEX_MAGIC));
-  header.version = INDEX_VERSION;
-  header.flags = includePng ? FLAG_INCLUDE_PNG : 0;
-  header.flags |= validateBmpHeaders ? FLAG_VALIDATED : 0;
-  header.pathLength = static_cast<uint16_t>(directory.size());
-  header.recordSize = sizeof(IndexRecord);
-  header.recordsOffset = sizeof(IndexHeader) + header.pathLength;
-  header.fingerprint = 1469598103934665603ULL;
-  if (directory.size() > MAX_FILENAME_LENGTH || !writeExact(output, &header, sizeof(header)) ||
-      !writeExact(output, directory.data(), directory.size())) {
-    output.close();
-    Storage.remove(tempPath);
-    return false;
-  }
-
-  FsFile directoryFile = Storage.open(directory.c_str());
-  if (!directoryFile || !directoryFile.isDirectory()) {
-    output.close();
-    Storage.remove(tempPath);
-    return false;
-  }
-
-  uint32_t scanned = 0;
-  for (auto file = directoryFile.openNextFile(); file; file = directoryFile.openNextFile()) {
-    const size_t nameLength = file.getName(nameBuffer.get(), NAME_BUFFER_SIZE);
-    const std::string_view name(nameBuffer.get(), std::min(nameLength, MAX_FILENAME_LENGTH));
-    const bool isBmp = FsHelpers::hasBmpExtension(name);
-    const bool isPng = includePng && FsHelpers::hasPngExtension(name);
-    bool valid = nameLength > 0 && nameLength <= MAX_FILENAME_LENGTH && isCandidate(file, name, includePng);
-    if (valid) fingerprintEntry(header.fingerprint, file, name);
-
-    if (valid && validateBmpHeaders && isBmp) {
-      Bitmap bitmap(file);
-      valid = bitmap.parseHeaders() == BmpReaderError::Ok;
-    }
-
-    if (valid && header.recordCount < MAX_RECORDS) {
-      memset(record.get(), 0, sizeof(IndexRecord));
-      record->nameLength = static_cast<uint16_t>(nameLength);
-      record->flags = isPng ? 1 : 0;
-      memcpy(record->name, name.data(), nameLength);
-      if (!writeExact(output, record.get(), sizeof(IndexRecord))) {
-        file.close();
-        directoryFile.close();
-        output.close();
-        Storage.remove(tempPath);
-        return false;
-      }
-      ++header.recordCount;
-    }
-    file.close();
-    if ((++scanned & 0xFF) == 0) delay(1);
-  }
-  const bool iterationFailed = FsHelpers::directoryIterationFailed(directoryFile);
-  directoryFile.close();
-  if (iterationFailed) {
-    LOG_ERR("IMGIDX", "Directory index build failed before EOF: %s", directory.c_str());
-    output.close();
-    Storage.remove(tempPath);
-    return false;
-  }
-
-  const bool finalized = output.seek(0) && writeExact(output, &header, sizeof(header)) && output.sync();
-  // Close before removing: the earlier error paths do the same, and deleting a
-  // still-open file is not safe on SdFat.
-  if (!output.close() || !finalized) {
-    Storage.remove(tempPath);
-    return false;
-  }
-
-  if (!OwnedFileSwap::publish(cachePath, tempPath)) {
+  const bool written = writeIndex(directory, formats, header, output);
+  // Close before removing: deleting a still-open file is not safe on SdFat.
+  if (!output.close() || !written || !OwnedFileSwap::publish(cachePath, tempPath)) {
     Storage.remove(tempPath);
     return false;
   }
@@ -360,14 +367,13 @@ bool selectFromCache(const std::string& directory, const bool includePng, const 
                      const uint16_t* recentIndices, const uint8_t recentCapacity, const uint8_t recentPos,
                      const uint8_t recentFill, const uint8_t recentWindow, Selection& selection,
                      const bool allowRebuild) {
-  char cachePath[MAX_CACHE_PATH] = {};
-  IndexHeader header{};
-  HalFile cache;
-  if (!openValidIndex(directory, includePng, validateBmpHeaders, cache, header, cachePath, sizeof(cachePath))) {
-    if (!allowRebuild || !buildIndex(directory, includePng, validateBmpHeaders, cachePath, sizeof(cachePath)))
-      return false;
-    if (!openValidIndex(directory, includePng, validateBmpHeaders, cache, header, cachePath, sizeof(cachePath)))
-      return false;
+  const Formats formats = includePng ? Formats::BmpPng : Formats::Bmp;
+  IndexFile index;
+  HalFile& cache = index.file;
+  const IndexHeader& header = index.header;
+  if (!openValidIndex(directory, formats, validateBmpHeaders, index)) {
+    if (!allowRebuild || !buildIndex(directory, formats, validateBmpHeaders)) return false;
+    if (!openValidIndex(directory, formats, validateBmpHeaders, index)) return false;
   }
 
   const uint16_t selectedIndex =
@@ -376,8 +382,8 @@ bool selectFromCache(const std::string& directory, const bool includePng, const 
   bool isPng = false;
   if (!readRecordName(cache, header, selectedIndex, filename, isPng)) {
     cache.close();
-    if (!allowRebuild || !buildIndex(directory, includePng, validateBmpHeaders, cachePath, sizeof(cachePath)) ||
-        !openValidIndex(directory, includePng, validateBmpHeaders, cache, header, cachePath, sizeof(cachePath))) {
+    if (!allowRebuild || !buildIndex(directory, formats, validateBmpHeaders) ||
+        !openValidIndex(directory, formats, validateBmpHeaders, index)) {
       return false;
     }
     const uint16_t rebuiltIndex =
@@ -401,8 +407,8 @@ bool selectFromCache(const std::string& directory, const bool includePng, const 
   // The card can be changed outside the firmware, so an otherwise valid index
   // may point at a deleted or renamed entry. Rebuild once before giving the
   // caller a chance to use its safe legacy fallback.
-  if (!allowRebuild || !buildIndex(directory, includePng, validateBmpHeaders, cachePath, sizeof(cachePath)) ||
-      !openValidIndex(directory, includePng, validateBmpHeaders, cache, header, cachePath, sizeof(cachePath))) {
+  if (!allowRebuild || !buildIndex(directory, formats, validateBmpHeaders) ||
+      !openValidIndex(directory, formats, validateBmpHeaders, index)) {
     return false;
   }
 
@@ -419,6 +425,73 @@ bool selectFromCache(const std::string& directory, const bool includePng, const 
   selection.path += filename;
   selection.isPng = isPng;
   return cacheRecordExists(directory, filename);
+}
+
+// The index of the folder as it is now.
+bool openCurrentIndex(const std::string& directory, const Formats formats, IndexFile& index) {
+  uint64_t fingerprint = 0;
+  // There is no reliable FAT notification for external writes. Walk metadata
+  // on each sleep so direct card copies are visible on the very next pick;
+  // image contents/headers are still read only on rebuild or render failure.
+  if (!folderFingerprint(directory, formats, fingerprint)) return false;
+  // Sleep retries filter the same stable collection instead of rebuilding a
+  // smaller validated/BMP-only index and forgetting already displayed cards.
+  if (openValidIndex(directory, formats, false, index)) {
+    if (index.header.fingerprint == fingerprint && (index.header.flags & FLAG_VALIDATED) == 0) return true;
+    index.file.close();
+  }
+  if (buildIndex(directory, formats, false) && openValidIndex(directory, formats, false, index)) return true;
+  LOG_ERR("IMGIDX", "Cannot refresh sleep image index: %s", directory.c_str());
+  return false;
+}
+
+bool bmpHeadersAreValid(const std::string& path) {
+  FsFile image = Storage.open(path.c_str());
+  if (!image) return false;
+  Bitmap bitmap(image);
+  const bool valid = bitmap.parseHeaders() == BmpReaderError::Ok;
+  image.close();
+  return valid;
+}
+
+// Error-path filter only, one extra bit per image (max 8192 bytes), rather
+// than a filename vector or a large task-stack buffer. Reused for the draw.
+bool retryCandidates(const std::string& directory, IndexFile& index, const bool validateBmpHeaders, const bool bmpOnly,
+                     std::unique_ptr<uint8_t[]>& eligible) {
+  const uint16_t count = index.header.recordCount;
+  const size_t bytes = (static_cast<size_t>(count) + 7) / 8;
+  eligible = makeUniqueNoThrow<uint8_t[]>(bytes);
+  if (!eligible) {
+    LOG_ERR("IMGIDX", "Cannot allocate %u bytes for sleep retry filter", static_cast<unsigned>(bytes));
+    return false;
+  }
+  std::string filename;
+  filename.reserve(NAME_BUFFER_SIZE);
+  // First the BMPs with valid headers, then without the PNGs. In between, skip only
+  // known-malformed BMPs: a BMP-only retry must leave untried PNGs available for
+  // subsequent draws in the normal overlay collection.
+  for (const bool checkHeaders : {true, false}) {
+    if (checkHeaders ? !validateBmpHeaders : !bmpOnly) continue;
+    for (uint32_t i = 0; i < count; ++i) {
+      bool isPng = false;
+      if (!readRecordName(index.file, index.header, static_cast<uint16_t>(i), filename, isPng)) {
+        LOG_ERR("IMGIDX", "Cannot read sleep retry candidate");
+        invalidate();
+        return false;
+      }
+      const uint8_t bit = 1u << (i % 8);
+      if (!checkHeaders) {
+        if (isPng) eligible[i / 8] &= ~bit;
+        if (!isPng && !validateBmpHeaders) eligible[i / 8] |= bit;
+      } else if (!FsHelpers::hasBmpExtension(filename) || bmpHeadersAreValid(directory + '/' + filename)) {
+        eligible[i / 8] |= bit;
+      }
+    }
+    if (checkHeaders && !SleepImageDeck::skipInvalid(index.path, index.header.fingerprint, count, eligible.get())) {
+      return false;
+    }
+  }
+  return true;
 }
 
 }  // namespace
@@ -451,103 +524,33 @@ bool select(const std::string& directory, const bool includePng, const bool vali
   return false;
 }
 
-bool selectShuffled(const std::string& directory, const bool includePng, const bool validateBmpHeaders,
+bool selectShuffled(const std::string& directory, const Formats formats, const bool validateBmpHeaders,
                     Selection& selection, const bool bmpOnly) {
   selection = Selection{};
   if (directory.empty() || directory.size() > MAX_FILENAME_LENGTH) return false;
 
-  uint64_t fingerprint = 0;
-  // There is no reliable FAT notification for external writes. Walk metadata
-  // on each sleep so direct card copies are visible on the very next pick;
-  // image contents/headers are still read only on rebuild or render failure.
-  if (!folderFingerprint(directory, includePng, fingerprint)) return false;
-  char cachePath[MAX_CACHE_PATH] = {};
-  IndexHeader header{};
-  HalFile cache;
-  const bool loaded = openValidIndex(directory, includePng, false, cache, header, cachePath, sizeof(cachePath));
-  // Sleep retries filter the same stable collection instead of rebuilding a
-  // smaller validated/BMP-only index and forgetting already displayed cards.
-  if (!loaded || header.fingerprint != fingerprint || (header.flags & FLAG_VALIDATED) != 0) {
-    cache.close();
-    if (!buildIndex(directory, includePng, false, cachePath, sizeof(cachePath)) ||
-        !openValidIndex(directory, includePng, false, cache, header, cachePath, sizeof(cachePath))) {
-      LOG_ERR("IMGIDX", "Cannot refresh sleep image index: %s", directory.c_str());
-      return false;
-    }
-  }
-  if (header.recordCount == 0) {
-    cache.close();
+  IndexFile index;
+  if (!openCurrentIndex(directory, formats, index)) return false;
+  if (index.header.recordCount == 0) {
+    index.file.close();
     selection.noEligibleRemaining = true;
     return false;
   }
   std::unique_ptr<uint8_t[]> eligible;
-  std::string filename;
-  if (validateBmpHeaders || bmpOnly) {
-    // Error-path filter only, one extra bit per image (max 8192 bytes), rather
-    // than a filename vector or a large task-stack buffer. Reuse it for the draw.
-    const size_t bytes = (static_cast<size_t>(header.recordCount) + 7) / 8;
-    eligible = makeUniqueNoThrow<uint8_t[]>(bytes);
-    if (!eligible) {
-      LOG_ERR("IMGIDX", "Cannot allocate %u bytes for sleep retry filter", static_cast<unsigned>(bytes));
-      cache.close();
-      return false;
-    }
-    std::string imagePath = directory + '/';
-    const size_t prefix = imagePath.size();
-    imagePath.reserve(prefix + MAX_FILENAME_LENGTH);
-    filename.reserve(NAME_BUFFER_SIZE);
-    for (uint32_t i = 0; i < header.recordCount; ++i) {
-      bool isPng = false;
-      if (!readRecordName(cache, header, static_cast<uint16_t>(i), filename, isPng)) {
-        cache.close();
-        LOG_ERR("IMGIDX", "Cannot read sleep retry candidate");
-        invalidate();
-        return false;
-      }
-      bool valid = validateBmpHeaders || !bmpOnly || !isPng;
-      if (valid && validateBmpHeaders && !isPng) {
-        imagePath.resize(prefix);
-        imagePath += filename;
-        FsFile image = Storage.open(imagePath.c_str());
-        if (image) {
-          Bitmap bitmap(image);
-          valid = bitmap.parseHeaders() == BmpReaderError::Ok;
-        } else {
-          valid = false;
-        }
-        image.close();
-      }
-      if (valid) eligible[i / 8] |= 1u << (i % 8);
-    }
-    // Skip only known-malformed BMPs. A BMP-only retry must leave untried PNGs
-    // available for subsequent draws in the normal overlay collection.
-    if (validateBmpHeaders &&
-        !SleepImageDeck::skipInvalid(cachePath, header.fingerprint, header.recordCount, eligible.get())) {
-      cache.close();
-      return false;
-    }
-    if (validateBmpHeaders && bmpOnly) {
-      for (uint32_t i = 0; i < header.recordCount; ++i) {
-        bool isPng = false;
-        if (!readRecordName(cache, header, static_cast<uint16_t>(i), filename, isPng)) {
-          cache.close();
-          LOG_ERR("IMGIDX", "Cannot read sleep retry candidate");
-          invalidate();
-          return false;
-        }
-        if (isPng) eligible[i / 8] &= ~(1u << (i % 8));
-      }
-    }
+  if ((validateBmpHeaders || bmpOnly) && !retryCandidates(directory, index, validateBmpHeaders, bmpOnly, eligible)) {
+    index.file.close();
+    return false;
   }
-  const auto result =
-      SleepImageDeck::select(cachePath, header.fingerprint, header.recordCount, selection.index, eligible.get());
+  const auto result = SleepImageDeck::select(index.path, index.header.fingerprint, index.header.recordCount,
+                                             selection.index, eligible.get());
   if (result != SleepImageDeck::Result::Selected) {
-    cache.close();
+    index.file.close();
     selection.noEligibleRemaining = result == SleepImageDeck::Result::NoEligible;
     return false;
   }
-  const bool read = readRecordName(cache, header, selection.index, filename, selection.isPng);
-  cache.close();
+  std::string filename;
+  const bool read = readRecordName(index.file, index.header, selection.index, filename, selection.isPng);
+  index.file.close();
   if (!read || !cacheRecordExists(directory, filename)) {
     LOG_ERR("IMGIDX", "Sleep image index entry is unavailable: %s", directory.c_str());
     invalidate();
@@ -556,9 +559,9 @@ bool selectShuffled(const std::string& directory, const bool includePng, const b
   selection.path = directory;
   if (selection.path.back() != '/') selection.path += '/';
   selection.path += filename;
-  selection.indexPath = cachePath;
-  selection.fingerprint = header.fingerprint;
-  selection.count = header.recordCount;
+  selection.indexPath = index.path;
+  selection.fingerprint = index.header.fingerprint;
+  selection.count = index.header.recordCount;
   return true;
 }
 

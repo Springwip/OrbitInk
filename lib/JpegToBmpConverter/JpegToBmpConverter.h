@@ -26,6 +26,12 @@ class JpegToBmpConverter {
                                       const JpegThumbnailTarget& second);
   static bool jpegFileToBmpStream(FsFile& jpegFile, Print& bmpOut, bool crop = true,
                                   ImageToneProfile toneProfile = ImageToneProfile::Legacy);
+  // A sleep image in 2 bits, cropped to or fitted in width x height. Unlike a book cover, it may be
+  // as large as a phone's photo (MAX_PICTURE_SIDE): it is then decoded at a reduced scale, and a
+  // small one is enlarged smoothly.
+  static constexpr int MAX_PICTURE_SIDE = 6144;
+  static bool jpegFileToPictureBmp(FsFile& jpegFile, Print& bmpOut, int width, int height, bool crop,
+                                   ImageToneProfile toneProfile);
   // Convert with custom target size (for thumbnails)
   // A cover thumbnail: 1-bit BMP (black and white dots), 16 greys on the panels that show them
   // (kCoverBits).

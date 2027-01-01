@@ -321,6 +321,11 @@ struct PngDecodeContext {
   // Palette for indexed color (type 3)
   uint8_t palette[256 * 3];
   int paletteSize;
+
+  // The one transparent color of a grayscale or RGB picture (tRNS), as its pixels store it;
+  // below 8 bits, the gray it expands to.
+  bool hasTransparentColor;
+  uint8_t transparentColor[6];
 };
 
 // Read the next IDAT chunk header, skipping non-IDAT chunks
@@ -512,9 +517,86 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
   }
 }
 
+static uint8_t overWhite(const uint8_t gray, const uint8_t alpha) {
+  return static_cast<uint8_t>(255 - (255 - gray) * alpha / 255);
+}
+
+static void setTransparentColor(PngDecodeContext& ctx, const uint8_t* chunk) {
+  ctx.hasTransparentColor = true;
+  if (ctx.bitDepth == 16) {
+    memcpy(ctx.transparentColor, chunk, ctx.bytesPerPixel);
+  } else if (ctx.bitDepth == 8) {
+    for (int i = 0; i < ctx.bytesPerPixel; i++) ctx.transparentColor[i] = chunk[i * 2 + 1];
+  } else {
+    const int mask = (1 << ctx.bitDepth) - 1;
+    ctx.transparentColor[0] = static_cast<uint8_t>((chunk[1] & mask) * 255 / mask);
+  }
+}
+
+// The row's transparent parts over white; a palette's alpha is already in its colors.
+static void blendRowOverWhite(const PngDecodeContext& ctx, uint8_t* grayRow) {
+  if (ctx.hasTransparentColor) {
+    const uint8_t* pixels = ctx.bitDepth < 8 ? grayRow : ctx.currentRow;
+    for (uint32_t x = 0; x < ctx.width; x++) {
+      if (memcmp(pixels + x * ctx.bytesPerPixel, ctx.transparentColor, ctx.bytesPerPixel) == 0) grayRow[x] = 255;
+    }
+    return;
+  }
+  if (ctx.colorType != PNG_COLOR_GRAYSCALE_ALPHA && ctx.colorType != PNG_COLOR_RGBA) return;
+  const int sampleBytes = ctx.bitDepth / 8;
+  const uint8_t* alpha = ctx.currentRow + ctx.bytesPerPixel - sampleBytes;
+  for (uint32_t x = 0; x < ctx.width; x++) grayRow[x] = overWhite(grayRow[x], alpha[x * ctx.bytesPerPixel]);
+}
+
+// Enlarges a picture with bilinear sampling, one source row at a time.
+struct SmoothUpscale {
+  std::unique_ptr<uint8_t[]> rows;
+  uint8_t* previous = nullptr;
+  uint8_t* current = nullptr;
+  uint8_t* blended = nullptr;
+
+  bool init(const int outWidth) {
+    rows = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(outWidth) * 3);
+    previous = rows.get();
+    if (!previous) return false;
+    current = previous + outWidth;
+    blended = current + outWidth;
+    return true;
+  }
+  // Source position of output pixel i in 16.16, pixel centers aligned.
+  static uint32_t position(const int i, const uint32_t scale_fp, const uint32_t offset_fp) {
+    const uint64_t center = offset_fp + (static_cast<uint64_t>(2 * i + 1) * scale_fp) / 2;
+    return center > 32768 ? static_cast<uint32_t>(center - 32768) : 0;
+  }
+  static uint8_t mix(const uint8_t a, const uint8_t b, const uint32_t fraction_fp) {
+    return static_cast<uint8_t>((a * (65536 - fraction_fp) + b * fraction_fp) >> 16);
+  }
+  void addRow(const uint8_t* gray, const int width, const OutputGeometry& geometry) {
+    std::swap(previous, current);
+    for (int x = 0; x < geometry.outWidth; x++) {
+      const uint32_t at = position(x, geometry.scaleX_fp, geometry.srcXOffset_fp);
+      const int x0 = std::min(static_cast<int>(at >> 16), width - 1);
+      current[x] = mix(gray[x0], gray[std::min(x0 + 1, width - 1)], at & 0xFFFF);
+    }
+  }
+  // Output row outY from the two rows held, or null while it needs a source row below `y`.
+  const uint8_t* row(const int outY, const int y, const int height, const OutputGeometry& geometry) {
+    const uint32_t at = position(outY, geometry.scaleY_fp, geometry.srcYOffset_fp);
+    const int y0 = std::min(static_cast<int>(at >> 16), height - 1);
+    const int y1 = std::min(y0 + 1, height - 1);
+    if (y1 > y) return nullptr;
+    if (y0 == y) return current;
+    for (int x = 0; x < geometry.outWidth; x++) blended[x] = mix(previous[x], current[x], at & 0xFFFF);
+    return blended;
+  }
+};
+
 bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                    bool cover, bool crop, bool adaptiveContain,
                                                    ImageToneProfile toneProfile) {
+  // Only covers choose between crop and contain; without `cover`, the flag asks for a sleep picture.
+  const bool picture = adaptiveContain && !cover;
+  if (picture) adaptiveContain = false;
   gPngToBmpConverterBadImage = false;
   gPngToBmpConverterCardFailed = false;
   // Verify PNG signature
@@ -576,10 +658,10 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   }
 
   // Safety limits
-  constexpr int MAX_IMAGE_WIDTH = 2048;
-  constexpr int MAX_IMAGE_HEIGHT = 3072;
+  const uint32_t maxWidth = picture ? MAX_PICTURE_SIDE : 2048;
+  const uint32_t maxHeight = picture ? MAX_PICTURE_SIDE : 3072;
 
-  if (width > MAX_IMAGE_WIDTH || height > MAX_IMAGE_HEIGHT || width == 0 || height == 0) {
+  if (width > maxWidth || height > maxHeight || width == 0 || height == 0) {
     LOG_ERR("PNG", "Image too large or zero (%ux%u)", width, height);
     gPngToBmpConverterBadImage = true;
     return false;
@@ -680,6 +762,18 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       // Skip any remaining palette data
       if (chunkLen > palBytes) pngFile.seekCur(chunkLen - palBytes);
       pngFile.seekCur(4);  // CRC
+    } else if (picture && colorType == PNG_COLOR_PALETTE && memcmp(chunkType, "tRNS", 4) == 0) {
+      uint8_t alpha[256];
+      const size_t count = std::min<size_t>(chunkLen, ctx.paletteSize);
+      if (readCard(pngFile, alpha, count) != static_cast<int>(count)) break;
+      for (size_t i = 0; i < count * 3; i++) ctx.palette[i] = overWhite(ctx.palette[i], alpha[i / 3]);
+      pngFile.seekCur(chunkLen - count + 4);  // the rest and the CRC
+    } else if (picture && chunkLen == (colorType == PNG_COLOR_RGB ? 6 : 2) &&
+               (colorType == PNG_COLOR_RGB || colorType == PNG_COLOR_GRAYSCALE) && memcmp(chunkType, "tRNS", 4) == 0) {
+      uint8_t color[6];
+      if (readCard(pngFile, color, chunkLen) != static_cast<int>(chunkLen)) break;
+      setTransparentColor(ctx, color);
+      pngFile.seekCur(4);  // CRC
     } else if (memcmp(chunkType, "IDAT", 4) == 0) {
       ctx.chunkBytesRemaining = chunkLen;
       foundIdat = true;
@@ -705,6 +799,11 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   ctx.reader.setFill(pngIdatFillCallback, &ctx);
   // PNG IDAT data is zlib-wrapped (2-byte header + trailing adler32)
   ctx.reader.setZlibWrapped();
+
+  if (picture && !crop) {
+    fitBoxToSource(static_cast<int>(width), static_cast<int>(height), targetWidth, targetHeight);
+    crop = true;  // the box has the picture's shape now
+  }
 
   // Calculate output dimensions. Crop mode behaves like CSS object-fit: cover:
   // scale to fill the requested box, then sample a centered source crop before dithering.
@@ -775,7 +874,14 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   int currentOutY = 0;
   uint32_t nextOutY_srcStart = 0;
 
-  if (needsScaling) {
+  SmoothUpscale smooth;
+  const bool smoothUpscale = picture && needsScaling && geometry.scaleX_fp <= 65536 && geometry.scaleY_fp <= 65536;
+  if (smoothUpscale) {
+    if (!smooth.init(outWidth)) {
+      LOG_ERR("PNG", "OOM: smoothing rows");
+      return false;
+    }
+  } else if (needsScaling) {
     rowAccum = makeUniqueNoThrow<uint32_t[]>(outWidth);
     rowCount = makeUniqueNoThrow<uint32_t[]>(outWidth);
     if (!rowAccum || !rowCount) {
@@ -801,10 +907,31 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
     // Batch-convert entire scanline to grayscale (one branch, tight loop)
     convertScanlineToGray(ctx, grayRow);
+    if (picture) {
+      blendRowOverWhite(ctx, grayRow);
+      // A large picture has many rows above its crop, and several for each row written.
+      yieldDuringDecode(rowsSinceYield);
+    }
     // The next row's filter reads this one, even when it is above the crop and not drawn.
     std::swap(ctx.previousRow, ctx.currentRow);
 
-    if (!needsScaling) {
+    if (smoothUpscale) {
+      smooth.addRow(grayRow, static_cast<int>(width), geometry);
+      while (currentOutY < outHeight) {
+        const uint8_t* row = smooth.row(currentOutY, static_cast<int>(y), static_cast<int>(height), geometry);
+        if (!row) break;
+        memset(rowBuffer, 0, bytesPerRow);
+        for (int x = 0; x < outWidth; x++) {
+          rowBuffer[x / 4] |= atkinsonDitherer->processPixel(adjustPixel(row[x]), x) << (6 - (x % 4) * 2);
+        }
+        atkinsonDitherer->nextRow();
+        if (bmpOut.write(rowBuffer, bytesPerRow) != static_cast<size_t>(bytesPerRow)) {
+          success = false;
+          break;
+        }
+        currentOutY++;
+      }
+    } else if (!needsScaling) {
       // Direct output (no scaling)
       memset(rowBuffer, 0, bytesPerRow);
 
@@ -942,6 +1069,11 @@ bool PngToBmpConverter::pngFileToBmpStream(FsFile& pngFile, Print& bmpOut, bool 
   const int targetWidth = display.getDisplayHeight();
   const int targetHeight = display.getDisplayWidth();
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetWidth, targetHeight, false, crop, false, toneProfile);
+}
+
+bool PngToBmpConverter::pngFileToPictureBmp(FsFile& pngFile, Print& bmpOut, const int width, const int height,
+                                            const bool crop, const ImageToneProfile toneProfile) {
+  return pngFileToBmpStreamInternal(pngFile, bmpOut, width, height, false, crop, true, toneProfile);
 }
 
 bool PngToBmpConverter::pngFileToCoverBmp(FsFile& pngFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,

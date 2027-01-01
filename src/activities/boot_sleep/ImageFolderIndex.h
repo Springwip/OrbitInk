@@ -5,6 +5,10 @@
 
 namespace ImageFolderIndex {
 
+// The image files a folder's index holds: BMP for the boot screen, BMP and PNG for Page Overlay,
+// and JPEG as well for the Custom sleep screen.
+enum class Formats : uint8_t { Bmp, BmpPng, All };
+
 struct Selection {
   std::string path;
   bool isPng = false;
@@ -35,7 +39,7 @@ bool select(const std::string& directory, bool includePng, bool validateBmpHeade
 
 // Sleep rotation: discover external folder changes on every pick and persist
 // draws without replacement. A changed collection starts a new shuffled deck.
-bool selectShuffled(const std::string& directory, bool includePng, bool validateBmpHeaders, Selection& selection,
+bool selectShuffled(const std::string& directory, Formats formats, bool validateBmpHeaders, Selection& selection,
                     bool bmpOnly = false);
 bool recordSleepAttempt(const Selection& selection, bool displayed);
 

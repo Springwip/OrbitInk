@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -57,6 +58,56 @@ struct UpstreamFeatureSmokeTest {
       require(renderer.isPixelBlack(x + offset, y) != leftBlack, "packed PNG overlay right half");
     }
   }
+  // The Custom screen takes PNG and JPEG like BMP, and an unreadable one never keeps the reader
+  // from drawing a sleep screen.
+  static void checkPngAndJpegSleepImages(SleepActivity& sleep) {
+    namespace fs = std::filesystem;
+    renderer.setOrientation(GfxRenderer::Portrait);
+    const int w = renderer.getScreenWidth(), h = renderer.getScreenHeight();
+    const auto shown = [&](const char* name) {
+      require(renderer.isPixelBlack(w / 4, h / 2) && !renderer.isPixelBlack(w * 3 / 4, h / 2), name);
+    };
+    for (const char* path : {"/sleep-gray1.png", "/sleep-palette4.png", "/sleep-photo.jpg"}) {
+      for (const auto mode : {CrossPointSettings::FIT, CrossPointSettings::CROP}) {
+        SETTINGS.sleepScreenCoverMode = mode;
+        for (int pass = 0; pass < 2; ++pass) {  // converted, then from its prepared copy
+          renderer.clearScreen();
+          require(sleep.renderCustomSleepImage(path), path);
+          shown(path);
+          require(renderer.isPixelBlack(0, 0) == (mode == CrossPointSettings::CROP), "sleep picture top edge");
+        }
+        capture((std::string(path + 1) + (mode == CrossPointSettings::CROP ? "-crop" : "-fit")).c_str());
+      }
+    }
+    // The left half of this one is transparent: white, not black.
+    require(sleep.renderCustomSleepImage("/sleep-transparent2.png"), "transparent sleep picture");
+    require(!renderer.isPixelBlack(w / 4, h / 2) && renderer.isPixelBlack(w * 3 / 4, h / 2), "transparent is white");
+
+    // A folder with two damaged pictures for one good photo, then none good at all.
+    fs::remove("fs_/sleep.png");
+    fs::create_directories("fs_/sleep");
+    std::ofstream("fs_/sleep/a.png") << "not a picture";
+    fs::copy_file("fs_/sleep-photo.jpg", "fs_/sleep/b.jpg");
+    fs::resize_file("fs_/sleep/b.jpg", 100);  // stops inside its tables
+    fs::copy_file("fs_/sleep-photo.jpg", "fs_/sleep/c.jpg");
+    for (int i = 0; i < 6; ++i) {
+      renderer.clearScreen();
+      sleep.renderCustomSleepScreen();
+      shown("a damaged picture gives way to the good one");
+    }
+    APP_STATE.favoriteSleepImagePath = "/sleep/c.jpg";
+    sleep.renderCustomSleepScreen();
+    shown("pinned JPEG");
+    APP_STATE.favoriteSleepImagePath = "/sleep/b.jpg";
+    fs::remove("fs_/sleep/c.jpg");
+    sleep.renderCustomSleepScreen();
+    require(sleep.hasMonochromeFrame() && renderer.isPixelBlack(0, 0) && renderer.isPixelBlack(w - 1, h - 1),
+            "only damaged pictures: default sleep screen");
+    APP_STATE.favoriteSleepImagePath.clear();
+    for (const auto& entry : fs::directory_iterator("fs_" ORBITINK_DATA_DIR)) {
+      require(entry.path().extension() != ".tmp", "no half-made sleep picture is left");
+    }
+  }
   static void runCustomSleepImages() {
     RenderLock lock;
     SETTINGS.sleepScreenCoverFilter = CrossPointSettings::BLACK_AND_WHITE;
@@ -66,7 +117,7 @@ struct UpstreamFeatureSmokeTest {
       const int w = renderer.getScreenWidth(), h = renderer.getScreenHeight();
       for (const auto mode : {CrossPointSettings::FIT, CrossPointSettings::CROP}) {
         SETTINGS.sleepScreenCoverMode = mode;
-        require(sleep.renderCustomSleepBmp("/sleep-test.bmp"), "custom sleep BMP render");
+        require(sleep.renderCustomSleepImage("/sleep-test.bmp"), "custom sleep BMP render");
         // Fixture is a square, black on the left and white on the right. A crop
         // must fill the screen; Fit must leave centered white margins.
         require(renderer.isPixelBlack(w / 4, h / 2), "sleep image left half");
@@ -81,7 +132,7 @@ struct UpstreamFeatureSmokeTest {
         const std::string name = std::string(orientation == GfxRenderer::Portrait ? "portrait-" : "landscape-") +
                                  (mode == CrossPointSettings::CROP ? "crop" : "fit");
         capture(name.c_str());
-        require(sleep.renderCustomSleepBmp("/sleep-test.bmp"), "cached custom sleep BMP render");
+        require(sleep.renderCustomSleepImage("/sleep-test.bmp"), "cached custom sleep BMP render");
         require(renderer.isPixelBlack(w / 4, h / 2) && !renderer.isPixelBlack(w * 3 / 4, h / 2), "cached sleep pixels");
       }
     }
@@ -95,14 +146,16 @@ struct UpstreamFeatureSmokeTest {
     require(std::filesystem::file_size(source) == bytes, "replacement fixture size");
     renderer.setOrientation(GfxRenderer::Portrait);
     SETTINGS.sleepScreenCoverMode = CrossPointSettings::CROP;
-    require(sleep.renderCustomSleepBmp("/sleep-test.bmp"), "same-metadata replacement render");
+    require(sleep.renderCustomSleepImage("/sleep-test.bmp"), "same-metadata replacement render");
     const int w = renderer.getScreenWidth(), h = renderer.getScreenHeight();
     require(!renderer.isPixelBlack(w / 4, h / 2) && renderer.isPixelBlack(w * 3 / 4, h / 2),
             "same-metadata replacement reused stale sleep BMP");
     capture("same-metadata-replacement");
     checkPackedPngOverlays(sleep);
+    checkPngAndJpegSleepImages(sleep);
     LOG_INF("PORTTEST",
-            "Simulator smoke test passed: custom sleep Fit/Crop, orientation, edges, cached redraws and packed PNGs");
+            "Simulator smoke test passed: custom sleep Fit/Crop, orientation, edges, cached redraws, packed PNGs, "
+            "PNG and JPEG images");
     std::_Exit(0);
   }
   static void run() {

@@ -25,6 +25,7 @@
 #include "FileBrowserActionActivity.h"
 #include "MappedInputManager.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
+#include "activities/boot_sleep/PreparedSleepImage.h"
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -95,11 +96,7 @@ bool isDefaultSleepFolderPath(const std::string& path) {
   return equalsIgnoreCase(path, "/sleep") || equalsIgnoreCase(path, "/.sleep");
 }
 
-bool isSleepImageFile(const std::string& path) {
-  return FsHelpers::hasBmpExtension(path) || FsHelpers::hasPngExtension(path);
-}
-
-// Boot screens draw directly with no PNG-overlay path, so only BMP is pinnable.
+// Boot screens draw directly from a BMP, so only BMP is pinnable.
 bool isBootImageFile(const std::string& path) { return FsHelpers::hasBmpExtension(path); }
 
 bool isMacOSMetadataEntry(std::string_view filename) {
@@ -141,7 +138,7 @@ bool hasFileMetadata(const std::string& path) {
 bool isSupportedBrowserFile(std::string_view filename) {
   return FsHelpers::hasEpubExtension(filename) || FsHelpers::hasTxtExtension(filename) ||
          FsHelpers::hasMarkdownExtension(filename) || FsHelpers::hasBmpExtension(filename) ||
-         FsHelpers::hasPngExtension(filename);
+         FsHelpers::hasPngExtension(filename) || FsHelpers::hasJpgExtension(filename);
 }
 
 bool acceptCommon(const char* name, bool isDir) {
@@ -962,13 +959,12 @@ void FileBrowserActivity::pinSleepFavorite(const std::string& fullPath) {
   }
   LOG_INF("FileBrowser", "Pinned favorite sleep image: %s", fullPath.c_str());
 
-  // PNG sleep images only render in Page Overlay mode, so make selecting one
-  // from the File Browser immediately usable.
-  if (FsHelpers::hasPngExtension(fullPath) && SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY &&
-      SETTINGS.sleepScreen != CrossPointSettings::COVER_OVERLAY) {
-    SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY;
+  // Not every sleep screen shows images, so make selecting one from the File
+  // Browser immediately usable.
+  if (PreparedSleepImage::pinNeedsCustomScreen(fullPath)) {
+    SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
     if (!SETTINGS.saveToFile()) {
-      LOG_ERR("FileBrowser", "Failed to save Page Overlay mode for PNG sleep image");
+      LOG_ERR("FileBrowser", "Failed to save the Custom sleep screen for a pinned image");
     }
   }
   requestUpdate();
@@ -1065,7 +1061,7 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
   std::vector<FileBrowserActionActivity::MenuItem> items = BookActions::buildBookActionItems(fullPath, false);
   items.insert(items.begin(), {FileBrowserAction::Rename, StrId::STR_RENAME});
 
-  const bool canPinFavorite = isSleepImageFile(entry);
+  const bool canPinFavorite = PreparedSleepImage::isSupported(entry);
   if (canPinFavorite) {
     items.push_back(
         {isPinnedSleepFavorite(fullPath) ? FileBrowserAction::UnpinFavorite : FileBrowserAction::PinFavorite,
@@ -1227,9 +1223,9 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
             return;
           }
           case FileBrowserAction::PinFavorite:
-            if (FsHelpers::hasPngExtension(fullPath)) {
+            if (PreparedSleepImage::pinNeedsCustomScreen(fullPath)) {
               startActivityForResult(
-                  std::make_unique<ConfirmationActivity>(renderer, mappedInput, "", tr(STR_PIN_PNG_WARNING)),
+                  std::make_unique<ConfirmationActivity>(renderer, mappedInput, "", tr(STR_PIN_SWITCHES_TO_CUSTOM)),
                   [this, fullPath](const ActivityResult& confirmation) {
                     if (!confirmation.isCancelled) {
                       pinSleepFavorite(fullPath);

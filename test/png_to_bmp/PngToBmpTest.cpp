@@ -178,6 +178,128 @@ TEST(PngToBmpHeaderTest, AcceptsOnlyTheDepthsPngDefines) {
   std::filesystem::remove(path);
 }
 
+// An 8-bit PNG of any color type, unfiltered.
+std::vector<uint8_t> plainPng(const int width, const int height, const uint8_t type, const std::vector<uint8_t>& pixels,
+                              const std::vector<uint8_t>& palette = {}, const std::vector<uint8_t>& alpha = {}) {
+  const size_t rowBytes = pixels.size() / height;
+  std::vector<uint8_t> raw;
+  for (int y = 0; y < height; ++y) {
+    raw.push_back(None);
+    raw.insert(raw.end(), pixels.begin() + y * rowBytes, pixels.begin() + (y + 1) * rowBytes);
+  }
+  uLongf size = compressBound(raw.size());
+  std::vector<uint8_t> packed(size);
+  EXPECT_EQ(compress2(packed.data(), &size, raw.data(), raw.size(), 1), Z_OK);
+  packed.resize(size);
+  std::vector<uint8_t> out = {137, 80, 78, 71, 13, 10, 26, 10};
+  std::vector<uint8_t> header;
+  be32(header, width);
+  be32(header, height);
+  header.insert(header.end(), {8, type, 0, 0, 0});
+  chunk(out, "IHDR", header);
+  if (!palette.empty()) chunk(out, "PLTE", palette);
+  if (!alpha.empty()) chunk(out, "tRNS", alpha);
+  chunk(out, "IDAT", packed);
+  chunk(out, "IEND", {});
+  return out;
+}
+
+struct Picture {
+  bool ok = false;
+  int width = 0, height = 0;
+  std::vector<uint8_t> bytes;
+  int level(const int x, const int y) const {
+    const size_t rowBytes = (width * 2 + 31) / 32 * 4;
+    return bytes[70 + y * rowBytes + x / 4] >> (6 - x % 4 * 2) & 3;
+  }
+};
+
+Picture picture(const std::vector<uint8_t>& bytes, const int width, const int height, const bool crop) {
+  const auto path = std::filesystem::temp_directory_path() / "orbitink-png-bmp-picture";
+  std::ofstream(path, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  HalFile file;
+  Output out;
+  EXPECT_TRUE(file.open(path.c_str(), "rb"));
+  Picture result;
+  result.ok = PngToBmpConverter::pngFileToPictureBmp(file, out, width, height, crop, ImageToneProfile::Legacy);
+  std::filesystem::remove(path);
+  result.bytes = out.bytes;
+  if (result.ok) {
+    result.width = out.bytes[18] | out.bytes[19] << 8;
+    result.height = -static_cast<int32_t>(out.bytes[22] | out.bytes[23] << 8 | out.bytes[24] << 16 |
+                                          static_cast<uint32_t>(out.bytes[25]) << 24);
+    EXPECT_EQ(out.bytes.size(), 70u + (result.width * 2 + 31) / 32 * 4 * result.height);
+  }
+  return result;
+}
+
+TEST(PngSleepPicture, TransparentPartsAreWhite) {
+  // Left half transparent, right half opaque, all black.
+  constexpr int size = 40;
+  std::vector<uint8_t> grayAlpha, rgba, indexed, gray, rgb;
+  for (int i = 0; i < size * size; ++i) {
+    const bool opaque = i % size >= size / 2;
+    grayAlpha.insert(grayAlpha.end(), {0, static_cast<uint8_t>(opaque ? 255 : 0)});
+    rgba.insert(rgba.end(), {0, 0, 0, static_cast<uint8_t>(opaque ? 255 : 0)});
+    indexed.push_back(opaque);
+    gray.push_back(opaque ? 0 : 9);
+    rgb.insert(rgb.end(), {0, 0, static_cast<uint8_t>(opaque ? 0 : 9)});
+  }
+  for (const auto& png :
+       {plainPng(size, size, 4, grayAlpha), plainPng(size, size, 6, rgba),
+        plainPng(size, size, 3, indexed, {0, 0, 0, 0, 0, 0}, {0}), plainPng(size, size, 0, gray, {}, {0, 9}),
+        plainPng(size, size, 2, rgb, {}, {0, 0, 0, 0, 0, 9})}) {
+    for (const int target : {20, size, 90}) {
+      const auto shown = picture(png, target, target, true);
+      ASSERT_TRUE(shown.ok);
+      EXPECT_EQ(shown.level(target / 8, target / 2), 3) << target;
+      EXPECT_EQ(shown.level(target * 7 / 8, target / 2), 0) << target;
+    }
+  }
+}
+
+TEST(PngSleepPicture, FitKeepsTheShapeAndReachesTheEdge) {
+  for (const auto [width, height] : {std::pair{1080, 1503}, {300, 200}, {200, 300}, {552, 768}, {1, 400}, {400, 1}}) {
+    const auto shown = picture(plainPng(width, height, 0, std::vector<uint8_t>(width * height)), 552, 768, false);
+    ASSERT_TRUE(shown.ok) << width << "x" << height;
+    EXPECT_TRUE(shown.width == 552 || shown.height == 768) << shown.width << "x" << shown.height;
+    EXPECT_LE(shown.width, 552);
+    EXPECT_LE(shown.height, 768);
+    EXPECT_EQ(shown.level(0, 0), 0);
+    EXPECT_EQ(shown.level(shown.width - 1, shown.height - 1), 0);
+  }
+}
+
+TEST(PngSleepPicture, EnlargesAGradientWithoutSteps) {
+  // 16 columns from black to white, enlarged 32 times: the dither changes within a source column.
+  std::vector<uint8_t> ramp;
+  for (int i = 0; i < 16 * 16; ++i) ramp.push_back(static_cast<uint8_t>(i % 16 * 17));
+  const auto shown = picture(plainPng(16, 16, 0, ramp), 512, 512, true);
+  ASSERT_TRUE(shown.ok);
+  const auto mean = [&](const int from) {
+    int total = 0;
+    for (int y = 128; y < 384; ++y)
+      for (int x = from; x < from + 8; ++x) total += shown.level(x, y);
+    return total / (256.0 * 8);
+  };
+  for (int x = 64; x + 8 < 448; x += 8) EXPECT_GE(mean(x + 8) + 0.12, mean(x)) << x;
+  EXPECT_GT(mean(280), mean(256) + 0.05) << "a source column is a flat step";
+}
+
+TEST(PngSleepPicture, AcceptsA4KWallpaperThatACoverMayNotBe) {
+  const auto tall = plainPng(2160, 3840, 0, std::vector<uint8_t>(2160 * 3840, 255));
+  const auto shown = picture(tall, 552, 768, true);
+  ASSERT_TRUE(shown.ok);
+  EXPECT_EQ(shown.width, 552);
+  EXPECT_EQ(shown.height, 768);
+  EXPECT_EQ(shown.level(551, 767), 3);
+  EXPECT_FALSE(picture(plainPng(4097, 2, 0, std::vector<uint8_t>(4097 * 2)), 552, 768, true).ok);
+  auto cut = tall;
+  cut.resize(cut.size() / 2);
+  EXPECT_FALSE(picture(cut, 552, 768, true).ok);
+}
+
 // A full card used to pass for a success, and a card error for a bad picture.
 TEST(PngToBmp, ACardErrorIsNeitherASuccessNorABadPicture) {
   const auto path = std::filesystem::temp_directory_path() / "orbitink-png-bmp-card";

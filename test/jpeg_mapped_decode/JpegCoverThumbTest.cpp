@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -130,6 +131,29 @@ TEST_F(JpegCoverThumbTest, PairLargerOutputMatchesItsIndependentDecode) {
   fakeheap::reset(false);
   ASSERT_TRUE(convert("eighth", 20, 15));
   EXPECT_LT(sideError, toneError(shown("eighth", 20, 15), reference(20, 15), 20, 15));
+}
+
+// A sleep image takes the same way, in 2 bits: fitted, cropped and enlarged.
+TEST_F(JpegCoverThumbTest, ProgressiveSleepPictureFillsItsBox) {
+  for (const bool psram : {true, false}) {
+    for (const auto [width, height, crop] :
+         {std::tuple{40, 30, true}, {40, 60, false}, {40, 60, true}, {200, 300, true}, {240, 400, false}}) {
+      fakeheap::reset(psram);
+      FsFile jpeg, bmp;
+      ASSERT_TRUE(Storage.openFileForRead("TEST", "progressive.jpg", jpeg));
+      ASSERT_TRUE(Storage.openFileForWrite("TEST", "picture.bmp", bmp));
+      ASSERT_TRUE(JpegToBmpConverter::jpegFileToPictureBmp(jpeg, bmp, width, height, crop, ImageToneProfile::Even))
+          << width << "x" << height << " crop " << crop << " psram " << psram;
+      bmp.close();
+      jpeg.close();
+      const auto& bytes = Storage.bytes("picture.bmp");
+      const int outHeight = crop ? height : width * 90 / 120;
+      EXPECT_EQ(bytes[28], 2);
+      EXPECT_EQ(le32(bytes, 18), width);
+      EXPECT_EQ(le32(bytes, 22), -outHeight);
+      EXPECT_EQ(bytes.size(), 70u + static_cast<size_t>((width * 2 + 31) / 32 * 4) * outHeight);
+    }
+  }
 }
 
 TEST_F(JpegCoverThumbTest, StoreAllocationFailureFallsBackToTheEighthScale) {

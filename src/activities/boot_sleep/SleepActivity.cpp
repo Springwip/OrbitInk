@@ -1,7 +1,6 @@
 #include "SleepActivity.h"
 
 #include <BitmapHelpers.h>
-#include <BmpToBmpConverter.h>
 #include <DisplayCharset.h>
 #include <Epub.h>
 #include <Epub/converters/PackedPngSample.h>
@@ -37,6 +36,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "ImageFolderIndex.h"
+#include "PreparedSleepImage.h"
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
 #include "activities/home/BookSheetActivity.h"
@@ -346,44 +346,15 @@ struct SleepImageSelection {
   ImageFolderIndex::Selection rotation;
 };
 
-// FAT timestamps can stay unchanged on no-RTC devices, including same-sized
-// replacements. Read sequentially into a bounded stack chunk so cache identity
-// reflects the actual content without retaining another image in RAM.
-bool sleepImageFingerprint(FsFile& file, uint64_t& hash) {
-  if (!file.seek(0)) {
-    LOG_ERR("SLP", "Failed to rewind sleep image for fingerprint");
-    return false;
-  }
-  hash = 14695981039346656037ULL;
-  uint8_t chunk[256];
-  size_t remaining = file.size();
-  size_t sinceYield = 0;
-  while (remaining > 0) {
-    const size_t count = std::min(remaining, sizeof(chunk));
-    if (file.read(chunk, count) != static_cast<int>(count)) {
-      LOG_ERR("SLP", "Failed to read sleep image for fingerprint");
-      return false;
-    }
-    for (size_t i = 0; i < count; ++i) {
-      hash ^= chunk[i];
-      hash *= 1099511628211ULL;
-    }
-    remaining -= count;
-    sinceYield += count;
-    if (sinceYield >= 65536) {
-      vTaskDelay(1);
-      sinceYield = 0;
-    }
-  }
-  // The converter parses from the start; do not leave callers at EOF.
-  if (file.seek(0)) return true;
-  LOG_ERR("SLP", "Failed to rewind fingerprinted sleep image");
-  return false;
-}
-
 bool isBmpSleepImagePath(const std::string& path) { return FsHelpers::hasBmpExtension(path); }
 
 bool isPngSleepImagePath(const std::string& path) { return FsHelpers::hasPngExtension(path); }
+
+// Page Overlay leaves the page visible around a drawing, which a JPEG cannot do.
+bool modeDraws(const SleepImageMode mode, const std::string& path) {
+  return PreparedSleepImage::isSupported(path) &&
+         (mode == SleepImageMode::Custom || isBmpSleepImagePath(path) || isPngSleepImagePath(path));
+}
 
 bool tryOpenSleepDirectory(FsFile& dir, std::string& sleepDir, const std::string& candidate) {
   if (candidate.empty()) {
@@ -443,25 +414,13 @@ bool selectPinnedSleepImage(SleepImageMode mode, SleepImageSelection& selection)
     return false;
   }
 
-  if (isBmpSleepImagePath(favorite)) {
-    selection.path = favorite;
-    selection.isPng = false;
-    return true;
-  }
-
-  if (isPngSleepImagePath(favorite)) {
-    if (mode == SleepImageMode::Overlay) {
-      selection.path = favorite;
-      selection.isPng = true;
-      return true;
-    }
-
-    LOG_INF("SLP", "Pinned PNG sleep image requires Page Overlay mode, falling back: %s", favorite.c_str());
+  if (!modeDraws(mode, favorite)) {
+    LOG_INF("SLP", "Pinned sleep image is not for this sleep screen, falling back: %s", favorite.c_str());
     return false;
   }
-
-  LOG_ERR("SLP", "Pinned sleep image has unsupported extension: %s", favorite.c_str());
-  return false;
+  selection.path = favorite;
+  selection.isPng = isPngSleepImagePath(favorite);
+  return true;
 }
 
 bool pickRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection, bool validateBmpHeaders, bool bmpOnly) {
@@ -470,10 +429,10 @@ bool pickRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection, b
   std::string sleepDir;
   if (!resolvePreferredSleepDirectory(sleepDir)) return false;
 
-  const bool allowPng = mode == SleepImageMode::Overlay && !bmpOnly;
+  const auto formats =
+      mode == SleepImageMode::Overlay ? ImageFolderIndex::Formats::BmpPng : ImageFolderIndex::Formats::All;
   ImageFolderIndex::Selection indexedSelection;
-  if (ImageFolderIndex::selectShuffled(sleepDir, mode == SleepImageMode::Overlay, validateBmpHeaders, indexedSelection,
-                                       bmpOnly)) {
+  if (ImageFolderIndex::selectShuffled(sleepDir, formats, validateBmpHeaders, indexedSelection, bmpOnly)) {
     selection.path = std::move(indexedSelection.path);
     selection.isPng = indexedSelection.isPng;
     APP_STATE.pushRecentSleep(indexedSelection.index);
@@ -517,8 +476,7 @@ bool pickRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection, b
     }
 
     const bool isBmp = FsHelpers::hasBmpExtension(filename);
-    const bool isPng = allowPng && FsHelpers::hasPngExtension(filename);
-    if (!isBmp && !isPng) {
+    if (!isBmp && (bmpOnly || !modeDraws(mode, name))) {
       file.close();
       continue;
     }
@@ -578,6 +536,30 @@ bool pickRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection, b
   return true;
 }
 
+// Whether the Custom screen can land on a PNG or JPEG, whose decoder needs the memory the
+// outgoing activity still holds.
+bool customScreenMayDecode() {
+  const std::string& favorite = APP_STATE.favoriteSleepImagePath;
+  if (!favorite.empty() && Storage.exists(favorite.c_str())) {
+    if (isBmpSleepImagePath(favorite)) return false;
+    if (PreparedSleepImage::isSupported(favorite)) return true;
+  }
+  if (Storage.exists("/sleep.png") || Storage.exists("/sleep.jpg")) return true;
+  FsFile dir;
+  std::string sleepDir;
+  if (!openPreferredSleepDirectory(dir, sleepDir)) return false;
+  char name[500];
+  bool found = false;
+  for (auto file = dir.openNextFile(); file && !found; file = dir.openNextFile()) {
+    file.getName(name, sizeof(name));
+    const std::string_view filename{name};
+    found = name[0] != '.' && (FsHelpers::hasPngExtension(filename) || FsHelpers::hasJpgExtension(filename));
+    file.close();
+  }
+  dir.close();
+  return found;
+}
+
 // What SleepScreenPass::RecordForRedraw leaves for the SleepScreenPass::Redraw that follows.
 constexpr char REDRAW_IMAGE_FILE[] = ORBITINK_DATA_DIR "/sleep_redraw_image.txt";
 constexpr char REDRAW_OVERLAY_BACKGROUND_FILE[] = ORBITINK_DATA_DIR "/sleep_redraw_background.bin";
@@ -593,7 +575,7 @@ bool selectRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection,
     std::string replayed;
     replayed.swap(replayedRandomSleepImage);
     const bool isPng = isPngSleepImagePath(replayed);
-    if ((!isPng || (mode == SleepImageMode::Overlay && !bmpOnly)) && Storage.exists(replayed.c_str())) {
+    if (modeDraws(mode, replayed) && !(isPng && bmpOnly) && Storage.exists(replayed.c_str())) {
       selection.path = std::move(replayed);
       selection.isPng = isPng;
       // Not a draw from the shuffled deck: the first pass already recorded that attempt.
@@ -773,13 +755,14 @@ bool SleepActivity::rendersBeforeExit() const {
     case CrossPointSettings::SLEEP_SCREEN_MODE::DARK:
     case CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT:
     case CrossPointSettings::SLEEP_SCREEN_MODE::BLANK:
-    case CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM:
       return true;
+    case CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM:
+      return !customScreenMayDecode();
     case CrossPointSettings::SLEEP_SCREEN_MODE::COVER:
     case CrossPointSettings::SLEEP_SCREEN_MODE::COVER_CUSTOM: {
       if (SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::COVER_CUSTOM &&
           !APP_STATE.lastSleepFromReader) {
-        return true;
+        return !customScreenMayDecode();
       }
       const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
       if (path.empty()) return true;
@@ -793,79 +776,25 @@ bool SleepActivity::rendersBeforeExit() const {
   }
 }
 
-namespace {
-// Every image, sizing mode and tone keeps its prepared copy, about 200 KB each. Past this many they
-// are all dropped, and the ones still in use are prepared again when their turn comes.
-constexpr int MAX_PREPARED_SLEEP_IMAGES = 64;
-
-bool isPreparedSleepImage(const char* name) {
-  const size_t length = strlen(name);
-  return strncmp(name, "sleep_", 6) == 0 && length > 10 && strcmp(name + length - 4, ".bmp") == 0 &&
-         strspn(name + 6, "0123456789") == length - 10;
-}
-
-void trimPreparedSleepImages() {
-  std::vector<std::string> prepared;
-  HalFile folder = Storage.open(ORBITINK_DATA_DIR);
-  if (!folder || !folder.isDirectory()) return;
-  for (HalFile entry = folder.openNextFile(); entry; entry = folder.openNextFile()) {
-    char name[64] = {};
-    entry.getName(name, sizeof(name));
-    if (!entry.isDirectory() && isPreparedSleepImage(name)) prepared.emplace_back(name);
-  }
-  folder.close();
-  if (prepared.size() < MAX_PREPARED_SLEEP_IMAGES) return;
-  for (const std::string& name : prepared) Storage.remove((ORBITINK_DATA_DIR "/" + name).c_str());
-  LOG_INF("SLP", "Dropped %u prepared sleep images", static_cast<unsigned>(prepared.size()));
-}
-}  // namespace
-
-bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
-  FsFile file;
-  if (!Storage.openFileForRead("SLP", path, file)) {
-    LOG_ERR("SLP", "Failed to open custom sleep image: %s", path.c_str());
-    return false;
-  }
+bool SleepActivity::renderCustomSleepImage(const std::string& path) const {
   LOG_INF("SLP", "Loading custom sleep image: %s", path.c_str());
   const auto toneProfile =
       imageToneProfile(renderer.supportsAbsoluteGrayscale() &&
                        SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER);
   const bool crop = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
-  uint64_t fingerprint = 0;
-  if (!sleepImageFingerprint(file, fingerprint)) {
-    file.close();
-    return false;
-  }
-  // Rebuild when the image, screen bounds, sizing mode or tone mapping changes.
-  const std::string key = path + '|' + std::to_string(fingerprint) + '|' + std::to_string(renderer.getScreenWidth()) +
-                          'x' + std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f") +
-                          coverToneSuffix(toneProfile) + panelGrayLevelsTag(toneProfile) + "|v2";
-  const std::string cachePath = ORBITINK_DATA_DIR "/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
-  if (!Storage.exists(cachePath.c_str())) {
-    trimPreparedSleepImages();
-    const std::string tmpPath = cachePath + ".tmp";
-    FsFile out;
-    bool ok = Storage.openFileForWrite("SLP", tmpPath, out) &&
-              BmpToBmpConverter::bmpFileToBmpStream(file, out, renderer.getScreenWidth(), renderer.getScreenHeight(),
-                                                    crop, toneProfile);
-    if (out.isOpen()) ok = out.close() && ok;
-    if (ok) ok = Storage.rename(tmpPath.c_str(), cachePath.c_str());
-    if (!ok) {
-      LOG_ERR("SLP", "Failed to convert custom sleep BMP: %s", path.c_str());
-      Storage.remove(tmpPath.c_str());
-    }
-  }
-  // SdFat permits only one reader per path. Release the source before reading
-  // either the converted BMP or the original as an allocation/write fallback.
-  file.close();
-  if (Storage.openFileForRead("SLP", cachePath, file)) {
+  const std::string prepared = PreparedSleepImage::prepare(renderer, path, renderer.getScreenWidth(),
+                                                           renderer.getScreenHeight(), crop, toneProfile);
+  FsFile file;
+  if (!prepared.empty() && Storage.openFileForRead("SLP", prepared, file)) {
     Bitmap bitmap(file);
     const bool success = bitmap.parseHeaders() == BmpReaderError::Ok && renderBitmapSleepScreen(bitmap);
     file.close();
     if (success) return true;
-    LOG_ERR("SLP", "Failed to render cached sleep BMP: %s", cachePath.c_str());
-    Storage.remove(cachePath.c_str());
+    LOG_ERR("SLP", "Failed to render prepared sleep image: %s", prepared.c_str());
+    Storage.remove(prepared.c_str());
   }
+  // Only a BMP can be drawn as it is, when its copy could not be made.
+  if (!isBmpSleepImagePath(path)) return false;
   LOG_INF("SLP", "Drawing custom sleep BMP directly: %s", path.c_str());
   if (!Storage.openFileForRead("SLP", path, file)) return false;
   Bitmap bitmap(file, true, toneProfile);
@@ -882,7 +811,7 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
 
 void SleepActivity::renderCustomSleepScreen() const {
   const auto tryRenderSelection = [&](const SleepImageSelection& image) {
-    const bool displayed = renderCustomSleepBmp(image.path);
+    const bool displayed = renderCustomSleepImage(image.path);
     ImageFolderIndex::recordSleepAttempt(image.rotation, displayed);
     return displayed;
   };
@@ -896,17 +825,21 @@ void SleepActivity::renderCustomSleepScreen() const {
     return;
   }
 
-  // A corrupt BMP should not make an otherwise valid custom folder fall back
-  // to the dark default screen. Re-scan only on this error path and choose
-  // from the files whose headers are valid.
-  if (!selection.path.empty() && selectRandomSleepImage(SleepImageMode::Custom, selection, true) &&
-      tryRenderSelection(selection)) {
-    return;
+  // An unreadable image should not make an otherwise valid custom folder fall back
+  // to the dark default screen. Only on this error path, choose from the files whose
+  // BMP headers are valid. A PNG or JPEG is known to be bad only once decoded, hence
+  // a second retry.
+  for (int retry = 0; retry < 2 && !selection.path.empty(); ++retry) {
+    const std::string failed = selection.path;
+    if (!selectRandomSleepImage(SleepImageMode::Custom, selection, true)) break;
+    if (selection.path == failed) break;
+    if (tryRenderSelection(selection)) return;
   }
 
-  // Look for sleep.bmp on the root of the sd card to determine if we should
+  // Look for a sleep image on the root of the sd card to determine if we should
   // render a custom sleep screen instead of the default.
-  if (renderCustomSleepBmp("/sleep.bmp")) return;
+  const auto drawn = [this](const char* path) { return Storage.exists(path) && renderCustomSleepImage(path); };
+  if (drawn("/sleep.bmp") || drawn("/sleep.png") || drawn("/sleep.jpg")) return;
 
   renderDefaultSleepScreen();
 }
@@ -1329,10 +1262,8 @@ void SleepActivity::renderAgendaSleepScreen() const {
   // The picture: a sleep image converted once to the band's size (cropped to fill it).
   bool pictured = false;
   SleepImageSelection selection;
-  if (band.height > r3(120) &&
-      (selectPinnedSleepImage(SleepImageMode::Custom, selection) ||
-       selectRandomSleepImage(SleepImageMode::Custom, selection)) &&
-      !selection.isPng) {
+  if (band.height > r3(120) && (selectPinnedSleepImage(SleepImageMode::Custom, selection) ||
+                                selectRandomSleepImage(SleepImageMode::Custom, selection))) {
     // Edge to edge, like the mockup.
     pictured = drawAgendaPicture(selection.path, Rect{0, band.y, width, band.height});
     ImageFolderIndex::recordSleepAttempt(selection.rotation, pictured);
@@ -1392,34 +1323,10 @@ void SleepActivity::renderAgendaSleepScreen() const {
 // A sleep image cut to `band` (cropped to fill), converted once and kept beside the other
 // converted sleep images; false when it cannot be read or converted.
 bool SleepActivity::drawAgendaPicture(const std::string& path, const Rect& band) const {
+  const std::string cachePath =
+      PreparedSleepImage::prepare(renderer, path, band.width, band.height, true, imageToneProfile(false));
+  if (cachePath.empty()) return false;
   FsFile file;
-  if (!Storage.openFileForRead("SLP", path, file)) return false;
-  uint64_t fingerprint = 0;
-  if (!sleepImageFingerprint(file, fingerprint)) {
-    file.close();
-    return false;
-  }
-  const auto toneProfile = imageToneProfile(false);
-  const std::string key = path + '|' + std::to_string(fingerprint) + '|' + std::to_string(band.width) + 'x' +
-                          std::to_string(band.height) + "|agenda" + coverToneSuffix(toneProfile) +
-                          panelGrayLevelsTag(toneProfile);
-  const std::string cachePath = ORBITINK_DATA_DIR "/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
-  if (!Storage.exists(cachePath.c_str())) {
-    trimPreparedSleepImages();
-    const std::string tmpPath = cachePath + ".tmp";
-    FsFile out;
-    bool ok = Storage.openFileForWrite("SLP", tmpPath, out) &&
-              BmpToBmpConverter::bmpFileToBmpStream(file, out, band.width, band.height, true, toneProfile);
-    if (out.isOpen()) ok = out.close() && ok;
-    if (ok) ok = Storage.rename(tmpPath.c_str(), cachePath.c_str());
-    if (!ok) {
-      LOG_ERR("SLP", "Agenda: cannot convert %s", path.c_str());
-      Storage.remove(tmpPath.c_str());
-      file.close();
-      return false;
-    }
-  }
-  file.close();  // one reader per path on the card
   if (!Storage.openFileForRead("SLP", cachePath, file)) return false;
   Bitmap bitmap(file);
   bool drawn = false;

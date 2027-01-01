@@ -27,6 +27,18 @@ constexpr GrayPlanePixel grayPlanePixel(uint8_t level, bool msb, bool absolute) 
   return {msb ? (level == 1 || level == 2) : level == 1, false};
 }
 
+// Shrinks a width x height box to the largest one of the source's shape (Fit), rounded as
+// BmpToBmpConverter does.
+inline void fitBoxToSource(const int srcWidth, const int srcHeight, int& width, int& height) {
+  if (static_cast<int64_t>(srcWidth) * height > static_cast<int64_t>(srcHeight) * width) {
+    height = static_cast<int>(static_cast<int64_t>(srcHeight) * width / srcWidth);
+    if (height < 1) height = 1;
+  } else {
+    width = static_cast<int>(static_cast<int64_t>(srcWidth) * height / srcHeight);
+    if (width < 1) width = 1;
+  }
+}
+
 enum class BmpRowOrder { BottomUp, TopDown };
 
 // Populates a 1-bit BMP header in the provided memory.

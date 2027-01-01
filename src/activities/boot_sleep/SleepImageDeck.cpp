@@ -137,7 +137,15 @@ Result select(const char* indexPath, uint64_t fingerprint, uint16_t count, uint1
   uint32_t remaining = 0;
   for (uint32_t i = 0; i < count; ++i) remaining += canDraw(static_cast<uint16_t>(i));
   // A retry must not reshuffle just because its restricted subset is exhausted.
-  if (remaining == 0) return Result::NoEligible;
+  if (remaining == 0) {
+    // Every other card failed in this round: the last picture again, rather than none.
+    const uint16_t last = deck.header.lastIndex;
+    if (last >= count || hasBit(deck.drawn.get(), last) || (eligible && !hasBit(eligible, last))) {
+      return Result::NoEligible;
+    }
+    index = last;
+    return Result::Selected;
+  }
   uint32_t rank = static_cast<uint32_t>(random(static_cast<long>(remaining)));
   for (uint32_t i = 0; i < count; ++i) {
     if (canDraw(static_cast<uint16_t>(i)) && rank-- == 0) {

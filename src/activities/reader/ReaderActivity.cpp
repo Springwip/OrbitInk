@@ -32,7 +32,7 @@ constexpr uint16_t CACHED_OPEN_NOTICE_DELAY_MS = 1000;
 }  // namespace
 
 static bool isImagePreviewFile(const std::string& path) {
-  return FsHelpers::hasBmpExtension(path) || FsHelpers::hasPngExtension(path);
+  return FsHelpers::hasBmpExtension(path) || FsHelpers::hasPngExtension(path) || FsHelpers::hasJpgExtension(path);
 }
 
 int ReaderActivity::initialRefreshCountdown() const {

@@ -21,6 +21,7 @@ prefix = r'''
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 #define LOG_ERR(...) ((void)0)
@@ -28,7 +29,7 @@ struct RenderLock {};
 struct ActivityResult { bool isCancelled; };
 enum class StrId { STR_CANCEL };
 constexpr auto STR_SET_SLEEP_COVER_CONFIRM = "Set sleep cover?";
-constexpr auto STR_PIN_PNG_WARNING = "Switch to Page Overlay";
+constexpr auto STR_PIN_SWITCHES_TO_CUSTOM = "Switch to Custom";
 const char* tr(const char* value) { return value; }
 struct MappedInputManager {
   enum class Button { Confirm };
@@ -49,8 +50,14 @@ bool failAllocation = false;
 template<class T, class... Args> auto makeUniqueNoThrow(Args&&... args) {
   return failAllocation ? std::unique_ptr<T>{} : std::make_unique<T>(std::forward<Args>(args)...);
 }
-struct CrossPointSettings { enum { OVERLAY = 6, COVER_OVERLAY = 12 }; int sleepScreen = 3; } SETTINGS;
-namespace FsHelpers { bool hasPngExtension(const std::string& name) { return name.ends_with(".png"); } }
+struct CrossPointSettings {
+  enum SLEEP_SCREEN_MODE { CUSTOM = 2, COVER = 3, COVER_CUSTOM = 5, OVERLAY = 6, COVER_OVERLAY = 12, AGENDA_SLEEP = 13 };
+  int sleepScreen = COVER;
+} SETTINGS;
+namespace FsHelpers {
+bool hasPngExtension(const std::string& name) { return name.ends_with(".png"); }
+bool hasBmpExtension(const std::string& name) { return name.ends_with(".bmp"); }
+}
 std::string imageDisplayName(const std::string& path) { return path.substr(path.find_last_of('/') + 1); }
 struct BmpViewerActivity {
   int renderer = 0, saves = 0, redraws = 0;
@@ -80,10 +87,20 @@ int main() {
   SETTINGS.sleepScreen = CrossPointSettings::COVER_OVERLAY;
   image.confirmSetSleepCover();
   assert(image.confirmation->body == "sleep.png");
+  using S = CrossPointSettings;
+  for (const auto [screen, png, jpeg] : {std::tuple{S::COVER, true, true}, {S::CUSTOM, false, false},
+       {S::COVER_CUSTOM, false, false}, {S::AGENDA_SLEEP, false, false}, {S::OVERLAY, false, true},
+       {S::COVER_OVERLAY, false, true}}) {
+    SETTINGS.sleepScreen = screen;
+    assert(PreparedSleepImage::pinNeedsCustomScreen("/a.png") == png);
+    assert(PreparedSleepImage::pinNeedsCustomScreen("/a.jpg") == jpeg);
+    assert(!PreparedSleepImage::pinNeedsCustomScreen("/a.bmp"));
+  }
   std::puts("Image confirmation and cancellation passed");
 }
 '''
-code = prefix + function('src/activities/util/BmpViewerActivity.cpp', 'void BmpViewerActivity::confirmSetSleepCover(') + main
+code = prefix + 'namespace PreparedSleepImage {\n' + function(
+    'src/activities/boot_sleep/PreparedSleepImage.cpp', 'bool pinNeedsCustomScreen(') + '\n}\n' + function('src/activities/util/BmpViewerActivity.cpp', 'void BmpViewerActivity::confirmSetSleepCover(') + main
 with tempfile.TemporaryDirectory(prefix='crossink-confirmations-') as temp:
     source, binary = Path(temp) / 'test.cpp', Path(temp) / 'test'
     source.write_text(code)

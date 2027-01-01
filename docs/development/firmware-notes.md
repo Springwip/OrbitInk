@@ -26,7 +26,7 @@ Refer to https://freeink.org/llms.txt for guidance.
 ## Image decoders
 
 - PNGdec 1.1.6 and JPEGDEC are pinned and patched at build time: `scripts/patch_pngdec.py` and `scripts/jpegdec_patches/`. Each file says what it changes and which upstream commits it repeats. No upstream version holds all of the input checks (looked at on 2026-12-27: PNGdec 24c7bf7, JPEGDEC ff585f2), so a new pin needs them again: run `test/png_decoder` and `test/jpeg_decoder`, then compare the decoded pixels of valid images.
-- PNG decoding has three entry points: `PngToFramebufferConverter` (book pages, image viewer) and `SleepActivity` (sleep overlay) use PNGdec, `PngToBmpConverter` (covers and thumbnails) has its own reader. The sleep overlay relies on PNGdec alone to refuse an image too wide for its row buffer.
+- PNG decoding has three entry points: `PngToFramebufferConverter` (book pages, image viewer) and `SleepActivity` (sleep overlay) use PNGdec, `PngToBmpConverter` (covers, thumbnails and the Custom sleep screen) has its own reader. The sleep overlay relies on PNGdec alone to refuse an image too wide for its row buffer.
 
 ## Real Hardware / Storage
 

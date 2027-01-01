@@ -439,6 +439,8 @@ def run_smoke(args: argparse.Namespace) -> int:
             (temp_root / "fs_" / "sleep-replacement.bmp").write_bytes(header + bytes(255 - b for b in pixels))
             for name, png in packed_sleep_pngs().items():
                 (temp_root / "fs_" / f"sleep-{name}.png").write_bytes(png)
+            # A phone-sized photo with the same halves.
+            shutil.copy(ROOT / "test/jpeg_decoder/fixtures/photo-4032x3024.jpg", temp_root / "fs_" / "sleep-photo.jpg")
         if args.font_dir:
             shutil.copytree(Path(args.font_dir), temp_root / "fs_" / "fonts", dirs_exist_ok=True)
         env = os.environ.copy()

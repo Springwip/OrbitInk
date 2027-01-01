@@ -245,6 +245,7 @@ struct BmpConvertCtx {
   std::unique_ptr<CoverDitherer> coverDitherer;
 
   bool error;
+  uint8_t bandsSinceYield = 0;
 };
 
 struct OutputGeometry {
@@ -558,6 +559,11 @@ int bmpDrawCallback(JPEGDRAW* pDraw) {
     if (ctx->second) processSourceRow(ctx->second, srcRow, y);
   }
 
+  // A photo takes seconds: let the idle task run.
+  if (++ctx->bandsSinceYield >= 8) {
+    ctx->bandsSinceYield = 0;
+    delay(1);
+  }
   return !ctx->error && (!ctx->second || !ctx->second->error);
 }
 
@@ -761,6 +767,61 @@ struct ThumbRows {
 
 enum class ProgressiveThumb : uint8_t { NotTried, Done, Failed };
 
+// A progressive file for the SDK decoder, which keeps its coefficients in PSRAM.
+struct ProgressiveSource {
+  FsFile& file;
+  uint16_t width = 0, height = 0;
+  uint8_t hmax = 1, vmax = 1;
+  int denom = 8;
+  size_t store = 0;
+  std::unique_ptr<freeink::ProgressiveJpeg> decoder;
+};
+
+bool probeProgressive(ProgressiveSource& source) {
+  return psramHeapAvailable() && source.file.seek(0) &&
+         freeink::ProgressiveJpeg::probe(thumbFileRead, &source.file, &source.width, &source.height, &source.hmax,
+                                         &source.vmax) == freeink::ProgressiveJpeg::Status::Ok;
+}
+
+// Starts the decoder at the scale that suits an output of needWidth x needHeight, or at the
+// next one the PSRAM can hold. False when only 1/8 is left, which JPEGDEC decodes too.
+bool beginProgressive(ProgressiveSource& source, const int needWidth, const int needHeight) {
+  const auto storeAt = [&source](const int denom) {
+    return freeink::ProgressiveJpeg::storeBytes(source.width, source.height, source.hmax, source.vmax, denom);
+  };
+  source.denom = thumbDecodeScale(source.width, source.height, needWidth, needHeight);
+  source.store = storeAt(source.denom);
+  while (source.denom < 8 && (source.store == 0 || !MemoryBudget::canAllocatePsram(source.store))) {
+    source.denom *= 2;
+    source.store = storeAt(source.denom);
+  }
+  if (source.denom >= 8) return false;
+
+  source.decoder = makeUniqueNoThrow<freeink::ProgressiveJpeg>();
+  if (!source.decoder || !source.file.seek(0)) return false;
+  const auto begun = source.decoder->begin(thumbFileRead, &source.file, static_cast<uint8_t>(source.denom));
+  if (begun == freeink::ProgressiveJpeg::Status::Ok) return true;
+  LOG_ERR("JPG", "Progressive image refused at 1/%d (status %d); using 1/8", source.denom, static_cast<int>(begun));
+  return false;
+}
+
+// Decodes into ctx, and into ctx.second when there is one.
+bool decodeProgressive(ProgressiveSource& source, BmpConvertCtx& ctx) {
+  [[maybe_unused]] const uint32_t started = millis();
+  ThumbRows rows{&ctx};
+  const auto status = source.file.seek(0) ? source.decoder->decode(thumbFileRead, &source.file, ThumbRows::row, &rows)
+                                          : freeink::ProgressiveJpeg::Status::IoError;
+  if (status != freeink::ProgressiveJpeg::Status::Ok || !finishOutput(ctx) ||
+      (ctx.second && !finishOutput(*ctx.second))) {
+    LOG_ERR("JPG", "Progressive decode at 1/%d failed (status %d)", source.denom, static_cast<int>(status));
+    return false;
+  }
+  LOG_INF("JPG", "%dx%d from progressive %ux%u at 1/%d (store %u B) in %u ms", ctx.outWidth, ctx.outHeight,
+          source.width, source.height, source.denom, static_cast<unsigned>(source.store),
+          static_cast<unsigned>(millis() - started));
+  return true;
+}
+
 // A progressive cover thumbnail through the SDK decoder at a reduced scale (its coefficient
 // store in PSRAM), instead of JPEGDEC's 1/8 picture enlarged to the thumbnail: Home's
 // current book (132 x 164) and the Library grid (108 x 132) come from 2 to 4 times more
@@ -770,33 +831,14 @@ enum class ProgressiveThumb : uint8_t { NotTried, Done, Failed };
 ProgressiveThumb decodeProgressiveThumb(FsFile& jpegFile, Print& bmpOut, const int targetWidth, const int targetHeight,
                                         const bool crop, const bool adaptiveContain,
                                         const JpegThumbnailTarget* second) {
-  if (!psramHeapAvailable() || !jpegFile.seek(0)) return ProgressiveThumb::NotTried;
-  uint16_t srcWidth = 0, srcHeight = 0;
-  uint8_t hmax = 1, vmax = 1;
-  if (freeink::ProgressiveJpeg::probe(thumbFileRead, &jpegFile, &srcWidth, &srcHeight, &hmax, &vmax) !=
-      freeink::ProgressiveJpeg::Status::Ok) {
+  ProgressiveSource source{jpegFile};
+  if (!probeProgressive(source) ||
+      !beginProgressive(source, second ? std::max(targetWidth, second->width) : targetWidth,
+                        second ? std::max(targetHeight, second->height) : targetHeight)) {
     return ProgressiveThumb::NotTried;
   }
-  const int needWidth = second ? std::max(targetWidth, second->width) : targetWidth;
-  const int needHeight = second ? std::max(targetHeight, second->height) : targetHeight;
-  int denom = thumbDecodeScale(srcWidth, srcHeight, needWidth, needHeight);
-  size_t store = freeink::ProgressiveJpeg::storeBytes(srcWidth, srcHeight, hmax, vmax, denom);
-  while (denom < 8 && (store == 0 || !MemoryBudget::canAllocatePsram(store))) {
-    denom *= 2;
-    store = freeink::ProgressiveJpeg::storeBytes(srcWidth, srcHeight, hmax, vmax, denom);
-  }
-  if (denom >= 8) return ProgressiveThumb::NotTried;
-
-  [[maybe_unused]] const uint32_t started = millis();
-  const auto decoder = makeUniqueNoThrow<freeink::ProgressiveJpeg>();
-  if (!decoder || !jpegFile.seek(0)) return ProgressiveThumb::NotTried;
-  const auto begun = decoder->begin(thumbFileRead, &jpegFile, static_cast<uint8_t>(denom));
-  if (begun != freeink::ProgressiveJpeg::Status::Ok) {
-    LOG_ERR("JPG", "Progressive thumbnail refused at 1/%d (status %d); using 1/8", denom, static_cast<int>(begun));
-    return ProgressiveThumb::NotTried;
-  }
-  const int scaledWidth = decoder->outWidth();
-  const int scaledHeight = decoder->outHeight();
+  const int scaledWidth = source.decoder->outWidth();
+  const int scaledHeight = source.decoder->outHeight();
 
   Arena scratch;
   BmpConvertCtx ctx{};
@@ -819,16 +861,25 @@ ProgressiveThumb decodeProgressiveThumb(FsFile& jpegFile, Print& bmpOut, const i
     }
     ctx.second = &other->ctx;
   }
-  ThumbRows rows{&ctx};
-  const auto status = jpegFile.seek(0) ? decoder->decode(thumbFileRead, &jpegFile, ThumbRows::row, &rows)
-                                       : freeink::ProgressiveJpeg::Status::IoError;
-  if (status != freeink::ProgressiveJpeg::Status::Ok || !finishOutput(ctx) || (other && !finishOutput(other->ctx))) {
-    LOG_ERR("JPG", "Progressive thumbnail decode at 1/%d failed (status %d)", denom, static_cast<int>(status));
-    return ProgressiveThumb::Failed;
+  return decodeProgressive(source, ctx) ? ProgressiveThumb::Done : ProgressiveThumb::Failed;
+}
+
+// A progressive sleep picture, in the same way.
+ProgressiveThumb decodeProgressivePicture(FsFile& jpegFile, Print& bmpOut, int width, int height, const bool crop,
+                                          const ImageToneProfile toneProfile) {
+  ProgressiveSource source{jpegFile};
+  if (!probeProgressive(source) || source.width > JpegToBmpConverter::MAX_PICTURE_SIDE ||
+      source.height > JpegToBmpConverter::MAX_PICTURE_SIDE) {
+    return ProgressiveThumb::NotTried;
   }
-  LOG_INF("JPG", "Thumbnail %dx%d from progressive %ux%u at 1/%d (store %u B) in %u ms", ctx.outWidth, ctx.outHeight,
-          srcWidth, srcHeight, denom, static_cast<unsigned>(store), static_cast<unsigned>(millis() - started));
-  return ProgressiveThumb::Done;
+  if (!crop) fitBoxToSource(source.width, source.height, width, height);
+  if (!beginProgressive(source, width, height)) return ProgressiveThumb::NotTried;
+  Arena scratch;
+  BmpConvertCtx ctx{};
+  // Always cropped: a fitted box has the picture's shape.
+  const bool ready = initializeOutput(ctx, scratch, bmpOut, width, height, source.decoder->outWidth(),
+                                      source.decoder->outHeight(), true, false, true, false, toneProfile, false);
+  return ready && decodeProgressive(source, ctx) ? ProgressiveThumb::Done : ProgressiveThumb::Failed;
 }
 }  // namespace
 
@@ -836,6 +887,9 @@ ProgressiveThumb decodeProgressiveThumb(FsFile& jpegFile, Print& bmpOut, const i
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                      bool cover, bool crop, bool adaptiveContain,
                                                      ImageToneProfile toneProfile, const JpegThumbnailTarget* second) {
+  // Only covers choose between crop and contain; without `cover`, the flag asks for a sleep picture.
+  const bool picture = adaptiveContain && !cover;
+  if (picture) adaptiveContain = false;
   gJpegToBmpConverterBadImage = false;
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
     LOG_ERR("JPG", "Not enough heap for JPEG decoder (%u free, need %u)", ESP.getFreeHeap(), MIN_FREE_HEAP);
@@ -847,8 +901,10 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
   const bool progressive = isProgressiveJpeg(jpegFile);
   // 1-bit thumbnails (Home, Library) of a progressive cover: decoded at a reduced scale
   // when PSRAM allows it, else JPEGDEC's 1/8 below.
-  if (cover && progressive) {
-    switch (decodeProgressiveThumb(jpegFile, bmpOut, targetWidth, targetHeight, crop, adaptiveContain, second)) {
+  if ((cover || picture) && progressive) {
+    switch (picture
+                ? decodeProgressivePicture(jpegFile, bmpOut, targetWidth, targetHeight, crop, toneProfile)
+                : decodeProgressiveThumb(jpegFile, bmpOut, targetWidth, targetHeight, crop, adaptiveContain, second)) {
       case ProgressiveThumb::Done:
         return true;
       case ProgressiveThumb::Failed:
@@ -881,22 +937,36 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
 
   constexpr int MAX_IMAGE_WIDTH = 2048;
   constexpr int MAX_IMAGE_HEIGHT = 3072;
+  const int maxWidth = picture ? MAX_PICTURE_SIDE : MAX_IMAGE_WIDTH;
+  const int maxHeight = picture ? MAX_PICTURE_SIDE : MAX_IMAGE_HEIGHT;
 
-  if (srcWidth <= 0 || srcHeight <= 0 || srcWidth > MAX_IMAGE_WIDTH || srcHeight > MAX_IMAGE_HEIGHT) {
-    LOG_ERR("JPG", "Image too large or invalid (%dx%d), max supported: %dx%d", srcWidth, srcHeight, MAX_IMAGE_WIDTH,
-            MAX_IMAGE_HEIGHT);
+  if (srcWidth <= 0 || srcHeight <= 0 || srcWidth > maxWidth || srcHeight > maxHeight) {
+    LOG_ERR("JPG", "Image too large or invalid (%dx%d), max supported: %dx%d", srcWidth, srcHeight, maxWidth,
+            maxHeight);
     gJpegToBmpConverterBadImage = true;
     return false;
   }
 
-  const int effectiveSrcW = progressive ? (srcWidth + 7) / 8 : srcWidth;
-  const int effectiveSrcH = progressive ? (srcHeight + 7) / 8 : srcHeight;
-  const int decodeFlags = progressive ? JPEG_SCALE_EIGHTH : 0;
+  int denom = progressive ? 8 : 1;
+  if (picture) {
+    if (!crop) fitBoxToSource(srcWidth, srcHeight, targetWidth, targetHeight);
+    crop = true;  // the box has the picture's shape now
+    if (!progressive) {
+      denom = thumbDecodeScale(srcWidth, srcHeight, targetWidth, targetHeight);
+      while (srcWidth > MAX_IMAGE_WIDTH * denom || srcHeight > MAX_IMAGE_HEIGHT * denom) denom *= 2;
+    }
+  }
+  const int effectiveSrcW = (srcWidth + denom - 1) / denom;
+  const int effectiveSrcH = (srcHeight + denom - 1) / denom;
+  const int decodeFlags = denom == 8   ? JPEG_SCALE_EIGHTH
+                          : denom == 4 ? JPEG_SCALE_QUARTER
+                          : denom == 2 ? JPEG_SCALE_HALF
+                                       : 0;
 
   Arena scratch;
   BmpConvertCtx ctx{};
-  if (!initializeOutput(ctx, scratch, bmpOut, targetWidth, targetHeight, effectiveSrcW, effectiveSrcH, progressive,
-                        cover, crop, adaptiveContain, toneProfile, true))
+  if (!initializeOutput(ctx, scratch, bmpOut, targetWidth, targetHeight, effectiveSrcW, effectiveSrcH,
+                        progressive || picture, cover, crop, adaptiveContain, toneProfile, true))
     return false;
 
   // Only paired thumbnails need the extra scaler and dither state. Keep it off the C3 stack.
@@ -951,6 +1021,11 @@ bool JpegToBmpConverter::jpegFileToBmpStream(FsFile& jpegFile, Print& bmpOut, bo
   const int targetWidth = display.getDisplayHeight();
   const int targetHeight = display.getDisplayWidth();
   return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetWidth, targetHeight, false, crop, false, toneProfile);
+}
+
+bool JpegToBmpConverter::jpegFileToPictureBmp(FsFile& jpegFile, Print& bmpOut, const int width, const int height,
+                                              const bool crop, const ImageToneProfile toneProfile) {
+  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, width, height, false, crop, true, toneProfile);
 }
 
 // Convert to 1-bit BMP (black and white only, no grays) for fast home screen rendering

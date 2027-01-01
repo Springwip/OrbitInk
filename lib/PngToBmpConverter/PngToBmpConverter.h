@@ -18,6 +18,12 @@ class PngToBmpConverter {
   static bool lastFailureWasBadImage();
   static bool pngFileToBmpStream(FsFile& pngFile, Print& bmpOut, bool crop = true,
                                  ImageToneProfile toneProfile = ImageToneProfile::Legacy);
+  // A sleep image in 2 bits, cropped to or fitted in width x height. Unlike a book cover, it may
+  // measure up to MAX_PICTURE_SIDE, its transparent parts are white, and a small one is enlarged
+  // smoothly.
+  static constexpr int MAX_PICTURE_SIDE = 4096;
+  static bool pngFileToPictureBmp(FsFile& pngFile, Print& bmpOut, int width, int height, bool crop,
+                                  ImageToneProfile toneProfile);
   // A cover thumbnail (kCoverBits per pixel).
   static bool pngFileToCoverBmp(FsFile& pngFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,
                                 bool adaptiveContain = false);

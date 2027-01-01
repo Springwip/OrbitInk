@@ -97,6 +97,49 @@ TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
   out.close();
 }
 
+// A sleep picture: 2 bits, with the left half black and the right half white in the fixture.
+TEST(JpegSleepPicture, AcceptsAPhoneSizedPhoto) {
+  std::ifstream input(std::string(JPEG_FIXTURE_DIR) + "/photo-4032x3024.jpg", std::ios::binary);
+  ASSERT_TRUE(input.is_open());
+  const std::vector<uint8_t> photo{std::istreambuf_iterator<char>(input), {}};
+  Storage.reset();
+  Storage.put("photo", photo);
+  Storage.put("cut", {photo.begin(), photo.begin() + 300});
+  const auto convert = [](const char* source, const int width, const int height, const bool crop) {
+    FsFile jpeg, out;
+    EXPECT_TRUE(Storage.openFileForRead("TEST", source, jpeg));
+    EXPECT_TRUE(Storage.openFileForWrite("TEST", "out", out));
+    const bool ok = JpegToBmpConverter::jpegFileToPictureBmp(jpeg, out, width, height, crop, ImageToneProfile::Legacy);
+    jpeg.close();
+    out.close();
+    return ok;
+  };
+  // 552 x 768 and 684 x 1216: the two readers' screens; 2500: no reduced scale.
+  for (const auto [width, height] : {std::pair{552, 768}, {684, 1216}, {2500, 1875}}) {
+    for (const bool crop : {true, false}) {
+      ASSERT_TRUE(convert("photo", width, height, crop));
+      const auto& bmp = Storage.bytes("out");
+      const int w = bmp[18] | bmp[19] << 8;
+      const int h = -static_cast<int16_t>(bmp[22] | bmp[23] << 8);
+      EXPECT_EQ(w, width);
+      EXPECT_EQ(h, crop ? height : 3024 * width / 4032);
+      const size_t rowBytes = (w * 2 + 31) / 32 * 4;
+      ASSERT_EQ(bmp.size(), 70 + rowBytes * h);
+      for (const int y : {0, h / 2, h - 1}) {
+        EXPECT_EQ(bmp[70 + y * rowBytes], 0x00) << w << "x" << h << " row " << y;
+        EXPECT_EQ(bmp[70 + y * rowBytes + w / 4 - 1], 0xFF) << w << "x" << h << " row " << y;
+      }
+    }
+  }
+  FsFile jpeg, out;
+  ASSERT_TRUE(Storage.openFileForRead("TEST", "photo", jpeg));
+  ASSERT_TRUE(Storage.openFileForWrite("TEST", "out", out));
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileToBmpStream(jpeg, out)) << "a book cover keeps its limit";
+  jpeg.close();
+  out.close();
+  EXPECT_FALSE(convert("cut", 552, 768, true));
+}
+
 INSTANTIATE_TEST_SUITE_P(Covers, JpegThumbnailTest,
                          ::testing::Values("baseline-422", "interleaved-420", "luma-422-wide"));
 }  // namespace
