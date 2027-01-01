@@ -9,6 +9,8 @@
 
 #include "minibidi.h"
 
+#include <string.h>
+
 #define leastGreaterOdd(x) (((x) + 1) | 1)
 #define leastGreaterEven(x) (((x) + 2) & ~1)
 
@@ -742,80 +744,70 @@ int do_bidi(bool autodir, int paragraphLevel, bidi_char* line, int count) {
 #define BRACKET_STACK 63
     struct {
       ucschar opener;
-      int pos;
+      uint16_t pos;
     } openers[BRACKET_STACK];
     int opener_top = 0;
+    /* BD16: where the partner of an opening bracket is, 0 when it has none. */
+    uint16_t closer[BIDI_MAX_LINE];
+    memset(closer, 0, sizeof(closer));
 
     for (i = 0; i < count; i++) {
-      if (skip[i]) continue;
+      if (skip[i] || types[i] != ON) continue;
       ucschar bc = bracket(line[i].wc);
       if (!bc) continue;
-
       if (bc == line[i].wc) {
-        /* Opening bracket */
-        if (opener_top < BRACKET_STACK) {
-          openers[opener_top].opener = line[i].wc;
-          openers[opener_top].pos = i;
-          opener_top++;
-        }
+        if (opener_top == BRACKET_STACK) break; /* BD16: stop pairing */
+        openers[opener_top].opener = bc;
+        openers[opener_top].pos = (uint16_t)i;
+        opener_top++;
       } else {
-        /* Closing bracket: find matching opener */
-        int k;
-        for (k = opener_top - 1; k >= 0; k--)
-          if (openers[k].opener == bc) break;
-        if (k < 0) continue;
+        for (int k = opener_top - 1; k >= 0; k--) {
+          if (openers[k].opener != bc) continue;
+          closer[openers[k].pos] = (uint16_t)i;
+          opener_top = k;
+          break;
+        }
+      }
+    }
 
-        int open_pos = openers[k].pos;
-        opener_top = k;
+    /* Pairs are resolved in the order of their opening bracket: the outer one decides first. */
+    for (int open_pos = 0; open_pos < count; open_pos++) {
+      const int close_pos = closer[open_pos];
+      if (!close_pos) continue;
+      bool found_e = false, found_o = false;
+      for (int m = open_pos + 1; m < close_pos; m++) {
+        if (skip[m]) continue;
+        uchar t = types[m];
+        if (t == EN || t == AN) t = R;
+        if (t == e)
+          found_e = true;
+        else if (t == o)
+          found_o = true;
+      }
 
-        bool found_e = false, found_o = false;
-        for (int m = open_pos + 1; m < i; m++) {
+      uchar dir;
+      if (found_e) {
+        dir = e;
+      } else if (found_o) {
+        uchar ctx = e;
+        for (int m = open_pos - 1; m >= 0; m--) {
           if (skip[m]) continue;
           uchar t = types[m];
           if (t == EN || t == AN) t = R;
-          if (t == R || t == AL) {
-            if (e == R)
-              found_e = true;
-            else
-              found_o = true;
-          } else if (t == L) {
-            if (e == L)
-              found_e = true;
-            else
-              found_o = true;
+          if (t == R || t == L) {
+            ctx = t;
+            break;
           }
         }
-
-        uchar dir;
-        if (found_e) {
-          dir = e;
-        } else if (found_o) {
-          uchar ctx = e;
-          for (int m = open_pos - 1; m >= 0; m--) {
-            if (skip[m]) continue;
-            uchar t = types[m];
-            if (t == EN || t == AN) t = R;
-            if (t == R || t == AL) {
-              ctx = R;
-              break;
-            } else if (t == L) {
-              ctx = L;
-              break;
-            }
-          }
-          dir = (ctx == o) ? o : e;
-        } else {
-          continue;
-        }
-
-        types[open_pos] = dir;
-        types[i] = dir;
-        for (int m = open_pos + 1; m < i; m++)
-          if (is_NI(types[m])) types[m] = dir;
+        dir = (ctx == o) ? o : e;
+      } else {
+        continue;
       }
+      types[open_pos] = dir;
+      types[close_pos] = dir;
     }
-#undef BRACKET_STACK
   }
+#undef BRACKET_STACK
 
   /* ── N1: NI between same-direction strongs → that direction ── */
   for (i = 0; i < count; i++) {
@@ -865,27 +857,21 @@ int do_bidi(bool autodir, int paragraphLevel, bidi_char* line, int count) {
     }
   }
 
-  /* ── L1: reset trailing/segment whitespace to paragraph level ── */
+  /* ── L1: trailing whitespace, and whitespace before a separator, take the paragraph level.
+   * The rule looks at the original classes: N1/N2 have already rewritten types[]. ── */
+  bool trailing = true;
   for (i = count - 1; i >= 0; i--) {
-    if (skip[i]) continue;
-    uchar t = types[i];
-    if (t == WS || t == S || t == B)
-      levels[i] = (uchar)paragraphLevel;
-    else
-      break;
+    const uchar t = bidi_class(line[i].wc);
+    if (t == S || t == B)
+      trailing = true;
+    else if (t != WS && !skip[i])
+      trailing = false;
+    if (trailing) levels[i] = (uchar)paragraphLevel;
   }
-  for (i = 0; i < count; i++) {
-    if (types[i] == S) {
-      levels[i] = (uchar)paragraphLevel;
-      for (j = i - 1; j >= 0; j--) {
-        if (skip[j]) continue;
-        if (types[j] == WS || types[j] == BN)
-          levels[j] = (uchar)paragraphLevel;
-        else
-          break;
-      }
-    }
-  }
+
+  /* ── L4: mirror characters in RTL runs, while levels[] still follows the line ── */
+  for (i = 0; i < count; i++)
+    if (levels[i] & 1) line[i].wc = mirror(line[i].wc);
 
   /* ── L2: reverse from highest level down to lowest odd ── */
   uchar max_level = (uchar)paragraphLevel, min_odd = 255;
@@ -894,10 +880,6 @@ int do_bidi(bool autodir, int paragraphLevel, bidi_char* line, int count) {
     if ((levels[i] & 1) && levels[i] < min_odd) min_odd = levels[i];
   }
   for (int level = max_level; level >= (int)min_odd; level--) flip_runs(line, levels, level, count);
-
-  /* ── L4: mirror characters in RTL runs ── */
-  for (i = 0; i < count; i++)
-    if (levels[i] & 1) line[i].wc = mirror(line[i].wc);
 
   return paragraphLevel;
 }

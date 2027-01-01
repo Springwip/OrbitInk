@@ -75,7 +75,9 @@
 /* ── Hebrew vowel points / cantillation (NSM) ───────────────────────── */
 /* Do NOT remove: niqqud must be NSM or pointed Hebrew breaks after reorder */
 {0x0591, 0x05A1, NSM},
+{0x05A2, 0x05A2, NSM},   /* HEBREW ACCENT ATNAH HAFUKH */
 {0x05A3, 0x05B9, NSM},
+{0x05BA, 0x05BA, NSM},   /* holam haser for vav */
 {0x05BB, 0x05BD, NSM},
 {0x05BE, 0x05BE, R},    /* maqaf (Hebrew hyphen) */
 {0x05BF, 0x05BF, NSM},
@@ -85,7 +87,11 @@
 {0x05C4, 0x05C4, NSM},
 
 /* ── Hebrew letters ─────────────────────────────────────────────────── */
+{0x05C5, 0x05C5, NSM},   /* lower dot */
+{0x05C6, 0x05C6, R},   /* nun hafukha */
+{0x05C7, 0x05C7, NSM},   /* qamats qatan */
 {0x05D0, 0x05EA, R},    /* alef … tav */
+{0x05EF, 0x05EF, R},   /* yod triangle */
 {0x05F0, 0x05F4, R},    /* alternative forms + geresh/gershayim */
 
 /* ── Arabic / Perso-Arabic (DerivedBidiClass.txt) ───────────────────── */
@@ -121,10 +127,15 @@
 /* ── Latin Extended Additional (L) ─────────────────────────────────── */
 /* Covers accented chars for Vietnamese, Welsh, Romanian, etc.
    Not currently rendered by CrossPoint fonts, but costs only 2 table rows. */
+{0x08A0, 0x08C9, AL},   /* Arabic Extended-A letters */
+{0x08CA, 0x08E1, NSM},   /* Quranic annotation */
+{0x08E2, 0x08E2, AN},   /* disputed end of ayah */
+{0x08E3, 0x08FF, NSM},   /* Arabic Extended-A marks */
 {0x1E00, 0x1EFF, L},
 
 /* ── Unicode directional format characters ─────────────────────────── */
 /* All must be present — UBA X-rules depend on them */
+{0x2000, 0x200A, WS},   /* en quad to hair space */
 {0x200B, 0x200D, BN},   /* ZWSP, ZWNJ, ZWJ */
 {0x200E, 0x200E, L},    /* LEFT-TO-RIGHT MARK */
 {0x200F, 0x200F, R},    /* RIGHT-TO-LEFT MARK */
@@ -135,7 +146,10 @@
 {0x202C, 0x202C, PDF},
 {0x202D, 0x202D, LRO},
 {0x202E, 0x202E, RLO},
-{0x202F, 0x202F, WS},   /* narrow no-break space */
+{0x202F, 0x202F, CS},   /* narrow no-break space */
+{0x2030, 0x2034, ET},   /* per mille, primes */
+{0x2044, 0x2044, CS},   /* fraction slash */
+{0x205F, 0x205F, WS},   /* medium mathematical space */
 {0x2060, 0x2063, BN},
 /* Unicode 6.3 isolate markers */
 {0x2066, 0x2066, LRI},
@@ -148,6 +162,8 @@
 /* Contextual/ligature forms emitted by the shaper must classify as AL so
    a reshaped line still resolves RTL. Ranges per DerivedBidiClass.txt;
    0xFBC3-0xFBD2 are ON — fall through. */
+{0x20A0, 0x20C0, ET},   /* currency signs, EURO included */
+{0x2212, 0x2212, ES},   /* minus sign */
 {0xFB50, 0xFBC2, AL},   /* Presentation Forms-A: Perso-Arabic contextual forms */
 {0xFBD3, 0xFBFF, AL},   /* Presentation Forms-A: NG … Farsi Yeh forms */
 {0xFE70, 0xFE74, AL},   /* Presentation Forms-B: harakat isolated forms */

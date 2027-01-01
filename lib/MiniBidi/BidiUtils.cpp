@@ -218,18 +218,16 @@ bool computeVisualWordOrder(const std::vector<std::string>& words, bool paragrap
   if (truncated || count == 0) return false;
 
   // Fast-path for homogeneous lines: skip UAX#9 if there's no mixing.
-  bool hasL = false, hasR = false;
+  bool hasL = false, hasR = false, hasArabicNumber = false;
   for (int i = 0; i < count; i++) {
     uchar bc = bidi_class(line[i].wc);
     if (bc == L || bc == EN || bc == AN)
       hasL = true;
     else if (bc == R || bc == AL)
       hasR = true;
+    if (bc == AN) hasArabicNumber = true;
   }
 
-  // Purely LTR line in RTL paragraph: identity order, but we might still need to reorder
-  // if some characters are mirrored or neutral resolution differs.
-  // Actually, UAX#9 rule L1/L2 says purely LTR in RTL para stays as is (identity).
   // Purely RTL line: just reverse the words.
   if (!hasL && hasR && paragraphIsRtl) {
     visualOrder.reserve(nWords);
@@ -238,19 +236,11 @@ bool computeVisualWordOrder(const std::vector<std::string>& words, bool paragrap
     }
     return true;
   }
-  if (!hasR) {
-    if (!paragraphIsRtl) {
-      // Pure LTR in LTR paragraph: nothing to do.
-      return false;
-    }
-    // Pure LTR in RTL paragraph: no word reordering, but must use the
-    // willReorder (left-to-right) positioning path, not the RTL right-to-left path.
-    visualOrder.reserve(nWords);
-    for (size_t i = 0; i < nWords; i++) {
-      visualOrder.push_back(static_cast<uint16_t>(i));
-    }
-    return true;
-  }
+  // Pure LTR in LTR paragraph: nothing to do. Arabic digits do reorder there.
+  if (!hasR && !hasArabicNumber && !paragraphIsRtl) return false;
+  // Without RTL letters an RTL paragraph still reverses some words: two numbers, or numbers and
+  // signs (UAX#9 N1). Latin words keep their order, but the caller must then place them from the
+  // left, so the order is returned even when it is the identity.
 
   do_bidi(/*autodir=*/false, paragraphIsRtl ? 1 : 0, line, count);
 
@@ -303,7 +293,7 @@ bool computeVisualWordOrder(const std::vector<std::string>& words, bool paragrap
     }
   }
 
-  if (!needsReorder) {
+  if (!needsReorder && hasR) {
     visualOrder.clear();
     return false;
   }

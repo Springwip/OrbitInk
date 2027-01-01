@@ -38,3 +38,23 @@ target_compile_definitions(EpubConformanceTest PRIVATE
 
 target_link_libraries(EpubConformanceTest PRIVATE crosspoint_test_common EXPAT::EXPAT GTest::gtest_main)
 gtest_discover_tests(EpubConformanceTest)
+
+add_executable(BidiConformanceTest
+  BidiConformanceTest.cpp
+  ${REPO_ROOT}/lib/MiniBidi/minibidi.c
+  ${REPO_ROOT}/lib/MiniBidi/BidiUtils.cpp
+  ${REPO_ROOT}/lib/Utf8/Utf8.cpp
+)
+
+target_include_directories(BidiConformanceTest PRIVATE
+  ${REPO_ROOT}/test/minibidi_arabic/stubs
+  ${REPO_ROOT}/lib/MiniBidi
+  ${REPO_ROOT}/lib/Utf8
+)
+
+target_compile_definitions(BidiConformanceTest PRIVATE
+  CONFORMANCE_CASES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/cases"
+)
+
+target_link_libraries(BidiConformanceTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(BidiConformanceTest)

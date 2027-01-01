@@ -28,12 +28,7 @@
 {0x00AB, 0x00BB, BRACKx},   /* « → » */
 {0x00BB, 0x00AB, BRACKx},   /* » → « */
 
-/* Curly quotes — L4 mirror only */
-{0x2018, 0x2019, BRACKx},   /* ' → ' */
-{0x2019, 0x2018, BRACKx},   /* ' → ' */
-{0x201C, 0x201D, BRACKx},   /* " → " */
-{0x201D, 0x201C, BRACKx},   /* " → " */
 
 /* Single angle quotes */
-{0x2039, 0x203A, BRACKo},   /* ‹ → › */
-{0x203A, 0x2039, BRACKc},   /* › → ‹ */
+{0x2039, 0x203A, BRACKx},   /* ‹ → › */
+{0x203A, 0x2039, BRACKx},   /* › → ‹ */
