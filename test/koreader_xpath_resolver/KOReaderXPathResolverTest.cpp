@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "BookOrbitWebPositions.h"
 #include "ChapterXPathResolver.h"
 #include "CrenginePositions.h"
 #include "KOReaderXPath.h"
@@ -748,6 +751,22 @@ TEST(KOReaderEngine, WritesAndReadsThePositionsOfCrengine) {
         EXPECT_TRUE(received.valid && received.hasVisibleTextOffset) << position.xpath;
         EXPECT_EQ(received.visibleTextOffset, position.offset) << position.xpath;
       }
+    }
+  }
+}
+
+// A place reached in BookOrbit's web reader opens on the same letter.
+TEST(BookOrbitWebReader, OpensItsPlacesOnTheSameLetter) {
+  for (const auto& web : BOOKORBIT_WEB_CHAPTERS) {
+    SCOPED_TRACE(web.name);
+    const auto chapter = std::find_if(CRENGINE_CHAPTERS.begin(), CRENGINE_CHAPTERS.end(),
+                                      [&web](const auto& c) { return std::string_view(c.name) == web.name; });
+    ASSERT_NE(chapter, CRENGINE_CHAPTERS.end());
+    const auto epub = epubWith(std::string("<html>\n<head><title>t</title></head>\n") + chapter->body + "\n</html>");
+    for (const auto& position : web.positions) {
+      const auto received = ProgressMapper::toCrossPoint(epub, {position.xpath, 0.5f}, 0, 10);
+      EXPECT_TRUE(received.valid && received.hasVisibleTextOffset) << position.xpath;
+      EXPECT_EQ(received.visibleTextOffset, position.offset) << position.xpath;
     }
   }
 }
