@@ -25,6 +25,7 @@
 #include "ReaderUtils.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
+#include "TxtLineBreak.h"
 #include "activities/boot_sleep/SleepCoverAssets.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -78,6 +79,10 @@ size_t TxtReaderActivity::parseAndWrapLines(const uint8_t* buffer, size_t chunkS
     ++lineCount;
     return true;
   };
+  const auto width = [&](const std::string& text) {
+    return renderer.getTextWidth(fontId, text.c_str(), EpdFontFamily::REGULAR, BidiUtils::BidiBaseDir::AUTO,
+                                 characterSpacing);
+  };
   size_t pos = 0;
   while (pos < chunkSize && lineCount < linesPerPage) {
     size_t lineEnd = pos;
@@ -97,39 +102,17 @@ size_t TxtReaderActivity::parseAndWrapLines(const uint8_t* buffer, size_t chunkS
         break;
       }
 
-      if (renderer.getTextWidth(fontId, line.c_str(), EpdFontFamily::REGULAR, BidiUtils::BidiBaseDir::AUTO,
-                                characterSpacing) <= vw) {
-        if (!appendLine(std::move(line))) return pos + lineBytePos;
-        lineBytePos = displayLen;
-        line.clear();
-        break;
-      }
-      size_t breakPos = line.length();
-      while (breakPos > 0 && renderer.getTextWidth(fontId, line.substr(0, breakPos).c_str(), EpdFontFamily::REGULAR,
-                                                   BidiUtils::BidiBaseDir::AUTO, characterSpacing) > vw) {
-        size_t spacePos = line.rfind(' ', breakPos - 1);
-        if (spacePos != std::string::npos && spacePos > 0) {
-          breakPos = spacePos;
-        } else {
-          breakPos--;
-          while (breakPos > 0 && (line[breakPos] & 0xC0) == 0x80) breakPos--;
-        }
-      }
-      if (breakPos == 0) {
-        breakPos = 1;
-        while (breakPos < line.length() && (line[breakPos] & 0xC0) == 0x80) breakPos++;
-      }
-      if (!appendLine(line.substr(0, breakPos))) return pos + lineBytePos;
-      size_t skipChars = breakPos;
-      if (breakPos < line.length() && line[breakPos] == ' ') skipChars++;
-      lineBytePos += skipChars;
-      line = line.substr(skipChars);
+      const size_t length = txtLineLength(line, lineBytePos, vw, width);
+      if (!appendLine(line.substr(lineBytePos, length))) return pos + lineBytePos;
+      lineBytePos += length;
+      if (lineBytePos < line.size() && line[lineBytePos] == ' ') lineBytePos++;
       // appendLine increments lineCount through its capture.
       // cppcheck-suppress knownConditionTrueFalse
-    } while (!line.empty() && lineCount < linesPerPage);
+    } while (lineBytePos < line.size() && lineCount < linesPerPage);
 
-    if (line.empty()) {
-      pos = lineEnd + 1;
+    if (lineBytePos >= line.size()) {
+      // A paragraph that goes on past the chunk has no line break to skip there.
+      pos = lineEnd < chunkSize ? lineEnd + 1 : chunkSize;
     } else {
       pos = pos + lineBytePos;
       break;
