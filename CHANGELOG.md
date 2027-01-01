@@ -200,6 +200,8 @@ pictures and fonts are fixed.
 - **OPDS servers**: deleting one asks for a confirmation first. Not tried on a reader yet.
 - **Metalio E-Ink 4 Plus**: every kind of refresh now runs at the speed the panel needs, with the card kept off its
   bus. Not tried on a reader yet.
+- **Table of contents**: a book that labels its contents with several types, such as "toc landmarks", shows them
+  again. Not tried on a reader yet.
 
 #### Added
 

@@ -128,3 +128,17 @@ TEST(AmpersandInTheContents, KeepsEveryEntry) {
   EXPECT_EQ(contents<TocNcxParser>(ncx + "</navMap></ncx>"), expected);
   EXPECT_EQ(contents<TocNavParser>(nav + "</ol></nav></body></html>"), expected);
 }
+
+// epub:type is a list of words, and a word that only starts like "toc" is not one of them.
+TEST(TocNavParserTest, FindsTheContentsAmongSeveralTypes) {
+  const auto book = [](const std::string& types) {
+    return "<html><body><nav epub:type=\"" + types +
+           "\"><ol><li><a href=\"a.html\">One</a></li></ol></nav></body></html>";
+  };
+  for (const char* types : {"toc", "toc landmarks", "doc-toc  toc", " toc "}) {
+    EXPECT_EQ(contents<TocNavParser>(book(types)).size(), 1U) << types;
+  }
+  for (const char* types : {"", "landmarks", "toc-brief", "xtoc"}) {
+    EXPECT_TRUE(contents<TocNavParser>(book(types)).empty()) << types;
+  }
+}

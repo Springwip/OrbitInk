@@ -4,7 +4,9 @@
 #include <Logging.h>
 #include <XmlParserUtils.h>
 
+#include <algorithm>
 #include <cstring>
+#include <string_view>
 
 #include "Epub/BookMetadataCache.h"
 
@@ -48,6 +50,21 @@ size_t TocNavParser::write(const uint8_t* buffer, const size_t size) {
   return size;
 }
 
+namespace {
+// epub:type holds a list of words: "toc" or "toc landmarks".
+bool hasTocType(const char* types) {
+  constexpr std::string_view SPACES = " \t\r\n";
+  for (std::string_view rest(types); !rest.empty();) {
+    const size_t start = std::min(rest.find_first_not_of(SPACES), rest.size());
+    rest.remove_prefix(start);
+    const size_t end = std::min(rest.find_first_of(SPACES), rest.size());
+    if (rest.substr(0, end) == "toc") return true;
+    rest.remove_prefix(end);
+  }
+  return false;
+}
+}  // namespace
+
 void XMLCALL TocNavParser::startElement(void* userData, const XML_Char* name, const XML_Char** atts) {
   auto* self = static_cast<TocNavParser*>(userData);
 
@@ -65,7 +82,7 @@ void XMLCALL TocNavParser::startElement(void* userData, const XML_Char* name, co
   // Look for <nav epub:type="toc"> anywhere in body (or nested elements)
   if (self->state >= IN_BODY && strcmp(name, "nav") == 0) {
     for (int i = 0; atts[i]; i += 2) {
-      if ((strcmp(atts[i], "epub:type") == 0 || strcmp(atts[i], "type") == 0) && strcmp(atts[i + 1], "toc") == 0) {
+      if ((strcmp(atts[i], "epub:type") == 0 || strcmp(atts[i], "type") == 0) && hasTocType(atts[i + 1])) {
         self->state = IN_NAV_TOC;
         return;
       }
