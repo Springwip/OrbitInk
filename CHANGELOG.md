@@ -173,6 +173,7 @@ The development line that preceded OrbitInk is archived in
 - **OPDS catalogs**: a book keeps its own identifier when the catalog gives its ISBN too, and a long title is no longer
   cut in the middle of a letter. Not tried on a reader yet.
 - **Time zone of Vancouver**: it stays on summer time all year, as British Columbia decided for 2026.
+- **Settings backups**: restoring the oldest of the five backups failed and erased it. Not tried on a reader yet.
 - **Books read again in one sitting**: BookOrbit did not count such a read unless it was started with "Read again",
   since the reader never said that it opened on the first page. Not tried on a reader yet.
 - **Highlights with a BookOrbit account**: the text kept for a highlight was sometimes cut, or ended with stray

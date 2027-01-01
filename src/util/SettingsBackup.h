@@ -25,8 +25,8 @@ bool create(SettingsBackupFormat::Reason reason);
 // Complete backups, newest first. Returns how many were written to `out`.
 int list(Entry* out, int capacity);
 // Saves the current files (reason Restore), then puts the backup's files back in place,
-// each one atomically. The caller must restart right after a true return: the stores in
-// RAM still hold the old values and would write them back.
+// each one atomically; that backup stays even when it was the oldest. The caller must restart right after a true
+// return: the stores in RAM still hold the old values and would write them back.
 bool restore(unsigned number);
 
 }  // namespace SettingsBackup

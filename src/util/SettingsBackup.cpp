@@ -117,11 +117,23 @@ bool readManifest(const unsigned number, Manifest& out) {
   return SettingsBackupFormat::parse(text, out);
 }
 
-void prune() {
+bool writeManifest(const char* folder, const Manifest& manifest) {
+  char text[192];
+  const size_t length = SettingsBackupFormat::format(manifest, text, sizeof(text));
+  char path[128];
+  snprintf(path, sizeof(path), "%s/%s", folder, SettingsBackupFormat::MANIFEST_NAME);
+  HalFile file = Storage.open(path, O_WRONLY | O_CREAT | O_TRUNC);
+  const bool written = file && length > 0 && file.write(text, length) == length && file.sync();
+  return file && file.close() && written;
+}
+
+// `spared`: a backup about to be restored, which the one made just before must not push out.
+void prune(const unsigned spared) {
   Entry entries[KEEP + 4];
   // list() returns complete backups, newest first: those past KEEP go.
   const int count = list(entries, KEEP + 4);
   for (int i = KEEP; i < count; ++i) {
+    if (entries[i].number == spared) continue;
     char path[96];
     folderPath(entries[i].number, path, sizeof(path));
     if (!Storage.removeDir(path)) LOG_ERR("SETBAK", "Cannot remove old backup %s", path);
@@ -134,9 +146,8 @@ const atomic_file::Operations FILE_OPS{
     [](void*, const char* path) { return Storage.remove(path); },
     [](void*, const char* from, const char* to) { return Storage.rename(from, to); },
 };
-}  // namespace
 
-bool create(const Reason reason) {
+bool createSparing(const Reason reason, const unsigned spared) {
   auto buffer = makeUniqueNoThrow<uint8_t[]>(COPY_CHUNK);
   if (!buffer) {
     LOG_ERR("SETBAK", "No memory for a settings backup");
@@ -171,23 +182,19 @@ bool create(const Reason reason) {
     Storage.removeDir(folder);
     return false;
   }
-  char text[192];
-  const size_t length = SettingsBackupFormat::format(manifest, text, sizeof(text));
-  char manifestPath[128];
-  snprintf(manifestPath, sizeof(manifestPath), "%s/%s", folder, SettingsBackupFormat::MANIFEST_NAME);
-  HalFile file = Storage.open(manifestPath, O_WRONLY | O_CREAT | O_TRUNC);
-  const bool written = file && length > 0 && file.write(text, length) == length && file.sync();
-  const bool closed = file ? file.close() : false;
-  if (!written || !closed) {
+  if (!writeManifest(folder, manifest)) {
     LOG_ERR("SETBAK", "Cannot write the backup manifest");
     Storage.removeDir(folder);
     return false;
   }
   LOG_INF("SETBAK", "Settings backup %u (%s, %u files, %s)", number, SettingsBackupFormat::reasonName(reason),
           static_cast<unsigned>(manifest.files), manifest.version);
-  prune();
+  prune(spared);
   return true;
 }
+}  // namespace
+
+bool create(const Reason reason) { return createSparing(reason, 0); }
 
 int list(Entry* out, const int capacity) {
   int count = 0;
@@ -224,7 +231,8 @@ bool restore(const unsigned number) {
     return false;
   }
   // What is in place now stays restorable.
-  if (!create(Reason::Restore)) LOG_ERR("SETBAK", "Could not save the current settings before restoring");
+  if (!createSparing(Reason::Restore, number))
+    LOG_ERR("SETBAK", "Could not save the current settings before restoring");
   auto buffer = makeUniqueNoThrow<uint8_t[]>(COPY_CHUNK);
   if (!buffer) {
     LOG_ERR("SETBAK", "No memory to restore settings");
