@@ -40,7 +40,6 @@
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
 #include "SavedItemsHomeActivity.h"
-#include "SilentRestart.h"
 #include "StatisticsActivity.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/settings/SyncHistoryActivity.h"
@@ -825,7 +824,7 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
       break;
     }
     case BookOrbitHomeUi::Action::Refresh:
-      silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH);
+      activityManager.goToBookOrbitHomeRefresh();
       break;
     case BookOrbitHomeUi::Action::ResumeBook:
       if (stop.arg < recentBooks.size()) onSelectBook(recentBooks[stop.arg].path);

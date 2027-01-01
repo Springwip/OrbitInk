@@ -59,6 +59,5 @@ void enterDeepSleep(bool fromTimeout = false);
 bool handleGlobalPowerButtonAction(CrossPointSettings::SHORT_PWRBTN action,
                                    QuickLockTrigger quickLockTrigger = QuickLockTrigger::None);
 bool dispatchShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
-// The payload is the BOOKORBIT_SYNC restart payload
-// (paragraph anchor); callers outside the restart flow leave it at 0.
+// The payload is the BOOKORBIT_SYNC restart payload. False when nothing started.
 bool startGlobalBookOrbitSync(bool networkBootReady = false, uint32_t payload = 0, bool sleepSync = false);

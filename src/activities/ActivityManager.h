@@ -188,6 +188,9 @@ class ActivityManager {
   bool goToBookOrbitCatalog(bool networkBootReady = false);
   // Enters the catalog at one book, which it downloads, or at a drill-down section.
   bool goToBookOrbitCatalog(BookOrbitCatalogLink link);
+  // The BookOrbit Home's own sync, in place or through its network boot (NetworkInPlace).
+  // networkBootReady: called from that boot.
+  bool goToBookOrbitHomeRefresh(bool networkBootReady = false);
   void goToBookOrbitAuth();
   void goToReader(std::string path, bool suppressBackRelease = false, bool allowFastInitialRefresh = false,
                   bool cleanImageBaseOnEntry = false, bool keepWakeFrame = false);

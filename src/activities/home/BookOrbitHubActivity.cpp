@@ -17,7 +17,6 @@
 #include "BookOrbitHomeStore.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
-#include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogDownload.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
@@ -520,7 +519,7 @@ void BookOrbitHubActivity::activate(const Target target, const int arg) {
   switch (target) {
     case Target::Sync:
       if (hasAccount) {
-        silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH);
+        activityManager.goToBookOrbitHomeRefresh();
       } else {
         activityManager.goToBookOrbitCatalog();  // its first screen sets the account up
       }

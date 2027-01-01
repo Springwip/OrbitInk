@@ -28,7 +28,7 @@ enum class NetworkBootTarget : uint32_t {
   // The BookOrbit catalog, restarted into by a sync that has a book to download again: what
   // to download waits on the SD card (BookOrbitCatalogListCache::saveEntryLink()).
   BOOKORBIT_CATALOG = 35,
-  // The BookOrbit Home's own sync: replaces its snapshot, then restarts to Home.
+  // The BookOrbit Home's own sync: replaces its snapshot, then goes back to Home.
   BOOKORBIT_HOME_REFRESH = 36,
   // The list of dictionaries to download.
   DOWNLOAD_DICTIONARY = 37,

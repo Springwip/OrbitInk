@@ -7,6 +7,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <WallClock.h>
+#include <WiFi.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -19,6 +20,7 @@
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
+#include "network/NetworkInPlace.h"
 #include "network/SavedWifiConnect.h"
 
 namespace {
@@ -31,9 +33,23 @@ constexpr int PROGRESS_BAR_HEIGHT = 16;
 
 void BookOrbitHomeRefreshActivity::onEnter() {
   Activity::onEnter();
-  // This boot's onEnter() can run inside setup(): the scan waits for the first loop().
+  // After a network boot, onEnter() runs inside setup(): the scan waits for the first loop().
   scanPending = true;
   requestUpdate();
+}
+
+void BookOrbitHomeRefreshActivity::onExit() {
+  Activity::onExit();
+  if (WiFi.getMode() != WIFI_MODE_NULL) SavedWifiConnect::disconnect();
+}
+
+void BookOrbitHomeRefreshActivity::leaveToHome() {
+  if (NetworkInPlace::canLeave()) {
+    // As after the restart: one clean refresh over this screen.
+    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::HALF_REFRESH);
+  } else {
+    silentRestart();
+  }
 }
 
 void BookOrbitHomeRefreshActivity::connect() {
@@ -48,7 +64,7 @@ void BookOrbitHomeRefreshActivity::connect() {
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
                          [this](const ActivityResult& result) {
                            if (result.isCancelled) {
-                             silentRestart();
+                             leaveToHome();
                              return;
                            }
                            // Out of this callback: the session belongs on loop()'s stack.
@@ -121,6 +137,11 @@ void BookOrbitHomeRefreshActivity::setScanSummary(const BookOrbitDeviceScan::Sum
 
 void BookOrbitHomeRefreshActivity::runRefresh() {
   sdFontSystem.releaseForNetwork(renderer);
+  if (!NetworkInPlace::minimalBoot() && !BookOrbitHomeStore::hasHeapForFetch()) {
+    LOG_INF("BookOrbit", "Not enough memory to refresh in place: restarting");
+    SavedWifiConnect::disconnect();
+    if (silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH)) return;
+  }
   showStep(State::Refreshing);
 
   // The snapshot's age and the reading days depend on the date. WifiSelectionActivity has
@@ -151,7 +172,7 @@ void BookOrbitHomeRefreshActivity::runRefresh() {
           ESP.getMaxAllocHeap());
   const bool nothingToShow = summaryLines[0].empty() && summaryLines[1].empty() && summaryLines[2].empty();
   if (refreshed && nothingToShow) {
-    silentRestart();
+    leaveToHome();
     return;
   }
   if (refreshed) {
@@ -177,8 +198,8 @@ void BookOrbitHomeRefreshActivity::loop() {
     runRefresh();
     return;
   }
-  if (state == State::Failed && millis() - failedAt >= FAILURE_MESSAGE_MS) silentRestart();
-  if (state == State::ScanSummary && millis() - summaryAt >= SUMMARY_MESSAGE_MS) silentRestart();
+  if (state == State::Failed && millis() - failedAt >= FAILURE_MESSAGE_MS) leaveToHome();
+  if (state == State::ScanSummary && millis() - summaryAt >= SUMMARY_MESSAGE_MS) leaveToHome();
 }
 
 void BookOrbitHomeRefreshActivity::render(RenderLock&&) {

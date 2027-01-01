@@ -7,6 +7,7 @@
 
 #include "BookOrbitDownloadIndex.h"
 #include "CrossPointState.h"
+#include "GlobalActions.h"
 #include "SilentRestart.h"
 #include "WifiCredentialStore.h"
 #include "reading/BookOrbitSyncMarkerFile.h"
@@ -21,12 +22,12 @@ bool BookOrbitOpenCheck::start(const std::string& bookPath) {
       BookOrbitSyncMarkerFile::read(BookContentId::bookStateDirName(bookPath)).timestamp <= 0) {
     return false;
   }
-  // The network boot's sync reads the book to sync from the session state.
+  // The sync reads the book to sync from the session state.
   APP_STATE.openEpubPath = bookPath;
   if (!APP_STATE.saveToFile()) {
     LOG_ERR("BookOrbit", "Open check skipped: the session could not be saved");
     return false;
   }
   LOG_INF("BookOrbit", "Checking BookOrbit before opening %s", bookPath.c_str());
-  return silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC, BOOKORBIT_SYNC_PAYLOAD_OPEN_CHECK);
+  return startGlobalBookOrbitSync(/*networkBootReady=*/false, BOOKORBIT_SYNC_PAYLOAD_OPEN_CHECK);
 }

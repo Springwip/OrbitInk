@@ -7,7 +7,8 @@ import time
 
 from formats import read_progress_bin, write_progress_bin
 from server import FRESH_BOOK, admin_book, device, load_seed, open_in_web_reader, peer_device, web_session
-from sim import LIBRARY, SHORT_PWRBTN_BOOKORBIT_SYNC, SIM_DEVICE_ID, run_simulator, sd_card, sleep_sync, sync
+from sim import (LIBRARY, POWER_PRESS, SHORT_PWRBTN_BOOKORBIT_SYNC, SIM_DEVICE_ID, in_place_env, run_simulator, sd_card,
+                 sleep_sync, sync)
 
 
 def scenario_sync_progress_pull() -> None:
@@ -602,25 +603,76 @@ def scenario_sync_after_data_folder_migration() -> None:
 
 
 def scenario_open_check_pulls_before_reading() -> None:
-    """Sync When Opening a Book: Read on the book's sheet (Library) restarts into the BookOrbit
-    sync before the reader, joins the saved network without the Wi-Fi list, and applies
-    the position read elsewhere with no choice screen (only the server moved since this
-    device's last sync). The run ends where the reader would open."""
+    """Sync When Opening a Book: Read on the book's sheet (Library) starts the BookOrbit sync
+    before the reader, through its network boot then in place, joins the saved network without
+    the Wi-Fi list, and applies the position read elsewhere with no choice screen (only the
+    server moved since this device's last sync). The run ends where the reader would open."""
     manifest, _ = load_seed()
     seeded = manifest["progress"][0]
     book_hash = seeded["hash"]
     peer = peer_device(manifest)
     peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
 
+    for env in (None, in_place_env()):
+        with sd_card(manifest) as fs:
+            fs.update_bookorbit(checkOnOpen=True)
+            sim_path = fs.open_book(seeded, progress=(0, 0, 10))
+            fs.write_sync_marker(book_hash, int(time.time()) - 3600, (0, 0, 10))
+            # Home -> Library, its only book's sheet, then Read.
+            output = run_simulator(fs, "6000:CONFIRM;8000:CONFIRM;10000:CONFIRM", choice="none", timeout_s=90,
+                                   extra_env=env)
+            assert "Checking BookOrbit before opening" in output, f"the open check never started:\n{output[-2000:]}"
+            assert ("Silent restart" in output) == (env is None), f"restart expected: {env is None}"
+            assert "sync scenario finished" in output, f"the open check never settled:\n{output[-2000:]}"
+            assert "Updating progress" not in output, "the open check sent the start of the book back"
+            progress = read_progress_bin(fs.progress_file(sim_path))
+            assert progress is not None and progress["spine"] > 0, f"the remote position was not applied: {progress}"
+
+
+def scenario_sync_in_place() -> None:
+    """EEGO A4 with enough memory: a sync from the open book takes the position read
+    elsewhere and comes back to the book with no restart, twice in a row, and the second
+    one finds both sides level."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][0]
+    peer_device(manifest).put_progress(seeded["hash"], seeded["progress"], seeded["percentage"])
+
     with sd_card(manifest) as fs:
-        fs.update_bookorbit(checkOnOpen=True)
-        sim_path = fs.open_book(seeded, progress=(0, 0, 10))
-        fs.write_sync_marker(book_hash, int(time.time()) - 3600, (0, 0, 10))
-        # Home -> Library, its only book's sheet, then Read.
-        output = run_simulator(fs, "6000:CONFIRM;8000:CONFIRM;10000:CONFIRM", choice="none", timeout_s=90)
-        assert "Checking BookOrbit before opening" in output, f"the open check never started:\n{output[-2000:]}"
-        assert "sync scenario finished" in output, f"the open check never settled:\n{output[-2000:]}"
-        assert "Updating progress" not in output, "the open check sent the start of the book back"
+        sim_path = fs.open_book(seeded)
+        fs.set_asleep_in_book(sim_path)
+        output = run_simulator(fs, f"{POWER_PRESS};20000:POWER:120;34000:QUIT", choice="apply", timeout_s=60,
+                               wake_into_reader=True, extra_env=in_place_env(), quit_after_sync=False)
+        assert "Silent restart" not in output, f"the sync restarted:\n{output[-3000:]}"
+        assert output.count("Progress fetch result=0") == 2, f"expected two syncs:\n{output[-3000:]}"
+        assert output.count("Network screen closes in place") == 2, output[-3000:]
+        after = output.rsplit("Network screen closes in place", 1)[1]
+        assert "Entering activity: EpubReader" in after, f"the book did not come back:\n{after[-2000:]}"
+        assert "Updating progress" not in output, "applying the remote position sent one back"
+        progress = read_progress_bin(fs.progress_file(sim_path))
+        assert progress is not None and progress["spine"] > 0, f"the remote position was not applied: {progress}"
+
+
+def scenario_sync_in_place_short_memory() -> None:
+    """A sync in place restarts when memory runs short: before the first request, and it
+    then ends from its network boot; or once over, on the way back to the book."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][0]
+    peer_device(manifest).put_progress(seeded["hash"], seeded["progress"], seeded["percentage"])
+
+    with sd_card(manifest) as fs:
+        sim_path = fs.open_book(seeded)
+        output = run_simulator(fs, POWER_PRESS, choice="apply", timeout_s=90,
+                               extra_env=in_place_env(free=104_000))
+        assert "Not enough memory to sync in place: restarting" in output, output[-3000:]
+        assert output.count("Silent restart to RestartSync") == 1, f"expected one restart:\n{output[-3000:]}"
+
+    with sd_card(manifest) as fs:
+        sim_path = fs.open_book(seeded)
+        output = run_simulator(fs, POWER_PRESS, choice="apply", timeout_s=90, after_reboot_script="6000:QUIT",
+                               extra_env=in_place_env(free=90_000, opens_from=80_000, wifi=20_000), quit_after_sync=False)
+        assert "Network screen closes with a restart" in output, output[-3000:]
+        assert "Silent restart to RestartReader" in output, output[-3000:]
+        assert "Silent restart to RestartSync" not in output, "the sync did not run in place"
         progress = read_progress_bin(fs.progress_file(sim_path))
         assert progress is not None and progress["spine"] > 0, f"the remote position was not applied: {progress}"
 

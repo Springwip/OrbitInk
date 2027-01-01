@@ -249,7 +249,7 @@ def sd_card(manifest: dict, download_folder: str = ""):
 
 def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
                   wake_into_reader: bool = False, after_reboot_script: str | None = None,
-                  extra_env: dict[str, str] | None = None) -> str:
+                  extra_env: dict[str, str] | None = None, quit_after_sync: bool = True) -> str:
     env = os.environ.copy()
     env.update(extra_env or {})
     env.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -265,7 +265,8 @@ def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
     # blocks): they answer the sync's screens and end the run, because
     # synthetic input does not survive the silent network reboot.
     env["ORBITINK_SIM_BOOKORBIT_CHOICE"] = choice
-    env["ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"] = "1"
+    if quit_after_sync:
+        env["ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"] = "1"
     # Stream to a file: the output survives a timeout kill, and a forked curl
     # inheriting a PIPE cannot wedge the harness on read.
     log_path = fs.root / "simulator.log"
@@ -296,6 +297,18 @@ def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
         if "[SIMINPUT] FAIL" in line:
             raise AssertionError(f"scripted input timing: {line.strip()[:200]}")
     return output
+
+
+def in_place_env(free: int = 180_000, opens_from: int = 102_400, wifi: int = 50_000) -> dict[str, str]:
+    """Network screens without the restarts around them, as on the EEGO A4 (NetworkInPlace):
+    `free` bytes of internal memory, the least that opens a screen in place, and what Wi-Fi
+    holds while it is on (a round figure, not a measure of the reader). Closing a screen in
+    place always takes the firmware's own 100 KB, and a TLS session 55,000 bytes."""
+    return {"ORBITINK_SIM_NETWORK_IN_PLACE": str(opens_from),
+            "CROSSINK_SIMULATOR_INTERNAL_TOTAL": "320000", "CROSSINK_SIMULATOR_INTERNAL_FREE": str(free),
+            "ORBITINK_SIM_WIFI_HEAP": str(wifi),
+            "CROSSINK_SIMULATOR_PSRAM_TOTAL": str(8 * 1024 * 1024),
+            "CROSSINK_SIMULATOR_DEFAULT_PSRAM_THRESHOLD": "4096"}
 
 
 # The home screen, or the reader, is up well before 6 s.

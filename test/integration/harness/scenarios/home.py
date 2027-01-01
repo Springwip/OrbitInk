@@ -7,7 +7,7 @@ import json
 import struct
 
 from server import load_seed, server_with_failing_progress, sim_device
-from sim import BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, SimFs, presses, run_simulator, sd_card, sleep_sync
+from sim import BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, SimFs, in_place_env, presses, run_simulator, sd_card, sleep_sync
 
 # /.orbitink/bookorbit_home.bin, BookOrbitHomeSnapshot.
 # BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46]
@@ -78,6 +78,28 @@ def scenario_home_theme_refresh() -> None:
         undecoded = [stem for stem in kept if not any(name.startswith(stem + "_") for name in decoded)]
         assert not undecoded, f"covers stayed undecoded with Wi-Fi off: {undecoded}"
 
+
+
+def scenario_home_refresh_in_place() -> None:
+    """EEGO A4 with enough memory: the same refresh runs and comes back to Home with no
+    restart; short of memory for the exchange, it starts again from its network boot."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs:
+        fs.write_settings()
+        output = run_simulator(fs, f"{HOME_TILE_SYNC};20000:QUIT", choice="none", timeout_s=40,
+                               extra_env=in_place_env())
+        assert "Silent restart" not in output, f"the refresh restarted:\n{output[-3000:]}"
+        assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
+        assert list((fs.orbitink / "bookorbit_home").glob("*.bmp")), "the refresh decoded no cover"
+        after = output.split("Network screen closes in place", 1)[1]
+        assert "Entering activity: Home" in after, f"Home did not come back:\n{after[-2000:]}"
+
+    with sd_card(manifest) as fs:
+        fs.write_settings()
+        output = run_simulator(fs, HOME_TILE_SYNC, choice="none", timeout_s=14, after_reboot_script="9000:QUIT",
+                               extra_env=in_place_env(free=104_000, wifi=65_000))
+        assert "Not enough memory to refresh in place: restarting" in output, output[-3000:]
+        assert output.count("Silent restart to RestartHomeRefresh") == 1, output[-3000:]
 
 
 def scenario_home_also_reading_link() -> None:

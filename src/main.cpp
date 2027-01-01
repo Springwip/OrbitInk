@@ -81,7 +81,6 @@
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "activities/boot_sleep/SleepActivity.h"
 #include "activities/home/BookActions.h"
-#include "activities/network/BookOrbitHomeRefreshActivity.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/bookorbit/BookOrbitSyncActivity.h"
@@ -97,6 +96,7 @@
 #include "diagnostics/Diagnostics.h"
 #include "diagnostics/HardwareTestActivity.h"
 #include "fontIds.h"
+#include "network/NetworkInPlace.h"
 #include "network/ServerTrust.h"
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/BootDiagnostics.h"
@@ -279,8 +279,9 @@ bool silentRestartToNetwork(const NetworkBootTarget target, const uint32_t paylo
 bool silentRestartToManageFonts() { return silentRestartToNetwork(NetworkBootTarget::MANAGE_FONTS); }
 
 // Starts BookOrbit Sync for the open book. networkBootReady false is a live request, which
-// restarts into a minimal network boot; true is the resume after that restart. The payload
-// is the BOOKORBIT_SYNC restart payload. sleepSync starts the
+// opens in place or restarts into a minimal network boot (NetworkInPlace); true builds the
+// sync from what the card holds, after that restart or, in place, once the screen before it
+// has closed. The payload is the BOOKORBIT_SYNC restart payload. sleepSync starts the
 // sync that runs behind the sleep screen; it always comes from its own network boot.
 bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payload, const bool sleepSync) {
   if (!BOOKORBIT_STORE.hasCredentials()) {
@@ -297,11 +298,15 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
     return true;
   }
 
-  // Restart before loading anything: the epub load below would only be thrown away, and
-  // BookOrbitSyncActivity::onEnter() would order this same restart anyway. The position
-  // comes from saved progress here, so the restart payload carries no paragraph anchor.
+  // Before loading anything: the position below is read from saved progress, so the screen on
+  // top closes first. In place, the activity's onEnter() comes back here to do it.
   if (!networkBootReady) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC);
+    if (!NetworkInPlace::canOpen()) return silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC, payload);
+    auto request = makeUniqueNoThrow<BookOrbitSyncActivity>(renderer, mappedInputManager, epubPath, 0, 0, 1,
+                                                            KOReaderPosition{}, std::string());
+    if (!request) return silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC, payload);
+    if ((payload & BOOKORBIT_SYNC_PAYLOAD_OPEN_CHECK) != 0) request->setOpenCheck();
+    activityManager.replaceActivity(std::move(request));
     return true;
   }
 
@@ -312,7 +317,8 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   if (!epub->load(true, SETTINGS.embeddedStyle == 0)) {
     LOG_ERR("MAIN", "Failed to load EPUB for global BookOrbit sync: %s", epubPath.c_str());
     if (sleepSync) return false;
-    activityManager.pushActivity(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInputManager));
+    // Replaces: in place, the sync request that called this has nothing to come back to.
+    activityManager.replaceActivity(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInputManager));
     return true;
   }
   BookUpdateMigration::finish(*epub);
@@ -684,14 +690,7 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
       if ((snapshotPayload & BOOKORBIT_HOME_REFRESH_PAYLOAD_LIBRARY_CURRENT) != 0) {
         library::restoreLibraryIndexAfterSleep();
       }
-      auto refresh = makeUniqueNoThrow<BookOrbitHomeRefreshActivity>(renderer, mappedInputManager);
-      if (refresh) {
-        activityManager.replaceActivity(std::move(refresh));
-        launched = true;
-      } else {
-        LOG_ERR("MAIN", "OOM: BookOrbit Home refresh after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
-                ESP.getMaxAllocHeap());
-      }
+      launched = activityManager.goToBookOrbitHomeRefresh(/*networkBootReady=*/true);
       break;
     }
     case NetworkBootTarget::FILE_TRANSFER:
@@ -861,6 +860,7 @@ void setup() {
   const bool cleanImageBaseOnEntry =
       snapshotTarget == SILENT_REBOOT_TARGET_READER && (snapshotPayload & SILENT_REBOOT_READER_CLEAN_IMAGE_BASE) != 0;
   const bool isNetworkResume = snapshotTarget >= static_cast<uint32_t>(NetworkBootTarget::OTA);
+  NetworkInPlace::setMinimalBoot(isNetworkResume);
   sleepSyncBoot = snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC);
   // Network screens need the reader-sized render stack on S3, including OTA
   // after its Wi-Fi child completes. C3 retains the smaller network stack to

@@ -208,19 +208,10 @@ std::string confirmationHeading(const StrId actionLabelId) {
   return std::string(tr(STR_CONFIRM)) + tr(STR_LABEL_COLON) + " " + std::string(I18N.get(actionLabelId));
 }
 
-void getSyncPageAnchors(const Section& section, const int page, std::optional<uint16_t>& paragraphIndex,
-                        std::optional<uint16_t>& listItemIndex) {
-  if (page < 0 || page >= section.pageCount) {
-    return;
-  }
-
-  const uint16_t sourcePage = static_cast<uint16_t>(page);
-  if (const auto pIdx = section.getParagraphIndexForPage(sourcePage)) {
-    paragraphIndex = *pIdx;
-  }
-  if (const auto liIdx = section.getListItemIndexForPage(sourcePage); liIdx.has_value() && *liIdx > 0) {
-    listItemIndex = *liIdx;
-  }
+std::optional<uint16_t> syncParagraphIndex(const Section& section, const int page) {
+  if (page < 0 || page >= section.pageCount) return std::nullopt;
+  const auto index = section.getParagraphIndexForPage(static_cast<uint16_t>(page));
+  return index ? std::optional<uint16_t>(*index) : std::nullopt;
 }
 
 uint64_t hashFootnotePreviewAnchor(const std::string& anchor) {
@@ -3937,39 +3928,16 @@ void EpubReaderActivity::onReaderMenuBookOrbitSyncAction(const EpubReaderMenuAct
         // here raced the render task's, which flushed the build file this task had just closed
         // (HalFile::flush asserting on a null impl -- a panic mid-sync, seen on an X3).
         RenderLock lock(*this);
-        // A still-indexing chapter keeps its temp file and the chapter HTML open. Mapping the
-        // position below reopens the book, and SdFat can refuse a further open meanwhile:
-        // close them first. The build resumes from its saved offset if the reader comes back.
+        // A still-indexing chapter keeps its temp file and the chapter HTML open, and SdFat can
+        // refuse a further open meanwhile: close them first. The build resumes from its saved
+        // offset if the reader comes back.
         if (section) section->releaseBuildFile();
         const int currentPage = section ? section->currentPage : nextPageNumber;
         // estimatedTotalPages, never pageCount: with incremental indexing pageCount is only
         // the built-so-far watermark, and a partial total inflates the uploaded percentage.
         const int totalPages = section ? section->estimatedTotalPages() : cachedChapterTotalPageCount;
         std::optional<uint16_t> paragraphIndex;
-        std::optional<uint16_t> listItemIndex;
-        if (section) {
-          getSyncPageAnchors(*section, currentPage, paragraphIndex, listItemIndex);
-        }
-
-        // Pre-compute local KO position and chapter name while Epub is still in RAM.
-        CrossPointPosition localPos = {currentSpineIndex, currentPage, totalPages};
-        localPos.totalPagesExact = sectionTotalIsExact();
-        if (paragraphIndex.has_value()) {
-          localPos.paragraphIndex = *paragraphIndex;
-          localPos.hasParagraphIndex = true;
-        }
-        if (listItemIndex.has_value()) {
-          localPos.liIndex = *listItemIndex;
-          localPos.hasLiIndex = true;
-        }
-        KOReaderPosition localKoPos;
-        {
-          //  Lend the framebuffer, as the highlight minting does; the sync screen repaints everything anyway.
-          GfxRenderer::FrameBufferLoan loan(renderer);
-          localKoPos = ProgressMapper::toKOReader(epub, localPos);
-        }
-        const int tocIdx = epub->getTocIndexForSpineIndex(currentSpineIndex);
-        std::string localChapterName = (tocIdx >= 0) ? epub->getTocItem(tocIdx).title : "";
+        if (section) paragraphIndex = syncParagraphIndex(*section, currentPage);
         const std::string savedEpubPath = epub->getPath();
 
         // Persist current position so the reader resumes at the right page on return.
@@ -3992,11 +3960,12 @@ void EpubReaderActivity::onReaderMenuBookOrbitSyncAction(const EpubReaderMenuAct
 
         if (replacementResume) APP_STATE.setPendingOverlayResume(*replacementResume);
         pauseReadingPaceTimer("sync_progress");
-        // SETTINGS.orientation still holds the book's orientation here; the reader's
-        // teardown restores the global one before the sync activity gets control.
+        // Only a request: the sync is built from the position saved above, once this reader has
+        // closed (startGlobalBookOrbitSync). SETTINGS.orientation still holds the book's here;
+        // the reader's teardown restores the global one.
         activityManager.replaceActivity(std::make_unique<BookOrbitSyncActivity>(
-            renderer, mappedInput, savedEpubPath, currentSpineIndex, currentPage, totalPages, std::move(localKoPos),
-            std::move(localChapterName), paragraphIndex, /*networkBoot=*/false, SETTINGS.orientation));
+            renderer, mappedInput, savedEpubPath, currentSpineIndex, currentPage, totalPages, KOReaderPosition{},
+            std::string(), paragraphIndex, /*networkBoot=*/false, SETTINGS.orientation));
       }
       break;
     }

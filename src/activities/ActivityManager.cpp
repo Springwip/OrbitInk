@@ -17,14 +17,9 @@
 
 #include <algorithm>
 
-#include "BookOrbitOpenCheck.h"
-
-#if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
-#include <esp_heap_caps.h>
-#endif
-
 #include "AppCapabilities.h"
 #include "BookOrbitCredentialStore.h"
+#include "BookOrbitOpenCheck.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "GlobalActions.h"
@@ -48,7 +43,9 @@
 #include "home/HomeActivity.h"
 #include "home/RecentBookProgress.h"
 #include "library/LibraryActivity.h"
+#include "network/BookOrbitHomeRefreshActivity.h"
 #include "network/CrossPointWebServerActivity.h"
+#include "network/NetworkInPlace.h"
 #include "network/UsbDriveActivity.h"
 #include "reader/BookStatsActivity.h"
 #include "reader/EpubReaderActivity.h"
@@ -81,36 +78,11 @@ uint32_t fileTransferBootPayload(const NetworkMode mode, const bool returnToRead
   return static_cast<uint32_t>(mode) | (returnToReader ? FILE_TRANSFER_RETURN_TO_READER : 0);
 }
 
-// Network screens normally start from a minimal network boot: on the C3, Wi-Fi
-// plus TLS needs internal blocks that a used heap no longer has. The EEGO A4
-// (ESP32-S3, 8 MB PSRAM) puts large allocations in PSRAM, so when the internal
-// heap still has room the screen opens in place and the entry reboot (~1.5-3 s)
-// is skipped. Leaving still restarts, exactly as after a network boot. The
-// thresholds are deliberately generous; below them the reboot remains the path.
-constexpr size_t NETWORK_IN_PLACE_MIN_INTERNAL_FREE = 100 * 1024;
-constexpr size_t NETWORK_IN_PLACE_MIN_INTERNAL_BLOCK = 40 * 1024;
-
-bool networkScreenCanOpenInPlace() {
-#if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
-  if (!psramFound()) return false;
-  constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-  const size_t freeInternal = heap_caps_get_free_size(caps);
-  const size_t largestInternal = heap_caps_get_largest_free_block(caps);
-  const bool ok =
-      freeInternal >= NETWORK_IN_PLACE_MIN_INTERNAL_FREE && largestInternal >= NETWORK_IN_PLACE_MIN_INTERNAL_BLOCK;
-  LOG_INF("ACT", "Network screen %s (internal free=%u largest=%u)", ok ? "opens in place" : "needs a network boot",
-          static_cast<unsigned>(freeInternal), static_cast<unsigned>(largestInternal));
-  return ok;
-#else
-  return false;
-#endif
-}
-
 void restartToFileTransfer(const NetworkMode mode, const std::string& returnBookPath) {
   const uint32_t payload = fileTransferBootPayload(mode, !returnBookPath.empty());
   // In place, the activity runs exactly as after a network boot (networkBootReady),
   // so its exit takes the same restart back to Home or the reader.
-  if (networkScreenCanOpenInPlace() && activityManager.resumeFileTransferFromNetworkBoot(payload)) return;
+  if (NetworkInPlace::canOpen() && activityManager.resumeFileTransferFromNetworkBoot(payload)) return;
   silentRestartToNetwork(NetworkBootTarget::FILE_TRANSFER, payload);
 }
 
@@ -1210,6 +1182,19 @@ bool ActivityManager::goToBookOrbitCatalog(BookOrbitCatalogLink link) {
   return true;
 }
 
+bool ActivityManager::goToBookOrbitHomeRefresh(const bool networkBootReady) {
+  if (!networkBootReady && !NetworkInPlace::canOpen()) {
+    return silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH);
+  }
+  auto refresh = makeUniqueNoThrow<BookOrbitHomeRefreshActivity>(renderer, mappedInput);
+  if (!refresh) {
+    LOG_ERR("ACT", "OOM: BookOrbit Home refresh (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    return false;
+  }
+  replaceActivity(std::move(refresh));
+  return true;
+}
+
 void ActivityManager::goToBookOrbitAuth() {
   // Replace for the same reason as the catalog: authentication is a TLS session, and the
   // settings screens it is reached through hold 15-20KB that the handshake needs. Nothing
@@ -1220,7 +1205,7 @@ void ActivityManager::goToBookOrbitAuth() {
 
 bool ActivityManager::goToOpdsServer(const uint32_t serverIndex, const bool networkBootReady) {
 #ifndef SIMULATOR
-  if (!networkBootReady && !networkScreenCanOpenInPlace()) {
+  if (!networkBootReady && !NetworkInPlace::canOpen()) {
     silentRestartToNetwork(NetworkBootTarget::OPDS, serverIndex);
     return true;
   }

@@ -931,6 +931,22 @@ def patch_env(env: str) -> None:
         "}\n\n"
         "void HalDisplay::waitRefreshComplete() {}\n", 1))
 
+    # 19. Internal memory the Wi-Fi driver holds while it is on (ORBITINK_SIM_WIFI_HEAP bytes,
+    #     none by default), so a scenario can run short of it once connected.
+    if patch(src / "WiFi.h", "ORBITINK_SIM_WIFI_HEAP", lambda t: t.replace(
+            '#include "WString.h"\n',
+            '#include "WString.h"\n#include "esp_heap_caps.h"\n', 1).replace(
+            "  bool mode(wifi_mode_t mode) {\n    currentMode = mode;\n",
+            "  void *driverHeap = nullptr;\n"
+            "  bool mode(wifi_mode_t mode) {\n    currentMode = mode;\n"
+            "    if (mode == WIFI_OFF) {\n"
+            "      if (driverHeap) heap_caps_free(driverHeap);\n"
+            "      driverHeap = nullptr;\n"
+            "    } else if (const char *held = std::getenv(\"ORBITINK_SIM_WIFI_HEAP\"); held && !driverHeap) {\n"
+            "      driverHeap = heap_caps_malloc(std::strtoul(held, nullptr, 10), MALLOC_CAP_INTERNAL);\n"
+            "    }\n", 1)):
+        changed.append("Wi-Fi driver memory (ORBITINK_SIM_WIFI_HEAP)")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:

@@ -13,7 +13,7 @@ fluidity between the two firmwares comes from the application layer.
 | Library index | Trusted only after a deep-sleep wake; every silent restart rescanned the card | Freshness token also carried across silent restarts (not after USB Drive) | `src/main.cpp` `restartWithSilentToken` |
 | SPI lock | SD access waited for every panel waveform (0.3-1 s) | No SPI bus lock on the A4, whose SD has a dedicated host | `lib/hal/HalSpiBus.cpp` |
 | Idle clock | 80 MHz after 1 s, 50 ms idle input wait | Touch builds: 3 s, then 20 ms waits (touch has no IRQ on the A4) | `lib/hal/HalPowerManager.h` |
-| Network screens | Entry reboot into a minimal network boot | A4 opens File Transfer, OPDS in place when the internal heap has 100 KB free and a 40 KB block | `src/activities/ActivityManager.cpp` |
+| Network screens | Reboot into a minimal network boot, and another on leaving | A4 opens File Transfer, OPDS and the BookOrbit syncs in place when the internal heap has 100 KB free and a 40 KB block. The syncs also close in place under the same condition; the others still reboot on leaving | `src/network/NetworkInPlace.cpp` |
 | Page load | Section file opened 2-3 times per turn | Visible/reference offsets read with the page (CrossPoint's approach) | `lib/Epub/Epub/Section.cpp`, `Page.h` |
 | Status bar | Chapter title re-read from `book.bin` on each bar draw | Memoized per spine (CrossPoint's approach) | `EpubReaderActivity.cpp` |
 | Lookahead | Next page loaded to prewarm glyphs, then discarded and reloaded | Kept in a one-page slot and reused (PSRAM builds) | `EpubReaderActivity.cpp` |
@@ -58,7 +58,9 @@ Relevant log lines:
 - `[ERS] Page render ms: preview=.. fonts=.. draw=.. display=.. total=..`: one reader
   page, with the panel time in `display`.
 - `Wait complete: A4 refresh/power-on (N ms)`: panel waits from the SDK.
-- `Network screen opens in place` / `needs a network boot`, with heap figures.
+- `Network screen opens in place` / `needs a network boot`, then `closes in place` / `closes
+  with a restart` for the BookOrbit syncs, with heap figures. `Not enough memory to sync in
+  place` (or `to refresh`) means Wi-Fi left too little: the sync starts again from a network boot.
 - `Glyph cache: ... pixel bytes, ... slots` at first reader entry.
 
 To compare, flash a debug build of the previous firmware with the same trace commit

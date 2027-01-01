@@ -91,8 +91,8 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   int totalPagesInSpine;
   std::optional<uint16_t> currentParagraphIndex;
 
-  // True when this instance was created by the minimal network-boot resume (see
-  // NetworkBootTarget::BOOKORBIT_SYNC); onEnter() then proceeds instead of restarting.
+  // True when this instance was built by startGlobalBookOrbitSync() from the saved position, in
+  // place or after the restart; false is only a request, which onEnter() turns into that one.
   bool networkBoot = false;
   // The reader can use a book-specific orientation that its teardown restores before
   // this activity gets control. Keep that one value through the lightweight network
@@ -207,6 +207,8 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   void startBookUpdate();
   void handleUpdateOfferInput(bool backRequested);
 
+  // This sync as a BOOKORBIT_SYNC payload (SilentRestart.h).
+  uint32_t restartPayload() const;
   bool consumeInitialConfirmRelease();
   void ensureEpubLoaded();
   void saveProgressAndReturn(const CrossPointPosition& position);

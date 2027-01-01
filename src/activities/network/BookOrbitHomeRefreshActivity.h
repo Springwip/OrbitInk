@@ -7,10 +7,10 @@
 #include "activities/Activity.h"
 
 /**
- * The Home tile's sync: connects, replaces the BookOrbit Home snapshot, then restarts to
- * Home. Runs in its own network boot (NetworkBootTarget::BOOKORBIT_HOME_REFRESH), which
- * also lets it decode the fetched covers from a heap Wi-Fi has just given back. Unlike
- * the book sync it needs no open book.
+ * The Home tile's sync: connects, replaces the BookOrbit Home snapshot, then goes back to
+ * Home. Runs in place when memory allows (NetworkInPlace), else in its own network boot
+ * (NetworkBootTarget::BOOKORBIT_HOME_REFRESH). The fetched covers are decoded once Wi-Fi has
+ * given its heap back. Unlike the book sync it needs no open book.
  *
  * It also runs the card scan (BookOrbitDeviceScan), which can take minutes on a card full
  * of new books, and the library sync (BookOrbitLibrarySync), which sends what the books other
@@ -23,6 +23,7 @@ class BookOrbitHomeRefreshActivity final : public Activity {
       : Activity("BookOrbitHomeRefresh", renderer, mappedInput) {}
 
   void onEnter() override;
+  void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return state != State::Failed; }
@@ -30,6 +31,8 @@ class BookOrbitHomeRefreshActivity final : public Activity {
  private:
   enum class State { Connecting, Scanning, Refreshing, Library, DecodingCovers, ScanSummary, Failed };
 
+  // Back to Home, through a restart when the session left too little memory (NetworkInPlace).
+  static void leaveToHome();
   // Runs the scan's offline half, then joins Wi-Fi.
   void connect();
   // Puts the step's message on screen before the blocking work it announces.

@@ -30,6 +30,7 @@
 #include "BookOrbitSyncScreens.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "GlobalActions.h"
 #include "KOReaderDocumentId.h"
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
@@ -46,6 +47,7 @@
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
+#include "network/NetworkInPlace.h"
 #include "network/SavedWifiConnect.h"
 #include "reading/BookOrbitSyncMarkerFile.h"
 #include "reading/ReadingResetFile.h"
@@ -471,6 +473,15 @@ void BookOrbitSyncActivity::performSync() {
   LOG_INF("BookOrbit", "Progress fetch result=%d (http=%d)", static_cast<int>(result),
           BookOrbitSyncClient::lastHttpCode);
 
+  // Refused before anything was sent: Wi-Fi left less than a TLS session needs. The same
+  // sync starts again from a network boot, where a refusal is a failure to show.
+  if (result == BookOrbitSyncClient::LOW_MEMORY && !NetworkInPlace::minimalBoot()) {
+    LOG_INF("BookOrbit", "Not enough memory to sync in place: restarting");
+    syncSession.reset();
+    SavedWifiConnect::disconnect();
+    if (silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC, restartPayload())) return;
+  }
+
   // Progress fetch reaching the server (even with no stored progress) means auth and
   // connectivity are good: the queued reading-session stats and the highlight and
   // bookmark exchanges all follow on the same session.
@@ -842,6 +853,20 @@ void BookOrbitSyncActivity::uploadFromNoRemotePrompt() {
   performUpload();
 }
 
+uint32_t BookOrbitSyncActivity::restartPayload() const {
+  // Orientation rides one-based so 0 keeps meaning "no reader override".
+  static_assert(CrossPointSettings::ORIENTATION_COUNT <=
+                    (BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_MASK >> BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT),
+                "orientation payload field too small");
+  uint32_t payload = 0;
+  if (readerOrientation < CrossPointSettings::ORIENTATION_COUNT) {
+    payload |= (static_cast<uint32_t>(readerOrientation) + 1) << BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT;
+  }
+  if (currentParagraphIndex) payload |= BOOKORBIT_SYNC_PAYLOAD_HAS_PARAGRAPH | *currentParagraphIndex;
+  if (openCheck) payload |= BOOKORBIT_SYNC_PAYLOAD_OPEN_CHECK;
+  return payload;
+}
+
 void BookOrbitSyncActivity::onEnter() {
   Activity::onEnter();
   LOG_INF("BookOrbit", "BookOrbit sync starting");
@@ -876,21 +901,21 @@ void BookOrbitSyncActivity::onEnter() {
     return;
   }
 
-  // Restart into a minimal network boot first.
-  // By the time onEnter() runs, the reader has already exited cleanly:
-  // progress is saved and the reading-session stats are queued, so nothing is lost to the restart.
-  // The paragraph anchor is the one piece of the position that lives only in RAM
+  // By the time onEnter() runs, the reader has already exited cleanly: progress is saved and
+  // the reading-session stats are queued. The sync itself is built from the card either way,
+  // in place or after a restart into a minimal network boot; the paragraph anchor is the one
+  // piece of the position that lives only in RAM, so the payload carries it.
   if (!networkBoot) {
-    // Orientation rides one-based so 0 keeps meaning "no reader override".
-    static_assert(CrossPointSettings::ORIENTATION_COUNT <=
-                      (BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_MASK >> BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT),
-                  "orientation payload field too small");
-    const uint32_t orientationPayload = hasReaderOrientation ? (static_cast<uint32_t>(syncOrientation) + 1)
-                                                                   << BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT
-                                                             : 0;
-    const uint32_t payload =
-        orientationPayload |
-        (currentParagraphIndex ? (BOOKORBIT_SYNC_PAYLOAD_HAS_PARAGRAPH | *currentParagraphIndex) : 0);
+    if (hasReaderOrientation) readerOrientation = syncOrientation;
+    const uint32_t payload = restartPayload();
+    if (NetworkInPlace::canOpen()) {
+      {
+        // The Wi-Fi screen, or the open check's first step, is a book load away.
+        RenderLock lock(*this);
+        GUI.drawPopup(renderer, tr(STR_LOADING));
+      }
+      if (startGlobalBookOrbitSync(/*networkBootReady=*/true, payload)) return;
+    }
     silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC, payload);
     return;  // only reached when a deep sleep in progress suppressed the restart
   }
@@ -928,8 +953,10 @@ void BookOrbitSyncActivity::onExit() {
   syncSession.reset();
   if (wifiActivated) {
     SavedWifiConnect::disconnect();
-    silentRestartToReader();
+    if (!NetworkInPlace::canLeave()) silentRestartToReader();
   }
+  // In place, what follows may not be the book: the rest of the interface is in portrait.
+  if (!sleepSync) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
 }
 
 Rect BookOrbitSyncActivity::headerBandRect() const {
