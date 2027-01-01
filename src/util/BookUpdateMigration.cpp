@@ -136,21 +136,31 @@ void readChapters(const std::string& path, std::vector<Chapter>& out) {
 }
 
 // A store under the old hash moves to the new one. One already under the new hash wins: it is
-// the state of the same content, which another copy of it on this card already uses.
-void moveStore(const std::string& from, const std::string& to) {
-  if (!Storage.exists(from.c_str())) return;
+// the state of the same content, which another copy of it on this card already uses. False
+// when the store is still under the old hash and has to be moved later.
+bool moveStore(const std::string& from, const std::string& to) {
+  if (!Storage.exists(from.c_str())) return true;
   if (Storage.exists(to.c_str())) {
     LOG_ERR("BUM", "Not moving %s: %s already exists", from.c_str(), to.c_str());
-    return;
+    return true;
   }
   if (Storage.rename(from.c_str(), to.c_str())) {
     LOG_INF("BUM", "Moved %s -> %s", from.c_str(), to.c_str());
-  } else {
-    LOG_ERR("BUM", "Failed to move %s -> %s", from.c_str(), to.c_str());
+    return true;
   }
+  LOG_ERR("BUM", "Failed to move %s -> %s", from.c_str(), to.c_str());
+  return false;
 }
 
-void carryState(const std::string& bookPath, const std::string& oldCopy, const bool renderCacheIsOld,
+// A card error is often gone at the next read.
+std::string hashOldCopy(const std::string& path) {
+  std::string hash;
+  for (int attempt = 0; attempt < 3 && hash.empty(); attempt++) hash = KOReaderDocumentId::calculate(path);
+  return hash;
+}
+
+// False when something is still under the old hash, which only the old copy can name.
+bool carryState(const std::string& bookPath, const std::string& oldCopy, const bool renderCacheIsOld,
                 const std::string& oldHash, const std::string& newHash) {
   LOG_INF("BUM", "%s replaced by a different copy (%s -> %s)", bookPath.c_str(), oldHash.c_str(), newHash.c_str());
   const std::string oldClippings = ClippingStore::storePathForHash(oldHash);
@@ -172,18 +182,23 @@ void carryState(const std::string& bookPath, const std::string& oldCopy, const b
     }
   }
 
-  moveStore(oldClippings, ClippingStore::storePathForHash(newHash));
-  moveStore(BookmarkStore::storePathForHash(oldHash), BookmarkStore::storePathForHash(newHash));
-  moveStore(BookContentId::stateDirNameForHash(oldHash), newState);
-
-  if (hasHighlights && (Storage.exists(newState.c_str()) || Storage.mkdir(newState.c_str()))) {
-    writeChapters(newState + CHAPTERS_FILE, oldChapters);
+  // The highlights last, once the list that says which of them keep their place is written.
+  if (!moveStore(BookContentId::stateDirNameForHash(oldHash), newState) ||
+      !moveStore(BookmarkStore::storePathForHash(oldHash), BookmarkStore::storePathForHash(newHash))) {
+    return false;
+  }
+  if (hasHighlights) {
+    if (Storage.exists(newState.c_str()) || Storage.mkdir(newState.c_str())) {
+      writeChapters(newState + CHAPTERS_FILE, oldChapters);
+    }
+    if (!moveStore(oldClippings, ClippingStore::storePathForHash(newHash))) return false;
   }
   // Every highlight and bookmark goes up again: the server kept none of an outdated copy's, and
   // v1.6.1+bookorbit.7 counted some as sent anyway. Its merge keeps one of each, and what it
   // sent down itself stays here (sendable only when made here).
   BookOrbitAnnotationStore::rewindWatermark(newState);
   BookOrbitBookmarkStore::rewindWatermark(newState);
+  return true;
 }
 }  // namespace
 
@@ -193,14 +208,16 @@ bool BookUpdateMigration::pending(const std::string& bookPath) {
 
 void BookUpdateMigration::begin(const std::string& bookPath, const bool renderCacheIsOld) {
   const std::string oldCopy = bookPath + REPLACED_SUFFIX;
-  const std::string oldHash = KOReaderDocumentId::calculate(oldCopy);
+  const std::string oldHash = hashOldCopy(oldCopy);
   // The memo's size check would miss a replacement of the same size.
   BookContentId::forget(bookPath);
   const std::string newHash = BookContentId::contentHash(bookPath);
-  if (oldHash.empty() || newHash.empty()) {
-    LOG_ERR("BUM", "Cannot hash both copies of %s; its local state stays with the old copy", bookPath.c_str());
-  } else if (oldHash != newHash) {
-    carryState(bookPath, oldCopy, renderCacheIsOld, oldHash, newHash);
+  const bool hashed = !oldHash.empty() && !newHash.empty();
+  if (!hashed || (oldHash != newHash && !carryState(bookPath, oldCopy, renderCacheIsOld, oldHash, newHash))) {
+    // Removing the old copy would orphan its bookmarks and highlights for good.
+    LOG_ERR("BUM", "%s keeps its old copy: its local state is carried across at its next open", bookPath.c_str());
+    if (renderCacheIsOld) clearBookCache(bookPath);
+    return;
   }
   // Last: a reset before this point finds the old copy and runs it all again.
   clearBookCache(bookPath);

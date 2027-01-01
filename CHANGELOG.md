@@ -154,6 +154,8 @@ pictures and fonts are fixed.
 - **Settings of a book**: a failed read of the card, or a power cut while saving, could reset the font, the
   margins and the other choices made for one book. Not tried on a reader yet.
 - **Saved items**: deleting every highlight of a book now asks first, as for its bookmarks.
+- **A book downloaded again**: a failed read of the old copy could lose its bookmarks and highlights. They now
+  follow at the next opening. Not tried on a reader yet.
 
 #### Added
 

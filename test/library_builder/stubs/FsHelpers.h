@@ -10,6 +10,7 @@ namespace FsHelpers {
 inline bool checkFileExtension(const std::string& path, const char* extension) { return path.ends_with(extension); }
 inline bool hasEpubExtension(const std::string& path) { return checkFileExtension(path, ".epub"); }
 inline bool hasTxtExtension(const std::string& path) { return checkFileExtension(path, ".txt"); }
+inline bool hasMarkdownExtension(const std::string& path) { return checkFileExtension(path, ".md"); }
 // Same rules as lib/FsHelpers (FsHelpersTest covers them there).
 inline bool equalsIgnoreCase(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;

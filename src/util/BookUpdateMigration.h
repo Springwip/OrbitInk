@@ -20,7 +20,8 @@ class Epub;
  *   server gets every highlight and bookmark again, clears the render cache and removes the
  *   old copy. The old spine comes from the render cache built for the old copy, so nothing is
  *   parsed. A reset before it ends leaves "<book>.old", and the next open of the book, or the
- *   next download to its path, runs it again.
+ *   next download to its path, runs it again. So does a card error: the old copy stays until
+ *   everything it names has been carried across.
  * - finish(), when the reader opens the new copy: a highlight keeps its place when its spine
  *   slot reads the same entry with the same CRC-32 in both copies; any other is marked orphaned
  *   (ClippingStore::markOrphanedChapters): still listed, never drawn, jumped to or synced.

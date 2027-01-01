@@ -31,6 +31,7 @@ inline std::map<std::string, unsigned> directoryOpensByPath;
 inline std::map<std::string, std::string> directoryLookupAliases;
 inline std::string failDirectoryIterationPath;
 inline std::string failOpenPath;
+inline std::string failRemovePath;
 inline std::string failClosePath;
 inline std::string failWritePath;
 inline unsigned parses = 0;
@@ -67,6 +68,7 @@ inline void reset() {
   directoryLookupAliases.clear();
   failDirectoryIterationPath.clear();
   failOpenPath.clear();
+  failRemovePath.clear();
   failClosePath.clear();
   failWritePath.clear();
   parses = 0;
@@ -175,7 +177,10 @@ class HalFile {
   uint32_t creationTime() const { return node ? node->created : 0; }
   uint64_t fileSize64() const { return node ? node->bytes.size() : 0; }
   size_t fileSize() const { return static_cast<size_t>(fileSize64()); }
+  size_t size() const { return fileSize(); }
   size_t position() const { return pos; }
+  bool seekCur(const size_t offset) { return seekSet(pos + offset); }
+  int available() const { return node ? static_cast<int>(node->bytes.size() - std::min(pos, node->bytes.size())) : 0; }
   bool seekSet(const size_t offset) {
     fake::seeks++;
     if (isDirectory()) fake::directorySeeks++;
@@ -273,7 +278,15 @@ class HalStorage {
   bool openFileForWrite(const char* module, const std::string& path, HalFile& file) {
     return openFileForWrite(module, path.c_str(), file);
   }
-  bool remove(const char* path) { return fake::files.erase(path) != 0; }
+  std::vector<std::string> listFiles(const char* directory, const size_t limit = SIZE_MAX) {
+    std::vector<std::string> names;
+    const std::string prefix = std::string(directory) + "/";
+    for (const auto& [path, node] : fake::files) {
+      if (path.starts_with(prefix) && names.size() < limit) names.push_back(path.substr(prefix.size()));
+    }
+    return names;
+  }
+  bool remove(const char* path) { return path != fake::failRemovePath && fake::files.erase(path) != 0; }
   bool removeDir(const char* path) {
     if (!exists(path)) return false;
     const std::string prefix = std::string(path) + "/";
@@ -302,6 +315,15 @@ class HalStorage {
       return false;
     }
     if (fake::fail(fake::failRename) || !exists(from) || exists(to)) return false;
+    const std::string prefix = std::string(from) + "/";  // a folder takes what it holds along
+    std::vector<std::string> inside;
+    for (const auto& [name, node] : fake::files) {
+      if (name.starts_with(prefix)) inside.push_back(name);
+    }
+    for (const auto& name : inside) {
+      fake::files[to + name.substr(prefix.size() - 1)] = fake::files[name];
+      fake::files.erase(name);
+    }
     fake::files[to] = fake::files[from];
     fake::files.erase(from);
     return true;
