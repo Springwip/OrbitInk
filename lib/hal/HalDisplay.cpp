@@ -251,6 +251,7 @@ bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, 
   const PanelSpeed panelSpeed;
   trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
+  askDeepClean(fallback);
   return einkDisplay.displayGrayscaleBase(mode, convertRefreshMode(fallback), turnOffScreen);
 }
 
@@ -427,6 +428,8 @@ void HalDisplay::copyGrayscaleBuffers(const uint8_t* lsbBuffer, const uint8_t* m
 }
 
 void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen) {
+  const PanelSpeed panelSpeed;
+  HalSpiBus::Lock spiLock;
   askDeepClean(fallback);
   einkDisplay.displayGrayscaleBase(convertRefreshMode(fallback), turnOffScreen);
 }
@@ -484,8 +487,10 @@ bool HalDisplay::displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void* ct
 
 bool HalDisplay::displayBuffer(RefreshMode mode, void (*idleWork)(void* ctx), void* ctx) {
   trace::Span traceSpan(trace::Phase::Refresh);
+  const PanelSpeed panelSpeed;
   IdleWork work{idleWork, ctx};
   HalSpiBus::Lock spiLock;
+  askDeepClean(mode);
   einkDisplay.setRefreshIdleHook(IdleWork::hook, &work);
   einkDisplay.displayBuffer(convertRefreshMode(mode), false);
   einkDisplay.setRefreshIdleHook(nullptr, nullptr);

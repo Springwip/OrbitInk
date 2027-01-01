@@ -198,6 +198,8 @@ pictures and fonts are fixed.
 - **OPDS catalogs**: Back and Home leave a catalog that is slow to answer, and replacing a book keeps its notes and
   place. Not tried on a reader yet.
 - **OPDS servers**: deleting one asks for a confirmation first. Not tried on a reader yet.
+- **Metalio E-Ink 4 Plus**: every kind of refresh now runs at the speed the panel needs, with the card kept off its
+  bus. Not tried on a reader yet.
 
 #### Added
 
