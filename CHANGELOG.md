@@ -207,6 +207,7 @@ pictures and fonts are fixed.
 - **Fonts from the SD card**: one failed read no longer leaves letters on top of each other. Not tried on a reader yet.
 - **Deleting a folder over USB**: it is refused as a whole when something inside is protected, instead of stopping
   halfway. Not tried on a reader yet.
+- **Go to a percentage**: landing in an empty chapter no longer moves the next one to its middle. Not tried on a reader yet.
 
 #### Added
 

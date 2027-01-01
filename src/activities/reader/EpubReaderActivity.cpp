@@ -6006,6 +6006,17 @@ void EpubReaderActivity::placeSectionOnPendingTarget() {
     pendingResolvedReferencePage.reset();
   }
 
+  // An empty chapter has no page to land on: the jump ends here, or the next chapter would take it.
+  if (pendingPercentJump && section->pageCount == 0 && !section->isBuilding()) {
+    pendingPercentJump = false;
+    pendingClippingIndex = UINT16_MAX;
+    pendingParagraphIndex = UINT16_MAX;
+    pendingReferenceUnitOffset.reset();
+    pendingReferenceUnitCount = 0;
+    pendingReferenceUnitsAreCharacters = false;
+    pendingResolvedReferencePage.reset();
+  }
+
   // Keep negative page numbers in bounds now. Upper-bound clamping waits until after
   // lazy build catch-up because pageCount may still be only a partial-build watermark.
   if (section->currentPage < 0) {
