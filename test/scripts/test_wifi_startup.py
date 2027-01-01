@@ -16,6 +16,8 @@ harness = r'''
 #include <cstdio>
 #include <cstdint>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 template <typename... Args> void log(const char*, Args...) {}
@@ -78,6 +80,9 @@ int esp_read_mac(uint8_t* mac, int type) {
   for (unsigned i = 0; i < 6; ++i) mac[i] = 0xA0 + i;
   return macReadOk ? ESP_OK : -1;
 }
+
+// The production helper (RenderLock.h) without its lock: no render task here.
+template <typename T> void setDrawn(T& field, std::type_identity_t<T> value) { std::swap(field, value); }
 
 struct WifiSelectionActivity {
   bool autoConnecting = false, usedSavedPassword = false, selectedRequiresPassword = true;
