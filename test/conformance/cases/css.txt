@@ -1,0 +1,1212 @@
+=== important
+sheet .a { text-align: center !important; font-style: italic ! important; font-weight: bold!important; text-indent: 1em !important; margin: 1em 2em !IMPORTANT; display: none !important }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,a, | display=none font-style=italic font-weight=bold margin-bottom=1em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=1em | 
+=== keywords that keep the inherited value
+sheet .a { text-align: inherit; font-weight: inherit; font-style: unset; text-indent: inherit; margin-left: inherit; display: inherit }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,a, |  | 
+=== data url before other declarations
+sheet .a { background: url(data:image/png;base64,iVBORw0KGgo=); text-indent: 2em; text-align: right } .b { text-align: center }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,a, | text-align=right text-indent=2em | 
+html,,;body,,;p,b, | text-align=center | 
+=== invalid declarations are ignored
+sheet p { text-align: justify; font-style: italic; text-indent: 1em; margin: 1em } p { text-align: middle; font-style: bogus; text-indent: 1zz; margin: 1em bogus }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,, | font-style=italic margin-bottom=1em margin-left=1em margin-right=1em margin-top=1em text-align=justify text-indent=1em | 
+=== comments and at-rules
+sheet @charset "utf-8"; /* .a{text-align:left} */ @page { margin: 2cm } .a /* x */ { text-align: /* y */ right; }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,a, | text-align=right | 
+=== random 0
+sheet #i1 { width: 10em !important; text-align: right !important; display: none !important } h1 { width: 30vw !important; text-indent: 3zz !important } .a { font-weight: normal !important } p.a { font-size: 1rem !important; text-align: middle !important } #i1 span { font-size: 1.2em !important; font-weight: bold !important } h1 { margin: 1em 2em 3em 4em !important; text-indent: 1pc !important; text-align: middle !important } .a { font-weight: 400 !important } .a:hover { margin: 0 auto !important; font-weight: 1.5em !important; font-size: 14px !important } #i1 { width: 50% !important } #i1 { margin: 0 auto !important; text-indent: 1em !important } p.a { text-indent: 2vw !important }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,c, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px width=30% | 
+html,,;body,,;h1,c,;div,a, | font-weight=normal | 
+html,,;body,,;h1,c,;h1,, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px width=30% | 
+html,,;body,,;h1,c,;h1,,;p,, |  | 
+html,,;body,,;h1,c,;h1,,;p,,;div,, |  | 
+html,,;body,,;h1,c,;h1,,;h1,, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px width=30% | 
+html,,;body,,;h1,c,;h1,,;h1,,;blockquote,b, |  | 
+html,,;body,,;h1,c,;h1,,;h1,,;p,c, |  | 
+html,,;body,,;h1,c,;h1,,;h1,,;h1,,i1 | display=none margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=1em width=50% | 
+html,,;body,,;h1,c,;h1,,;p,,;p,,i1 | display=none margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=1em width=50% | 
+html,,;body,,;h1,c,;h1,,;p,,;blockquote,b, |  | 
+html,,;body,,;blockquote,a, | font-weight=normal | 
+html,,;body,,;blockquote,a,;span,, |  | 
+html,,;body,,;blockquote,a,;p,, |  | 
+html,,;body,,;blockquote,a,;p,,;blockquote,, |  | 
+html,,;body,,;blockquote,a,;p,,;blockquote,,;h1,c, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px width=30% | 
+html,,;body,,;blockquote,a,;blockquote,c, |  | 
+html,,;body,,;blockquote,a,;blockquote,c,;blockquote,a, | font-weight=normal | 
+html,,;body,,;blockquote,a,;blockquote,c,;blockquote,a b, | font-weight=normal | 
+html,,;body,,;blockquote,a,;blockquote,c,;blockquote,a b,;blockquote,, |  | 
+html,,;body,,;blockquote,a,;blockquote,c,;blockquote,a b,;div,a b, | font-weight=normal | 
+html,,;body,,;blockquote,a,;blockquote,c,;span,,i1 | display=none margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=1em width=50% | 
+html,,;body,,;blockquote,a,;blockquote,c,;span,,i1;h1,a, | font-weight=normal margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px width=30% | 
+=== random 1
+sheet div { margin: 1em 2em 3em } #i1 span { text-align: right; text-indent: 3zz } blockquote p { display: inherit } div { margin: 1em 2em 3em; text-align: center; margin-left: 1in } * { width: 10em } #i1 { font-size: 9pt; margin-left: 0; margin: 0 } div p { margin-left: 1in; font-weight: normal; display: block } div p { text-indent: 1cm } * { text-align: justify }
+html,, | text-align=justify width=10em | 
+html,,;body,, | text-align=justify width=10em | 
+html,,;body,,;blockquote,, | text-align=justify width=10em | 
+html,,;body,,;blockquote,,;div,b, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-align=center width=10em | 
+html,,;body,,;blockquote,,;div,b,;div,b, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-align=center width=10em | 
+html,,;body,,;blockquote,,;div,c, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-align=center width=10em | 
+html,,;body,,;blockquote,,;blockquote,b, | text-align=justify width=10em | 
+html,,;body,,;blockquote,,;blockquote,b,;h1,b, | text-align=justify width=10em | 
+html,,;body,,;blockquote,,;blockquote,b,;h1,b,;h1,b, | text-align=justify width=10em | 
+html,,;body,,;blockquote,,;blockquote,b,;blockquote,b, | text-align=justify width=10em | 
+html,,;body,,;p,, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b,;blockquote,a, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b,;blockquote,a,;blockquote,a, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b,;blockquote,, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b,;h1,b, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b,;h1,b,;span,a, | text-align=justify width=10em | 
+html,,;body,,;p,,;blockquote,b,;h1,b,;p,,i1 | font-size=9pt margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a b, | text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a, | text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a,;p,a b, | text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a,;p,a b,;span,,i1 | font-size=9pt margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a,;span,,i1 | font-size=9pt margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a,;span,,i1;h1,b, | text-align=justify width=10em | 
+html,,;body,,;p,,;h1,a,;span,,i1;h1,c, | text-align=justify width=10em | 
+=== random 2
+sheet span { margin-left: 1in; margin: 0 5% } #i1 span { text-indent: 0; font-style: bogus } * { font-weight: 700; margin: 1em 0; text-indent: 1em } span { text-align: right } .b { font-style: bogus; text-indent: -1.5em; display: none } h1, .b { font-size: 14px; margin: 0; width: 50% } .b .c { text-align: left; font-size: 80%; margin: 0 } span { font-style: normal; width: 10em; font-weight: normal } blockquote p { font-size: 1.2em } div { display: none; font-size: 14px } p.a { text-indent: 10mm; width: 50% } div p { text-align: justify } .b .c { font-style: bogus; display: block } #i1 { margin: 1em bogus } p.a { margin-left: 0 } div > p { display: inherit; width: 30vw; margin-left: 2em } .c { font-size: 9pt }
+html,, | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,, | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;div,a, | display=none font-size=14px font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,, | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=1em width=10em | 
+html,,;body,,;span,,;p,b, | display=none font-size=14px font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=50% | 
+html,,;body,,;span,,;p,b,;p,b, | display=none font-size=14px font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=50% | 
+html,,;body,,;span,,;p,b,;p,b,;span,a b, | display=none font-size=14px font-style=normal font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=-1.5em width=50% | 
+html,,;body,,;span,,;p,b,;p,b,;blockquote,, | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;p,b,;p,a b, | display=none font-size=14px font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=37.795px width=50% | 
+html,,;body,,;span,,;p,b,;p,a b,;div,, | display=none font-size=14px font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;p,b,;p,a b,;p,,i1 | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;span,,i1 | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=1em width=10em | 
+html,,;body,,;span,,;span,,i1;p,a, | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=37.795px width=50% | 
+html,,;body,,;span,,;span,,i1;p,a,;h1,a b, | display=none font-size=14px font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=50% | 
+html,,;body,,;span,,;span,,i1;p,a,;span,c, | font-size=9pt font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=0px width=10em | 
+html,,;body,,;span,,;span,,i1;p,a,;p,c, | font-size=9pt font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;span,,i1;blockquote,, | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;span,,i1;blockquote,,;p,c, | font-size=9pt font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;span,,i1;blockquote,,;h1,, | font-size=14px font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=1em width=50% | 
+html,,;body,,;span,,;span,,i1;blockquote,,;blockquote,,i1 | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;span,,i1;blockquote,,i1 | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+html,,;body,,;span,,;span,,i1;blockquote,,i1;div,a b, | display=none font-size=14px font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=50% | 
+html,,;body,,;span,,;span,,i1;blockquote,,i1;span,,i1 | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=0px width=10em | 
+html,,;body,,;span,,;span,, | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=1em width=10em | 
+html,,;body,,;span,,;span,,;span,c, | font-size=9pt font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=1em width=10em | 
+html,,;body,,;span,,;span,,;span,c,;span,a, | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=1em width=10em | 
+html,,;body,,;span,,;span,,;span,c,;p,,i1 | font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=1em | 
+=== random 3
+sheet * { text-align: right !important; width: 30vw !important } * { margin: 1em bogus !important; font-weight: bolder !important; width: 10em !important } div.b { width: auto !important } .a:hover { margin-left: 2em !important; text-align: center !important } div.b { text-indent: .5in !important; display: inherit !important } .a:hover { margin: 1em 2em 3em !important; display: inline !important } div.a > p.c { text-align: start !important } blockquote p { margin: 1em bogus !important } div p { font-style: normal !important } .b .c { font-weight: bolder !important; display: inline !important } blockquote p { width: 30vw !important } h1, .b { text-indent: 1em !important; width: auto !important; font-weight: 1.5em !important } h1 { width: 30vw !important; font-style: normal !important } #i1 { font-style: oblique !important; font-weight: normal !important; display: inherit !important } .c { margin: 0 auto !important; text-align: start !important; font-size: 1.2em !important } div > p { width: auto !important; margin-left: auto !important }
+html,, | font-weight=bold text-align=right width=10em | 
+html,,;body,, | font-weight=bold text-align=right width=10em | 
+html,,;body,,;div,b, | font-weight=bold text-align=right text-indent=48px width=10em | 
+html,,;body,,;div,b,;span,a b, | font-weight=bold text-align=right text-indent=1em width=10em | 
+html,,;body,,;div,b,;span,a b,;div,, | font-weight=bold text-align=right width=10em | 
+html,,;body,,;div,b,;span,a b,;div,,;blockquote,b, | font-weight=bold text-align=right text-indent=1em width=10em | 
+html,,;body,,;div,b,;span,a b,;div,,;div,, | font-weight=bold text-align=right width=10em | 
+html,,;body,,;div,b,;span,a b,;div,,;p,b, | font-style=normal font-weight=bold margin-left=0px text-align=right text-indent=1em width=10em | 
+html,,;body,,;div,b,;span,a b,;div,,;div,a b, | font-weight=bold text-align=right text-indent=48px width=10em | 
+html,,;body,,;div,b,;span,a b,;div,,;p,, | font-style=normal font-weight=bold margin-left=0px text-align=right width=10em | 
+html,,;body,,;div,b,;span,a b,;div,,;h1,a b, | font-style=normal font-weight=bold text-align=right text-indent=1em width=30% | 
+html,,;body,,;div,b,;span,a b,;span,c, | display=inline font-size=1.2em font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left width=10em | 
+html,,;body,,;div,b,;span,a b,;span,c,;span,a b, | font-weight=bold text-align=right text-indent=1em width=10em | 
+html,,;body,,;div,b,;span,a b,;span,c,;blockquote,, | font-weight=bold text-align=right width=10em | 
+html,,;body,,;div,b,;span,a b,;span,c,;blockquote,a, | font-weight=bold text-align=right width=10em | 
+html,,;body,,;div,b,;span,a b,;div,a, | font-weight=bold text-align=right width=10em | 
+html,,;body,,;blockquote,,i1 | font-style=italic font-weight=normal text-align=right width=10em | 
+=== random 4
+sheet div.a > p.c { width: 10em } .c { font-size: 80%; margin-left: 2ex; width: 10em } h1, .b { font-style: italic; display: none } h1 { display: inherit; font-size: 80%; font-style: oblique } .a { display: block }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;div,b, | display=none font-style=italic | 
+html,,;body,,;div,b,;p,a, | display=block | 
+html,,;body,,;div,b,;h1,, | display=none font-size=80% font-style=italic | 
+html,,;body,,;div,b,;h1,,;blockquote,, |  | 
+html,,;body,,;div,b,;div,, |  | 
+html,,;body,,;div,b,;div,,;p,,i1 |  | 
+html,,;body,,;div,b,;div,,;p,,i1;h1,b, | display=none font-size=80% font-style=italic | 
+html,,;body,,;div,b,;div,,;div,a, | display=block | 
+html,,;body,,;div,b,;div,,;div,a,;div,, |  | 
+html,,;body,,;div,b,;div,,;div,a,;blockquote,,i1 |  | 
+html,,;body,,;div,b,;div,,;blockquote,b, | display=none font-style=italic | 
+html,,;body,,;div,b,;div,,;blockquote,b,;h1,, | display=none font-size=80% font-style=italic | 
+html,,;body,,;div,b,;div,,;blockquote,b,;span,,i1 |  | 
+html,,;body,,;div,b,;div,,;blockquote,b,;p,, |  | 
+html,,;body,,;span,, |  | 
+html,,;body,,;span,,;h1,b, | display=none font-size=80% font-style=italic | 
+html,,;body,,;span,,;h1,b,;h1,, | display=none font-size=80% font-style=italic | 
+html,,;body,,;span,,;h1,b,;h1,,;h1,b, | display=none font-size=80% font-style=italic | 
+html,,;body,,;span,,;h1,b,;h1,,;h1,,i1 | display=none font-size=80% font-style=italic | 
+html,,;body,,;span,,;h1,b,;span,c, | font-size=80% margin-left=1em width=10em | 
+html,,;body,,;span,,;h1,b,;span,c,;div,c, | font-size=80% margin-left=1em width=10em | 
+html,,;body,,;span,,;h1,b,;span,c,;span,, |  | 
+html,,;body,,;span,,;h1,b,;h1,a b, | font-size=80% font-style=italic | display
+html,,;body,,;span,,;h1,b,;h1,a b,;span,a, | display=block | 
+html,,;body,,;span,,;h1,b,;h1,a b,;p,a, | display=block | 
+html,,;body,,;span,,;span,b, | display=none font-style=italic | 
+html,,;body,,;span,,;span,b,;div,a b, | font-style=italic | display
+html,,;body,,;span,,;span,b,;div,a b,;p,c, | font-size=80% margin-left=1em width=10em | 
+html,,;body,,;span,,;span,b,;div,a b,;h1,b, | display=none font-size=80% font-style=italic | 
+html,,;body,,;span,,;span,b,;blockquote,c, | font-size=80% margin-left=1em width=10em | 
+html,,;body,,;span,,;span,b,;blockquote,c,;h1,b, | display=none font-size=80% font-style=italic | 
+html,,;body,,;span,,;span,b,;blockquote,c,;p,b, | display=none font-style=italic | 
+html,,;body,,;span,,;span,b,;blockquote,c,;span,a, | display=block | 
+html,,;body,,;span,,;div,a, | display=block | 
+=== random 5
+sheet #i1 { display: block } div p { text-indent: 1em; font-style: normal } .c { margin-left: 2em } div { width: 30vw; text-indent: 5% } .c { text-indent: .5in; font-weight: 1.5em } .a p { font-weight: 1.5em; margin: 1em bogus } div { font-weight: bold; margin: 1em 2em 3em } .a p { font-weight: bolder } div.a > p.c { font-size: 1rem } div > p { width: 50%; font-size: 1rem }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,c, | margin-left=2em text-indent=48px | 
+html,,;body,,;p,a b, |  | 
+html,,;body,,;p,a b,;p,, | font-weight=bold | 
+html,,;body,,;p,a b,;p,c, | font-weight=bold margin-left=2em text-indent=48px | 
+html,,;body,,;p,a b,;p,c,;blockquote,, |  | 
+html,,;body,,;p,a b,;p,c,;blockquote,,;span,, |  | 
+html,,;body,,;p,a b,;p,c,;blockquote,,;span,,i1 | display=block | 
+html,,;body,,;p,a b,;p,c,;h1,c, | margin-left=2em text-indent=48px | 
+html,,;body,,;p,a b,;p,c,;span,, |  | 
+html,,;body,,;p,a b,;p,c,;span,,;span,b, |  | 
+html,,;body,,;p,a b,;p,c,;span,,;h1,,i1 | display=block | 
+html,,;body,,;p,a b,;p,c,;span,,;div,, | font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=5% width=30% | 
+=== random 6
+sheet div { margin-left: 2em } #i1 span { display: inline; font-size: 80% } * { text-align: start; font-weight: 700; display: inherit } div > p { width: 30vw; font-style: normal; text-indent: 1pc }
+html,, | font-weight=bold text-align=left | 
+html,,;body,, | font-weight=bold text-align=left | 
+html,,;body,,;blockquote,, | font-weight=bold text-align=left | 
+html,,;body,,;h1,, | font-weight=bold text-align=left | 
+=== random 7
+sheet div.b { margin: 1em bogus !important; text-indent: 1pc !important; width: auto !important } * { margin-left: 2em !important } .b { text-indent: 1cm !important; font-weight: 700 !important; font-size: 14px !important } p { font-weight: bolder !important; display: inline !important; text-align: start !important } #i1 span { font-weight: normal !important } blockquote p { font-style: bogus !important; margin-left: 10% !important } .b { margin-left: 1in !important } div p { display: inline !important; margin-left: 1in !important; text-align: center !important } h1, .b { text-indent: -1.5em !important; font-weight: 400 !important } div > p { margin: 0 !important } div { width: 30vw !important } blockquote p { width: auto !important; margin-left: 10% !important; font-style: normal !important }
+html,, | margin-left=2em | 
+html,,;body,, | margin-left=2em | 
+html,,;body,,;span,c, | margin-left=2em | 
+html,,;body,,;blockquote,a, | margin-left=2em | 
+html,,;body,,;blockquote,a,;div,,i1 | margin-left=2em width=30% | 
+html,,;body,,;blockquote,a,;div,,i1;div,a b, | font-size=14px font-weight=normal margin-left=96px text-indent=16px width=30% | 
+html,,;body,,;blockquote,a,;div,,i1;div,a b,;blockquote,b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;div,,i1;div,a b,;blockquote,a b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;div,,i1;div,a b,;span,b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;div,,i1;blockquote,,i1 | margin-left=2em | 
+html,,;body,,;blockquote,a,;div,,i1;blockquote,,i1;blockquote,a b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;div,,i1;blockquote,,i1;p,, | display=inline font-style=normal font-weight=bold text-align=center | margin-left
+html,,;body,,;blockquote,a,;span,, | margin-left=2em | 
+html,,;body,,;blockquote,a,;span,,;h1,a b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;span,,;span,b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;span,,;span,b,;h1,c, | font-weight=normal margin-left=2em text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;span,,;span,b,;p,,i1 | display=inline font-style=normal font-weight=bold margin-left=10% text-align=left | 
+html,,;body,,;blockquote,a,;span,,;span,b,;span,, | margin-left=2em | 
+html,,;body,,;blockquote,a,;span,,;blockquote,b, | font-size=14px font-weight=normal margin-left=96px text-indent=-1.5em | 
+html,,;body,,;blockquote,a,;span,,;blockquote,b,;p,,i1 | display=inline font-style=normal font-weight=bold margin-left=10% text-align=left | 
+html,,;body,,;blockquote,a,;span,,;blockquote,b,;span,,i1 | margin-left=2em | 
+=== random 8
+sheet div > p { width: 10em } .c { font-weight: 700; margin-left: 0 } h1 { font-style: oblique; font-size: 80%; text-align: right } span { margin: 1em 0; margin-left: auto } div.b { display: block; margin-left: auto } div.b { margin: 1em 2em 3em 4em }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,b, |  | 
+html,,;body,,;p,b,;div,a, |  | 
+html,,;body,,;p,b,;div,a,;blockquote,,i1 |  | 
+html,,;body,,;p,b,;div,a,;blockquote,,i1;p,b, |  | 
+html,,;body,,;p,b,;div,a,;p,a b, | width=10em | 
+html,,;body,,;p,b,;div,a,;p,a b,;p,a, |  | 
+html,,;body,,;p,b,;div,a,;p,a b,;h1,b, | font-size=80% font-style=italic text-align=right | 
+html,,;body,,;blockquote,a b, |  | 
+html,,;body,,;blockquote,a b,;h1,, | font-size=80% font-style=italic text-align=right | 
+html,,;body,,;blockquote,a b,;h1,,;blockquote,,i1 |  | 
+html,,;body,,;blockquote,a b,;h1,,;blockquote,,i1;span,, | margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;blockquote,a b,;h1,,;blockquote,,i1;h1,, | font-size=80% font-style=italic text-align=right | 
+=== random 9
+sheet div.b { margin-left: 10%; display: none; font-weight: bolder } #i1 span { margin: 0 5%; width: 10em; font-weight: 400 } #i1 { font-size: 1rem } h1 { width: 30vw } .b .c { width: 30vw; display: inline; margin: 1em bogus } .a { margin: 1em 2em 3em 4em; margin-left: 10% } .b .c { display: inline } h1 { margin: 1em 2em 3em } .a { width: 30vw } p.a { margin: 1em 2em 3em 4em; text-align: middle; font-size: 1rem } span { margin-left: 2ex; font-size: 1rem; text-indent: 2vw } .a { font-weight: 400; margin: 1em 2em 3em; font-style: normal } div > p { margin: 1em 2em 3em 4em } div { font-style: bogus; font-size: 80% } p.a { text-indent: -1.5em; text-align: right; margin: 1em 2em 3em } .a { display: inherit; margin-left: 10% } p { font-size: 80%; text-align: center; font-style: bogus }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;blockquote,, |  | 
+html,,;body,,;blockquote,,;p,c, | font-size=80% text-align=center | 
+html,,;body,,;blockquote,,;h1,a, | font-style=normal font-weight=normal margin-bottom=3em margin-left=10% margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,,;h1,a,;p,a b, | font-size=1rem font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=right text-indent=-1.5em width=30% | 
+html,,;body,,;blockquote,,;h1,a,;p,a b,;p,a, | font-size=1rem font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=right text-indent=-1.5em width=30% | 
+html,,;body,,;blockquote,,;h1,a,;p,, | font-size=80% text-align=center | 
+html,,;body,,;blockquote,,;h1,a,;p,,;div,,i1 | font-size=1rem | 
+html,,;body,,;blockquote,,;h1,a,;h1,a, | font-style=normal font-weight=normal margin-bottom=3em margin-left=10% margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,,;h1,a,;h1,a,;span,, | font-size=1rem margin-left=1em text-indent=2% | 
+html,,;body,,;blockquote,,;h1,a b, | font-style=normal font-weight=normal margin-bottom=3em margin-left=10% margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,,;h1,a b,;p,, | font-size=80% text-align=center | 
+html,,;body,,;blockquote,,;h1,a b,;p,,;h1,,i1 | font-size=1rem margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,,;h1,a b,;p,,;h1,a b, | font-style=normal font-weight=normal margin-bottom=3em margin-left=10% margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,,;h1,a b,;p,,;p,,i1 | font-size=1rem text-align=center | 
+html,,;body,,;blockquote,,;h1,a b,;span,,i1 | font-size=1rem margin-left=1em text-indent=2% | 
+html,,;body,,;blockquote,,;h1,a b,;h1,,i1 | font-size=1rem margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,,;h1,a b,;h1,,i1;p,,i1 | font-size=1rem text-align=center | 
+html,,;body,,;div,, | font-size=80% | 
+=== random 10
+sheet p { text-align: middle !important } div.b { margin-left: 2ex !important } p.a { text-indent: -1.5em !important } p.a { font-size: 1.2em !important; font-weight: 1.5em !important } #i1 span { display: block !important; font-size: 14px !important; width: 30vw !important } div { font-size: 1rem !important } .a:hover { text-align: right !important; width: auto !important }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,a, | font-size=1.2em text-indent=-1.5em | 
+html,,;body,,;p,, |  | 
+html,,;body,,;p,,;div,, | font-size=1rem | 
+html,,;body,,;p,,;div,,;blockquote,a, |  | 
+html,,;body,,;p,,;div,,;blockquote,a,;p,c, |  | 
+html,,;body,,;p,,;span,a, |  | 
+html,,;body,,;p,,;span,a,;span,b, |  | 
+html,,;body,,;p,,;span,a,;span,b,;span,,i1 |  | 
+html,,;body,,;p,,;span,a,;blockquote,a b, |  | 
+html,,;body,,;p,,;span,a,;blockquote,a b,;p,a, | font-size=1.2em text-indent=-1.5em | 
+html,,;body,,;p,,;p,,i1 |  | 
+=== random 11
+sheet .c { margin-left: 2ex !important; text-align: middle !important } .a { width: 50% !important; font-weight: bolder !important } #i1 span { font-size: 14px !important; margin-left: auto !important } div p { font-weight: 700 !important; width: 30vw !important } blockquote p { margin: 0 !important; text-indent: .5in !important } div p { font-style: bogus !important; display: inherit !important; font-weight: 400 !important } h1, .b { font-size: 1rem !important; text-indent: 0 !important } div { text-indent: 10mm !important; display: inline !important; margin: 1em 2em 3em !important } .c { display: none !important; text-align: justify !important; font-size: 1.2em !important } .b { margin: 1em 2em 3em 4em !important; font-weight: bold !important } .b .c { font-weight: normal !important } .a p { font-size: 1rem !important } h1 { text-align: right !important; font-style: oblique !important; margin: 1em 2em 3em !important } .a:hover { display: none !important; width: 30vw !important } .b { margin-left: 2em !important; font-style: oblique !important } #i1 { text-align: start !important; font-size: 9pt !important }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;span,, |  | 
+html,,;body,,;p,,i1 | font-size=9pt text-align=left | 
+html,,;body,,;p,,i1;p,c, | display=none font-size=1.2em margin-left=1em text-align=justify | 
+html,,;body,,;p,,i1;p,c,;h1,c, | display=none font-size=1.2em font-style=italic margin-bottom=3em margin-left=1em margin-right=2em margin-top=1em text-align=justify text-indent=0px | 
+html,,;body,,;p,,i1;p,c,;blockquote,a b, | font-size=1rem font-style=italic margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=0px width=50% | font-weight
+=== random 12
+sheet div p { margin-left: auto } div.b { font-size: 80%; font-style: normal } h1, .b { width: auto; font-style: oblique } * { text-align: start } div { font-style: italic }
+html,, | text-align=left | 
+html,,;body,, | text-align=left | 
+html,,;body,,;h1,b, | font-style=italic text-align=left | 
+html,,;body,,;h1,b,;p,c, | text-align=left | 
+html,,;body,,;blockquote,a b, | font-style=italic text-align=left | 
+html,,;body,,;blockquote,a b,;h1,a, | font-style=italic text-align=left | 
+html,,;body,,;blockquote,a b,;h1,a,;span,b, | font-style=italic text-align=left | 
+html,,;body,,;blockquote,a b,;h1,a,;span,b,;p,a b, | font-style=italic text-align=left | 
+html,,;body,,;blockquote,a b,;h1,a,;span,b,;div,a b, | font-size=80% font-style=normal text-align=left | 
+html,,;body,,;blockquote,a b,;h1,a,;span,b,;p,a, | text-align=left | 
+html,,;body,,;blockquote,a b,;p,a b, | font-style=italic text-align=left | 
+html,,;body,,;blockquote,a b,;p,,i1 | text-align=left | 
+=== random 13
+sheet h1 { display: none !important; width: 10em !important; font-size: 14px !important } .a:hover { text-indent: 10mm !important; display: inherit !important; margin: 1em 2em 3em 4em !important } span { text-indent: 1cm !important; text-align: middle !important; font-size: 9pt !important } div.b { margin: 0 auto !important; font-size: 80% !important; margin-left: 10% !important } #i1 { font-size: 80% !important } .a:hover { font-weight: bolder !important; font-size: 80% !important; margin: 1em bogus !important } span { font-weight: 1.5em !important } p { margin: 1em 2em 3em 4em !important; font-style: bogus !important; font-weight: bolder !important } p { margin-left: 0 !important; text-indent: -1.5em !important; font-style: oblique !important } .a { margin-left: 2em !important; text-align: justify !important; width: 50% !important } h1 { font-weight: 400 !important; margin-left: 3px !important } * { font-weight: bold !important } .a { margin-left: 10% !important } div > p { text-indent: 1cm !important }
+html,, | font-weight=bold | 
+html,,;body,, | font-weight=bold | 
+html,,;body,,;div,, | font-weight=bold | 
+html,,;body,,;div,,;h1,,i1 | display=none font-size=80% font-weight=normal margin-left=3px width=10em | 
+html,,;body,,;div,,;h1,,i1;h1,,i1 | display=none font-size=80% font-weight=normal margin-left=3px width=10em | 
+html,,;body,,;div,,;h1,,i1;h1,,i1;span,b, | font-size=9pt font-weight=bold text-indent=37.795px | 
+html,,;body,,;div,,;h1,,i1;div,c, | font-weight=bold | 
+html,,;body,,;div,,;h1,,i1;div,c,;span,, | font-size=9pt font-weight=bold text-indent=37.795px | 
+html,,;body,,;div,,;h1,,i1;p,b, | font-style=italic font-weight=bold margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=-1.5em | 
+html,,;body,,;div,,;h1,,i1;p,b,;blockquote,a b, | font-weight=bold margin-left=10% text-align=justify width=50% | 
+html,,;body,,;div,,;h1,,i1;p,b,;div,a, | font-weight=bold margin-left=10% text-align=justify width=50% | 
+html,,;body,,;span,b, | font-size=9pt font-weight=bold text-indent=37.795px | 
+html,,;body,,;span,b,;span,a b, | font-size=9pt font-weight=bold margin-left=10% text-align=justify text-indent=37.795px width=50% | 
+html,,;body,,;span,b,;blockquote,a, | font-weight=bold margin-left=10% text-align=justify width=50% | 
+html,,;body,,;span,b,;blockquote,a,;h1,,i1 | display=none font-size=80% font-weight=normal margin-left=3px width=10em | 
+html,,;body,,;span,b,;blockquote,a,;h1,,i1;h1,b, | display=none font-size=14px font-weight=normal margin-left=3px width=10em | 
+html,,;body,,;span,b,;blockquote,a,;p,c, | font-style=italic font-weight=bold margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=-1.5em | 
+html,,;body,,;span,b,;blockquote,a,;p,c,;div,c, | font-weight=bold | 
+html,,;body,,;span,b,;blockquote,a,;h1,,i1;p,, | font-style=italic font-weight=bold margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=-1.5em | 
+html,,;body,,;span,b,;blockquote,a,;h1,,i1;div,, | font-weight=bold | 
+html,,;body,,;span,b,;blockquote,a,;h1,,i1;p,b, | font-style=italic font-weight=bold margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=-1.5em | 
+html,,;body,,;span,b,;h1,a b, | display=none font-size=14px font-weight=normal margin-left=10% text-align=justify width=50% | 
+html,,;body,,;span,b,;h1,a b,;span,,i1 | font-size=80% font-weight=bold text-indent=37.795px | 
+html,,;body,,;span,b,;h1,a b,;span,,i1;blockquote,, | font-weight=bold | 
+html,,;body,,;span,b,;h1,a b,;span,,i1;blockquote,c, | font-weight=bold | 
+html,,;body,,;span,b,;h1,a b,;span,,i1;p,b, | font-style=italic font-weight=bold margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=-1.5em | 
+html,,;body,,;span,b,;h1,a b,;blockquote,, | font-weight=bold | 
+html,,;body,,;span,b,;h1,a b,;blockquote,,;p,c, | font-style=italic font-weight=bold margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=-1.5em | 
+html,,;body,,;span,b,;h1,a b,;div,c, | font-weight=bold | 
+=== random 14
+sheet .c { margin-left: 10% !important } p.a { text-align: left !important; font-style: normal !important; text-indent: 0 !important } blockquote p { margin-left: 0 !important; font-weight: bolder !important; width: auto !important } .a { margin: 1em 0 !important } div { text-indent: 1cm !important; display: inline !important } #i1 { font-style: bogus !important; margin: 1em bogus !important } div.a > p.c { font-size: 9pt !important } div p { font-weight: 1.5em !important } h1 { font-size: 1rem !important; text-align: justify !important } div p { margin-left: 2ex !important } * { text-indent: 3zz !important; margin-left: 2ex !important }
+html,, | margin-left=1em | 
+html,,;body,, | margin-left=1em | 
+html,,;body,,;blockquote,, | margin-left=1em | 
+html,,;body,,;blockquote,,;p,a, | font-style=normal font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=left text-indent=0px | 
+html,,;body,,;blockquote,,;p,a,;span,c, | margin-left=10% | 
+html,,;body,,;h1,a, | font-size=1rem margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=justify | 
+html,,;body,,;h1,a,;h1,a, | font-size=1rem margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=justify | 
+html,,;body,,;h1,a,;h1,a,;p,,i1 | margin-left=1em | 
+html,,;body,,;h1,a,;h1,a,;p,,i1;p,a, | font-style=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=left text-indent=0px | 
+html,,;body,,;h1,a,;h1,a,;p,,i1;blockquote,a, | margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;h1,a,;h1,a,;p,,i1;h1,, | font-size=1rem margin-left=1em text-align=justify | 
+html,,;body,,;h1,a,;p,c, | margin-left=10% | 
+html,,;body,,;h1,a,;p,b, | margin-left=1em | 
+html,,;body,,;h1,a,;p,b,;p,,i1 | margin-left=1em | 
+html,,;body,,;h1,a,;p,b,;p,,i1;div,, | display=inline margin-left=1em text-indent=37.795px | 
+html,,;body,,;h1,a,;p,b,;p,,i1;p,a, | font-style=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=left text-indent=0px | 
+=== random 15
+sheet span { width: 50% } h1, .b { width: 30vw; margin: 0 5%; text-indent: -1.5em } #i1 span { text-indent: .5in } #i1 { text-align: left; width: 50%; display: block } div p { font-style: oblique; text-indent: .5in; font-weight: bold } p { font-style: oblique; font-size: 14px; width: auto } * { font-style: normal; width: 30vw; font-size: 14px }
+html,, | font-size=14px font-style=normal width=30% | 
+html,,;body,, | font-size=14px font-style=normal width=30% | 
+html,,;body,,;div,a b, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;div,a b,;blockquote,b, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;div,a b,;h1,, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;div,a b,;h1,,;div,, | font-size=14px font-style=normal width=30% | 
+html,,;body,,;div,a b,;h1,,;div,,;p,c, | font-size=14px font-style=italic font-weight=bold text-indent=48px width=30% | 
+html,,;body,,;div,a b,;h1,,;div,,;blockquote,b, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;div,a b,;h1,,;h1,c, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;div,a b,;h1,,;h1,c,;div,c, | font-size=14px font-style=normal width=30% | 
+html,,;body,,;div,a b,;h1,,;h1,c,;h1,, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;span,c, | font-size=14px font-style=normal width=50% | 
+html,,;body,,;span,c,;span,b, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;span,c,;span,b,;blockquote,, | font-size=14px font-style=normal width=30% | 
+html,,;body,,;span,c,;span,b,;blockquote,,;p,,i1 | display=block font-size=14px font-style=italic text-align=left width=50% | 
+html,,;body,,;span,c,;span,b,;blockquote,,;div,, | font-size=14px font-style=normal width=30% | 
+html,,;body,,;span,c,;span,b,;blockquote,,;blockquote,,i1 | display=block font-size=14px font-style=normal text-align=left width=50% | 
+html,,;body,,;span,c,;span,b,;h1,a, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;span,c,;span,b,;h1,a,;blockquote,,i1 | display=block font-size=14px font-style=normal text-align=left width=50% | 
+html,,;body,,;span,c,;span,b,;h1,a,;div,a, | font-size=14px font-style=normal width=30% | 
+html,,;body,,;span,c,;span,b,;span,a b, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;span,c,;span,b,;span,a b,;p,a b, | font-size=14px font-style=italic margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;span,c,;span,b,;span,a b,;h1,b, | font-size=14px font-style=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=-1.5em width=30% | 
+html,,;body,,;span,c,;span,b,;span,a b,;blockquote,, | font-size=14px font-style=normal width=30% | 
+=== random 16
+sheet #i1 span { font-weight: normal } .b .c { display: inline; font-style: bogus } #i1 span { font-size: 9pt; margin: 1em 2em 3em 4em; display: block } h1, .b { margin: 0 } #i1 span { font-size: 9pt; margin-left: 2em; display: none } div { font-style: oblique; margin: 1em bogus; font-weight: 400 } p { margin: 0 5% } blockquote p { margin: 1em 0; width: 30vw } div > p { font-size: 1.2em } span { display: none; font-weight: bold; margin-left: 3px } #i1 { width: auto; margin-left: 3px; font-weight: bold }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;span,c, | display=none font-weight=bold margin-left=3px | 
+html,,;body,,;span,c,;div,, | font-style=italic font-weight=normal | 
+html,,;body,,;span,c,;p,a b, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;span,c,;p,a b,;blockquote,, |  | 
+html,,;body,,;span,c,;p,a b,;p,b, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;span,c,;p,a b,;p,b,;blockquote,a, |  | 
+html,,;body,,;p,, | margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px | 
+html,,;body,,;p,,;span,a b, | display=none font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;span,a b,;blockquote,, |  | 
+html,,;body,,;p,,;span,a b,;blockquote,,;span,a, | display=none font-weight=bold margin-left=3px | 
+html,,;body,,;p,,;span,a b,;blockquote,,;div,, | font-style=italic font-weight=normal | 
+html,,;body,,;p,,;span,a b,;blockquote,,;span,b, | display=none font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;span,a b,;span,b, | display=none font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;span,a b,;span,b,;h1,a, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;blockquote,b, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;blockquote,b,;blockquote,a, |  | 
+html,,;body,,;p,,;blockquote,b,;blockquote,a,;p,, | margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em width=30% | 
+html,,;body,,;p,,;blockquote,b,;blockquote,a,;span,, | display=none font-weight=bold margin-left=3px | 
+html,,;body,,;p,,;blockquote,b,;span,a, | display=none font-weight=bold margin-left=3px | 
+html,,;body,,;p,,;blockquote,c, |  | 
+html,,;body,,;p,,;blockquote,c,;span,, | display=none font-weight=bold margin-left=3px | 
+=== random 17
+sheet p { width: 10em; display: inherit } .a { display: inline; width: 50%; font-weight: bold } span { font-style: normal; margin-left: 2em } div.b { text-align: start } .a { margin: 1em 2em 3em; font-size: 1.2em; font-weight: bold } p.a { width: 10em } h1, .b { font-weight: bold; display: none; text-align: justify } h1, .b { text-indent: .5in; font-style: bogus } blockquote p { margin-left: 2ex; width: 10em; font-weight: bolder } div.b { font-weight: 700; display: inherit } span { margin: 0 5%; display: inline; text-indent: .5in } .a:hover { display: none } div { font-weight: normal } .c { text-indent: 3zz } span { font-weight: normal; display: block; text-indent: 1cm } .a { font-size: 14px; display: none } .b .c { display: inherit; font-weight: 700; margin-left: auto } div > p { width: 30vw; font-size: 14px; text-align: right } .c { text-align: center }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,b, | display=none font-weight=bold text-align=justify text-indent=48px width=10em | 
+html,,;body,,;p,b,;h1,, | display=none font-weight=bold text-align=justify text-indent=48px | 
+html,,;body,,;p,b,;h1,,;h1,a, | display=none font-size=14px font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=justify text-indent=48px width=50% | 
+html,,;body,,;p,b,;h1,,;h1,a,;h1,,i1 | display=none font-weight=bold text-align=justify text-indent=48px | 
+html,,;body,,;p,b,;h1,,;span,c, | display=block font-style=normal font-weight=bold margin-bottom=0px margin-left=0px margin-right=5% margin-top=0px text-align=center text-indent=37.795px | 
+html,,;body,,;p,b,;h1,a, | display=none font-size=14px font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=justify text-indent=48px width=50% | 
+html,,;body,,;span,, | display=block font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-indent=37.795px | 
+=== random 18
+sheet div { margin-left: 0 !important } .a:hover { text-align: justify !important; width: 50% !important; font-style: oblique !important } * { text-indent: 1em !important } p { text-align: justify !important; margin: 0 auto !important } p.a { font-size: 9pt !important; width: 50% !important } p.a { width: 10em !important; font-weight: normal !important } div p { display: none !important } div > p { font-size: 80% !important; font-weight: bold !important; width: 10em !important } span { width: 50% !important; text-indent: -1.5em !important } .c { font-weight: bolder !important; width: auto !important; margin: 1em 2em 3em !important } * { margin-left: 1in !important; text-align: start !important } div > p { font-weight: normal !important } div.a > p.c { text-align: justify !important; width: auto !important } blockquote p { text-indent: .5in !important } .b .c { font-size: 1rem !important; margin: 1em 0 !important } * { margin-left: 0 !important; display: inherit !important }
+html,, | margin-left=0px text-align=left text-indent=1em | 
+html,,;body,, | margin-left=0px text-align=left text-indent=1em | 
+html,,;body,,;blockquote,c, | font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=left text-indent=1em | 
+html,,;body,,;blockquote,,i1 | margin-left=0px text-align=left text-indent=1em | 
+=== random 19
+sheet .a { font-weight: bold; text-indent: 1em; font-size: 80% } blockquote p { text-indent: 5%; text-align: left; margin: 0 5% } blockquote p { margin: 1em 2em 3em; margin-left: 2em } #i1 { margin: 0 } .b .c { width: 30vw; text-indent: 1em } p.a { font-size: 1rem; display: inline; text-indent: .5in } div > p { text-align: left; font-size: 14px; margin: 1em 2em 3em } .a:hover { margin: 0 auto; text-indent: -1.5em; text-align: right } .a:hover { width: 50% } #i1 { margin-left: 1in; font-weight: 400; width: 30vw } div > p { text-align: justify; font-style: normal; font-size: 1.2em } .b { font-size: 1.2em; text-align: middle } .a p { font-style: italic } .a { text-indent: 1cm; font-style: normal; width: 50% } div p { width: 30vw; margin-left: auto } .a p { font-weight: normal; margin-left: 0 }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;div,a b, | font-style=normal font-weight=bold text-indent=37.795px width=50% | font-size
+html,,;body,,;h1,, |  | 
+html,,;body,,;h1,,;span,b, | font-size=1.2em | 
+html,,;body,,;h1,,;h1,a, | font-size=80% font-style=normal font-weight=bold text-indent=37.795px width=50% | 
+html,,;body,,;h1,,;h1,a,;div,c, |  | 
+html,,;body,,;h1,,;h1,a,;div,c,;p,b, | font-size=1.2em font-style=italic font-weight=normal margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-align=justify width=30% | 
+html,,;body,,;h1,,;h1,a,;div,c,;h1,a, | font-size=80% font-style=normal font-weight=bold text-indent=37.795px width=50% | 
+html,,;body,,;h1,,;h1,a,;blockquote,a b, | font-style=normal font-weight=bold text-indent=37.795px width=50% | font-size
+html,,;body,,;h1,,;h1,a,;blockquote,a b,;span,,i1 | font-weight=normal margin-bottom=0px margin-left=96px margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;h1,,;h1,a,;blockquote,a b,;blockquote,,i1 | font-weight=normal margin-bottom=0px margin-left=96px margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;h1,,;h1,a,;blockquote,a b,;h1,a b, | font-style=normal font-weight=bold text-indent=37.795px width=50% | font-size
+=== random 20
+sheet blockquote p { font-size: 80% !important } p { display: block !important; text-indent: .5in !important; font-size: 1rem !important } p.a { font-size: 1rem !important } .b .c { margin-left: 2em !important } #i1 { font-weight: 700 !important } #i1 { width: 10em !important } .b .c { text-indent: 0 !important; font-weight: bolder !important } .a { width: 10em !important } h1 { text-indent: 1em !important; font-weight: 400 !important; font-style: normal !important } .b { display: inherit !important; font-style: bogus !important; font-weight: normal !important } .b .c { text-align: start !important } .a { width: auto !important } * { font-size: 1rem !important; font-weight: normal !important; text-indent: .5in !important } p.a { text-align: right !important; width: 50% !important; font-weight: bolder !important } div > p { font-weight: bold !important; font-style: bogus !important }
+html,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;div,,i1 | font-size=1rem font-weight=bold text-indent=48px width=10em | 
+html,,;body,,;p,b, | display=block font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;span,b, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;span,b,;p,c, | display=block font-size=80% font-weight=bold margin-left=2em text-align=left text-indent=0px | 
+html,,;body,,;p,b,;blockquote,,;span,b,;div,c, | font-size=1rem font-weight=bold margin-left=2em text-align=left text-indent=0px | 
+html,,;body,,;p,b,;blockquote,,;p,, | display=block font-size=80% font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;p,,;blockquote,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;p,,;span,c, | font-size=1rem font-weight=bold margin-left=2em text-align=left text-indent=0px | 
+html,,;body,,;p,b,;blockquote,,;p,,;div,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;blockquote,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;blockquote,,;div,, | font-size=1rem font-weight=normal text-indent=48px | 
+html,,;body,,;p,b,;blockquote,,;blockquote,,;div,c, | font-size=1rem font-weight=bold margin-left=2em text-align=left text-indent=0px | 
+html,,;body,,;p,b,;blockquote,,;blockquote,,;h1,c, | font-size=1rem font-style=normal font-weight=bold margin-left=2em text-align=left text-indent=0px | 
+=== random 21
+sheet div { font-style: normal; font-size: 14px; display: inherit } div.a > p.c { margin-left: 10%; margin: 1em 2em 3em; width: 10em } #i1 { display: block; text-indent: 2vw } blockquote p { display: inherit } .a p { width: 50% } .b { width: 30vw; font-size: 14px } span { text-align: start; margin: 1em 2em 3em } .a p { margin-left: auto } .c { text-align: justify; font-style: bogus; width: 30vw } #i1 span { text-indent: 1cm; margin-left: 1in } p.a { text-align: middle; font-weight: 400 } * { font-size: 14px; display: inherit } .c { width: auto; margin-left: auto; display: inline } span { width: auto }
+html,, | font-size=14px | 
+html,,;body,, | font-size=14px | 
+html,,;body,,;span,c, | display=inline font-size=14px margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-align=justify width=30% | 
+html,,;body,,;span,b, | font-size=14px margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=left width=30% | 
+html,,;body,,;span,b,;div,,i1 | display=block font-size=14px font-style=normal text-indent=2% | 
+html,,;body,,;span,b,;div,,i1;div,a, | font-size=14px font-style=normal | 
+html,,;body,,;span,b,;div,,i1;div,a,;p,b, | font-size=14px margin-left=0px width=50% | 
+html,,;body,,;span,b,;div,,i1;div,a,;span,,i1 | display=block font-size=14px margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-align=left text-indent=37.795px | 
+html,,;body,,;span,b,;div,,i1;span,b, | font-size=14px margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-align=left text-indent=37.795px width=30% | 
+html,,;body,,;span,b,;h1,, | font-size=14px | 
+html,,;body,,;span,b,;h1,,;span,,i1 | display=block font-size=14px margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=left text-indent=2% | 
+html,,;body,,;span,b,;h1,,;span,,i1;h1,a b, | font-size=14px width=30% | 
+html,,;body,,;span,b,;h1,,;span,, | font-size=14px margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=left | 
+html,,;body,,;span,b,;h1,,;span,,;h1,b, | font-size=14px width=30% | 
+html,,;body,,;span,b,;h1,,;span,,;div,a, | font-size=14px font-style=normal | 
+html,,;body,,;span,b,;h1,,;p,c, | display=inline font-size=14px margin-left=0px text-align=justify width=30% | 
+html,,;body,,;span,b,;h1,,;p,c,;span,,i1 | display=block font-size=14px margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=left text-indent=2% | 
+html,,;body,,;span,b,;h1,,;p,c,;p,, | font-size=14px | 
+html,,;body,,;span,b,;blockquote,,i1 | display=block font-size=14px text-indent=2% | 
+=== random 22
+sheet div p { font-size: 9pt !important; text-indent: 10mm !important } p { font-weight: 700 !important; margin: 0 !important; font-size: 80% !important } #i1 { text-align: left !important } .a:hover { font-size: 9pt !important; text-indent: 1em !important; display: block !important } blockquote p { text-indent: 5% !important } #i1 span { width: 30vw !important; text-indent: -1.5em !important } span { font-size: 80% !important; margin: 1em 2em 3em 4em !important; display: inherit !important } #i1 span { font-size: 1rem !important; width: 30vw !important; text-align: middle !important } * { font-style: italic !important } .c { text-align: middle !important; text-indent: 1em !important }
+html,, | font-style=italic | 
+html,,;body,, | font-style=italic | 
+html,,;body,,;p,, | font-size=80% font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;div,, | font-style=italic | 
+html,,;body,,;p,,;div,,;blockquote,,i1 | font-style=italic text-align=left | 
+html,,;body,,;p,,;div,,;blockquote,,i1;h1,a, | font-style=italic | 
+html,,;body,,;p,,;div,,;blockquote,,i1;span,,i1 | font-size=1rem font-style=italic margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-align=left text-indent=-1.5em width=30% | 
+html,,;body,,;p,,;p,, | font-size=80% font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,,;p,,;div,a b, | font-style=italic | 
+html,,;body,,;p,,;p,,;div,a b,;h1,c, | font-style=italic text-indent=1em | 
+html,,;body,,;p,,;p,,;div,a b,;blockquote,a b, | font-style=italic | 
+html,,;body,,;p,,;p,,;h1,a b, | font-style=italic | 
+html,,;body,,;p,,;p,,;span,, | font-size=80% font-style=italic margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em | 
+html,,;body,,;p,,;blockquote,a b, | font-style=italic | 
+html,,;body,,;span,c, | font-size=80% font-style=italic margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;span,c,;div,b, | font-style=italic | 
+html,,;body,,;span,c,;div,b,;div,a b, | font-style=italic | 
+html,,;body,,;span,c,;div,b,;h1,a, | font-style=italic | 
+html,,;body,,;span,c,;blockquote,, | font-style=italic | 
+html,,;body,,;span,c,;h1,c, | font-style=italic text-indent=1em | 
+=== random 23
+sheet div p { display: inherit !important; margin-left: 1in !important } #i1 span { margin-left: 1in !important } .b { font-style: italic !important } div p { font-weight: 400 !important; font-style: oblique !important; margin: 0 5% !important } * { text-align: center !important }
+html,, | text-align=center | 
+html,,;body,, | text-align=center | 
+html,,;body,,;div,,i1 | text-align=center | 
+html,,;body,,;blockquote,b, | font-style=italic text-align=center | 
+html,,;body,,;blockquote,b,;span,a b, | font-style=italic text-align=center | 
+html,,;body,,;blockquote,b,;span,a b,;div,, | text-align=center | 
+html,,;body,,;blockquote,b,;span,a b,;div,,;h1,, | text-align=center | 
+html,,;body,,;blockquote,b,;span,a b,;div,,;span,, | text-align=center | 
+html,,;body,,;blockquote,b,;span,a b,;div,,;span,,i1 | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c, | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;span,a b, | font-style=italic text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;span,a b,;div,c, | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;span,a b,;span,a, | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;span,a b,;h1,c, | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;h1,, | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;h1,,;p,a, | text-align=center | 
+html,,;body,,;blockquote,b,;blockquote,c,;h1,,;blockquote,c, | text-align=center | 
+=== random 24
+sheet #i1 span { font-size: 9pt; margin-left: 10% } .a:hover { text-indent: 5%; font-size: 1.2em; width: 10em } #i1 span { text-align: start } div > p { display: inherit; margin-left: 3px; text-align: justify } div { font-size: 1rem; margin-left: 1in; font-weight: bold } div > p { width: 10em; margin: 0 auto; text-indent: 1cm } #i1 span { font-weight: 700; width: auto } div > p { display: inherit; font-style: oblique } div.b { text-align: center; margin-left: 1in; display: none } .a { width: 50%; margin-left: 0 } span { margin: 1em 2em 3em; margin-left: 1in; width: auto } p.a { display: inline; margin-left: 2ex; font-style: oblique } .a p { text-indent: 5%; display: none }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,a b, | margin-left=0px width=50% | 
+html,,;body,,;div,c, | font-size=1rem font-weight=bold margin-left=96px | 
+html,,;body,,;div,c,;h1,c, |  | 
+html,,;body,,;div,c,;h1,c,;p,, |  | 
+html,,;body,,;div,c,;h1,c,;p,,;div,, | font-size=1rem font-weight=bold margin-left=96px | 
+html,,;body,,;div,c,;blockquote,b, |  | 
+html,,;body,,;div,c,;blockquote,b,;div,c, | font-size=1rem font-weight=bold margin-left=96px | 
+html,,;body,,;div,c,;blockquote,b,;div,c,;div,, | font-size=1rem font-weight=bold margin-left=96px | 
+html,,;body,,;div,c,;blockquote,b,;div,c,;p,, | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify text-indent=37.795px width=10em | 
+html,,;body,,;div,c,;blockquote,b,;blockquote,, |  | 
+html,,;body,,;div,c,;blockquote,b,;blockquote,,;span,, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em | 
+html,,;body,,;div,c,;blockquote,b,;blockquote,,;span,c, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em | 
+=== random 25
+sheet .a p { font-weight: 700 !important } h1 { width: 30vw !important; font-style: italic !important; text-align: middle !important } .b .c { display: inherit !important } .a p { margin-left: 0 !important; font-style: italic !important; margin: 0 !important } * { display: none !important } .c { font-style: normal !important } .b .c { margin: 0 auto !important; margin-left: 0 !important; font-style: oblique !important } #i1 span { display: none !important; text-align: right !important } .a p { text-indent: 1em !important } p.a { text-indent: 0 !important; font-weight: normal !important }
+html,, | display=none | 
+html,,;body,, | display=none | 
+html,,;body,,;h1,b, | display=none font-style=italic width=30% | 
+html,,;body,,;h1,b,;h1,c, | display=none font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;h1,b,;h1,c,;h1,c, | display=none font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;h1,b,;h1,c,;h1,c,;div,c, | display=none font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;h1,b,;h1,c,;h1,c,;blockquote,a b, | display=none | 
+html,,;body,,;h1,b,;h1,c,;h1,c,;span,a b, | display=none | 
+html,,;body,,;h1,b,;div,,i1 | display=none | 
+html,,;body,,;h1,b,;div,,i1;blockquote,, | display=none | 
+html,,;body,,;h1,b,;div,,i1;span,a b, | display=none text-align=right | 
+html,,;body,,;h1,b,;div,,i1;span,a b,;div,a b, | display=none | 
+html,,;body,,;h1,b,;div,,i1;span,a b,;div,c, | display=none font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;h1,b,;div,,i1;span,a b,;p,, | display=none font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=1em | 
+html,,;body,,;h1,b,;div,b, | display=none | 
+html,,;body,,;h1,b,;div,b,;p,,i1 | display=none | 
+html,,;body,,;h1,b,;div,b,;span,b, | display=none | 
+html,,;body,,;h1,b,;div,b,;span,b,;h1,a b, | display=none font-style=italic width=30% | 
+html,,;body,,;h1,b,;div,b,;h1,a, | display=none font-style=italic width=30% | 
+html,,;body,,;p,b, | display=none | 
+html,,;body,,;p,b,;span,, | display=none | 
+html,,;body,,;p,b,;span,,;span,a b, | display=none | 
+html,,;body,,;p,b,;span,,;span,a b,;h1,a, | display=none font-style=italic width=30% | 
+html,,;body,,;p,b,;span,,;span,a b,;p,b, | display=none font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=1em | 
+html,,;body,,;p,b,;span,,;span,a b,;span,,i1 | display=none | 
+html,,;body,,;p,b,;span,,;blockquote,, | display=none | 
+html,,;body,,;p,b,;span,,;blockquote,,;div,, | display=none | 
+html,,;body,,;p,b,;span,,;blockquote,,;p,, | display=none | 
+html,,;body,,;p,b,;span,,;h1,, | display=none font-style=italic width=30% | 
+html,,;body,,;p,b,;span,,;h1,,;span,c, | display=none font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,b,;span,,;span,,i1 | display=none | 
+html,,;body,,;p,b,;span,,;span,,i1;div,, | display=none | 
+html,,;body,,;p,b,;span,,;span,,i1;h1,a, | display=none font-style=italic width=30% | 
+html,,;body,,;p,b,;span,,;span,,i1;p,b, | display=none | 
+=== random 26
+sheet div.a > p.c { margin: 1em 0 } * { font-weight: bolder; margin: 1em 0; font-size: 1.2em } div p { margin-left: 3px; font-style: normal } div.b { text-align: middle } .b .c { font-weight: normal } .b { font-style: oblique; display: inherit; margin-left: 2ex }
+html,, | font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,, | font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;p,,i1 | font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;blockquote,,i1 | font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+=== random 27
+sheet .c { text-indent: 5%; font-style: oblique } .a p { display: block } div.a > p.c { display: inherit; text-indent: 0 } .a:hover { display: inline; font-weight: 1.5em; margin: 1em 0 } h1, .b { margin: 0 auto; font-style: oblique } .b { margin-left: 10%; width: 30vw; font-size: 1rem } div p { width: 30vw; text-align: right } #i1 { font-size: 1rem; text-indent: 0; display: block } p { font-weight: 700; margin-left: auto; display: inherit } span { width: auto } #i1 span { margin: 0 auto; margin-left: 1in } .c { font-weight: bold } #i1 { margin: 0 auto; font-style: oblique } * { font-style: bogus }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,c, | font-style=italic font-weight=bold margin-left=0px text-indent=5% | 
+html,,;body,,;p,c,;div,,i1 | display=block font-size=1rem font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=0px | 
+html,,;body,,;p,c,;div,,i1;blockquote,, |  | 
+html,,;body,,;p,c,;div,,i1;blockquote,,;span,,i1 | display=block font-size=1rem font-style=italic margin-bottom=0px margin-left=96px margin-right=0px margin-top=0px text-indent=0px | 
+html,,;body,,;p,c,;div,,i1;blockquote,,;div,, |  | 
+html,,;body,,;p,c,;div,,i1;blockquote,,;blockquote,, |  | 
+html,,;body,,;p,c,;div,,i1;h1,, | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;p,c,;div,,i1;h1,,;p,, | font-weight=bold margin-left=0px text-align=right width=30% | 
+html,,;body,,;p,c,;div,,i1;h1,,;h1,a b, | font-size=1rem font-style=italic margin-bottom=0px margin-left=10% margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;p,c,;div,,i1;div,, |  | 
+html,,;body,,;p,c,;div,,i1;div,,;p,, | font-weight=bold margin-left=0px text-align=right width=30% | 
+html,,;body,,;span,a, |  | 
+html,,;body,,;span,a,;p,a b, | display=block font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=10% margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;span,a,;p,a b,;span,a b, | font-size=1rem font-style=italic margin-bottom=0px margin-left=10% margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;span,a,;p,a b,;span,a b,;h1,,i1 | display=block font-size=1rem font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=0px | 
+html,,;body,,;span,a,;p,a b,;h1,a, | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;span,a,;p,a b,;h1,a,;p,b, | display=block font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=10% margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;span,a,;p,a b,;h1,a,;blockquote,c, | font-style=italic font-weight=bold text-indent=5% | 
+html,,;body,,;span,a,;blockquote,, |  | 
+html,,;body,,;span,a,;p,c, | display=block font-style=italic font-weight=bold margin-left=0px text-indent=5% | 
+=== random 28
+sheet div > p { margin: 0; margin-left: 0; width: auto } #i1 span { text-indent: 0; margin: 1em 2em 3em; text-align: center } span { text-indent: 3zz; font-style: bogus } h1 { font-size: 80%; margin: 1em 0; font-style: bogus } h1, .b { margin-left: 2em } div > p { margin-left: auto; display: inherit } p.a { text-indent: 1pc; width: 30vw } * { font-weight: normal; text-indent: 10mm; display: block } .b { font-size: 1.2em; font-weight: bold; width: 10em } div.b { text-align: start; width: 10em } #i1 span { font-style: normal; text-indent: -1.5em } h1 { font-style: normal; margin-left: 1in } .a:hover { margin-left: 0; display: none; margin: 0 auto } p.a { display: inherit } p { margin: 0 5%; margin-left: 2ex; display: inherit }
+html,, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;blockquote,, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;blockquote,,;h1,a, | display=block font-size=80% font-style=normal font-weight=normal margin-bottom=1em margin-left=96px margin-right=0px margin-top=1em text-indent=37.795px | 
+html,,;body,,;blockquote,,;h1,a,;blockquote,,i1 | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;blockquote,,;h1,a,;blockquote,,i1;h1,a, | display=block font-size=80% font-style=normal font-weight=normal margin-bottom=1em margin-left=96px margin-right=0px margin-top=1em text-indent=37.795px | 
+html,,;body,,;blockquote,,;h1,a,;blockquote,,i1;span,c, | display=block font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=-1.5em | 
+html,,;body,,;h1,b, | display=block font-size=1.2em font-style=normal font-weight=bold margin-bottom=1em margin-left=2em margin-right=0px margin-top=1em text-indent=37.795px width=10em | 
+html,,;body,,;h1,b,;div,a b, | display=block font-size=1.2em font-weight=bold margin-left=2em text-align=left text-indent=37.795px width=10em | 
+html,,;body,,;h1,b,;div,a b,;div,, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;h1,b,;div,a b,;div,,i1 | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;h1,b,;div,a b,;div,,i1;span,a b, | display=block font-size=1.2em font-style=normal font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=-1.5em width=10em | 
+html,,;body,,;h1,b,;div,a b,;div,,i1;p,,i1 | display=block font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=37.795px | 
+html,,;body,,;h1,b,;div,a b,;div,a, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;h1,b,;div,a b,;div,a,;p,a b, | display=block font-size=1.2em font-weight=bold margin-bottom=0px margin-left=2em margin-right=0px margin-top=0px text-indent=16px width=30% | 
+html,,;body,,;h1,b,;div,a b,;div,a,;h1,a, | display=block font-size=80% font-style=normal font-weight=normal margin-bottom=1em margin-left=96px margin-right=0px margin-top=1em text-indent=37.795px | 
+html,,;body,,;h1,b,;h1,, | display=block font-size=80% font-style=normal font-weight=normal margin-bottom=1em margin-left=96px margin-right=0px margin-top=1em text-indent=37.795px | 
+html,,;body,,;h1,b,;h1,b, | display=block font-size=1.2em font-style=normal font-weight=bold margin-bottom=1em margin-left=2em margin-right=0px margin-top=1em text-indent=37.795px width=10em | 
+html,,;body,,;h1,b,;h1,b,;span,, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;h1,b,;h1,b,;span,,;div,a, | display=block font-weight=normal text-indent=37.795px | 
+html,,;body,,;h1,b,;h1,b,;span,,;div,c, | display=block font-weight=normal text-indent=37.795px | 
+=== random 29
+sheet h1 { margin-left: 2ex; text-indent: 1pc; margin: 0 5% } div > p { font-weight: 1.5em; text-indent: 1pc } h1 { font-size: 80%; display: inline; margin: 1em 2em 3em 4em } p { margin-left: 1in; font-style: bogus } #i1 { font-size: 14px } .a p { width: 30vw; font-weight: 400; margin-left: 1in } #i1 { display: none } div.a > p.c { width: 50%; font-size: 9pt } p.a { text-align: justify; margin: 1em 0; margin-left: 2em } span { text-align: left; text-indent: 10mm } div > p { font-weight: 400 } #i1 { text-align: left; width: 50%; text-indent: -1.5em } h1 { font-style: oblique } .a:hover { text-align: left }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;blockquote,c, |  | 
+html,,;body,,;h1,, | display=inline font-size=80% font-style=italic margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px | 
+html,,;body,,;h1,,;h1,a b, | display=inline font-size=80% font-style=italic margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=16px | 
+html,,;body,,;h1,,;h1,a b,;blockquote,, |  | 
+html,,;body,,;h1,,;h1,a b,;span,c, | text-align=left text-indent=37.795px | 
+html,,;body,,;h1,,;h1,a b,;span,c,;span,a, | text-align=left text-indent=37.795px | 
+html,,;body,,;h1,,;h1,a b,;span,c,;span,c, | text-align=left text-indent=37.795px | 
+html,,;body,,;h1,,;p,a, | margin-bottom=1em margin-left=2em margin-right=0px margin-top=1em text-align=justify | 
+=== random 30
+sheet blockquote p { font-size: 14px !important } #i1 span { font-style: normal !important; text-indent: .5in !important } p.a { font-size: 1.2em !important; font-weight: 400 !important; text-indent: 0 !important } span { font-size: 1.2em !important; margin-left: 2em !important; display: inline !important } p { font-style: italic !important } .a { margin: 1em 0 !important; font-weight: normal !important; font-style: oblique !important } p { text-align: justify !important; display: inherit !important } span { font-size: 1rem !important; margin: 1em bogus !important } p.a { margin-left: 2em !important } .a:hover { font-size: 14px !important; font-style: bogus !important; margin-left: 1in !important } * { margin-left: 10% !important; text-indent: 1pc !important } .a p { margin: 1em 2em 3em 4em !important; font-style: oblique !important; margin-left: auto !important } .b .c { margin: 0 5% !important; font-size: 1rem !important } .c { margin-left: 3px !important } blockquote p { margin: 0 auto !important; font-weight: 1.5em !important; width: 50% !important } .c { text-indent: -1.5em !important; text-align: start !important } blockquote p { text-indent: 1pc !important }
+html,, | margin-left=10% text-indent=16px | 
+html,,;body,, | margin-left=10% text-indent=16px | 
+html,,;body,,;div,c, | margin-left=3px text-align=left text-indent=-1.5em | 
+html,,;body,,;div,c,;div,a b, | font-style=italic font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=16px | 
+html,,;body,,;div,c,;div,a b,;div,, | margin-left=10% text-indent=16px | 
+html,,;body,,;span,,i1 | display=inline font-size=1rem margin-left=2em text-indent=16px | 
+=== random 31
+sheet div { margin-left: 1in; margin: 0; text-indent: 3zz } .a p { font-style: italic; display: none; width: 10em } #i1 { font-size: 1.2em } .b { width: auto; display: inherit; text-align: right } h1, .b { width: 50% } .a { text-indent: 2vw; font-weight: 700; display: inherit } .a p { width: auto; margin: 1em 2em 3em } h1 { font-weight: normal; margin-left: 0 } span { margin: 0 5%; font-style: normal } .c { width: auto; font-weight: 1.5em } #i1 { font-size: 1.2em } div { font-size: 1rem } div > p { text-indent: 1pc; display: inherit } div.a > p.c { width: 10em; text-indent: 1pc; font-style: oblique } div { text-indent: 10mm; margin: 0 auto } span { margin-left: 1in; width: auto } p { margin: 1em bogus } div.a > p.c { margin-left: auto; font-weight: normal } .a p { margin: 1em bogus; width: 30vw }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,c, |  | 
+html,,;body,,;p,c,;p,, |  | 
+html,,;body,,;p,c,;p,,;span,a b, | font-style=normal font-weight=bold margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px text-align=right text-indent=2% width=50% | 
+html,,;body,,;p,c,;p,,;span,a b,;span,a, | font-style=normal font-weight=bold margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px text-indent=2% | 
+html,,;body,,;p,c,;p,,;span,a b,;h1,a, | font-weight=bold margin-left=0px text-indent=2% width=50% | 
+html,,;body,,;p,c,;p,,;span,a b,;h1,a b, | font-weight=bold margin-left=0px text-align=right text-indent=2% width=50% | 
+html,,;body,,;p,c,;p,,;blockquote,,i1 | font-size=1.2em | 
+html,,;body,,;p,c,;p,,;blockquote,,i1;span,,i1 | font-size=1.2em font-style=normal margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px | 
+html,,;body,,;p,c,;p,,;blockquote,,i1;blockquote,b, | text-align=right width=50% | 
+html,,;body,,;p,c,;span,c, | font-style=normal margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px | 
+html,,;body,,;p,c,;span,c,;div,b, | font-size=1rem margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=37.795px width=50% | 
+html,,;body,,;p,c,;span,c,;div,b,;span,c, | font-style=normal margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px | 
+html,,;body,,;p,c,;span,c,;div,b,;h1,a b, | font-weight=bold margin-left=0px text-align=right text-indent=2% width=50% | 
+html,,;body,,;p,c,;span,c,;h1,c, | font-weight=normal margin-left=0px width=50% | 
+html,,;body,,;p,c,;h1,a b, | font-weight=bold margin-left=0px text-align=right text-indent=2% width=50% | 
+html,,;body,,;p,c,;h1,a b,;span,, | font-style=normal margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px | 
+html,,;body,,;p,c,;h1,a b,;span,,;p,, | display=none font-style=italic margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;p,c,;h1,a b,;span,,;span,a, | font-style=normal font-weight=bold margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px text-indent=2% | 
+html,,;body,,;p,,i1 | font-size=1.2em | 
+html,,;body,,;p,,i1;h1,a b, | font-weight=bold margin-left=0px text-align=right text-indent=2% width=50% | 
+html,,;body,,;p,,i1;h1,a b,;h1,, | font-weight=normal margin-left=0px width=50% | 
+html,,;body,,;p,,i1;h1,a b,;h1,,;p,, | display=none font-style=italic margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;p,,i1;h1,a b,;h1,,;h1,, | font-weight=normal margin-left=0px width=50% | 
+html,,;body,,;p,,i1;h1,a b,;span,,i1 | font-size=1.2em font-style=normal margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px | 
+html,,;body,,;p,,i1;h1,a b,;span,,i1;p,a, | display=none font-style=italic font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=2% width=30% | 
+html,,;body,,;p,,i1;h1,a b,;span,,i1;p,b, | display=none font-style=italic margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=right width=30% | 
+html,,;body,,;p,,i1;blockquote,, |  | 
+html,,;body,,;p,,i1;blockquote,,;blockquote,,i1 | font-size=1.2em | 
+html,,;body,,;p,,i1;blockquote,,;blockquote,,i1;span,a, | font-style=normal font-weight=bold margin-bottom=0px margin-left=96px margin-right=5% margin-top=0px text-indent=2% | 
+html,,;body,,;p,,i1;blockquote,,;blockquote,,i1;p,a, | font-weight=bold text-indent=2% | 
+html,,;body,,;p,,i1;blockquote,,;div,, | font-size=1rem margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=37.795px | 
+=== random 32
+sheet .b { margin-left: auto } .a:hover { margin: 1em 0; display: none; text-align: middle } #i1 { text-indent: 10mm; width: 30vw } p.a { width: 50% } span { margin: 0; font-size: 80%; text-align: justify } * { font-size: 14px } div p { margin-left: 10%; font-size: 14px } span { margin-left: 3px; margin: 1em 2em 3em 4em; text-indent: 10mm } h1, .b { margin: 0; width: 10em; text-indent: 0 }
+html,, | font-size=14px | 
+html,,;body,, | font-size=14px | 
+html,,;body,,;h1,a b, | font-size=14px margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=0px width=10em | 
+html,,;body,,;span,, | font-size=80% margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-align=justify text-indent=37.795px | 
+html,,;body,,;span,,;blockquote,c, | font-size=14px | 
+=== random 33
+sheet div.b { font-style: bogus !important; font-weight: bolder !important; text-indent: .5in !important } h1, .b { margin-left: 1in !important } .b .c { font-style: oblique !important; text-indent: 2vw !important; font-weight: 400 !important } * { margin-left: 2ex !important; text-indent: 1em !important } * { margin: 1em 2em 3em !important }
+html,, | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,, | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,, | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;h1,, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1 | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1;blockquote,,i1 | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1;blockquote,,i1;p,b, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1;blockquote,,i1;span,, | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1;span,a b, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1;span,a b,;p,a, | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;blockquote,,i1;span,a b,;div,b, | font-weight=bold margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=48px | 
+html,,;body,,;div,,;span,,i1 | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;span,,i1;div,, | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;span,,i1;div,,;span,,i1 | margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;span,,i1;div,,;h1,, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,,;span,,i1;div,,;h1,a b, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=1em | 
+html,,;body,,;div,b, | font-weight=bold margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=48px | 
+html,,;body,,;div,b,;h1,a, | margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-indent=1em | 
+=== random 34
+sheet #i1 { margin: 0 } .c { margin-left: 2em; display: inline; font-style: normal } #i1 { font-style: italic; margin-left: 3px; margin: 1em bogus } .b .c { font-weight: normal; width: 30vw; font-size: 9pt } blockquote p { font-size: 80% } span { font-style: oblique } div > p { margin-left: 2ex; display: none } * { font-style: bogus; width: 10em; margin-left: 2em } div.b { display: none; font-size: 9pt } div.a > p.c { display: none } p { text-align: justify; width: auto; display: none } * { font-size: 1.2em } #i1 span { width: 10em; margin-left: auto; font-style: bogus }
+html,, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,,;p,, | display=none font-size=1.2em margin-left=2em text-align=justify width=10em | 
+html,,;body,,;h1,,;p,,;blockquote,, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,,;div,,i1 | font-size=1.2em font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;h1,,;div,,i1;blockquote,a, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,,;div,,i1;blockquote,a,;blockquote,, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,,;div,,i1;blockquote,a,;p,, | display=none font-size=80% margin-left=2em text-align=justify width=10em | 
+html,,;body,,;h1,,;div,,i1;blockquote,a,;div,,i1 | font-size=1.2em font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;h1,,;div,,i1;span,, | font-size=1.2em font-style=italic margin-left=0px width=10em | 
+html,,;body,,;h1,,;blockquote,, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,,;blockquote,,;div,,i1 | font-size=1.2em font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;h1,,;blockquote,,;div,,i1;p,b, | display=none font-size=80% margin-left=1em text-align=justify width=10em | 
+html,,;body,,;h1,,;blockquote,,;div,,i1;h1,a b, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;h1,,;blockquote,,;div,,i1;div,,i1 | font-size=1.2em font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;h1,,;blockquote,,;h1,c, | display=inline font-size=1.2em font-style=normal margin-left=2em width=10em | 
+html,,;body,,;h1,,;blockquote,,;h1,c,;p,,i1 | display=none font-size=80% font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px text-align=justify width=10em | 
+html,,;body,,;h1,,;blockquote,,;p,, | display=none font-size=80% margin-left=2em text-align=justify width=10em | 
+html,,;body,,;h1,,;blockquote,,;p,,;span,c, | display=inline font-size=1.2em font-style=normal margin-left=2em width=10em | 
+html,,;body,,;span,a, | font-size=1.2em font-style=italic margin-left=2em width=10em | 
+html,,;body,,;span,a,;h1,a b, | font-size=1.2em margin-left=2em width=10em | 
+html,,;body,,;span,a,;h1,a b,;div,b, | display=none font-size=9pt margin-left=2em width=10em | 
+html,,;body,,;span,a,;h1,a b,;div,b,;p,,i1 | display=none font-size=1.2em font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px text-align=justify width=10em | 
+html,,;body,,;span,a,;h1,a b,;div,b,;blockquote,c, | display=inline font-size=9pt font-style=normal font-weight=normal margin-left=2em width=30% | 
+html,,;body,,;span,a,;h1,a b,;div,b,;p,, | display=none font-size=1.2em margin-left=1em text-align=justify width=10em | 
+html,,;body,,;span,a,;p,a, | display=none font-size=1.2em margin-left=2em text-align=justify width=10em | 
+=== random 35
+sheet * { font-style: oblique !important; margin: 0 !important; text-align: left !important } p { text-indent: 0 !important; margin-left: 2ex !important } h1, .b { display: block !important; text-align: justify !important; margin: 1em 2em 3em 4em !important } h1, .b { text-align: right !important; margin-left: 2em !important } .a:hover { text-indent: 0 !important } h1, .b { margin: 0 !important } .a p { text-align: right !important } div { font-weight: 400 !important; text-align: left !important } p.a { font-size: 80% !important } div.b { font-size: 1rem !important; font-style: bogus !important } span { font-style: normal !important; margin: 1em 0 !important; font-size: 9pt !important } .a p { text-indent: .5in !important; margin: 1em 2em 3em !important } .b { text-align: middle !important; display: inherit !important; margin-left: auto !important } .b { margin: 1em 0 !important } h1, .b { font-weight: bolder !important; font-size: 1.2em !important; display: inline !important } h1, .b { margin-left: 10% !important } h1, .b { font-size: 1rem !important; font-weight: 700 !important; margin: 0 !important } span { font-weight: bolder !important; margin: 0 !important; text-indent: 1em !important } p { text-indent: 5% !important; display: inherit !important; font-weight: 700 !important } div p { display: none !important; font-weight: 700 !important; font-size: 14px !important }
+html,, | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left | 
+html,,;body,, | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left | 
+html,,;body,,;p,, | font-style=italic font-weight=bold margin-bottom=0px margin-left=1em margin-right=0px margin-top=0px text-align=left text-indent=5% | 
+html,,;body,,;p,,;blockquote,,i1 | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left | 
+html,,;body,,;p,,;blockquote,,i1;blockquote,c, | font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left | 
+html,,;body,,;p,,;blockquote,,i1;blockquote,c,;h1,c, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;p,,;blockquote,,i1;blockquote,c,;div,a b, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;p,,;blockquote,,i1;span,,i1 | font-size=9pt font-style=normal font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left text-indent=1em | 
+html,,;body,,;p,,;blockquote,,i1;span,,i1;h1,a, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;p,,;blockquote,,i1;span,,i1;blockquote,b, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;p,,;blockquote,,i1;span,,i1;h1,b, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;p,,;h1,, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;blockquote,b, | display=inline font-size=1rem font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right | 
+html,,;body,,;blockquote,b,;div,,i1 | font-style=italic font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left | 
+=== random 36
+sheet #i1 span { width: 50%; display: inline } .a p { text-indent: 5%; text-align: start } .a p { font-style: normal } * { text-indent: 3zz } blockquote p { font-weight: 400; margin: 0 5% }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;blockquote,b, |  | 
+html,,;body,,;blockquote,b,;span,,i1 |  | 
+html,,;body,,;blockquote,b,;span,,i1;span,a b, | display=inline width=50% | 
+html,,;body,,;blockquote,b,;span,,i1;span,a b,;span,, | display=inline width=50% | 
+html,,;body,,;blockquote,b,;span,,i1;span,a b,;span,a b, | display=inline width=50% | 
+html,,;body,,;blockquote,b,;span,,i1;span,a b,;p,, | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=left text-indent=5% | 
+html,,;body,,;blockquote,b,;blockquote,, |  | 
+html,,;body,,;blockquote,b,;blockquote,,;span,c, |  | 
+html,,;body,,;blockquote,b,;blockquote,,;span,c,;div,c, |  | 
+html,,;body,,;blockquote,b,;blockquote,,;span,c,;span,, |  | 
+html,,;body,,;blockquote,b,;blockquote,,;p,b, | font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px | 
+html,,;body,,;blockquote,b,;blockquote,,;p,b,;blockquote,, |  | 
+html,,;body,,;blockquote,b,;h1,a b, |  | 
+html,,;body,,;blockquote,b,;h1,a b,;h1,, |  | 
+html,,;body,,;blockquote,b,;h1,a b,;span,c, |  | 
+html,,;body,,;blockquote,b,;h1,a b,;span,c,;p,a b, | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=left text-indent=5% | 
+html,,;body,,;blockquote,b,;h1,a b,;span,c,;p,,i1 | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=left text-indent=5% | 
+html,,;body,,;blockquote,b,;h1,a b,;span,c,;blockquote,, |  | 
+html,,;body,,;blockquote,b,;h1,a b,;span,b, |  | 
+html,,;body,,;blockquote,b,;h1,a b,;span,b,;span,a b, |  | 
+html,,;body,,;blockquote,b,;h1,a b,;span,b,;p,, | font-style=normal font-weight=normal margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=left text-indent=5% | 
+html,,;body,,;h1,a, |  | 
+html,,;body,,;h1,a,;p,b, | font-style=normal text-align=left text-indent=5% | 
+html,,;body,,;h1,a,;p,b,;h1,a b, |  | 
+html,,;body,,;h1,a,;p,b,;h1,a b,;div,,i1 |  | 
+html,,;body,,;h1,a,;div,a, |  | 
+html,,;body,,;h1,a,;div,a,;p,a b, | font-style=normal text-align=left text-indent=5% | 
+html,,;body,,;h1,a,;div,a,;p,a b,;span,, |  | 
+html,,;body,,;h1,a,;div,a,;p,a b,;span,a, |  | 
+html,,;body,,;h1,a,;div,a,;blockquote,a, |  | 
+html,,;body,,;h1,a,;div,a,;h1,, |  | 
+html,,;body,,;h1,a,;div,a,;h1,,;span,a b, |  | 
+html,,;body,,;h1,a,;div,a,;h1,,;h1,a b, |  | 
+=== random 37
+sheet * { text-align: middle; font-size: 80% } p.a { font-size: 9pt } h1, .b { text-indent: .5in; font-weight: normal } .a:hover { margin: 0 5%; text-align: left } .c { font-weight: 700 } * { margin: 0; text-indent: -1.5em; display: inline } #i1 { display: none; font-size: 1.2em; text-indent: 5% } p.a { text-align: right } .c { font-style: normal; font-weight: 400; width: 10em } .a p { margin-left: 2ex; display: inline } .a p { font-style: bogus; display: inline; font-size: 1.2em } div.a > p.c { text-align: left; font-size: 1rem; width: 10em } div.a > p.c { margin: 0 auto; text-indent: 1em; display: block } #i1 span { margin: 1em 0; font-size: 1rem; text-align: middle }
+html,, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,,;p,c, | display=inline font-size=80% font-style=normal font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=10em | 
+html,,;body,,;p,c,;span,c, | display=inline font-size=80% font-style=normal font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=10em | 
+html,,;body,,;p,c,;span,c,;span,, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,,;p,c,;span,c,;span,,;div,,i1 | display=none font-size=1.2em margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=5% | 
+html,,;body,,;p,c,;span,c,;span,,;blockquote,,i1 | display=none font-size=1.2em margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=5% | 
+html,,;body,,;p,c,;span,,i1 | display=none font-size=1.2em margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=5% | 
+html,,;body,,;p,c,;span,,i1;h1,a, | display=inline font-size=80% font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | 
+html,,;body,,;p,c,;span,,i1;h1,a,;span,a b, | display=inline font-size=1rem font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=48px | 
+html,,;body,,;p,c,;span,a, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,,;p,c,;span,a,;span,c, | display=inline font-size=80% font-style=normal font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em width=10em | 
+html,,;body,,;p,c,;span,a,;div,, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,,;p,c,;span,a,;span,a, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,,;p,c,;span,a,;span,a,;blockquote,,i1 | display=none font-size=1.2em margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=5% | 
+html,,;body,,;p,c,;span,a,;span,a,;span,, | display=inline font-size=80% margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=-1.5em | 
+html,,;body,,;p,c,;span,a,;span,a,;h1,b, | display=inline font-size=80% font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | 
+html,,;body,,;p,c,;p,a, | display=inline font-size=9pt margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=-1.5em | 
+html,,;body,,;p,c,;p,a,;p,c, | display=inline font-size=1.2em font-style=normal font-weight=normal margin-bottom=0px margin-left=1em margin-right=0px margin-top=0px text-indent=-1.5em width=10em | 
+html,,;body,,;p,c,;p,a,;p,c,;blockquote,b, | display=inline font-size=80% font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | 
+html,,;body,,;p,c,;p,a,;p,c,;h1,b, | display=inline font-size=80% font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | 
+html,,;body,,;p,c,;p,a,;h1,, | display=inline font-size=80% font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | 
+html,,;body,,;p,c,;p,a,;h1,b, | display=inline font-size=80% font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | 
+=== random 38
+sheet .a p { font-weight: bold !important; margin: 1em 0 !important; width: 10em !important } .b .c { text-align: left !important; width: auto !important } .c { text-indent: 2vw !important } div p { font-weight: bold !important; font-size: 1.2em !important; width: 30vw !important } .c { text-indent: 1em !important } div p { display: block !important } * { width: 30vw !important }
+html,, | width=30% | 
+html,,;body,, | width=30% | 
+html,,;body,,;blockquote,, | width=30% | 
+html,,;body,,;blockquote,,;h1,, | width=30% | 
+html,,;body,,;blockquote,,;h1,,;span,, | width=30% | 
+html,,;body,,;blockquote,,;h1,,;blockquote,, | width=30% | 
+html,,;body,,;blockquote,,;blockquote,,i1 | width=30% | 
+html,,;body,,;blockquote,,;blockquote,,i1;p,, | width=30% | 
+html,,;body,,;blockquote,,;blockquote,,i1;div,, | width=30% | 
+html,,;body,,;blockquote,,;blockquote,,i1;div,,;h1,b, | width=30% | 
+html,,;body,,;div,a b, | width=30% | 
+html,,;body,,;div,a b,;blockquote,, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;blockquote,, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;blockquote,,;p,, | display=block font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em width=10em | 
+html,,;body,,;div,a b,;blockquote,,;blockquote,,;span,b, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;div,, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;div,,;h1,b, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;div,,;h1,a, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;blockquote,b, | width=30% | 
+html,,;body,,;div,a b,;blockquote,,;blockquote,b,;div,c, | text-align=left text-indent=1em width=30% | 
+html,,;body,,;div,a b,;blockquote,,;blockquote,b,;p,,i1 | display=block font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em width=10em | 
+html,,;body,,;div,a b,;p,a b, | display=block font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em width=10em | 
+html,,;body,,;div,a b,;p,a b,;p,b, | display=block font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em width=10em | 
+html,,;body,,;div,a b,;p,a b,;p,b,;span,b, | width=30% | 
+html,,;body,,;div,a b,;p,a b,;blockquote,c, | text-align=left text-indent=1em width=30% | 
+html,,;body,,;div,a b,;p,a b,;blockquote,c,;span,a, | width=30% | 
+html,,;body,,;div,a b,;p,a b,;blockquote,c,;p,, | display=block font-size=1.2em font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em width=10em | 
+html,,;body,,;div,a b,;p,a b,;blockquote,c,;h1,c, | text-align=left text-indent=1em width=30% | 
+html,,;body,,;div,a b,;p,a b,;div,b, | width=30% | 
+html,,;body,,;div,a b,;span,b, | width=30% | 
+html,,;body,,;div,a b,;span,b,;blockquote,a b, | width=30% | 
+=== random 39
+sheet div.b { font-weight: normal; text-indent: -1.5em } #i1 { margin: 1em bogus; display: block; font-weight: 400 } * { margin: 1em 2em 3em; text-align: center; font-size: 14px } .a:hover { font-weight: 1.5em; display: block; margin: 1em 2em 3em } div { text-indent: .5in; margin-left: 10% } .b .c { font-style: italic; margin: 1em 0; font-weight: 700 } * { display: inherit; text-indent: 0 } div.b { text-align: left; font-size: 80% } span { font-size: 9pt } .a:hover { text-indent: 3zz; margin: 1em bogus } .b .c { width: 30vw } p { margin-left: 1in } .a { display: block; font-weight: 1.5em; font-style: oblique } div.b { width: 10em; margin-left: 1in } .a { text-align: center; margin: 1em 0; font-size: 14px } div { text-indent: 1em; font-size: 14px } blockquote p { text-indent: 5%; font-weight: bold; font-style: italic } * { font-weight: 400; text-indent: 5% } #i1 { display: none; font-style: italic; margin: 0 }
+html,, | font-size=14px font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+html,,;body,, | font-size=14px font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;p,b, | font-size=14px font-weight=normal margin-bottom=3em margin-left=96px margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;p,b,;div,a b, | display=block font-size=80% font-style=italic font-weight=normal margin-bottom=1em margin-left=96px margin-right=0px margin-top=1em text-align=left text-indent=-1.5em width=10em | 
+html,,;body,,;p,b,;div,a b,;span,a b, | display=block font-size=14px font-style=italic font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;p,b,;div,a b,;span,a b,;blockquote,, | font-size=14px font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;p,b,;div,a b,;h1,a, | display=block font-size=14px font-style=italic font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;p,b,;div,a b,;h1,a,;span,, | font-size=9pt font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;p,b,;div,a b,;h1,a,;blockquote,,i1 | display=none font-size=14px font-style=italic font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=center text-indent=5% | 
+html,,;body,,;p,b,;div,a b,;h1,a,;h1,, | font-size=14px font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+html,,;body,,;div,, | font-size=14px font-weight=normal margin-bottom=3em margin-left=10% margin-right=2em margin-top=1em text-align=center text-indent=1em | 
+html,,;body,,;div,,;h1,b, | font-size=14px font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center text-indent=5% | 
+=== random 40
+sheet .a { font-size: 9pt } blockquote p { font-style: italic } p { font-size: 1rem } span { display: inherit } div { text-align: start; margin: 1em bogus; font-style: normal } .a:hover { margin-left: 10%; text-indent: -1.5em } #i1 span { font-size: 1rem } div.b { margin: 1em bogus; margin-left: 2ex } div.b { text-align: left; width: 10em; text-indent: 5% } div.a > p.c { text-indent: 0; display: block; font-weight: 700 } h1, .b { margin-left: 10%; font-weight: 400 } span { margin: 0 auto } .b .c { text-indent: 5%; text-align: center } h1, .b { text-align: middle; display: inherit } h1 { text-indent: .5in; display: block; font-weight: 700 } .a p { text-indent: .5in; font-size: 9pt; font-weight: 700 } p.a { font-style: bogus; margin: 1em 2em 3em 4em } #i1 span { text-indent: 10mm; width: 30vw }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,b, | display=block font-weight=normal margin-left=10% text-indent=48px | 
+html,,;body,,;span,b, | font-weight=normal margin-bottom=0px margin-left=10% margin-right=0px margin-top=0px | 
+html,,;body,,;span,b,;blockquote,b, | font-weight=normal margin-left=10% | 
+html,,;body,,;span,b,;blockquote,b,;blockquote,a b, | font-size=9pt font-weight=normal margin-left=10% | 
+html,,;body,,;span,b,;blockquote,b,;blockquote,a b,;p,, | font-size=9pt font-style=italic font-weight=bold text-indent=48px | 
+html,,;body,,;span,b,;div,a, | font-size=9pt font-style=normal text-align=left | 
+html,,;body,,;span,b,;div,a,;h1,b, | display=block font-weight=normal margin-left=10% text-indent=48px | 
+html,,;body,,;span,b,;div,a,;h1,b,;span,,i1 | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;span,b,;div,a,;h1,b,;span,, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px | 
+html,,;body,,;span,b,;div,a,;p,b, | font-size=9pt font-weight=bold margin-left=10% text-indent=48px | 
+html,,;body,,;span,b,;div,a,;p,b,;div,a b, | font-size=9pt font-style=normal font-weight=normal margin-left=1em text-align=left text-indent=5% width=10em | 
+html,,;body,,;span,b,;div,a,;blockquote,, |  | 
+html,,;body,,;span,b,;div,a,;blockquote,,;span,c, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=center text-indent=5% | 
+=== random 41
+sheet div p { text-indent: 5% } h1 { margin: 1em 0 } .a:hover { font-size: 1.2em } div p { font-style: normal; display: none; margin-left: 2ex } blockquote p { font-size: 14px } div.b { text-indent: 2vw } .a p { text-indent: -1.5em; font-style: italic } blockquote p { font-size: 1.2em } .c { font-size: 1rem } .b { font-size: 1rem; margin-left: auto } .a { width: 10em; display: block; margin-left: 3px } .c { display: inline } h1, .b { text-indent: 10mm } div p { width: auto; text-indent: 1cm; margin-left: 2ex } h1, .b { margin: 1em 0; width: 50% } div { width: auto; margin: 1em 2em 3em 4em } blockquote p { text-align: right; margin-left: 1in; display: block } div.a > p.c { text-align: justify }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;div,, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em | 
+html,,;body,,;p,,i1 |  | 
+html,,;body,,;p,,i1;blockquote,, |  | 
+html,,;body,,;p,,i1;blockquote,,;span,, |  | 
+html,,;body,,;p,,i1;blockquote,,;span,,;div,b, | font-size=1rem margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=2% width=50% | 
+html,,;body,,;p,,i1;blockquote,,;span,,;p,, | display=block font-size=1.2em margin-left=96px text-align=right | 
+html,,;body,,;p,,i1;blockquote,,;p,,i1 | display=block font-size=1.2em margin-left=96px text-align=right | 
+html,,;body,,;p,,i1;blockquote,,;span,b, | font-size=1rem margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=37.795px width=50% | 
+html,,;body,,;p,,i1;blockquote,,;span,b,;h1,, | margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=37.795px width=50% | 
+html,,;body,,;p,,i1;blockquote,,;span,b,;div,b, | font-size=1rem margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=2% width=50% | 
+html,,;body,,;p,,i1;blockquote,,;span,b,;span,c, | display=inline font-size=1rem | 
+=== random 42
+sheet h1 { font-style: normal; font-size: 9pt } span { margin-left: 2em; font-style: italic; display: block } div > p { width: auto; font-size: 9pt } h1 { text-align: justify } div p { text-indent: 1em } p { text-align: justify; font-style: normal } div.b { margin-left: 2ex; display: inherit; font-weight: 400 } .a { margin: 1em bogus; font-style: normal; font-weight: normal } p { display: inherit; width: auto } div > p { display: inline; font-size: 14px }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;span,b, | display=block font-style=italic margin-left=2em | 
+html,,;body,,;span,b,;h1,, | font-size=9pt font-style=normal text-align=justify | 
+html,,;body,,;span,b,;h1,,;p,a b, | font-style=normal font-weight=normal text-align=justify | 
+html,,;body,,;span,b,;h1,,;p,a, | font-style=normal font-weight=normal text-align=justify | 
+html,,;body,,;span,b,;h1,,;p,a,;span,, | display=block font-style=italic margin-left=2em | 
+html,,;body,,;span,b,;h1,,;span,b, | display=block font-style=italic margin-left=2em | 
+html,,;body,,;span,b,;h1,,;span,b,;span,a, | display=block font-style=normal font-weight=normal margin-left=2em | 
+html,,;body,,;span,b,;h1,,;span,b,;blockquote,, |  | 
+html,,;body,,;span,b,;h1,,;span,b,;h1,c, | font-size=9pt font-style=normal text-align=justify | 
+html,,;body,,;span,b,;span,, | display=block font-style=italic margin-left=2em | 
+html,,;body,,;span,b,;span,,;p,a, | font-style=normal font-weight=normal text-align=justify | 
+html,,;body,,;h1,,i1 | font-size=9pt font-style=normal text-align=justify | 
+=== random 43
+sheet .a { margin-left: auto !important; font-weight: 700 !important; font-style: bogus !important } p.a { display: inherit !important; font-weight: bold !important; margin-left: 10% !important } .c { display: none !important; margin: 1em 2em 3em !important } #i1 span { margin-left: auto !important; text-indent: 5% !important } h1 { width: auto !important; margin: 0 5% !important } div { font-size: 9pt !important } div { font-size: 9pt !important } .b { font-weight: bold !important; margin: 1em 0 !important } .a { text-indent: 2vw !important; margin: 1em 0 !important; text-align: justify !important } div { font-style: italic !important; width: auto !important } p { font-weight: bold !important } div p { display: none !important; margin: 1em 0 !important; font-weight: 400 !important } div { text-indent: 0 !important; text-align: center !important; font-weight: 400 !important } #i1 { display: inherit !important; width: 10em !important; text-indent: 1em !important } .a:hover { margin-left: 1in !important; margin: 1em 0 !important } .a:hover { text-indent: 0 !important } h1, .b { display: none !important; font-style: italic !important; margin-left: 0 !important } div > p { text-indent: 3zz !important }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;blockquote,, |  | 
+html,,;body,,;blockquote,,;p,a, | font-weight=bold margin-bottom=1em margin-left=10% margin-right=0px margin-top=1em text-align=justify text-indent=2% | 
+html,,;body,,;h1,, | display=none font-style=italic margin-bottom=0px margin-left=0px margin-right=5% margin-top=0px | 
+html,,;body,,;h1,,;div,a b, | display=none font-size=9pt font-style=italic text-align=justify text-indent=2% | font-weight margin-bottom margin-left margin-right margin-top
+html,,;body,,;h1,,;div,a b,;span,, |  | 
+html,,;body,,;h1,,;div,a b,;span,,;span,c, | display=none margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;span,,;span,a b, | display=none font-style=italic text-align=justify text-indent=2% | font-weight margin-bottom margin-left margin-right margin-top
+html,,;body,,;h1,,;div,a b,;span,,;p,b, | display=none font-style=italic font-weight=bold margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;span,c, | display=none margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;span,c,;p,, | display=none font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;span,c,;p,c, | display=none font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;p,c, | display=none font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;p,c,;p,, | display=none font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;h1,,;div,a b,;p,c,;p,a, | display=none font-weight=bold margin-bottom=1em margin-left=10% margin-right=0px margin-top=1em text-align=justify text-indent=2% | 
+html,,;body,,;h1,,;div,a b,;p,c,;p,c, | display=none font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+=== random 44
+sheet h1, .b { width: auto; margin-left: auto } span { text-indent: 0 } h1, .b { font-style: oblique; font-size: 14px } .b .c { width: 10em } .c { font-weight: 700; margin: 1em 2em 3em 4em } .c { margin: 0; width: 30vw; margin-left: 3px } * { font-size: 1rem } div p { margin-left: 10%; margin: 1em 0 } .b { font-size: 80%; text-indent: 1pc } h1, .b { margin-left: 0 } div.a > p.c { text-align: left; width: auto; font-style: bogus } .a:hover { display: inherit; font-weight: bold } div { font-weight: normal; display: inherit; margin: 1em 0 } div > p { font-weight: normal; font-style: italic } .a p { margin: 1em 0; margin-left: 0; display: none } .a:hover { margin-left: 0; width: auto; text-align: left } div.b { display: inherit } div p { text-indent: .5in; margin: 0; font-style: italic }
+html,, | font-size=1rem | 
+html,,;body,, | font-size=1rem | 
+html,,;body,,;blockquote,b, | font-size=80% font-style=italic margin-left=0px text-indent=16px | 
+html,,;body,,;blockquote,b,;p,c, | font-size=1rem font-weight=bold margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;blockquote,b,;p,c,;h1,a b, | font-size=80% font-style=italic margin-left=0px text-indent=16px | 
+html,,;body,,;blockquote,b,;p,c,;h1,a b,;h1,a, | font-size=14px font-style=italic margin-left=0px | 
+html,,;body,,;blockquote,b,;p,c,;h1,a b,;span,a, | font-size=1rem text-indent=0px | 
+html,,;body,,;blockquote,b,;p,c,;h1,a b,;div,c, | font-size=1rem font-weight=bold margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;blockquote,b,;p,c,;div,c, | font-size=1rem font-weight=bold margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px width=10em | 
+html,,;body,,;blockquote,b,;p,c,;div,c,;p,, | font-size=1rem font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | font-style
+html,,;body,,;blockquote,b,;p,c,;div,c,;span,a, | font-size=1rem text-indent=0px | 
+html,,;body,,;blockquote,b,;p,c,;div,a, | font-size=1rem font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;blockquote,b,;p,c,;div,a,;span,c, | font-size=1rem font-weight=bold margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px text-indent=0px width=10em | 
+html,,;body,,;blockquote,b,;p,c,;div,a,;p,b, | display=none font-size=80% font-style=italic font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=16px | 
+html,,;body,,;blockquote,b,;p,c,;div,a,;div,, | font-size=1rem font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+html,,;body,,;blockquote,b,;div,b, | font-size=80% font-style=italic font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em text-indent=16px | 
+html,,;body,,;blockquote,b,;div,b,;p,,i1 | font-size=1rem font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=48px | font-style
+html,,;body,,;blockquote,b,;div,b,;p,,i1;span,a, | font-size=1rem text-indent=0px | 
+html,,;body,,;blockquote,b,;span,a, | font-size=1rem text-indent=0px | 
+html,,;body,,;div,,i1 | font-size=1rem font-weight=normal margin-bottom=1em margin-left=0px margin-right=0px margin-top=1em | 
+=== random 45
+sheet .a:hover { width: 30vw; margin: 0 auto } span { font-size: 1.2em } * { display: inline; width: 50% } .c { font-style: oblique; font-size: 1.2em; display: inline } p { font-style: oblique; margin-left: 1in; width: 30vw } h1, .b { font-style: italic } h1, .b { text-align: start } p { font-style: italic; margin-left: 2em } div { text-indent: 1em; font-weight: normal; text-align: right } div > p { margin: 0; font-weight: 1.5em }
+html,, | display=inline width=50% | 
+html,,;body,, | display=inline width=50% | 
+html,,;body,,;p,c, | display=inline font-size=1.2em font-style=italic margin-left=2em width=30% | 
+html,,;body,,;p,c,;span,, | display=inline font-size=1.2em width=50% | 
+html,,;body,,;p,c,;span,,;div,a b, | display=inline font-style=italic font-weight=normal text-align=left text-indent=1em width=50% | 
+html,,;body,,;p,c,;span,,;div,c, | display=inline font-size=1.2em font-style=italic font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;p,c,;span,,;div,c,;div,a b, | display=inline font-style=italic font-weight=normal text-align=left text-indent=1em width=50% | 
+html,,;body,,;p,c,;span,,;div,c,;div,, | display=inline font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;p,c,;span,,;div,c,;blockquote,,i1 | display=inline width=50% | 
+html,,;body,,;p,c,;span,,;div,,i1 | display=inline font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;p,c,;span,,;div,,i1;p,, | display=inline font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px width=30% | 
+html,,;body,,;p,c,;p,c, | display=inline font-size=1.2em font-style=italic margin-left=2em width=30% | 
+html,,;body,,;p,c,;p,c,;h1,, | display=inline font-style=italic text-align=left width=50% | 
+html,,;body,,;p,c,;p,c,;h1,,;blockquote,, | display=inline width=50% | 
+html,,;body,,;p,c,;p,c,;h1,,;h1,,i1 | display=inline font-style=italic text-align=left width=50% | 
+html,,;body,,;p,c,;p,c,;h1,,;span,, | display=inline font-size=1.2em width=50% | 
+html,,;body,,;p,c,;div,a b, | display=inline font-style=italic font-weight=normal text-align=left text-indent=1em width=50% | 
+html,,;body,,;p,c,;div,a b,;p,b, | display=inline font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left width=30% | 
+html,,;body,,;p,c,;div,a b,;h1,, | display=inline font-style=italic text-align=left width=50% | 
+html,,;body,,;p,c,;div,a b,;h1,,;h1,a, | display=inline font-style=italic text-align=left width=50% | 
+html,,;body,,;p,c,;div,a b,;span,,i1 | display=inline font-size=1.2em width=50% | 
+html,,;body,,;p,c,;div,a b,;span,,i1;blockquote,a b, | display=inline font-style=italic text-align=left width=50% | 
+html,,;body,,;p,c,;div,a b,;span,,i1;h1,c, | display=inline font-size=1.2em font-style=italic text-align=left width=50% | 
+html,,;body,,;div,c, | display=inline font-size=1.2em font-style=italic font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;div,c,;div,a, | display=inline font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;div,c,;div,a,;p,b, | display=inline font-style=italic margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=left width=30% | 
+html,,;body,,;div,c,;div,a,;p,b,;div,c, | display=inline font-size=1.2em font-style=italic font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;div,c,;div,a,;p,b,;h1,a b, | display=inline font-style=italic text-align=left width=50% | 
+html,,;body,,;div,c,;div,a,;div,c, | display=inline font-size=1.2em font-style=italic font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;div,c,;span,, | display=inline font-size=1.2em width=50% | 
+html,,;body,,;div,c,;span,,;span,,i1 | display=inline font-size=1.2em width=50% | 
+html,,;body,,;div,c,;span,,;span,,i1;p,a b, | display=inline font-style=italic margin-left=2em text-align=left width=30% | 
+html,,;body,,;div,c,;span,,;span,,i1;p,b, | display=inline font-style=italic margin-left=2em text-align=left width=30% | 
+html,,;body,,;div,c,;div,,i1 | display=inline font-weight=normal text-align=right text-indent=1em width=50% | 
+html,,;body,,;div,c,;div,,i1;span,, | display=inline font-size=1.2em width=50% | 
+=== random 46
+sheet h1 { font-weight: 400; margin-left: auto; display: none } p.a { text-align: center; font-style: italic; font-size: 1.2em } * { margin: 1em 2em 3em; font-style: normal } .a:hover { font-weight: 1.5em } .a { display: block; margin-left: 3px } * { font-size: 9pt; font-weight: 400 }
+html,, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;div,a, | display=block font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=3px margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a, | display=block font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=3px margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,a, | display=block font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=3px margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,a,;div,, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,a,;h1,,i1 | display=none font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,a,;span,c, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,b, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,b,;h1,a b, | display=block font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=3px margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;span,b,;span,,i1 | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;div,a,;span,a,;h1,c, | display=none font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em | 
+html,,;body,,;p,a b, | display=block font-size=1.2em font-style=italic font-weight=normal margin-bottom=3em margin-left=3px margin-right=2em margin-top=1em text-align=center | 
+html,,;body,,;p,a b,;blockquote,b, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;p,a b,;blockquote,b,;h1,a, | display=block font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=3px margin-right=2em margin-top=1em | 
+html,,;body,,;p,a b,;div,, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;p,a b,;span,b, | font-size=9pt font-style=normal font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+=== random 47
+sheet #i1 span { margin-left: 2ex; text-indent: 2vw; display: none } div p { text-indent: 0 } div.a > p.c { text-align: middle; font-weight: bolder; width: 30vw } div > p { margin-left: 10% } .b { font-weight: 400; display: none } #i1 { text-indent: .5in } h1 { margin: 1em 2em 3em 4em; margin-left: 2em } div.b { width: 10em } div.a > p.c { font-style: oblique; margin-left: 3px; text-align: center } #i1 span { text-indent: 0; display: inherit } h1, .b { font-style: italic } .b .c { margin: 0 auto; text-align: justify }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,b, | display=none font-style=italic font-weight=normal | 
+html,,;body,,;p,b,;p,b, | display=none font-style=italic font-weight=normal | 
+html,,;body,,;p,b,;p,b,;p,a, |  | 
+html,,;body,,;p,b,;p,b,;p,a,;span,b, | display=none font-style=italic font-weight=normal | 
+html,,;body,,;p,b,;p,b,;p,a,;p,a, |  | 
+html,,;body,,;p,b,;p,b,;div,a, |  | 
+html,,;body,,;p,b,;p,b,;div,a,;span,c, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify | 
+html,,;body,,;p,b,;p,b,;div,a,;span,b, | display=none font-style=italic font-weight=normal | 
+html,,;body,,;h1,a b, | display=none font-style=italic font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,a b,;blockquote,c, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify | 
+html,,;body,,;h1,a b,;blockquote,c,;p,c, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify | 
+html,,;body,,;h1,a b,;blockquote,c,;p,c,;span,b, | display=none font-style=italic font-weight=normal | 
+html,,;body,,;h1,a b,;blockquote,c,;p,c,;p,a, |  | 
+html,,;body,,;h1,a b,;blockquote,c,;p,c,;div,, |  | 
+html,,;body,,;h1,a b,;blockquote,c,;p,, |  | 
+html,,;body,,;h1,a b,;blockquote,c,;p,,;h1,b, | display=none font-style=italic font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,a b,;blockquote,c,;p,,i1 | text-indent=48px | 
+html,,;body,,;h1,a b,;blockquote,c,;p,,i1;blockquote,a, |  | 
+html,,;body,,;h1,a b,;blockquote,c,;p,,i1;span,,i1 | display=none margin-left=1em text-indent=0px | 
+html,,;body,,;h1,a b,;blockquote,c,;p,,i1;div,, |  | 
+html,,;body,,;h1,a b,;span,, |  | 
+html,,;body,,;h1,a b,;span,,;div,c, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify | 
+html,,;body,,;h1,a b,;span,,;div,c,;p,c, | margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=justify text-indent=0px | 
+html,,;body,,;h1,a b,;span,,;div,c,;h1,a b, | display=none font-style=italic font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,a b,;span,,;div,,i1 | text-indent=48px | 
+html,,;body,,;h1,a b,;span,,;div,,i1;h1,, | font-style=italic margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em | 
+html,,;body,,;h1,a b,;span,,;span,,i1 | text-indent=48px | 
+html,,;body,,;h1,a b,;span,,;span,,i1;blockquote,b, | display=none font-style=italic font-weight=normal | 
+=== random 48
+sheet h1, .b { width: 50% } h1 { display: inline } #i1 span { margin: 1em bogus } span { text-align: left; margin-left: 1in } .c { width: 10em; font-size: 1.2em; font-style: normal } div p { width: 30vw; font-size: 1rem }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,b, | display=inline width=50% | 
+html,,;body,,;span,c, | font-size=1.2em font-style=normal margin-left=96px text-align=left width=10em | 
+html,,;body,,;span,c,;p,a, |  | 
+html,,;body,,;span,c,;p,a,;blockquote,c, | font-size=1.2em font-style=normal width=10em | 
+html,,;body,,;span,c,;p,a,;blockquote,c,;p,c, | font-size=1.2em font-style=normal width=10em | 
+html,,;body,,;span,c,;p,a,;blockquote,c,;div,a b, | width=50% | 
+html,,;body,,;span,c,;p,a,;blockquote,c,;div,b, | width=50% | 
+=== random 49
+sheet div > p { font-style: bogus !important; text-indent: 0 !important; text-align: right !important } .a:hover { font-size: 1rem !important; margin: 1em 2em 3em 4em !important; display: block !important } #i1 span { margin-left: 1in !important; text-indent: 0 !important } div.a > p.c { display: inline !important } .a p { width: 10em !important; font-size: 1.2em !important; margin: 0 5% !important } div.a > p.c { font-style: italic !important; margin-left: 1in !important; font-weight: 400 !important } #i1 span { margin: 1em 2em 3em !important; margin-left: 0 !important }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;div,,i1 |  | 
+html,,;body,,;div,,i1;h1,, |  | 
+html,,;body,,;div,,i1;h1,,;h1,,i1 |  | 
+html,,;body,,;div,,i1;h1,,;h1,,i1;p,c, |  | 
+html,,;body,,;div,,i1;h1,,;h1,,i1;span,, | margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=0px | 
+html,,;body,,;div,,i1;p,c, | text-align=right text-indent=0px | 
+html,,;body,,;span,a, |  | 
+html,,;body,,;span,a,;div,, |  | 
+html,,;body,,;span,a,;div,,;blockquote,,i1 |  | 
+html,,;body,,;span,a,;div,,;blockquote,,i1;p,a, | font-size=1.2em margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px width=10em | 
+html,,;body,,;span,a,;div,,;blockquote,,i1;blockquote,, |  | 
+html,,;body,,;span,a,;div,,;blockquote,,i1;h1,,i1 |  | 
+html,,;body,,;span,a,;p,,i1 | font-size=1.2em margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px width=10em | 
+html,,;body,,;span,a,;p,,i1;h1,, |  | 
+html,,;body,,;span,a,;p,,i1;h1,,;span,c, | margin-bottom=3em margin-left=0px margin-right=2em margin-top=1em text-indent=0px | 
+html,,;body,,;span,a,;p,,i1;h1,,;div,,i1 |  | 
+html,,;body,,;span,a,;p,,i1;div,b, |  | 
+html,,;body,,;span,a,;p,,i1;div,b,;p,, | font-size=1.2em margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=0px width=10em | 
+html,,;body,,;span,a,;p,,i1;div,b,;blockquote,,i1 |  | 
+html,,;body,,;span,a,;div,,i1 |  | 
+html,,;body,,;span,a,;div,,i1;blockquote,a, |  | 
+html,,;body,,;span,a,;div,,i1;blockquote,a,;div,, |  | 
+html,,;body,,;span,a,;div,,i1;blockquote,a,;blockquote,b, |  | 
+html,,;body,,;span,a,;div,,i1;p,, | font-size=1.2em margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px text-align=right text-indent=0px width=10em | 
+html,,;body,,;span,a,;div,,i1;p,,;div,a b, |  | 
+html,,;body,,;span,a,;div,,i1;p,,;p,a b, | font-size=1.2em margin-bottom=0px margin-left=5% margin-right=5% margin-top=0px width=10em | 
+=== random 50
+sheet div p { font-size: 1.2em !important; font-weight: 400 !important; margin-left: 0 !important } div { display: none !important } * { font-style: oblique !important; font-weight: 1.5em !important } .a p { display: none !important; font-style: bogus !important } #i1 { margin-left: auto !important; font-style: normal !important } .c { text-indent: 2vw !important; width: 30vw !important; text-align: left !important } div.b { font-style: normal !important } .b { margin-left: 2em !important } p { font-style: bogus !important; font-weight: 1.5em !important; text-align: middle !important } p { margin-left: 3px !important; display: inline !important } h1, .b { margin: 0 auto !important; margin-left: 3px !important; width: 50% !important } #i1 { font-style: oblique !important; text-indent: -1.5em !important } * { text-align: start !important } .c { text-align: left !important; margin-left: 1in !important } div > p { font-style: bogus !important; width: auto !important; text-indent: -1.5em !important } .a { margin-left: 3px !important; width: 50% !important } .b { text-indent: 1pc !important; margin: 1em bogus !important; font-weight: 700 !important } h1 { margin-left: 3px !important }
+html,, | font-style=italic text-align=left | 
+html,,;body,, | font-style=italic text-align=left | 
+html,,;body,,;blockquote,,i1 | font-style=italic margin-left=0px text-align=left text-indent=-1.5em | 
+html,,;body,,;blockquote,,i1;p,b, | display=inline font-style=italic font-weight=bold margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px text-align=left text-indent=16px width=50% | 
+html,,;body,,;h1,, | font-style=italic margin-bottom=0px margin-left=3px margin-right=0px margin-top=0px text-align=left width=50% | 
+html,,;body,,;h1,,;div,c, | display=none font-style=italic margin-left=96px text-align=left text-indent=2% width=30% | 
+html,,;body,,;h1,,;div,c,;div,,i1 | display=none font-style=italic margin-left=0px text-align=left text-indent=-1.5em | 
+=== random 51
+sheet .b { text-indent: 0; margin: 0; display: block } div { width: 10em; margin-left: 1in } .a:hover { width: auto; font-weight: 700 } p.a { margin-left: 0; width: auto; font-size: 1.2em } div > p { text-indent: 1pc; text-align: right } div { margin: 1em 2em 3em; font-weight: 400 } div > p { font-weight: 1.5em } .a:hover { font-weight: 1.5em } div.b { text-align: center; text-indent: 2vw } #i1 { font-style: italic; text-indent: 1cm } div { font-style: italic } .a { text-indent: 10mm; font-style: oblique; font-weight: bold } p { font-size: 1rem } h1, .b { margin-left: 2em; text-align: center } div p { width: auto } h1, .b { margin-left: 0 } .b .c { font-weight: 700; font-style: oblique }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;span,a b, | display=block font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=center | text-indent
+html,,;body,,;span,a b,;div,,i1 | font-style=italic font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=37.795px width=10em | 
+html,,;body,,;span,a b,;div,,i1;h1,a, | font-style=italic font-weight=bold margin-left=0px text-align=center text-indent=37.795px | 
+html,,;body,,;span,a b,;div,,i1;h1,a,;h1,b, | display=block margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=center text-indent=0px | 
+html,,;body,,;span,a b,;div,,i1;h1,a,;blockquote,a, | font-style=italic font-weight=bold text-indent=37.795px | 
+html,,;body,,;span,a b,;div,,i1;h1,a,;div,b, | display=block font-style=italic font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=center text-indent=2% width=10em | 
+html,,;body,,;span,a b,;div,,i1;p,, | font-size=1rem text-align=right text-indent=16px | 
+html,,;body,,;span,a b,;div,,i1;p,,;div,, | font-style=italic font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em width=10em | 
+html,,;body,,;span,a b,;div,,i1;p,,;span,, |  | 
+html,,;body,,;span,a b,;h1,c, | font-style=italic font-weight=bold margin-left=0px text-align=center | 
+html,,;body,,;p,a b, | display=block font-size=1.2em font-style=italic font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=center | text-indent
+=== random 52
+sheet .a p { display: none; text-indent: 1cm; font-size: 1.2em } div.b { width: 50% } div { font-weight: 400 } div { width: 30vw } h1, .b { text-indent: 10mm; text-align: center } div.b { display: inline; width: 30vw } p { font-style: normal; display: inherit } span { margin-left: 2ex; font-size: 80% } .b { font-size: 80%; width: auto; display: none } p.a { margin: 1em 2em 3em 4em } span { text-align: start; text-indent: 1pc } div.a > p.c { font-style: oblique; font-weight: 700; font-size: 14px } .b { text-align: center } span { font-weight: bold } div { text-align: left; margin-left: 2ex; font-style: normal } h1, .b { text-indent: 1cm }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,,i1 | text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b, | display=none font-size=80% text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;blockquote,a, |  | 
+html,,;body,,;h1,a b,;blockquote,a,;h1,, | text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;blockquote,a,;h1,,;div,a b, | display=inline font-size=80% font-style=normal font-weight=normal margin-left=1em text-align=center text-indent=37.795px width=30% | 
+html,,;body,,;h1,a b,;blockquote,a,;h1,,;p,a, | display=none font-size=1.2em font-style=normal margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-indent=37.795px | 
+html,,;body,,;h1,a b,;blockquote,a,;h1,,;span,, | font-size=80% font-weight=bold margin-left=1em text-align=left text-indent=16px | 
+html,,;body,,;h1,a b,;div,b, | display=inline font-size=80% font-style=normal font-weight=normal margin-left=1em text-align=center text-indent=37.795px width=30% | 
+html,,;body,,;h1,a b,;div,b,;span,, | font-size=80% font-weight=bold margin-left=1em text-align=left text-indent=16px | 
+html,,;body,,;h1,a b,;div,b,;span,,;span,b, | display=none font-size=80% font-weight=bold margin-left=1em text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;div,b,;span,,;p,, | display=none font-size=1.2em font-style=normal text-indent=37.795px | 
+html,,;body,,;h1,a b,;div,b,;p,c, | display=none font-size=1.2em font-style=normal text-indent=37.795px | 
+html,,;body,,;h1,a b,;div,b,;p,c,;div,c, | font-style=normal font-weight=normal margin-left=1em text-align=left width=30% | 
+html,,;body,,;h1,a b,;div,b,;p,c,;p,a b, | display=none font-size=1.2em font-style=normal margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;div,b,;p,c,;h1,a b, | display=none font-size=80% text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;div,b,;div,c, | font-style=normal font-weight=normal margin-left=1em text-align=left width=30% | 
+html,,;body,,;h1,a b,;div,b,;div,c,;p,, | display=none font-size=1.2em font-style=normal text-indent=37.795px | 
+html,,;body,,;h1,a b,;div,b,;div,c,;h1,,i1 | text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;h1,, | text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;h1,,;p,a b, | display=none font-size=1.2em font-style=normal margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;h1,,;p,a b,;h1,a, | text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;h1,,;p,a b,;div,a, | font-style=normal font-weight=normal margin-left=1em text-align=left width=30% | 
+html,,;body,,;h1,a b,;h1,,;p,a b,;span,b, | display=none font-size=80% font-weight=bold margin-left=1em text-align=center text-indent=37.795px | 
+html,,;body,,;h1,a b,;h1,,;p,a b,;p,, | display=none font-size=1.2em font-style=normal text-indent=37.795px | 
+html,,;body,,;h1,a b,;h1,,;h1,, | text-align=center text-indent=37.795px | 
+=== random 53
+sheet blockquote p { display: inherit; text-align: left } .b .c { display: inherit } span { text-align: middle; display: block; width: auto } div > p { text-indent: 2vw; display: none } .b .c { display: inherit; margin: 0 auto } .b { width: auto; margin-left: 2ex; display: block } div p { text-indent: 1cm; font-weight: 1.5em } .a p { text-align: justify }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;span,a b, | display=block margin-left=1em | 
+html,,;body,,;span,, | display=block | 
+html,,;body,,;span,,;div,c, |  | 
+html,,;body,,;span,,;div,c,;h1,a, |  | 
+html,,;body,,;span,,;div,c,;h1,a,;span,b, | display=block margin-left=1em | 
+html,,;body,,;span,,;div,c,;p,,i1 | display=none | text-indent
+html,,;body,,;span,,;div,c,;p,,i1;h1,, |  | 
+html,,;body,,;span,,;div,c,;p,,i1;div,c, |  | 
+html,,;body,,;span,,;blockquote,a, |  | 
+html,,;body,,;span,,;blockquote,a,;h1,, |  | 
+html,,;body,,;span,,;blockquote,a,;h1,,;p,, | text-align=justify | 
+html,,;body,,;span,,;blockquote,a,;h1,,;span,a, | display=block | 
+html,,;body,,;span,,;blockquote,a,;div,,i1 |  | 
+html,,;body,,;span,,;blockquote,a,;p,a b, | display=block margin-left=1em text-align=justify | 
+html,,;body,,;span,,;h1,a, |  | 
+=== random 54
+sheet .b { font-weight: normal } p { font-size: 9pt; display: inherit; font-weight: 1.5em } div.b { display: block } .b .c { display: inherit; margin: 0 5% } div.a > p.c { text-indent: 1pc; font-weight: bolder } p { font-style: italic; margin: 0 } #i1 { font-weight: bold; text-align: center; margin: 1em 2em 3em 4em } .b { font-weight: normal } .a:hover { display: inherit } div.b { width: 10em; font-size: 14px } .a { display: none; width: 30vw } .a { font-weight: 400; display: none } #i1 { text-indent: 2vw } .b .c { text-indent: 5% } span { font-style: italic }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;h1,, |  | 
+html,,;body,,;span,b, | font-style=italic font-weight=normal | 
+=== random 55
+sheet div.a > p.c { text-indent: 0 } h1, .b { font-size: 9pt; font-weight: bolder } h1 { font-size: 9pt } blockquote p { text-align: middle; font-style: bogus } span { text-align: right; display: block } .b .c { text-indent: 0; font-style: normal; display: inline } div.a > p.c { text-indent: 1cm; text-align: middle } * { text-align: center } p { font-size: 9pt; margin: 1em 2em 3em; display: inline }
+html,, | text-align=center | 
+html,,;body,, | text-align=center | 
+html,,;body,,;span,a b, | display=block font-size=9pt font-weight=bold text-align=right | 
+html,,;body,,;span,a b,;p,b, | display=inline font-size=9pt font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center | 
+html,,;body,,;span,a b,;p,b,;blockquote,b, | font-size=9pt font-weight=bold text-align=center | 
+html,,;body,,;span,a b,;div,, | text-align=center | 
+html,,;body,,;span,a b,;div,,;h1,a, | font-size=9pt font-weight=bold text-align=center | 
+html,,;body,,;span,a b,;div,,;h1,a,;h1,,i1 | font-size=9pt font-weight=bold text-align=center | 
+html,,;body,,;span,a, | display=block text-align=right | 
+html,,;body,,;span,a,;h1,c, | font-size=9pt font-weight=bold text-align=center | 
+html,,;body,,;span,a,;h1,c,;div,, | text-align=center | 
+html,,;body,,;span,a,;h1,c,;p,c, | display=inline font-size=9pt margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center | 
+html,,;body,,;span,a,;h1,c,;p,c,;blockquote,c, | text-align=center | 
+html,,;body,,;span,a,;h1,c,;p,b, | display=inline font-size=9pt font-weight=bold margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-align=center | 
+html,,;body,,;span,a,;h1,c,;p,b,;div,c, | display=inline font-style=normal text-align=center text-indent=0px | 
+=== random 56
+sheet .c { margin: 0 auto; width: 30vw } .b { text-align: middle; font-weight: normal; text-indent: 0 } p { text-align: right } p.a { text-align: justify; margin-left: 2em } div.a > p.c { font-style: italic; margin: 0 5% } .a p { text-align: middle; margin-left: 10% } p { text-align: justify; margin-left: 1in; margin: 1em 2em 3em } div.a > p.c { font-size: 80% } span { width: 10em; margin: 1em 2em 3em; font-size: 9pt } .c { margin: 1em 2em 3em 4em; text-align: middle }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,c, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em text-align=justify width=30% | 
+html,,;body,,;p,c,;span,, | font-size=9pt margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em width=10em | 
+html,,;body,,;p,c,;span,,;h1,, |  | 
+html,,;body,,;p,c,;span,,;h1,,;blockquote,a, |  | 
+html,,;body,,;p,c,;span,,;h1,,;blockquote,, |  | 
+html,,;body,,;p,c,;span,,;h1,c, | margin-bottom=3em margin-left=4em margin-right=2em margin-top=1em width=30% | 
+html,,;body,,;blockquote,, |  | 
+html,,;body,,;blockquote,,;blockquote,, |  | 
+html,,;body,,;blockquote,,;blockquote,,;span,a b, | font-size=9pt font-weight=normal margin-bottom=3em margin-left=2em margin-right=2em margin-top=1em text-indent=0px width=10em | 
+=== random 57
+sheet h1 { width: 30vw; font-style: normal; text-align: left } #i1 span { margin: 1em bogus } p { width: 50%; font-style: italic; font-size: 9pt } #i1 span { margin: 0; margin-left: 3px } div.a > p.c { margin: 0 } #i1 { font-style: italic; width: 30vw } p.a { font-size: 80% } div p { font-weight: normal; text-indent: 1em; margin: 1em bogus } .a { width: 10em; font-size: 1.2em }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;div,, |  | 
+html,,;body,,;div,,;blockquote,a b, | font-size=1.2em width=10em | 
+html,,;body,,;div,,;blockquote,a b,;div,a, | font-size=1.2em width=10em | 
+html,,;body,,;div,,;blockquote,a b,;div,a,;p,, | font-size=9pt font-style=italic font-weight=normal text-indent=1em width=50% | 
+html,,;body,,;div,,;blockquote,a b,;div,a,;p,c, | font-size=9pt font-style=italic font-weight=normal margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=1em width=50% | 
+html,,;body,,;div,,;blockquote,a b,;div,a,;div,a b, | font-size=1.2em width=10em | 
+html,,;body,,;div,,;h1,c, | font-style=normal text-align=left width=30% | 
+html,,;body,,;div,,;h1,c,;h1,a, | font-size=1.2em font-style=normal text-align=left width=10em | 
+html,,;body,,;div,,;h1,c,;h1,a,;blockquote,,i1 | font-style=italic width=30% | 
+html,,;body,,;div,,;h1,c,;h1,a,;h1,c, | font-style=normal text-align=left width=30% | 
+html,,;body,,;div,,;h1,c,;h1,a,;blockquote,c, |  | 
+html,,;body,,;h1,,i1 | font-style=italic text-align=left width=30% | 
+=== random 58
+sheet .c { margin-left: auto } #i1 span { margin-left: 10% } div.b { display: block; margin-left: 10%; font-weight: 1.5em } .b .c { font-weight: bolder; text-align: left } p.a { font-weight: normal; text-align: justify } h1 { font-weight: 1.5em; font-size: 1.2em } div.b { font-weight: 1.5em } #i1 { width: 30vw } #i1 { text-indent: 2vw; font-size: 1rem } div p { font-style: normal; text-align: right } p { text-indent: 1pc; font-weight: bolder } .b .c { text-align: justify; font-weight: 1.5em; width: 10em } h1, .b { display: inherit } #i1 { font-weight: 1.5em; margin: 0 auto } span { font-style: normal; font-weight: bolder }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;blockquote,c, | margin-left=0px | 
+html,,;body,,;blockquote,c,;div,, |  | 
+html,,;body,,;blockquote,c,;div,,;div,a, |  | 
+html,,;body,,;blockquote,c,;div,,;div,a,;blockquote,b, |  | 
+html,,;body,,;blockquote,c,;div,,;p,a b, | font-style=normal font-weight=normal text-align=justify text-indent=16px | 
+html,,;body,,;blockquote,c,;div,,;p,a b,;div,a, |  | 
+html,,;body,,;blockquote,c,;div,,;div,b, | display=block margin-left=10% | 
+html,,;body,,;blockquote,c,;div,,;div,b,;span,, | font-style=normal font-weight=bold | 
+html,,;body,,;blockquote,c,;div,,;div,b,;h1,,i1 | font-size=1rem margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=2% width=30% | 
+html,,;body,,;blockquote,c,;div,,;div,b,;blockquote,b, |  | 
+html,,;body,,;blockquote,c,;div,a, |  | 
+html,,;body,,;blockquote,c,;div,a,;span,c, | font-style=normal font-weight=bold margin-left=0px | 
+html,,;body,,;blockquote,c,;div,a,;span,c,;span,,i1 | font-size=1rem font-style=normal font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-indent=2% width=30% | 
+html,,;body,,;blockquote,c,;div,a,;span,c,;blockquote,a, |  | 
+html,,;body,,;blockquote,c,;div,a,;span,c,;div,c, | margin-left=0px | 
+html,,;body,,;blockquote,c,;div,a,;p,,i1 | font-size=1rem font-style=normal font-weight=bold margin-bottom=0px margin-left=0px margin-right=0px margin-top=0px text-align=right text-indent=2% width=30% | 
+html,,;body,,;blockquote,c,;div,a,;div,a b, | display=block margin-left=10% | 
+html,,;body,,;blockquote,c,;div,a,;div,a b,;h1,, | font-size=1.2em | 
+html,,;body,,;blockquote,c,;div,a,;div,a b,;span,c, | font-style=normal font-weight=bold margin-left=0px text-align=justify width=10em | 
+html,,;body,,;blockquote,, |  | 
+=== random 59
+sheet .b .c { width: auto; margin-left: 3px; text-align: justify } span { font-weight: bold } #i1 span { margin: 0 auto; font-weight: 700; text-align: start } .b { margin: 1em bogus; text-align: start } .b .c { text-indent: 10mm; font-style: oblique } .a { font-style: italic; text-align: right; text-indent: 0 } div.b { font-style: bogus; text-indent: 2vw; margin-left: 0 } .a:hover { margin-left: auto; font-style: oblique; display: inherit } .b .c { margin-left: 1in }
+html,, |  | 
+html,,;body,, |  | 
+html,,;body,,;p,, |  | 
+html,,;body,,;p,c, |  | 

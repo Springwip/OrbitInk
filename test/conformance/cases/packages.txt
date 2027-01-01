@@ -1,0 +1,418 @@
+=== nav
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== ncx
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Un été</text></navLabel><content src="c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== first of several rootfiles
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/><rootfile full-path="OEBPS/other.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- file OEBPS/other.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Other rendition</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== prefixed container
+--- file META-INF/container.xml
+<c:container version="1.0" xmlns:c="urn:oasis:names:tc:opendocument:xmlns:container"><c:rootfiles><c:rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></c:rootfiles></c:container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== prefixed package
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<opf:package xmlns:opf="http://www.idpf.org/2007/opf" version="3.0"><opf:metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></opf:metadata><opf:manifest><opf:item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><opf:item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><opf:item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></opf:manifest><opf:spine><opf:itemref idref="c0"/><opf:itemref idref="c1"/></opf:spine></opf:package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== prefixed ncx
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc.ncx
+<ncx:ncx xmlns:ncx="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><ncx:navMap><ncx:navPoint id="a"><ncx:navLabel><ncx:text>Un été</ncx:text></ncx:navLabel><ncx:content src="c1.xhtml#p%201"/><ncx:navPoint id="b"><ncx:navLabel><ncx:text>Deux
+    lignes</ncx:text></ncx:navLabel><ncx:content src="c2.xhtml"/></ncx:navPoint></ncx:navPoint></ncx:navMap></ncx:ncx>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== prefixed nav
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<h:html xmlns:h="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><h:head><h:title>x</h:title></h:head><h:body><h:nav epub:type="toc"><h1>Table</h1><h:ol><h:li><h:a href="c1.xhtml">Un <h:em>été</h:em></h:a><h:ol><h:li><h:a href="c2.xhtml#x">Deux</h:a></h:li></h:ol></h:li></h:ol></h:nav></h:body></h:html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== another prefix for epub:type
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:e="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav e:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== ncx in its own folder
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="ncx" href="toc/toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc/toc.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Un été</text></navLabel><content src="../c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="../c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== package at the root, ncx below
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="ncx" href="OEBPS/toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c0" href="OEBPS/c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="OEBPS/c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Un été</text></navLabel><content src="c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- expect
+package content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== spine names one of two ncx
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="old" href="old.ncx" media-type="application/x-dtbncx+xml"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Un été</text></navLabel><content src="c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- file OEBPS/old.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Wrong</text></navLabel><content src="c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== ncx with another media type
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="ncx" href="toc.ncx" media-type="text/xml"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Un été</text></navLabel><content src="c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== nav without a toc falls back to ncx
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/toc.ncx
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="a"><navLabel><text>Un été</text></navLabel><content src="c1.xhtml#p%201"/><navPoint id="b"><navLabel><text>Deux
+    lignes</text></navLabel><content src="c2.xhtml"/></navPoint></navPoint></navMap></ncx>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav><ol><li><a href="c1.xhtml">No type</a></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | p 1
+toc 2 | Deux lignes | OEBPS/c2.xhtml | 
+=== toc after landmarks and page list
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="landmarks"><ol><li><a href="c1.xhtml">Start</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="c1.xhtml">1</a></li></ol></nav><section><div><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></div></section></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== label on several source lines
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">
+   Deux
+	 lignes  <b>et</b>
+ plus
+</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux lignes et plus | OEBPS/c2.xhtml | x
+=== label is an image
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x"><img src="a.png" alt="Abbaye"/></a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Abbaye | OEBPS/c2.xhtml | x
+=== label is an image with a title
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x"><img src="a.png" title="Abbaye"/></a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Abbaye | OEBPS/c2.xhtml | x
+=== label from the link title
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x" title="Abbaye"> <i/> </a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Abbaye | OEBPS/c2.xhtml | x
+=== dot segments
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="./c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="../OEBPS/./c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="./c1.xhtml">Un <em>été</em></a><ol><li><a href="../OEBPS/./c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== percent escapes
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="un%20%C3%A9t%C3%A9.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="un%20%C3%A9t%C3%A9.xhtml#%C3%A9">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover 
+spine OEBPS/un été.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/un été.xhtml | é
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== cover among other properties
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Élégie</dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="i" href="./im%20a.jpg" media-type="image/jpeg" properties="svg cover-image"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José Œuf
+cover OEBPS/im a.jpg
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== comment and CDATA in the title
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- file OEBPS/content.opf
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>A<!-- x --><![CDATA[ & B]]></dc:title><dc:creator>José Œuf</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c0" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c0"/><itemref idref="c1"/></spine></package>
+--- file OEBPS/nav.xhtml
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title></head><body><nav epub:type="toc"><h1>Table</h1><ol><li><a href="c1.xhtml">Un <em>été</em></a><ol><li><a href="c2.xhtml#x">Deux</a></li></ol></li></ol></nav></body></html>
+--- expect
+package OEBPS/content.opf
+title A & B
+author José Œuf
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== encoding utf-16
+--- hex META-INF/container.xml
+3c636f6e7461696e65722076657273696f6e3d22312e302220786d6c6e733d2275726e3a6f617369733a6e616d65733a74633a6f70656e646f63756d656e743a786d6c6e733a636f6e7461696e6572223e3c726f6f7466696c65733e3c726f6f7466696c652066756c6c2d706174683d224f454250532f636f6e74656e742e6f706622206d656469612d747970653d226170706c69636174696f6e2f6f656270732d7061636b6167652b786d6c222f3e3c2f726f6f7466696c65733e3c2f636f6e7461696e65723e
+--- hex OEBPS/content.opf
+fffe3c003f0078006d006c002000760065007200730069006f006e003d00220031002e0030002200200065006e0063006f00640069006e0067003d0022007500740066002d003100360022003f003e003c007000610063006b00610067006500200078006d006c006e0073003d00220068007400740070003a002f002f007700770077002e0069006400700066002e006f00720067002f0032003000300037002f006f007000660022002000760065007200730069006f006e003d00220033002e00300022003e003c006d006500740061006400610074006100200078006d006c006e0073003a00640063003d00220068007400740070003a002f002f007000750072006c002e006f00720067002f00640063002f0065006c0065006d0065006e00740073002f0031002e0031002f0022003e003c00640063003a007400690074006c0065003e00c9006c00e9006700690065003c002f00640063003a007400690074006c0065003e003c00640063003a00630072006500610074006f0072003e004a006f007300e9003c002f00640063003a00630072006500610074006f0072003e003c002f006d0065007400610064006100740061003e003c006d0061006e00690066006500730074003e003c006900740065006d002000690064003d0022006e00610076002200200068007200650066003d0022006e00610076002e007800680074006d006c00220020006d0065006400690061002d0074007900700065003d0022006100700070006c00690063006100740069006f006e002f007800680074006d006c002b0078006d006c0022002000700072006f0070006500720074006900650073003d0022006e006100760022002f003e003c006900740065006d002000690064003d002200630030002200200068007200650066003d002200630031002e007800680074006d006c00220020006d0065006400690061002d0074007900700065003d0022006100700070006c00690063006100740069006f006e002f007800680074006d006c002b0078006d006c0022002f003e003c006900740065006d002000690064003d002200630031002200200068007200650066003d002200630032002e007800680074006d006c00220020006d0065006400690061002d0074007900700065003d0022006100700070006c00690063006100740069006f006e002f007800680074006d006c002b0078006d006c0022002f003e003c002f006d0061006e00690066006500730074003e003c007300700069006e0065003e003c006900740065006d007200650066002000690064007200650066003d0022006300300022002f003e003c006900740065006d007200650066002000690064007200650066003d0022006300310022002f003e003c002f007300700069006e0065003e003c002f007000610063006b006100670065003e00
+--- hex OEBPS/nav.xhtml
+fffe3c003f0078006d006c002000760065007200730069006f006e003d00220031002e0030002200200065006e0063006f00640069006e0067003d0022007500740066002d003100360022003f003e003c00680074006d006c00200078006d006c006e0073003d00220068007400740070003a002f002f007700770077002e00770033002e006f00720067002f0031003900390039002f007800680074006d006c002200200078006d006c006e0073003a0065007000750062003d00220068007400740070003a002f002f007700770077002e0069006400700066002e006f00720067002f0032003000300037002f006f007000730022003e003c0068006500610064003e003c007400690074006c0065003e0078003c002f007400690074006c0065003e003c002f0068006500610064003e003c0062006f00640079003e003c006e0061007600200065007000750062003a0074007900700065003d00220074006f00630022003e003c00680031003e005400610062006c0065003c002f00680031003e003c006f006c003e003c006c0069003e003c006100200068007200650066003d002200630031002e007800680074006d006c0022003e0055006e0020003c0065006d003e00e9007400e9003c002f0065006d003e003c002f0061003e003c006f006c003e003c006c0069003e003c006100200068007200650066003d002200630032002e007800680074006d006c002300780022003e0044006500750078003c002f0061003e003c002f006c0069003e003c002f006f006c003e003c002f006c0069003e003c002f006f006c003e003c002f006e00610076003e003c002f0062006f00640079003e003c002f00680074006d006c003e00
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== encoding iso-8859-1
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- hex OEBPS/content.opf
+3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d2269736f2d383835392d31223f3e3c7061636b61676520786d6c6e733d22687474703a2f2f7777772e696470662e6f72672f323030372f6f7066222076657273696f6e3d22332e30223e3c6d6574616461746120786d6c6e733a64633d22687474703a2f2f7075726c2e6f72672f64632f656c656d656e74732f312e312f223e3c64633a7469746c653ec96ce96769653c2f64633a7469746c653e3c64633a63726561746f723e4a6f73e93c2f64633a63726561746f723e3c2f6d657461646174613e3c6d616e69666573743e3c6974656d2069643d226e61762220687265663d226e61762e7868746d6c22206d656469612d747970653d226170706c69636174696f6e2f7868746d6c2b786d6c222070726f706572746965733d226e6176222f3e3c6974656d2069643d2263302220687265663d2263312e7868746d6c22206d656469612d747970653d226170706c69636174696f6e2f7868746d6c2b786d6c222f3e3c6974656d2069643d2263312220687265663d2263322e7868746d6c22206d656469612d747970653d226170706c69636174696f6e2f7868746d6c2b786d6c222f3e3c2f6d616e69666573743e3c7370696e653e3c6974656d7265662069647265663d226330222f3e3c6974656d7265662069647265663d226331222f3e3c2f7370696e653e3c2f7061636b6167653e
+--- hex OEBPS/nav.xhtml
+3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d2269736f2d383835392d31223f3e3c68746d6c20786d6c6e733d22687474703a2f2f7777772e77332e6f72672f313939392f7868746d6c2220786d6c6e733a657075623d22687474703a2f2f7777772e696470662e6f72672f323030372f6f7073223e3c686561643e3c7469746c653e783c2f7469746c653e3c2f686561643e3c626f64793e3c6e617620657075623a747970653d22746f63223e3c68313e5461626c653c2f68313e3c6f6c3e3c6c693e3c6120687265663d2263312e7868746d6c223e556e203c656d3ee974e93c2f656d3e3c2f613e3c6f6c3e3c6c693e3c6120687265663d2263322e7868746d6c2378223e446575783c2f613e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f6f6c3e3c2f6e61763e3c2f626f64793e3c2f68746d6c3e
+--- expect
+package OEBPS/content.opf
+title Élégie
+author José
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
+=== encoding windows-1252
+--- file META-INF/container.xml
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+--- hex OEBPS/content.opf
+3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d2277696e646f77732d31323532223f3e3c7061636b61676520786d6c6e733d22687474703a2f2f7777772e696470662e6f72672f323030372f6f7066222076657273696f6e3d22332e30223e3c6d6574616461746120786d6c6e733a64633d22687474703a2f2f7075726c2e6f72672f64632f656c656d656e74732f312e312f223e3c64633a7469746c653ec96ce96769653c2f64633a7469746c653e3c64633a63726561746f723e4c92e974e9209720934a6f73e9943c2f64633a63726561746f723e3c2f6d657461646174613e3c6d616e69666573743e3c6974656d2069643d226e61762220687265663d226e61762e7868746d6c22206d656469612d747970653d226170706c69636174696f6e2f7868746d6c2b786d6c222070726f706572746965733d226e6176222f3e3c6974656d2069643d2263302220687265663d2263312e7868746d6c22206d656469612d747970653d226170706c69636174696f6e2f7868746d6c2b786d6c222f3e3c6974656d2069643d2263312220687265663d2263322e7868746d6c22206d656469612d747970653d226170706c69636174696f6e2f7868746d6c2b786d6c222f3e3c2f6d616e69666573743e3c7370696e653e3c6974656d7265662069647265663d226330222f3e3c6974656d7265662069647265663d226331222f3e3c2f7370696e653e3c2f7061636b6167653e
+--- hex OEBPS/nav.xhtml
+3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d2277696e646f77732d31323532223f3e3c68746d6c20786d6c6e733d22687474703a2f2f7777772e77332e6f72672f313939392f7868746d6c2220786d6c6e733a657075623d22687474703a2f2f7777772e696470662e6f72672f323030372f6f7073223e3c686561643e3c7469746c653e783c2f7469746c653e3c2f686561643e3c626f64793e3c6e617620657075623a747970653d22746f63223e3c68313e5461626c653c2f68313e3c6f6c3e3c6c693e3c6120687265663d2263312e7868746d6c223e556e203c656d3ee974e93c2f656d3e3c2f613e3c6f6c3e3c6c693e3c6120687265663d2263322e7868746d6c2378223e446575783c2f613e3c2f6c693e3c2f6f6c3e3c2f6c693e3c2f6f6c3e3c2f6e61763e3c2f626f64793e3c2f68746d6c3e
+--- expect
+package OEBPS/content.opf
+title Élégie
+author L’été — “José”
+cover 
+spine OEBPS/c1.xhtml
+spine OEBPS/c2.xhtml
+toc 1 | Un été | OEBPS/c1.xhtml | 
+toc 2 | Deux | OEBPS/c2.xhtml | x
