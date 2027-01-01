@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "DailyReadingStats.h"
+#include "KOReaderPageTimes.h"
 using namespace DailyReadingStats;
 namespace DailyReadingStats {
 void resetForTest();
@@ -212,6 +213,19 @@ TEST_F(DailyReading, BookOrbitPageEventsSkipShortViewsRoundAndCapAt120s) {
   EXPECT_EQ(seconds, 120u);
   EXPECT_TRUE(bookOrbitPageSeconds(UINT32_MAX, seconds));
   EXPECT_EQ(seconds, 120u);
+}
+
+// The same page turns, counted by KOReader's own code: BookOrbit must add up both readers alike.
+TEST_F(DailyReading, BookOrbitPageEventsCountWhatKOReaderCounts) {
+  for (const auto& view : KOREADER_PAGE_TIMES) {
+    SCOPED_TRACE(view.staySeconds);
+    uint32_t counted = 0, shown = 0;
+    EXPECT_EQ(bookOrbitPageSeconds(view.staySeconds * 1000, counted, &shown), view.counted != 0);
+    EXPECT_EQ(counted, view.counted);
+    if (view.counted != 0) {
+      EXPECT_EQ(bookOrbitPageStart(view.shownAt + view.staySeconds, shown), view.shownAt);
+    }
+  }
 }
 
 TEST_F(DailyReading, BookOrbitPageEventStartsWhenThePageReallyAppeared) {
