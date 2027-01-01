@@ -127,6 +127,7 @@ void WebDAVHandler::raw(WebServer& server, const String& uri, HTTPRaw& raw) {
     if (lastSlash > 0) {
       String parentPath = _putPath.substring(0, lastSlash);
       if (!Storage.exists(parentPath.c_str())) {
+        _putErrorStatus = 409;
         _putOk = false;
         return;
       }
@@ -138,6 +139,7 @@ void WebDAVHandler::raw(WebServer& server, const String& uri, HTTPRaw& raw) {
       HalFile existing = Storage.open(_putPath.c_str());
       if (existing && existing.isDirectory()) {
         existing.close();
+        _putErrorStatus = 405;
         _putOk = false;
         return;
       }
@@ -481,6 +483,14 @@ void WebDAVHandler::handlePut(WebServer& s) {
   }
   if (_putErrorStatus == 411) {
     s.send(411, "text/plain", "Send the file with its length (Content-Length), not chunked");
+    return;
+  }
+  if (_putErrorStatus == 409) {
+    s.send(409, "text/plain", "The destination folder does not exist");
+    return;
+  }
+  if (_putErrorStatus == 405) {
+    s.send(405, "text/plain", "A folder has this name");
     return;
   }
   if (_putErrorStatus) {
@@ -903,6 +913,7 @@ void WebDAVHandler::handleUnlock(WebServer& s) {
 
 String WebDAVHandler::getRequestPath(WebServer& s) const {
   String uri = s.uri();
+  uri.replace("+", "%2B");  // urlDecode() reads form data, where '+' is a space; in a path it is a plus
   String decoded = WebServer::urlDecode(uri);
 
   // Normalize using FsHelpers
@@ -936,6 +947,7 @@ String WebDAVHandler::getDestinationPath(WebServer& s) const {
     }
   }
 
+  dest.replace("+", "%2B");
   String decoded = WebServer::urlDecode(dest);
   std::string normalized = FsHelpers::normalisePath(decoded.c_str());
   String result = normalized.c_str();

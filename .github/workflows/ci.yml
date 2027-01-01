@@ -587,6 +587,7 @@ jobs:
             echo "::endgroup::"
           done
           python3 scripts/test_rotate_shortcuts.py --home
+          python3 scripts/test_webdav_names.py
           node --test scripts/test_web_epub_repair.cjs scripts/test_web_feedback.cjs scripts/test_web_files.cjs scripts/test_web_settings.cjs
 
 

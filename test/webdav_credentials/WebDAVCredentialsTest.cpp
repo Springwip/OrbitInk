@@ -27,6 +27,10 @@ class String : public std::string {
   int indexOf(const char* value, size_t start = 0) const { return index(find(value, start)); }
   int lastIndexOf(char value) const { return index(rfind(value)); }
   String substring(size_t from, size_t to = npos) const { return substr(from, to == npos ? npos : to - from); }
+  using std::string::replace;
+  void replace(const char* from, const char* to) {
+    for (size_t at = 0; (at = find(from, at)) != npos; at += strlen(to)) std::string::replace(at, strlen(from), to);
+  }
 
  private:
   static int index(size_t result) { return result == npos ? -1 : static_cast<int>(result); }

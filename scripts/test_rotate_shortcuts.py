@@ -68,7 +68,8 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def run_simulator(program, home):
+def run_simulator(program, *checks):
+    """Serve the web portal from an isolated SD card and pass its address to each check."""
     port = free_port()
     with tempfile.TemporaryDirectory(prefix='orbitink-rotate-') as directory:
         work = Path(directory)
@@ -91,7 +92,8 @@ def run_simulator(program, home):
                             raise RuntimeError('Simulator shortcut web server failed to start\n' +
                                                (work / 'simulator.log').read_text(errors='replace')[-4000:])
                         time.sleep(0.2)
-                check(f'http://127.0.0.1:{port}', home)
+                for run in checks:
+                    run(f'http://127.0.0.1:{port}')
             finally:
                 process.terminate()
                 try:
@@ -110,7 +112,7 @@ def main():
     if args.base_url:
         check(args.base_url, args.home)
     else:
-        run_simulator(ROOT / '.pio/build' / args.env / 'program', args.home)
+        run_simulator(ROOT / '.pio/build' / args.env / 'program', lambda url: check(url, args.home))
 
 
 if __name__ == '__main__':
