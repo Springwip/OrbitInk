@@ -9,18 +9,21 @@ namespace {
 constexpr char HISTORY_FILE[] = "/reads.bin";
 }  // namespace
 
-ReadHistory::History read(const std::string& bookStateDir) {
+ReadHistory::History read(const std::string& bookStateDir, bool* unreadable) {
   ReadHistory::History history;
+  if (unreadable) *unreadable = false;
   if (bookStateDir.empty()) return history;
   const std::string path = bookStateDir + HISTORY_FILE;
   // Most books were read once: one exists() and no log line for them.
   if (!Storage.exists(path.c_str()) && !Storage.exists((path + ".bak").c_str())) return history;
-  if (!OwnedFileSwap::recover(path)) return history;
   FsFile file;
-  if (!Storage.openFileForRead("READS", path.c_str(), file)) return history;
   uint8_t raw[ReadHistory::MAX_SIZE];
-  const int length = file.read(raw, sizeof(raw));
-  file.close();
+  int length = -1;
+  if (OwnedFileSwap::recover(path) && Storage.openFileForRead("READS", path.c_str(), file)) {
+    length = file.read(raw, sizeof(raw));
+    file.close();
+  }
+  if (unreadable) *unreadable = length < 0;
   if (length <= 0 || !ReadHistory::decode(raw, static_cast<size_t>(length), history)) {
     LOG_ERR("READS", "Unreadable read history %s", path.c_str());
   }

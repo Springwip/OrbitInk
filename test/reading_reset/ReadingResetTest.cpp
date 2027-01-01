@@ -129,6 +129,17 @@ TEST(ReadHistory, ArchivedReadsRoundTrip) {
   EXPECT_EQ(back.reads[0].pagesTurned, 120U);
 }
 
+// Archived, then the statistics of the new read could not be saved: the next try archives it again.
+TEST(ReadHistory, ARetryDoesNotArchiveTheSameReadTwice) {
+  ReadHistory::History history;
+  history.append(pastRead(1, 3600));
+  history.append(pastRead(1, 3600));
+  EXPECT_EQ(history.count, 1);
+  EXPECT_EQ(history.currentReadNumber(), 2);
+  history.append(pastRead(1, 3601));
+  EXPECT_EQ(history.currentReadNumber(), 3);
+}
+
 TEST(ReadHistory, TheOldestReadGoesButTheCountStays) {
   ReadHistory::History history;
   for (uint8_t i = 0; i < ReadHistory::MAX_READS + 2; ++i) history.append(pastRead(i + 1, i));

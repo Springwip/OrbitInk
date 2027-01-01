@@ -15,6 +15,8 @@ struct Date {
   uint16_t year = 0;
   uint8_t month = 0;
   uint8_t day = 0;
+
+  bool operator==(const Date&) const = default;
 };
 
 struct PastRead {
@@ -23,6 +25,8 @@ struct PastRead {
   uint32_t readingSeconds = 0;
   uint16_t sessions = 0;
   uint32_t pagesTurned = 0;
+
+  bool operator==(const PastRead&) const = default;
 };
 
 // On-disk form (docs/file-formats.md): magic, version, the number of finished reads ever
@@ -44,7 +48,9 @@ struct History {
   constexpr int currentReadNumber() const { return finishedReads + 1; }
 
   // Adds a finished read; past MAX_READS the oldest listed one goes.
+  // The same read twice is a retry: archived, then the statistics could not be reset.
   void append(const PastRead& read) {
+    if (count > 0 && read.readingSeconds > 0 && reads[count - 1] == read) return;
     if (count == MAX_READS) {
       memmove(&reads[0], &reads[1], sizeof(PastRead) * (MAX_READS - 1));
       count--;

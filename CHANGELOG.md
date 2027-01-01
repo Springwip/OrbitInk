@@ -185,6 +185,8 @@ pictures and fonts are fixed.
   a card error no longer makes the reader give up on a cover that is fine. Not tried on a reader yet.
 - **Broken PNG pictures**: a book picture or a sleep picture that is not really a PNG no longer keeps memory until the
   next restart. Not tried on a reader yet.
+- **Books read again**: a card error no longer counts a finished read twice nor forgets the earlier ones. The number of
+  finished books also goes down when BookOrbit marks a book unfinished. Not tried on a reader yet.
 
 #### Added
 

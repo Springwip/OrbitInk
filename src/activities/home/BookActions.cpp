@@ -218,6 +218,18 @@ bool toggleBookStatsTracking(const std::string& fullPath, bool& enabled) {
   return false;
 }
 
+namespace {
+void countFinishedBook(const bool completed) {
+  GlobalReadingStats globalStats = GlobalReadingStats::load();
+  if (completed) {
+    globalStats.completedBooks++;
+  } else if (globalStats.completedBooks > 0) {
+    globalStats.completedBooks--;
+  }
+  globalStats.save();
+}
+}  // namespace
+
 bool toggleBookCompleted(const std::string& fullPath, const std::string& displayName, bool& completed) {
   if (!FsHelpers::hasEpubExtension(fullPath)) {
     return false;
@@ -243,15 +255,7 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
     return false;
   }
   BookOrbitBookStates::onFinishedChanged(fullPath);
-  if (trackStats) {
-    GlobalReadingStats globalStats = GlobalReadingStats::load();
-    if (completed) {
-      globalStats.completedBooks++;
-    } else if (globalStats.completedBooks > 0) {
-      globalStats.completedBooks--;
-    }
-    globalStats.save();
-  }
+  if (trackStats) countFinishedBook(completed);
 
   // Changing completion status does not open a book. The reader adds it to
   // recents if it is opened again after being marked unfinished.
@@ -303,7 +307,12 @@ bool startNewRead(const Epub& epub, const std::string& stateDir) {
     LOG_ERR("BookActions", "New read: no state folder to archive the finished read in");
     return false;
   }
-  ReadHistory::History history = ReadHistoryFile::read(stateDir);
+  bool unreadable = false;
+  ReadHistory::History history = ReadHistoryFile::read(stateDir, &unreadable);
+  if (unreadable) {
+    LOG_ERR("BookActions", "New read: the earlier reads cannot be read; nothing reset");
+    return false;
+  }
   ReadHistory::PastRead finished;
   finished.started = historyDate(stats.startDate);
   finished.finished = historyDate(stats.finishedDate);
@@ -351,11 +360,7 @@ bool applyCompletedFromBookOrbit(const std::string& fullPath, const bool complet
     LOG_ERR("BookActions", "Could not save BookOrbit's finished mark for: %s", fullPath.c_str());
     return false;
   }
-  if (completed && trackStats) {
-    GlobalReadingStats globalStats = GlobalReadingStats::load();
-    globalStats.completedBooks++;
-    globalStats.save();
-  }
+  if (trackStats) countFinishedBook(completed);
   if (completed && SETTINGS.removeReadBooksFromRecents) RECENT_BOOKS.removeByPath(fullPath);
   LOG_INF("BookActions", "BookOrbit marks %s %s", fullPath.c_str(), completed ? "finished" : "unfinished");
   return true;
