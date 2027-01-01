@@ -142,7 +142,10 @@ struct Book {
   void setupCacheDir() const { Storage.mkdir("/.orbitink"); Storage.mkdir("/.orbitink/epub_1234"); }
   float calculateSizeProgress(int spine, float chapter) const { return (spine + chapter) / 4.0f; }
 };
-struct Section { int pageCount = 10; int currentPage = 0; };
+struct Section {
+  int pageCount = 10; int currentPage = 0; int estimated = 0;
+  int estimatedTotalPages() const { return estimated > pageCount ? estimated : pageCount; }
+};
 struct Input { bool pending = false; bool hasPendingActivity() const { return pending; } };
 struct TurnQueue { bool hasPending() const { return false; } };
 struct StablePace {};
@@ -219,6 +222,7 @@ struct ReaderStatsSessionProbe {
   static uint32_t deferred(const EpubReaderActivity& r) { return of(r).deferredReadingStats.seconds; }
   static uint32_t checkpointed(const EpubReaderActivity& r) { return of(r).checkpointedSeconds; }
   static size_t events(const EpubReaderActivity& r) { return of(r).pendingBookOrbitEvents.size(); }
+  static unsigned eventPage(const EpubReaderActivity& r, size_t i) { return of(r).pendingBookOrbitEvents[i].page; }
   static uint32_t sessionPaceSeconds(const EpubReaderActivity& r) { return of(r).sessionPaceSampleSeconds; }
   static unsigned sessionPaceCount(const EpubReaderActivity& r) { return of(r).sessionPaceSampleCount; }
   static uint32_t startPaceMillis(const EpubReaderActivity& r) { return of(r).sessionStartPaceMillis; }
@@ -358,6 +362,16 @@ int main() {
     state("exit 2", r);
   }
   dumpCard();
+  {
+    // A chapter of about 100 pages with its first 10 laid out: page 5 is its 5 %, not its half.
+    EpubReaderActivity r;
+    r.section->currentPage = 4;
+    r.capturePageStatEvent(30, 30);
+    r.section->estimated = 100;
+    r.capturePageStatEvent(30, 30);
+    std::printf("long chapter %u then %u\n", Probe::eventPage(r, 0),
+                Probe::eventPage(r, 1));
+  }
 }
 '''
 

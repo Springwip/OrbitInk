@@ -172,6 +172,8 @@ pictures and fonts are fixed.
 - **Chapters cut short**: running out of memory in the middle of a chapter no longer saves it without its end. Not
   tried on a reader yet.
 - **Plain text books**: files made of very long paragraphs no longer take ages to open. Not tried on a reader yet.
+- **Reading progress sent to BookOrbit**: the first pages of a very long chapter were reported too far in the book. Not
+  tried on a reader yet.
 
 #### Added
 

@@ -889,8 +889,10 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds, const
   if (dwellSeconds == 0 || !epub || !section || section->pageCount <= 0) {
     return;
   }
-  // Overall book position at the end of the page just finished, in basis points.
-  const float chapterProgress = static_cast<float>(section->currentPage + 1) / static_cast<float>(section->pageCount);
+  // Overall book position at the end of the page just finished, in basis points. A very long
+  // chapter is laid out as it is read: its pages so far are not the whole of it.
+  const float chapterProgress =
+      static_cast<float>(section->currentPage + 1) / static_cast<float>(section->estimatedTotalPages());
   float overall = epub->calculateSizeProgress(currentSpineIndex, chapterProgress);
   overall = std::min(1.0f, std::max(0.0f, overall));
   statsSession.captureBookOrbitPageEvent(dwellSeconds, shownSeconds, overall);
