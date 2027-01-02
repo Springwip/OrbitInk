@@ -75,7 +75,7 @@
   {"name": "FreeType", "version": "2.13.3", "path": "freeink-sdk/libs/font/FreeInkFont/third_party/freetype", "shipped": true,
    "pin": {"freeink-sdk/libs/font/FreeInkFont/third_party/freetype/include/freetype/freetype.h": "#define FREETYPE_MINOR  13\n#define FREETYPE_PATCH  3\n"},
    "osv": {"commit": "42608f77f20749dd6ddc9e0536788eaad70ea4b5"},
-   "note": "Carries upstream commit fc85a255: patches/freeink-sdk/0014."},
+   "note": "Carries upstream commits fc85a255, 1803559c and 7d600a02: patches/freeink-sdk/0014 and 0023."},
   {"name": "stb_truetype", "version": "1.26", "path": "freeink-sdk/libs/font/FreeInkFont/third_party/stb", "shipped": true,
    "pin": {"freeink-sdk/libs/font/FreeInkFont/third_party/stb/stb_truetype.h": "stb_truetype.h - v1.26 "},
    "nvd": ["stb_truetype"]},

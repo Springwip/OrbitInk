@@ -30,7 +30,7 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   and the image tone mapper's panel levels, Sierra Lite and paper snap (0009), beta.6
   images. Native tests compile a patched copy instead (scripts/sdk_patched_copy.py).
 
-- both and the simulator: one upstream FreeType fix on the bundled 2.13.3 (0014), until the SDK takes 2.14.2.
+- both and the simulator: upstream FreeType fixes on the bundled 2.13.3 (0014, 0023), until the SDK takes them.
 
 Each patch is applied once and skipped when it is already there. That check reverses each
 patch alone, so two patches must never change the same lines: extend the older patch

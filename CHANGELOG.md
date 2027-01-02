@@ -78,6 +78,7 @@ follow KOReader's. Each book is laid out again once.
 - File Transfer now refuses requests made by another website open in a browser on the same network. Open it by the
   IP address of the reader or its `.local` name: a public domain name pointing at it no longer works. Not tried on
   a reader yet.
+- **Fonts**: the reader checks fonts more strictly before using them.
 
 #### Fixed
 
