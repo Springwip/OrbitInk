@@ -12,6 +12,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 1.2.0 (2027-01-02)
+
+BookOrbit syncs no longer restart the EEGO A4, books open in Bitter by default, sleep screens show PNG
+and JPEG images, whole lists of missing books download in one run, and reading places and highlights
+follow KOReader's. Each book is laid out again once.
+
 #### Added
 
 - **PNG and JPEG sleep screens**: the Custom sleep screen shows PNG and JPEG images as well as BMP, pinned from Files
@@ -25,7 +31,7 @@ The development line that preceded OrbitInk is archived in
 
 - **Reading font**: Bitter replaces Lexend Deca in the firmware and is the default, at 14 pt with 120 % line
   spacing. On the EEGO A4, the default margins are 10 at the top and bottom and 15 on the sides. A reader that
-  is already set up keeps its size, spacing and margins. Lexend Deca becomes a download in Manage Fonts: until
+  is already set up keeps its size, spacing and margins. Lexend Deca becomes a download in Download Fonts: until
   it is on the card, a reader set to Lexend Deca shows Bitter, and it comes back once downloaded.
 - **EEGO A4 icons**: circles are round again, symmetrical icons are symmetrical, and the strokes of the
   offline sign no longer run together.
@@ -196,13 +202,6 @@ The development line that preceded OrbitInk is archived in
 - **Text files**: turning the screen, or changing the font or its size, stays on the text you were reading. It could go
   back up to ten pages.
 - **Text files**: a passing card error while a book opens no longer cuts the book short for good.
-
-### 1.1.0 (2026-12-27)
-
-Six more interface languages download from the reader, BookOrbit syncs start sooner, the Library
-comes back sooner from another tab, the battery icon empties at the same levels everywhere, the
-French Fonts page of the web portal no longer freezes, and security flaws in how the reader opens
-pictures and fonts are fixed.
 - **My reading**: a card that failed once to read the minutes of each day, or a clock showing a wrong date, could
   empty the whole year. Such a date now has to be seen on two different days. Not tried on a reader yet.
 - **Series from BookOrbit**: if the card failed to read their list, the next download replaced the whole list. It
@@ -269,6 +268,13 @@ pictures and fonts are fixed.
 - **Sleep images**: their prepared copies no longer pile up on the card. Not tried on a reader yet.
 - **Dictionary updates**: a power cut while one is installed no longer loses the dictionary, and a card without room
   for it is reported before anything is unpacked. Not tried on a reader yet.
+
+### 1.1.0 (2026-12-27)
+
+Six more interface languages download from the reader, BookOrbit syncs start sooner, the Library
+comes back sooner from another tab, the battery icon empties at the same levels everywhere, the
+French Fonts page of the web portal no longer freezes, and security flaws in how the reader opens
+pictures and fonts are fixed.
 
 #### Added
 
