@@ -43,6 +43,9 @@ The development line that preceded OrbitInk is archived in
   rows in one list. Controls has one line per button, with its short and long press, and the tap zones are
   laid out as on the page. Light schedules and the UTC offset are shown as times. Buttons the reader does
   not have are left out. Saved settings do not change. Not tried on a reader yet.
+- **BookOrbit sync from Home and Sync on Sleep**: less waiting before the Wi-Fi. The reader looked for the
+  statistics of each book one by one on the card. It now reads them in one pass. On an EEGO A4 with 126 books, the
+  old way took 3.3 s. The new one was counted on a simulated card, not timed on a reader yet.
 - **BookOrbit sync on the EEGO A4**: a sync no longer restarts the reader, neither before nor after, whether it
   starts from a book, when opening one or from Home. It still restarts when memory is short. Sync on Sleep does not
   change. On the Metalio E-Ink 4 Plus, a sync restarts as before. Tried in the simulator, not on a reader yet.

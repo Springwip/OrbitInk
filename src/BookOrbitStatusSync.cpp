@@ -73,6 +73,7 @@ Record& recordFor(std::vector<Record>& records, const int64_t bookId) {
 struct Preparing {
   std::vector<Record>* records;
   bool (*cancelled)();
+  const FinishedBooks& finished;
   size_t newHashes = 0;
   bool recordsChanged = false;
 };
@@ -94,7 +95,7 @@ void prepareBook(const int64_t bookId, const std::string& path, const uint32_t s
   Entry entry{};
   entry.bookId = bookId;
   toHex(record.hash, entry.hash);
-  entry.device = BookOrbitBookStates::deviceStatus(path, record);
+  entry.device = BookOrbitBookStates::deviceStatus(path, record, &preparing.finished);
   work.push_back(entry);
 }
 
@@ -205,11 +206,15 @@ void BookOrbitStatusSync::prepare(bool (*cancelled)()) {
   const unsigned long startMs = millis();
   std::vector<Record> records;
   if (!BookOrbitBookStates::load(records)) return;
-  Preparing preparing{&records, cancelled};
+  FinishedBooks finished;
+  finished.read(cancelled);
+  const unsigned long readAt = millis();
+  Preparing preparing{&records, cancelled, finished};
   BookOrbitDownloadIndex::forEachExisting(prepareBook, &preparing);
   if (preparing.recordsChanged) BookOrbitBookStates::save(records);
-  LOG_INF("BookOrbit", "Book states prepared: %u books, %u hashed (%lu ms)", static_cast<unsigned>(work.size()),
-          static_cast<unsigned>(preparing.newHashes), millis() - startMs);
+  LOG_INF("BookOrbit", "Book states prepared: %u books, %u hashed (%lu ms, %lu ms reading statistics)",
+          static_cast<unsigned>(work.size()), static_cast<unsigned>(preparing.newHashes), millis() - startMs,
+          readAt - startMs);
 }
 
 BookOrbitStatusSync::Summary BookOrbitStatusSync::run(bool (*cancelled)()) {

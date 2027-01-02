@@ -3,6 +3,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <strings.h>
 
 #include <algorithm>
 #include <cstring>
@@ -233,20 +234,57 @@ struct CompletionSlot {
   std::optional<bool> finished;
 };
 
+// Whether the payload is one of the formats this firmware reads.
+bool isKnownStats(const uint8_t* data, const size_t size) {
+  constexpr int SIZES[] = {STATS_FILE_SIZE_V2, STATS_FILE_SIZE_V3, STATS_FILE_SIZE_V4,
+                           STATS_FILE_SIZE_V5, STATS_FILE_SIZE_V6, STATS_FILE_SIZE};
+  static_assert(std::size(SIZES) == STATS_FILE_VERSION - STATS_FILE_VERSION_V2 + 1);
+  if (size == 0 || data[0] < STATS_FILE_VERSION_V2 || data[0] > STATS_FILE_VERSION) return false;
+  return size == static_cast<size_t>(SIZES[data[0] - STATS_FILE_VERSION_V2]) &&
+         (data[0] < STATS_FILE_VERSION_V6 || validPaceFraction(data));
+}
+
+CompletionSlot completionOf(const two_slot::SlotRead& found, const uint8_t* data, const uint8_t version,
+                            const bool temp) {
+  if (!found.present) return {};
+  const bool known = isKnownStats(data, found.size);
+  if (temp && !(known && data[0] == version)) return {};
+  return {found.slot, known && data[11] != 0};
+}
+
 CompletionSlot readCompletionSlot(const std::string& path, const uint8_t version, const bool temp = false) {
   uint8_t data[two_slot::MAX_FILE_BYTES];
   const auto read = two_slot::readSlot("STATS", path.c_str(), statsSizeForVersion(version), data);
-  if (!read.present) return {};
-  const auto n = read.size;
-  const bool known = (n == STATS_FILE_SIZE_V2 && data[0] == STATS_FILE_VERSION_V2) ||
-                     (n == STATS_FILE_SIZE_V3 && data[0] == STATS_FILE_VERSION_V3) ||
-                     (n == STATS_FILE_SIZE_V4 && data[0] == STATS_FILE_VERSION_V4) ||
-                     (n == STATS_FILE_SIZE_V5 && data[0] == STATS_FILE_VERSION_V5) ||
-                     (n == STATS_FILE_SIZE_V6 && data[0] == STATS_FILE_VERSION_V6 && validPaceFraction(data)) ||
-                     (n == STATS_FILE_SIZE && data[0] == STATS_FILE_VERSION && validPaceFraction(data));
-  if (temp && !(known && n == static_cast<size_t>(statsSizeForVersion(version)) && data[0] == version)) return {};
-  return {read.slot, known && data[11] != 0};
+  return completionOf(read, data, version, temp);
 }
+
+// Among checksum-protected slots, prefer the newest valid sequence. Older
+// unsequenced saves use primary, valid temporary, then backup precedence.
+bool backupIsNewest(const CompletionSlot& primary, const CompletionSlot& backup) {
+  return backup.slot.kind == progress_record::SlotKind::Versioned &&
+         progress_record::newest(primary.slot, backup.slot) == progress_record::BACKUP;
+}
+
+// The copies of one format found in a book's folder.
+struct ListedSlots {
+  CompletionSlot primary, backup, temp;
+
+  // The copy a file name stands for, or null when it is not of this format.
+  CompletionSlot* named(const char* name, const std::string& slotName) {
+    if (strncasecmp(name, slotName.c_str(), slotName.size()) != 0) return nullptr;
+    const char* const suffix = name + slotName.size();
+    if (*suffix == '\0') return &primary;
+    if (strcasecmp(suffix, ".bak") == 0) return &backup;
+    return strcasecmp(suffix, ".tmp") == 0 ? &temp : nullptr;
+  }
+
+  // The same precedence as peekCompleted().
+  std::optional<bool> finished() const {
+    if (backupIsNewest(primary, backup)) return backup.finished;
+    if (primary.finished.has_value()) return primary.finished;
+    return temp.finished.has_value() ? temp.finished : backup.finished;
+  }
+};
 
 }  // namespace
 
@@ -272,11 +310,7 @@ bool BookReadingStats::peekCompleted(const std::string& cachePath) {
     CompletionSlot primary, backup;
     if (slots & StatsStorage::BookFiles::Primary) primary = readCompletionSlot(path, version);
     if (slots & StatsStorage::BookFiles::Backup) backup = readCompletionSlot(recoveryPath(".bak"), version);
-    // Among checksum-protected slots, prefer the newest valid sequence. Older
-    // unsequenced saves use primary, valid temporary, then backup precedence.
-    if (backup.slot.kind == progress_record::SlotKind::Versioned &&
-        progress_record::newest(primary.slot, backup.slot) == progress_record::BACKUP)
-      return *backup.finished;
+    if (backupIsNewest(primary, backup)) return *backup.finished;
     if (primary.finished.has_value()) return *primary.finished;
     if (slots & StatsStorage::BookFiles::Temp) {
       if (auto temp = readCompletionSlot(recoveryPath(".tmp"), version, true); temp.finished.has_value())
@@ -287,6 +321,41 @@ bool BookReadingStats::peekCompleted(const std::string& cachePath) {
   if (!(files.slots[0] & StatsStorage::BookFiles::Primary)) return false;
   const std::string legacy = StatsStorage::localPath(cachePath + "/" + LEGACY_STATS_FILE_NAME, false, true);
   return !legacy.empty() && readCompletionSlot(legacy, 0).finished.value_or(false);
+}
+
+std::string BookReadingStats::currentFile(const std::string& cachePath) {
+  return cachePath + "/" + statsFileNameForVersion(STATS_FILE_VERSION);
+}
+
+BookReadingStats::Finished BookReadingStats::peekCompletedIn(HalFile& cacheFolder, const std::string& slotName) {
+  // An illustrated book keeps a file per picture. Past this, a search by path costs no more.
+  constexpr int MAX_LISTED = 256;
+  const size_t family = slotName.find('_', sizeof("stats_") - 1);  // "stats_v7"
+  ListedSlots slots;
+  bool older = false;
+  for (int i = 0; i < MAX_LISTED; ++i) {
+    HalFile entry = cacheFolder.openNextFile();
+    if (!entry) {
+      if (cacheFolder.allocationFailed() || cacheFolder.iterationFailed()) return Finished::Unknown;
+      if (const auto finished = slots.finished()) return *finished ? Finished::Yes : Finished::No;
+      return older ? Finished::Unknown : Finished::No;
+    }
+    char name[64]{};
+    if (!entry.getName(name, sizeof(name))) return Finished::Unknown;
+    if (strncasecmp(name, "stats", 5) != 0 || strncasecmp(name, "stats_origin.", 13) == 0) continue;
+    CompletionSlot* const slot = slots.named(name, slotName);
+    if (slot == nullptr) {
+      // The current format under another name: whose it is takes the full check.
+      if (strncasecmp(name, slotName.c_str(), family) == 0) return Finished::Unknown;
+      older = true;  // read only when the current format has nothing
+      continue;
+    }
+    uint8_t data[two_slot::MAX_FILE_BYTES];
+    const auto found = two_slot::readOpenSlot("STATS", name, entry, STATS_FILE_SIZE, data);
+    if (found.readError) return Finished::Unknown;
+    *slot = completionOf(found, data, STATS_FILE_VERSION, slot == &slots.temp);
+  }
+  return Finished::Unknown;
 }
 
 BookReadingStats BookReadingStats::load(const std::string& cachePath) {

@@ -67,6 +67,11 @@ class HalFile : public Print {
     return ok;
   }
   size_t fileSize() const { return data_ ? data_->bytes.size() : 0; }
+  // Folders are not simulated here: test/stats_storage covers what walks them.
+  HalFile openNextFile() { return {}; }
+  size_t getName(char*, size_t) const { return 0; }
+  bool allocationFailed() const { return false; }
+  bool iterationFailed() const { return false; }
   explicit operator bool() const { return static_cast<bool>(data_); }
 
  private:

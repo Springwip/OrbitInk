@@ -5,6 +5,7 @@ add_executable(StatsStorageTest
  ${REPO_ROOT}/src/util/StatsStorage.cpp
  ${REPO_ROOT}/src/reading/StatsCounterId.cpp
  ${REPO_ROOT}/src/reading/BookReadingStats.cpp
+ ${REPO_ROOT}/src/reading/FinishedBooks.cpp
  ${REPO_ROOT}/src/reading/DailyReadingStats.cpp
  ${REPO_ROOT}/src/reading/ReadingStatsUtils.cpp
  ${REPO_ROOT}/test/fork_stubs/ReadingDailyMinutesReset.cpp

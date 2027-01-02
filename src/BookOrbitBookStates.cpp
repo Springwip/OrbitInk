@@ -174,10 +174,14 @@ bool BookOrbitBookStates::save(const std::vector<Record>& records) {
   return OwnedFileSwap::save("BOST", FILE_PATH, data.get(), length);
 }
 
-Status BookOrbitBookStates::deviceStatus(const std::string& bookPath, const Record& record) {
+Status BookOrbitBookStates::deviceStatus(const std::string& bookPath, const Record& record,
+                                         const FinishedBooks* const finished) {
   if (FsHelpers::hasEpubExtension(bookPath)) {
     const std::string cachePath = Epub::cachePathForFilePath(bookPath, ORBITINK_DATA_DIR);
-    if (Storage.exists(cachePath.c_str()) && BookReadingStats::peekCompleted(cachePath)) return Status::Complete;
+    const bool complete = finished != nullptr
+                              ? finished->contains(cachePath)
+                              : Storage.exists(cachePath.c_str()) && BookReadingStats::peekCompleted(cachePath);
+    if (complete) return Status::Complete;
   }
   return record.abandoned ? Status::Abandoned : Status::Reading;
 }

@@ -4,6 +4,7 @@
 
 #include "BookReadingStats.h"
 #include "DailyReadingStats.h"
+#include "FinishedBooks.h"
 #include "GlobalReadingStats.h"
 #include "StatsBackup.h"
 #include "TwoSlotFile.h"
@@ -843,4 +844,125 @@ TEST_F(StatsStorageTest, FailedDailyDirectoryScanNeverInventsAnIdentity) {
   EXPECT_FALSE(Storage.exists((directory + "/counter_id.bin").c_str()));
   faults.failScan = false;
   EXPECT_TRUE(dailyCounterId(id));
+}
+
+namespace {
+// A statistics file of one of the formats, finished or not. seq 0 leaves the checksum out, as older
+// firmware did; a torn one fails it.
+std::vector<uint8_t> statsBytes(const uint8_t version, const bool finished, const uint32_t seq, const bool torn) {
+  constexpr size_t SIZES[] = {0, 11, 12, 16, 69, 73, 75, 91};
+  std::vector<uint8_t> bytes(SIZES[version]);
+  bytes[0] = version;
+  if (version >= 2) bytes[11] = finished;
+  if (seq == 0) return bytes;
+  const size_t payload = bytes.size();
+  bytes.resize(payload + two_slot::TRAILER_BYTES);
+  progress_record::writeU32(bytes.data() + payload, seq);
+  progress_record::writeU32(bytes.data() + payload + 4,
+                            progress_record::crc32(bytes.data(), payload + 4) ^ (torn ? 1u : 0u));
+  return bytes;
+}
+
+std::string cacheOf(const uint64_t key) { return "/.orbitink/epub_" + std::to_string(key); }
+}  // namespace
+
+// The pass over every book must give the answer each book's own check gives, whatever files an
+// interrupted save, an older firmware or another reader left: a wrong "finished" goes to the server.
+TEST_F(StatsStorageTest, ThePassOverEveryBookAnswersAsEachBooksOwnCheck) {
+  const std::string current = StatsStorage::localPath(BookReadingStats::currentFile(CACHE));
+  const std::string own = current.substr(current.find_last_of('/') + 1);
+  const std::string names[] = {own,
+                               own + ".bak",
+                               own + ".tmp",
+                               "stats_v7.bin",
+                               "stats_v7.bin.bak",
+                               "stats_v7_crossink-aabbccddeeff.bin",
+                               "stats_v6" + own.substr(8),
+                               "stats_v5.bin",
+                               "stats_v4.bin.bak",
+                               "stats.bin"};
+  const uint8_t versions[] = {7, 7, 7, 7, 7, 7, 6, 5, 4, 2};
+  uint32_t state = 12345;
+  const auto pick = [&state](const uint32_t n) {
+    state = state * 1103515245u + 12345u;
+    return (state >> 16) % n;
+  };
+  constexpr uint64_t BOOKS = 3000;
+  for (uint64_t key = 1; key <= BOOKS; ++key) {
+    const std::string cache = cacheOf(key * 6148914691236517ull);
+    ASSERT_TRUE(Storage.mkdir(cache.c_str()));
+    writeBytes(cache + "/book.bin", {1, 2, 3});
+    if (pick(4) == 0) writeBytes(cache + "/stats_origin.bin", {1});
+    for (size_t i = 0; i < std::size(names); ++i) {
+      if (pick(i < 2 ? 2 : 6) != 0) continue;
+      auto bytes = statsBytes(versions[i], pick(2) != 0, pick(4), pick(5) == 0);
+      if (pick(12) == 0) bytes.resize(pick(20));
+      writeBytes(cache + "/" + names[i], bytes);
+    }
+  }
+  FinishedBooks finished;
+  finished.read(nullptr);
+  size_t completed = 0;
+  for (uint64_t key = 1; key <= BOOKS; ++key) {
+    const std::string cache = cacheOf(key * 6148914691236517ull);
+    // One book of uncertain origin stops every later check of the boot: each answers on its own here.
+    resetStatsStorageForTest();
+    const bool expected = BookReadingStats::peekCompleted(cache);
+    completed += expected;
+    resetStatsStorageForTest();
+    ASSERT_EQ(finished.contains(cache), expected) << cache;
+  }
+  EXPECT_GT(completed, BOOKS / 10);
+  EXPECT_LT(completed, BOOKS * 9 / 10);
+}
+
+TEST_F(StatsStorageTest, ThePassOverEveryBookSearchesForNoneOfThem) {
+  constexpr uint64_t BOOKS = 126;
+  for (uint64_t key = 1; key <= BOOKS; ++key) {
+    ASSERT_TRUE(Storage.mkdir(cacheOf(key).c_str()));
+    if (key % 3 != 0) continue;
+    BookReadingStats stats;
+    stats.isCompleted = key % 2 == 0;
+    ASSERT_TRUE(stats.save(cacheOf(key)));
+  }
+  faults.existsChecks = faults.readOpens = faults.directoryOpens = 0;
+  FinishedBooks finished;
+  finished.read(nullptr);
+  for (uint64_t key = 1; key <= BOOKS; ++key) EXPECT_EQ(finished.contains(cacheOf(key)), key % 6 == 0);
+  EXPECT_FALSE(finished.contains(cacheOf(BOOKS + 1)));  // never opened: no cache folder
+  EXPECT_LT(faults.existsChecks + faults.readOpens + faults.directoryOpens, 10u);
+}
+
+TEST_F(StatsStorageTest, APassThatCannotReadTheCardLeavesTheAnswerToEachBook) {
+  const std::string cache = cacheOf(7);
+  ASSERT_TRUE(Storage.mkdir(cache.c_str()));
+  BookReadingStats stats;
+  stats.isCompleted = true;
+  ASSERT_TRUE(stats.save(cache));
+  FinishedBooks finished;
+  EXPECT_TRUE(finished.contains(cache));  // never read
+  faults.failScan = true;
+  finished.read(nullptr);
+  faults.failScan = false;
+  EXPECT_TRUE(finished.contains(cache));
+  finished.read([] { return true; });  // cancelled
+  EXPECT_TRUE(finished.contains(cache));
+  faults.readErrorPath = StatsStorage::localPath(BookReadingStats::currentFile(cache));
+  finished.read(nullptr);
+  faults.readErrorPath.clear();
+  EXPECT_TRUE(finished.contains(cache));
+  EXPECT_FALSE(finished.contains("/.orbitink/epub_"));
+}
+
+TEST_F(StatsStorageTest, AFinishedBookFromTheOldestFormatsStaysFinished) {
+  for (const uint8_t version : {2, 3}) {
+    for (const bool completed : {true, false}) {
+      const std::string cache = cacheOf(version * 10 + completed);
+      ASSERT_TRUE(Storage.mkdir(cache.c_str()));
+      writeBytes(cache + "/stats.bin", statsBytes(version, completed, 0, false));
+      FinishedBooks finished;
+      finished.read(nullptr);
+      EXPECT_EQ(finished.contains(cache), completed);
+    }
+  }
 }

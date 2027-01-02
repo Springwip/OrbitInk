@@ -1,4 +1,6 @@
 #pragma once
+#include <HalStorage.h>
+
 #include <array>
 #include <cstdint>
 #include <string>
@@ -37,6 +39,15 @@ struct BookReadingStats {
   // snapshot in load() order, including interrupted-save files, without
   // logging failed opens or renaming/migrating anything.
   static bool peekCompleted(const std::string& cachePath);
+
+  // The same answer from the book's cache folder, already open at its start, for a pass over
+  // every book: its files are read as the folder lists them, with no search by path. slotName
+  // is the current format's file name on this reader. Unknown when only another format or reader
+  // left stats there, or the folder could not be read through: peekCompleted() then tells.
+  enum class Finished : uint8_t { No, Yes, Unknown };
+  static Finished peekCompletedIn(HalFile& cacheFolder, const std::string& slotName);
+  // A current stats file of this cache folder, before it is resolved to this reader's.
+  static std::string currentFile(const std::string& cachePath);
 
   // Checked export: false for missing, malformed, or unsupported snapshots.
   static bool loadForUpload(const std::string& cachePath, BookReadingStats& stats);

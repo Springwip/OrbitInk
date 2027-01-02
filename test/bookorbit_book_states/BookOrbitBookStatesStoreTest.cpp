@@ -10,6 +10,7 @@
 #include "reading/BookReadingStats.h"
 
 bool BookReadingStats::peekCompleted(const std::string&) { return false; }
+bool FinishedBooks::contains(const std::string&) const { return false; }
 
 // The index is only asked which book a path is: "/Books/<id>.epub".
 bool BookOrbitDownloadIndex::bookIdForPath(const std::string& path, int64_t& outBookId) {

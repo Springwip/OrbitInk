@@ -95,7 +95,12 @@ class HalFile : public Print {
     }
     if (cursor_ >= entries_.size()) return {};
     auto& entry = entries_[cursor_++];
-    return HalFile(entry.second, entry.first);
+    HalFile child(entry.second, entry.first);
+    if (entry.second->directory) {
+      for (const auto& below : entries_)
+        if (below.first.starts_with(entry.first + "/")) child.entries_.push_back(below);
+    }
+    return child;
   }
   bool allocationFailed() const { return false; }
   bool iterationFailed() const { return scanFailed_; }

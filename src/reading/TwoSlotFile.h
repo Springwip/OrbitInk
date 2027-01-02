@@ -36,19 +36,11 @@ struct SlotRead {
   size_t size = 0;             // payload bytes; for a legacy file its full size (may exceed the buffer)
 };
 
-// Reads one slot file into buf (MAX_FILE_BYTES).
-inline SlotRead readSlot(const char* tag, const char* path, size_t payloadSize, uint8_t* buf,
-                         const size_t previousPayloadSize = 0) {
+// Reads one open slot file into buf (MAX_FILE_BYTES) and closes it. path is for the log.
+inline SlotRead readOpenSlot(const char* tag, const char* path, HalFile& file, size_t payloadSize, uint8_t* buf,
+                             const size_t previousPayloadSize = 0) {
   SlotRead result;
-  if (payloadSize > MAX_PAYLOAD_BYTES) return result;
-  // openFileForRead logs a failure for missing files; a missing slot is normal.
-  if (!Storage.exists(path)) return result;
   result.present = true;
-  HalFile file;
-  if (!Storage.openFileForRead(tag, path, file)) {
-    result.readError = true;
-    return result;
-  }
   const size_t fileSize = file.fileSize();
   if (previousPayloadSize && fileSize == previousPayloadSize + TRAILER_BYTES) payloadSize = previousPayloadSize;
   const size_t want = std::min(fileSize, MAX_FILE_BYTES);
@@ -72,6 +64,22 @@ inline SlotRead readSlot(const char* tag, const char* path, size_t payloadSize, 
     result.size = fileSize;
   }
   return result;
+}
+
+// Reads one slot file into buf (MAX_FILE_BYTES).
+inline SlotRead readSlot(const char* tag, const char* path, size_t payloadSize, uint8_t* buf,
+                         const size_t previousPayloadSize = 0) {
+  SlotRead result;
+  if (payloadSize > MAX_PAYLOAD_BYTES) return result;
+  // openFileForRead logs a failure for missing files; a missing slot is normal.
+  if (!Storage.exists(path)) return result;
+  HalFile file;
+  if (!Storage.openFileForRead(tag, path, file)) {
+    result.present = true;
+    result.readError = true;
+    return result;
+  }
+  return readOpenSlot(tag, path, file, payloadSize, buf, previousPayloadSize);
 }
 
 // Copies the newest slot that `accept` takes into out (MAX_PAYLOAD_BYTES) and

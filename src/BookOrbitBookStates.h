@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "BookOrbitDownloadIndex.h"
+#include "reading/FinishedBooks.h"
 #include "util/BookOrbitBookStateRules.h"
 
 /**
@@ -49,7 +50,9 @@ bool load(std::vector<Record>& out);
 bool save(const std::vector<Record>& records);
 
 // The device's status of a book: finished (its statistics flag), else abandoned, else reading.
-BookOrbitBookStateRules::Status deviceStatus(const std::string& bookPath, const Record& record);
+// finished, once read, spares a pass over every book the search for each one's statistics.
+BookOrbitBookStateRules::Status deviceStatus(const std::string& bookPath, const Record& record,
+                                             const FinishedBooks* finished = nullptr);
 
 // From the book actions and the reader, for a book from BookOrbit (no-ops for any other):
 // the finished mark changed here, now.
